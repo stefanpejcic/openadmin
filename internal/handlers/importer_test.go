@@ -199,6 +199,11 @@ func TestServeImportUserFormPostsToSelectedType(t *testing.T) {
 	if !strings.Contains(string(body), want) {
 		t.Fatalf("expected the import form to bind %s, got %s", want, truncate(string(body)))
 	}
+	for _, want := range []string{`value="directadmin"`, `name="username"`, `name="php_versions"`} {
+		if !strings.Contains(string(body), want) {
+			t.Fatalf("expected the DirectAdmin option %s on the import form, got %s", want, truncate(string(body)))
+		}
+	}
 }
 
 // TestServeImportUserRendersPlanCards exercises the plan-card branch (not
@@ -414,7 +419,7 @@ func TestServeImportFromBackupCpanelPOSTMissingFields(t *testing.T) {
 
 func TestServeImportFromBackupCpanelPOSTCloneFailureIsWarning(t *testing.T) {
 	origRun := importerCloneAndRunImportScriptRun
-	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string) (bool, error) {
+	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (bool, error) {
 		return true, errTestCloneFailed
 	}
 	t.Cleanup(func() { importerCloneAndRunImportScriptRun = origRun })
@@ -444,8 +449,11 @@ func TestImporterCloneAndRunImportScriptRunGitMissingReportsError(t *testing.T) 
 	origPath := os.Getenv("PATH")
 	os.Setenv("PATH", "")
 	t.Cleanup(func() { os.Setenv("PATH", origPath) })
+	origDir := ImporterScriptsDir
+	ImporterScriptsDir = filepath.Join(t.TempDir(), "import-scripts")
+	t.Cleanup(func() { ImporterScriptsDir = origDir })
 
-	cloneFailed, err := importerCloneAndRunImportScriptRun("cpanel", "/home/backup-x.tar.gz", "basic")
+	cloneFailed, err := importerCloneAndRunImportScriptRun("cpanel", "/home/backup-x.tar.gz", "basic", nil)
 	if !cloneFailed {
 		t.Fatalf("expected cloneFailed=true when git can't run")
 	}
@@ -493,7 +501,11 @@ func TestServeListBackupFilesMatchesPatterns(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "backup-alice.tar.gz"), []byte(""), 0644)
 	os.WriteFile(filepath.Join(dir, "cpmove-carol.tar.gz"), []byte(""), 0644)
 	os.WriteFile(filepath.Join(dir, "bob_2024-01-15_10-30-00.tar.gz"), []byte(""), 0644)
+	os.WriteFile(filepath.Join(dir, "user.admin.dave.tar.zst"), []byte(""), 0644)
+	os.WriteFile(filepath.Join(dir, "reseller.admin.erin.tar"), []byte(""), 0644)
+	os.WriteFile(filepath.Join(dir, "backup-Nov-28-2026-1.tar.zst"), []byte(""), 0644)
 	os.WriteFile(filepath.Join(dir, "not-a-backup.txt"), []byte(""), 0644)
+	os.WriteFile(filepath.Join(dir, "user.admin.tar.zst"), []byte(""), 0644)
 
 	origDirs := importerBackupSearchDirs
 	importerBackupSearchDirs = []string{dir}
@@ -517,8 +529,175 @@ func TestServeListBackupFilesMatchesPatterns(t *testing.T) {
 	if !strings.Contains(string(body), "bob_2024-01-15_10-30-00.tar.gz") {
 		t.Fatalf("expected OpenPanel-style backup matched, got %s", truncate(string(body)))
 	}
+	for _, name := range []string{"user.admin.dave.tar.zst", "reseller.admin.erin.tar", "backup-Nov-28-2026-1.tar.zst"} {
+		if !strings.Contains(string(body), name) {
+			t.Fatalf("expected DirectAdmin backup %s matched, got %s", name, truncate(string(body)))
+		}
+	}
 	if strings.Contains(string(body), "not-a-backup.txt") {
 		t.Fatalf("expected non-matching file excluded, got %s", truncate(string(body)))
+	}
+	if strings.Contains(string(body), "user.admin.tar.zst") {
+		t.Fatalf("expected a DirectAdmin-looking name without a username excluded, got %s", truncate(string(body)))
+	}
+}
+
+// a planted symlink where the clone goes must be unlinked, never followed
+func TestImporterCloneAndRunImportScriptRunDoesNotFollowSymlink(t *testing.T) {
+	origPath := os.Getenv("PATH")
+	os.Setenv("PATH", "")
+	t.Cleanup(func() { os.Setenv("PATH", origPath) })
+	origDir := ImporterScriptsDir
+	ImporterScriptsDir = filepath.Join(t.TempDir(), "import-scripts")
+	t.Cleanup(func() { ImporterScriptsDir = origDir })
+
+	victim := t.TempDir()
+	keep := filepath.Join(victim, "keep.txt")
+	os.WriteFile(keep, []byte("x"), 0644)
+	os.MkdirAll(ImporterScriptsDir, 0755)
+	link := filepath.Join(ImporterScriptsDir, "DirectAdmin-to-OpenPanel")
+	if err := os.Symlink(victim, link); err != nil {
+		t.Fatal(err)
+	}
+
+	importerCloneAndRunImportScriptRun("DirectAdmin", "/root/user.admin.bob.tar.zst", "basic", nil)
+
+	if _, err := os.Stat(keep); err != nil {
+		t.Fatalf("the symlink's target was touched: %v", err)
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Fatalf("expected the planted symlink to be removed, got %v", err)
+	}
+	if info, err := os.Stat(ImporterScriptsDir); err != nil || info.Mode().Perm() != 0700 {
+		t.Fatalf("expected the scripts folder to be 0700, got %v %v", info, err)
+	}
+}
+
+func TestImporterDirectAdminArgs(t *testing.T) {
+	cases := []struct {
+		username, php string
+		want          []string
+		wantErr       bool
+	}{
+		{"", "", nil, false},
+		{"bob", "", []string{"--username='bob'"}, false},
+		{" bob ", "8.3, 7.4", []string{"--username='bob'", "--php-versions='8.3,7.4'"}, false},
+		{"", "8.3", []string{"--php-versions='8.3'"}, false},
+		{"Bob", "", nil, true},
+		{"b'ob", "", nil, true},
+		{"ab", "", nil, true},
+		{"", "8.3;rm -rf /", nil, true},
+		{"", "eight", nil, true},
+	}
+	for _, c := range cases {
+		got, err := importerDirectAdminArgs(c.username, c.php)
+		if (err != nil) != c.wantErr {
+			t.Fatalf("importerDirectAdminArgs(%q, %q) error = %v, wantErr %v", c.username, c.php, err, c.wantErr)
+		}
+		if strings.Join(got, " ") != strings.Join(c.want, " ") {
+			t.Fatalf("importerDirectAdminArgs(%q, %q) = %q, want %q", c.username, c.php, got, c.want)
+		}
+	}
+}
+
+func TestServeImportFromBackupDirectAdminPOSTPassesOptions(t *testing.T) {
+	origRun := importerCloneAndRunImportScriptRun
+	var gotDisplayName string
+	var gotArgs []string
+	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (bool, error) {
+		gotDisplayName, gotArgs = displayName, extraArgs
+		return false, nil
+	}
+	t.Cleanup(func() { importerCloneAndRunImportScriptRun = origRun })
+
+	im := &Importer{MySQL: newImporterPlansStubDB(t)}
+	srv, client := newImporterTestServer(t, im, "admin")
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return nil }
+
+	resp, err := client.PostForm(srv.URL+"/import/directadmin", url.Values{
+		"path": {"/root/user.admin.bob.tar.zst"}, "plan_name": {"basic"}, "username": {"bobby"}, "php_versions": {"8.3,7.4"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(body), "DirectAdmin backup) has started") {
+		t.Fatalf("expected the started flash, got %s", truncate(string(body)))
+	}
+	if gotDisplayName != "DirectAdmin" || strings.Join(gotArgs, " ") != "--username='bobby' --php-versions='8.3,7.4'" {
+		t.Fatalf("unexpected run args: %q %q", gotDisplayName, gotArgs)
+	}
+}
+
+func TestServeImportFromBackupDirectAdminPOSTRejectsBadUsername(t *testing.T) {
+	origRun := importerCloneAndRunImportScriptRun
+	called := false
+	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (bool, error) {
+		called = true
+		return false, nil
+	}
+	t.Cleanup(func() { importerCloneAndRunImportScriptRun = origRun })
+
+	im := &Importer{MySQL: newImporterPlansStubDB(t)}
+	srv, client := newImporterTestServer(t, im, "admin")
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return nil }
+
+	resp, err := client.PostForm(srv.URL+"/import/directadmin", url.Values{
+		"path": {"/root/user.admin.bob.tar.zst"}, "plan_name": {"basic"}, "username": {"Bob Smith"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if called {
+		t.Fatal("the import ran with an invalid username")
+	}
+	if !strings.Contains(string(body), "The new username can only use") {
+		t.Fatalf("expected the username flash, got %s", truncate(string(body)))
+	}
+}
+
+func TestServeImportFromBackupCpanelPOSTIgnoresDirectAdminOptions(t *testing.T) {
+	origRun := importerCloneAndRunImportScriptRun
+	var gotArgs []string
+	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (bool, error) {
+		gotArgs = extraArgs
+		return false, nil
+	}
+	t.Cleanup(func() { importerCloneAndRunImportScriptRun = origRun })
+
+	im := &Importer{MySQL: newImporterPlansStubDB(t)}
+	srv, client := newImporterTestServer(t, im, "admin")
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return nil }
+
+	resp, err := client.PostForm(srv.URL+"/import/cpanel", url.Values{
+		"path": {"/home/backup-x.tar.gz"}, "plan_name": {"basic"}, "username": {"bobby"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if len(gotArgs) != 0 {
+		t.Fatalf("cPanel imports don't take DirectAdmin options, got %q", gotArgs)
+	}
+}
+
+func TestImportBackupNameReFor(t *testing.T) {
+	for name, want := range map[string][2]bool{
+		"bob_2024-01-15_10-30-00.tar.gz": {true, true},
+		"user.admin.bob.tar.zst":         {true, false},
+		"backup-Nov-28-2026-1.tar":       {true, false},
+		"bob.zip":                        {false, false},
+		"a b.tar.gz":                     {false, false},
+	} {
+		if got := importBackupNameReFor(true).MatchString(name); got != want[0] {
+			t.Fatalf("admin upload %q = %v, want %v", name, got, want[0])
+		}
+		if got := importBackupNameReFor(false).MatchString(name); got != want[1] {
+			t.Fatalf("reseller upload %q = %v, want %v", name, got, want[1])
+		}
 	}
 }
 

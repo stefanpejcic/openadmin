@@ -22,9 +22,10 @@ type APIImport struct{}
 
 // apiImportPanelDisplayNames lists the backup panel types /api/import/{panel_type} accepts, resellers only get openpanel
 var apiImportPanelDisplayNames = map[string]string{
-	"cpanel":     "cPanel",
-	"cyberpanel": "CyberPanel",
-	"openpanel":  "OpenPanel",
+	"cpanel":      "cPanel",
+	"cyberpanel":  "CyberPanel",
+	"directadmin": "DirectAdmin",
+	"openpanel":   "OpenPanel",
 }
 
 // ServeImportFromBackup handles GET/POST /api/import/{panel_type}.
@@ -38,8 +39,10 @@ func (a *APIImport) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 
 	if r.Method == http.MethodPost {
 		var body struct {
-			Path     string `json:"path"`
-			PlanName string `json:"plan_name"`
+			Path        string `json:"path"`
+			PlanName    string `json:"plan_name"`
+			Username    string `json:"username"`
+			PHPVersions string `json:"php_versions"`
 		}
 		if !apiDecodeJSONBody(r, &body) {
 			writeJSONError(w, http.StatusBadRequest, "Invalid JSON format")
@@ -75,7 +78,16 @@ func (a *APIImport) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		cloneFailed, err := importerCloneAndRunImportScriptRun(displayName, body.Path, body.PlanName)
+		var extraArgs []string
+		if panelType == "directadmin" {
+			var err error
+			if extraArgs, err = importerDirectAdminArgs(body.Username, body.PHPVersions); err != nil {
+				writeJSONError(w, http.StatusBadRequest, sentenceFromErr(err))
+				return
+			}
+		}
+
+		cloneFailed, err := importerCloneAndRunImportScriptRun(displayName, body.Path, body.PlanName, extraArgs)
 		if err != nil {
 			msg := err.Error()
 			if cloneFailed {

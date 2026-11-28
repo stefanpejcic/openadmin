@@ -44,7 +44,7 @@ func TestAPIImportFromBackupUnsupportedPanelType(t *testing.T) {
 	a := &APIImport{}
 	srv, client := newAPIImportTestServer(t, a)
 
-	for _, panelType := range []string{"plesk", "directadmin"} {
+	for _, panelType := range []string{"plesk", "hestiacp"} {
 		resp, err := client.Get(srv.URL + "/api/import/" + panelType)
 		if err != nil {
 			t.Fatal(err)
@@ -118,7 +118,7 @@ func TestAPIImportFromBackupPOSTRejectsNonJSON(t *testing.T) {
 func TestAPIImportFromBackupPOSTSuccess(t *testing.T) {
 	origRun := importerCloneAndRunImportScriptRun
 	var gotDisplayName, gotPath, gotPlan string
-	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string) (bool, error) {
+	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (bool, error) {
 		gotDisplayName, gotPath, gotPlan = displayName, backupPath, planName
 		return false, nil
 	}
@@ -147,7 +147,7 @@ func TestAPIImportFromBackupPOSTSuccess(t *testing.T) {
 
 func TestAPIImportFromBackupPOSTCloneFailure(t *testing.T) {
 	origRun := importerCloneAndRunImportScriptRun
-	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string) (bool, error) {
+	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (bool, error) {
 		return true, errTestCloneFailed
 	}
 	t.Cleanup(func() { importerCloneAndRunImportScriptRun = origRun })
@@ -445,5 +445,42 @@ func TestAPIImportTransfersForUserStatuses(t *testing.T) {
 	}
 	if !strings.Contains(got, `"in progress"`) {
 		t.Fatalf("expected an in-progress entry, got %s", got)
+	}
+}
+
+func TestAPIImportFromBackupDirectAdminPassesOptions(t *testing.T) {
+	origRun := importerCloneAndRunImportScriptRun
+	var gotArgs []string
+	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (bool, error) {
+		gotArgs = extraArgs
+		return false, nil
+	}
+	t.Cleanup(func() { importerCloneAndRunImportScriptRun = origRun })
+
+	a := &APIImport{}
+	srv, client := newAPIImportTestServer(t, a)
+
+	resp, err := client.Post(srv.URL+"/api/import/directadmin", "application/json",
+		strings.NewReader(`{"path":"/root/admin.root.admin.tar.zst","plan_name":"basic","username":"bobby","php_versions":"8.3,7.4"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
+	}
+	if strings.Join(gotArgs, " ") != "--username='bobby' --php-versions='8.3,7.4'" {
+		t.Fatalf("unexpected run args: %q", gotArgs)
+	}
+
+	resp, err = client.Post(srv.URL+"/api/import/directadmin", "application/json",
+		strings.NewReader(`{"path":"/root/admin.root.admin.tar.zst","plan_name":"basic","php_versions":"8.3;id"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 for bad php_versions, got %d", resp.StatusCode)
 	}
 }

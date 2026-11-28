@@ -166,7 +166,7 @@ func TestResolveResellerBackupStaysInUploadFolder(t *testing.T) {
 			t.Fatalf("%s should be refused", p)
 		}
 	}
-	if got := listUploadedBackups("res1"); len(got) != 1 {
+	if got := listUploadedBackups("res1", false); len(got) != 1 {
 		t.Fatalf("expected only the real backup listed, symlinks are skipped, got %v", got)
 	}
 }
