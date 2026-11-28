@@ -449,6 +449,9 @@ func TestImporterCloneAndRunImportScriptRunGitMissingReportsError(t *testing.T) 
 	origPath := os.Getenv("PATH")
 	os.Setenv("PATH", "")
 	t.Cleanup(func() { os.Setenv("PATH", origPath) })
+	origDir := ImporterScriptsDir
+	ImporterScriptsDir = filepath.Join(t.TempDir(), "import-scripts")
+	t.Cleanup(func() { ImporterScriptsDir = origDir })
 
 	cloneFailed, err := importerCloneAndRunImportScriptRun("cpanel", "/home/backup-x.tar.gz", "basic", nil)
 	if !cloneFailed {
@@ -536,6 +539,37 @@ func TestServeListBackupFilesMatchesPatterns(t *testing.T) {
 	}
 	if strings.Contains(string(body), "user.admin.tar.zst") {
 		t.Fatalf("expected a DirectAdmin-looking name without a username excluded, got %s", truncate(string(body)))
+	}
+}
+
+// a planted symlink where the clone goes must be unlinked, never followed
+func TestImporterCloneAndRunImportScriptRunDoesNotFollowSymlink(t *testing.T) {
+	origPath := os.Getenv("PATH")
+	os.Setenv("PATH", "")
+	t.Cleanup(func() { os.Setenv("PATH", origPath) })
+	origDir := ImporterScriptsDir
+	ImporterScriptsDir = filepath.Join(t.TempDir(), "import-scripts")
+	t.Cleanup(func() { ImporterScriptsDir = origDir })
+
+	victim := t.TempDir()
+	keep := filepath.Join(victim, "keep.txt")
+	os.WriteFile(keep, []byte("x"), 0644)
+	os.MkdirAll(ImporterScriptsDir, 0755)
+	link := filepath.Join(ImporterScriptsDir, "DirectAdmin-to-OpenPanel")
+	if err := os.Symlink(victim, link); err != nil {
+		t.Fatal(err)
+	}
+
+	importerCloneAndRunImportScriptRun("DirectAdmin", "/root/user.admin.bob.tar.zst", "basic", nil)
+
+	if _, err := os.Stat(keep); err != nil {
+		t.Fatalf("the symlink's target was touched: %v", err)
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Fatalf("expected the planted symlink to be removed, got %v", err)
+	}
+	if info, err := os.Stat(ImporterScriptsDir); err != nil || info.Mode().Perm() != 0700 {
+		t.Fatalf("expected the scripts folder to be 0700, got %v %v", info, err)
 	}
 }
 

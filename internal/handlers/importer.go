@@ -41,6 +41,8 @@ var (
 	ImporterOpenPanelImportLogDir = "/var/log/openpanel/admin/imports/"
 	ImporterTransferLogDir        = "/var/log/openpanel/admin/transfers/"
 	ImporterRestoreTempDir        = "/home/temprestoreditforopbackup"
+	// the cPanel/CyberPanel/DirectAdmin import scripts are cloned here, only root can write to its parent
+	ImporterScriptsDir = "/var/lib/openpanel/import-scripts"
 )
 
 // isPidRunning is true only if `ps -p PID` exits zero. Any failure
@@ -228,12 +230,20 @@ var importerRestoreOpenPanelBackupRun = func(backupPath, reseller string) error 
 // clone failure is reported distinctly, under a "warning" category with
 // the git stderr), then fires off the import script in the background.
 var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (cloneFailed bool, err error) {
-	tempDir := "/tmp/" + displayName + "-to-OpenPanel/"
+	// not /tmp, where any local account could plant the folder or a symlink before root deletes and runs it
+	if err := os.MkdirAll(ImporterScriptsDir, 0700); err != nil {
+		return true, err
+	}
+	if err := os.Chmod(ImporterScriptsDir, 0700); err != nil {
+		return true, err
+	}
+	tempDir := filepath.Join(ImporterScriptsDir, displayName+"-to-OpenPanel")
 	repoURL := "https://github.com/stefanpejcic/" + displayName + "-to-OpenPanel"
 	importScript := filepath.Join(tempDir, "cp-import.sh")
 
-	if _, statErr := os.Stat(tempDir); statErr == nil {
-		_ = exec.Command("rm", "-rf", tempDir).Run()
+	// RemoveAll unlinks a symlink instead of following it
+	if err := os.RemoveAll(tempDir); err != nil {
+		return true, err
 	}
 
 	var stderr strings.Builder
