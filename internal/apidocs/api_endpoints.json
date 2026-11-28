@@ -2596,7 +2596,7 @@
                 "method": "GET",
                 "path": "/api/import/{panel_type}",
                 "auth": "RequireAPIAdmin",
-                "description": "Lists import log files (with derived status) for a given backup panel type. `panel_type` must be one of \"cpanel\" or \"cyberpanel\" (unlike the HTML /import/{panel_type} route, \"openpanel\" restores are not exposed here -- see /user/import instead); any other value returns 400.",
+                "description": "Lists import log files (with derived status) for a given backup panel type. `panel_type` must be one of \"cpanel\", \"cyberpanel\" or \"directadmin\" (unlike the HTML /import/{panel_type} route, \"openpanel\" restores are not exposed here -- see /user/import instead); any other value returns 400.",
                 "response": [
                     {
                         "filename": "a.log",
@@ -2608,7 +2608,7 @@
                 "method": "POST",
                 "path": "/api/import/{panel_type}",
                 "auth": "RequireAPIAdmin",
-                "description": "Starts an import of a cPanel or CyberPanel backup into a new OpenPanel account, cloning/running the import script for the given backup path and target hosting plan in the background.",
+                "description": "Starts an import of a cPanel, CyberPanel or DirectAdmin backup into a new OpenPanel account, cloning/running the import script for the given backup path and target hosting plan in the background. DirectAdmin also takes the optional `username` (import under another name, needed when the DirectAdmin one isn't allowed, like admin) and `php_versions` (the old server's PHP versions in DirectAdmin's order, like \"8.3,7.4\").",
                 "body": {
                     "path": "/root/backup-user.tar.gz",
                     "plan_name": "default_plan_apache"
@@ -2632,7 +2632,7 @@
                 "method": "GET",
                 "path": "/api/import/backup-files",
                 "auth": "RequireAPIAdmin",
-                "description": "Performs a shallow (non-recursive) scan of /, /home, and /root for cPanel/CyberPanel (backup-*.tar.gz) or OpenPanel (<user>_<date>_<time>.tar.gz) style backup archives and returns the matched absolute paths as a flat array. Delegates to the same logic as the HTML admin /json/backup-files route.",
+                "description": "Performs a shallow (non-recursive) scan of /, /home, and /root for cPanel/CyberPanel (backup-*.tar.gz), DirectAdmin (<user|reseller|admin>.<creator>.<user>.tar[.gz|.zst] or backup-*.tar[.gz|.zst]) or OpenPanel (<user>_<date>_<time>.tar.gz) style backup archives and returns the matched absolute paths as a flat array. Delegates to the same logic as the HTML admin /json/backup-files route.",
                 "response": [
                     "/home/backup-alice.tar.gz",
                     "/root/bob_2024-01-15_10-30-00.tar.gz"

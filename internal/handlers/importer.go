@@ -1,4 +1,4 @@
-// This file implements cPanel/CyberPanel/OpenPanel backup import and
+// This file implements cPanel/CyberPanel/DirectAdmin/OpenPanel backup import and
 // OpenPanel-to-OpenPanel account transfer tooling. This is an
 // Enterprise-only feature, but no Enterprise gate is added here since no
 // other module's routes are gated that way either -- see the license
@@ -170,9 +170,44 @@ func (im *Importer) ServeImportUser(w http.ResponseWriter, r *http.Request) {
 }
 
 var importerBackupPanelDisplayNames = map[string]string{
-	"cpanel":     "cPanel",
-	"cyberpanel": "CyberPanel",
-	"openpanel":  "OpenPanel",
+	"cpanel":      "cPanel",
+	"cyberpanel":  "CyberPanel",
+	"directadmin": "DirectAdmin",
+	"openpanel":   "OpenPanel",
+}
+
+var (
+	importerUsernameRe    = regexp.MustCompile(`^[a-z0-9_-]{3,20}$`)
+	importerPHPVersionsRe = regexp.MustCompile(`^[0-9]+\.[0-9]+(,[0-9]+\.[0-9]+)*$`)
+)
+
+// sentenceFromErr turns a lowercase Go error into a sentence for a flash or JSON error
+func sentenceFromErr(err error) string {
+	msg := err.Error()
+	if msg == "" {
+		return msg
+	}
+	return strings.ToUpper(msg[:1]) + msg[1:] + "."
+}
+
+// importerDirectAdminArgs checks the DirectAdmin-only options and turns them into cp-import.sh flags, both are optional
+func importerDirectAdminArgs(username, phpVersions string) ([]string, error) {
+	username = strings.TrimSpace(username)
+	phpVersions = strings.ReplaceAll(strings.TrimSpace(phpVersions), " ", "")
+	var args []string
+	if username != "" {
+		if !importerUsernameRe.MatchString(username) {
+			return nil, errors.New("the new username can only use 3 to 20 lowercase letters, numbers, dashes and underscores")
+		}
+		args = append(args, fmt.Sprintf("--username='%s'", username))
+	}
+	if phpVersions != "" {
+		if !importerPHPVersionsRe.MatchString(phpVersions) {
+			return nil, errors.New("PHP versions have to look like 8.3,7.4")
+		}
+		args = append(args, fmt.Sprintf("--php-versions='%s'", phpVersions))
+	}
+	return args, nil
 }
 
 // importerRestoreOpenPanelBackupRun starts a fire-and-forget background
@@ -188,11 +223,11 @@ var importerRestoreOpenPanelBackupRun = func(backupPath, reseller string) error 
 	return err
 }
 
-// importerCloneAndRunImportScriptRun handles the cpanel/cyberpanel case:
+// importerCloneAndRunImportScriptRun handles the cpanel/cyberpanel/directadmin case:
 // removes any stale clone dir, clones the panel-specific import repo (a
 // clone failure is reported distinctly, under a "warning" category with
 // the git stderr), then fires off the import script in the background.
-var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string) (cloneFailed bool, err error) {
+var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (cloneFailed bool, err error) {
 	tempDir := "/tmp/" + displayName + "-to-OpenPanel/"
 	repoURL := "https://github.com/stefanpejcic/" + displayName + "-to-OpenPanel"
 	importScript := filepath.Join(tempDir, "cp-import.sh")
@@ -215,9 +250,10 @@ var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName 
 		return true, errors.New(msg)
 	}
 
-	if _, err := startDetached("openpanel-"+strings.ToLower(displayName)+"-import", "", []string{"bash", importScript,
+	args := []string{"bash", importScript,
 		fmt.Sprintf("--backup-location='%s'", backupPath),
-		fmt.Sprintf("--plan-name='%s'", planName)}); err != nil {
+		fmt.Sprintf("--plan-name='%s'", planName)}
+	if _, err := startDetached("openpanel-"+strings.ToLower(displayName)+"-import", "", append(args, extraArgs...)); err != nil {
 		return false, err
 	}
 	return false, nil
@@ -238,7 +274,7 @@ func (im *Importer) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 		planName := r.PostFormValue("plan_name")
 		reseller := actingReseller(r)
 
-		// the cPanel and CyberPanel import scripts can't enforce reseller limits or ownership
+		// the cPanel, CyberPanel and DirectAdmin import scripts can't enforce reseller limits or ownership
 		if reseller != "" && panelType != "openpanel" {
 			auth.AddFlash(w, r, im.Sessions, "Resellers can only import OpenPanel backups.", "danger")
 			http.Redirect(w, r, "/user/import", http.StatusSeeOther)
@@ -278,7 +314,17 @@ func (im *Importer) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		cloneFailed, err := importerCloneAndRunImportScriptRun(displayName, backupPath, planName)
+		var extraArgs []string
+		if panelType == "directadmin" {
+			var err error
+			if extraArgs, err = importerDirectAdminArgs(r.PostFormValue("username"), r.PostFormValue("php_versions")); err != nil {
+				_ = auth.AddFlash(w, r, im.Sessions, sentenceFromErr(err), "danger")
+				http.Redirect(w, r, "/user/import", http.StatusSeeOther)
+				return
+			}
+		}
+
+		cloneFailed, err := importerCloneAndRunImportScriptRun(displayName, backupPath, planName, extraArgs)
 		if err != nil {
 			if cloneFailed {
 				auth.AddFlash(w, r, im.Sessions, "Error during execution: "+err.Error(), "warning")
@@ -389,15 +435,17 @@ func (im *Importer) ServeImportUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 var importerBackupSearchDirs = []string{"/", "/home", "/root"}
-var importerBackupPatterns = []string{`^backup-.*\.tar\.gz$`, `^cpmove-.*\.tar\.gz$`, `^.*_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.tar\.gz$`}
+var importerBackupPatterns = []string{`^backup-.*\.tar(\.gz|\.zst)?$`, `^cpmove-.*\.tar\.gz$`, `^.*_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.tar\.gz$`, `^(user|reseller|admin)\.[A-Za-z0-9_-]+\.[a-z0-9_-]+\.tar(\.gz|\.zst)?$`}
 
 // ServeListBackupFiles handles GET /json/backup-files: a shallow
 // (non-recursive) scan of /, /home, and /root for cPanel/CyberPanel
-// (backup-*.tar.gz, or cpmove-*.tar.gz from WHM transfers and pkgacct)
-// or OpenPanel (<user>_<date>_<time>.tar.gz) backups.
+// (backup-*.tar.gz, or cpmove-*.tar.gz from WHM transfers and pkgacct),
+// DirectAdmin (<user|reseller|admin>.<creator>.<user>.tar[.gz|.zst], or
+// backup-*.tar[.gz|.zst] from its user-level Create Backup page) or
+// OpenPanel (<user>_<date>_<time>.tar.gz) backups.
 func (im *Importer) ServeListBackupFiles(w http.ResponseWriter, r *http.Request) {
 	if reseller := actingReseller(r); reseller != "" {
-		writeJSON(w, listUploadedBackups(reseller))
+		writeJSON(w, listUploadedBackups(reseller, false))
 		return
 	}
 	var backupRes []*regexp.Regexp
@@ -435,7 +483,7 @@ func (im *Importer) ServeListBackupFiles(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if u := actingUsername(r); u != "" {
-		backups = append(backups, listUploadedBackups(u)...)
+		backups = append(backups, listUploadedBackups(u, true)...)
 	}
 	writeJSON(w, backups)
 }

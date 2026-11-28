@@ -17,6 +17,16 @@ var ImportUploadDir = "/home/reseller_imports"
 
 var importBackupNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.tar\.gz$`)
 
+// admins can also upload DirectAdmin backups, which can be .tar.zst or a plain .tar
+var importAdminBackupNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.tar(\.gz|\.zst)?$`)
+
+func importBackupNameReFor(admin bool) *regexp.Regexp {
+	if admin {
+		return importAdminBackupNameRe
+	}
+	return importBackupNameRe
+}
+
 // opencli user-restore writes this line near the top of the log for reseller restores
 var importLogResellerRe = regexp.MustCompile(`^\[[^\]]+\] Reseller: (\S+)$`)
 
@@ -46,16 +56,17 @@ func resolveResellerBackup(reseller, path string) (string, error) {
 	return real, nil
 }
 
-// listUploadedBackups lists .tar.gz files in a user's upload folder
-func listUploadedBackups(username string) []string {
+// listUploadedBackups lists the backups in a user's upload folder, .tar.gz only for resellers
+func listUploadedBackups(username string, admin bool) []string {
 	dir := importUploadDirFor(username)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return []string{}
 	}
+	nameRe := importBackupNameReFor(admin)
 	out := []string{}
 	for _, e := range entries {
-		if e.Type().IsRegular() && importBackupNameRe.MatchString(e.Name()) {
+		if e.Type().IsRegular() && nameRe.MatchString(e.Name()) {
 			out = append(out, filepath.Join(dir, e.Name()))
 		}
 	}
@@ -123,9 +134,14 @@ func saveImportUpload(r *http.Request, username string) (string, error) {
 			continue
 		}
 		name := filepath.Base(part.FileName())
-		if !importBackupNameRe.MatchString(name) {
+		admin := actingReseller(r) == ""
+		if !importBackupNameReFor(admin).MatchString(name) {
 			part.Close()
-			return "", errors.New("The backup has to be a .tar.gz file, with only letters, numbers, dots, dashes and underscores in its name.")
+			kind := "a .tar.gz file"
+			if admin {
+				kind = "a .tar.gz, .tar.zst or .tar file"
+			}
+			return "", errors.New("The backup has to be " + kind + ", with only letters, numbers, dots, dashes and underscores in its name.")
 		}
 		dir := importUploadDirFor(username)
 		if err := os.MkdirAll(dir, 0700); err != nil {
