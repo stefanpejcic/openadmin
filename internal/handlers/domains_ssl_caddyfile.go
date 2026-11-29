@@ -10,6 +10,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -257,29 +258,120 @@ func applyCaddyfileCustomSSL(domainName, certificate, privateKey string) (messag
 	}
 	certPath := filepath.Join(certDir, "fullchain.pem")
 	keyPath := filepath.Join(certDir, "key.pem")
+	// OpenPanel, OpenAdmin and the mailserver pick up whatever cert sits here, so a
+	// pair Caddy rejects must not stay behind: put back what was there before
+	restoreCert, restoreKey := snapshotFile(certPath), snapshotFile(keyPath)
+	revert := func() {
+		os.WriteFile(sslMainCaddyfilePath, original, 0o644)
+		restoreCert()
+		restoreKey()
+		os.Remove(certDir) // only when it was created just now and is empty again
+	}
 	if writeErr := os.WriteFile(certPath, []byte(certificate), 0o644); writeErr != nil {
+		restoreCert()
 		return "", writeErr
 	}
-	if writeErr := os.WriteFile(keyPath, []byte(privateKey), 0o644); writeErr != nil {
+	if writeErr := os.WriteFile(keyPath, []byte(privateKey), 0o600); writeErr != nil {
+		restoreCert()
+		restoreKey()
 		return "", writeErr
 	}
 
 	newContent := strings.Join(setCaddyfileCustomTLS(lines, block, certPath, keyPath), "\n")
 	if writeErr := os.WriteFile(sslMainCaddyfilePath, []byte(newContent), 0o644); writeErr != nil {
+		revert()
 		return "", writeErr
 	}
 
 	_, stderr, exitCode, verr := caddyValidateRun()
 	if verr != nil {
-		os.WriteFile(sslMainCaddyfilePath, original, 0o644)
+		revert()
 		return "", verr
 	}
 	if exitCode != 0 {
-		os.WriteFile(sslMainCaddyfilePath, original, 0o644)
-		return "", fmt.Errorf("Caddyfile validation failed, changes reverted: %s", strings.TrimSpace(stderr))
+		revert()
+		return "", fmt.Errorf("Caddyfile validation failed, changes reverted: %s", caddyValidateReason(stderr))
 	}
 	if rerr := caddyReloadRun(); rerr != nil {
 		return "", rerr
 	}
 	return "Updated " + domainName + " to use custom SSL.", nil
+}
+
+// caddyValidateReason keeps the line that says what is wrong: `caddy validate` prints its JSON log
+// lines first and the actual "Error: ..." last
+func caddyValidateReason(stderr string) string {
+	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimSpace(lines[i]); l != "" {
+			// newer caddy versions log the error as a JSON line too
+			var entry struct {
+				Msg string `json:"msg"`
+			}
+			if json.Unmarshal([]byte(l), &entry) == nil && entry.Msg != "" {
+				return entry.Msg
+			}
+			return l
+		}
+	}
+	return "unknown error"
+}
+
+// snapshotFile remembers path's content (or that it didn't exist) and returns a func that puts it back
+func snapshotFile(path string) func() {
+	old, err := os.ReadFile(path)
+	if err != nil {
+		return func() { os.Remove(path) }
+	}
+	mode := os.FileMode(0o644)
+	if st, statErr := os.Stat(path); statErr == nil {
+		mode = st.Mode().Perm()
+	}
+	return func() { os.WriteFile(path, old, mode) }
+}
+
+// removeCaddyfileCustomSSL is "Switch back to AutoSSL" for a domain that lives in the
+// main Caddyfile (the panel hostname): it drops the site block's `tls` directive, which
+// leaves Caddy issuing the cert itself as in a fresh install, and deletes the pasted cert
+// so nothing that looks up the hostname's cert keeps using it. Same
+// write-validate-revert-reload steps as applyCaddyfileCustomSSL.
+func removeCaddyfileCustomSSL(domainName string) (message string, err error) {
+	original, readErr := os.ReadFile(sslMainCaddyfilePath)
+	if readErr != nil {
+		return "", readErr
+	}
+	lines := strings.Split(string(original), "\n")
+	block, ok := pickCaddyfileBlockForTLS(findCaddyfileDomainBlocks(lines, domainName))
+	if !ok {
+		return "", fmt.Errorf("domain %q was not found in the main Caddyfile", domainName)
+	}
+
+	if dir, hasTLS := findTLSDirective(lines, block.headerLine+1, block.closeLine-1); hasTLS {
+		updated := append(append([]string{}, lines[:dir.startLine]...), lines[dir.endLine+1:]...)
+		if writeErr := os.WriteFile(sslMainCaddyfilePath, []byte(strings.Join(updated, "\n")), 0o644); writeErr != nil {
+			return "", writeErr
+		}
+		_, stderr, exitCode, verr := caddyValidateRun()
+		if verr != nil {
+			os.WriteFile(sslMainCaddyfilePath, original, 0o644)
+			return "", verr
+		}
+		if exitCode != 0 {
+			os.WriteFile(sslMainCaddyfilePath, original, 0o644)
+			return "", fmt.Errorf("Caddyfile validation failed, changes reverted: %s", caddyValidateReason(stderr))
+		}
+	}
+
+	certDir := filepath.Join(sslCustomCaddySSLDir, domainName)
+	os.Remove(filepath.Join(certDir, "fullchain.pem"))
+	os.Remove(filepath.Join(certDir, "key.pem"))
+	// older guides named a custom cert <host>.crt/<host>.key, it would win the same way
+	os.Remove(filepath.Join(certDir, domainName+".crt"))
+	os.Remove(filepath.Join(certDir, domainName+".key"))
+	os.Remove(certDir) // only succeeds when nothing else is left in it
+
+	if rerr := caddyReloadRun(); rerr != nil {
+		return "", rerr
+	}
+	return "Updated " + domainName + " to use AutoSSL.", nil
 }

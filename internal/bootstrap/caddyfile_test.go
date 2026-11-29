@@ -148,3 +148,31 @@ func TestCheckSSLExists(t *testing.T) {
 		t.Fatalf("expected custom cert to win over letsencrypt, got %+v ok=%v", paths, ok)
 	}
 }
+
+// OpenAdmin's own SSL page saves a custom cert as fullchain.pem/key.pem, the lookup has to find it there
+func TestCheckSSLExistsFindsFullchainCustomCert(t *testing.T) {
+	dir := t.TempDir()
+	orig := CaddyCertDirs
+	defer func() { CaddyCertDirs = orig }()
+	customDir := filepath.Join(dir, "custom") + "/"
+	leDir := filepath.Join(dir, "acme-v02.api.letsencrypt.org-directory") + "/"
+	CaddyCertDirs = []string{customDir, leDir}
+
+	h := "panel.example.com"
+	os.MkdirAll(filepath.Join(leDir, h), 0755)
+	os.WriteFile(filepath.Join(leDir, h, h+".crt"), []byte("cert"), 0644)
+	os.WriteFile(filepath.Join(leDir, h, h+".key"), []byte("key"), 0644)
+
+	// half a custom pair must not hide the Let's Encrypt cert
+	os.MkdirAll(filepath.Join(customDir, h), 0755)
+	os.WriteFile(filepath.Join(customDir, h, "fullchain.pem"), []byte("cert"), 0644)
+	if paths, ok := CheckSSLExists(h); !ok || paths.CertType != "letsencrypt" {
+		t.Fatalf("expected letsencrypt with only fullchain.pem present, got %+v ok=%v", paths, ok)
+	}
+
+	os.WriteFile(filepath.Join(customDir, h, "key.pem"), []byte("key"), 0644)
+	paths, ok := CheckSSLExists(h)
+	if !ok || paths.CertType != "custom" || paths.CertFile != filepath.Join(customDir, h, "fullchain.pem") || paths.KeyFile != filepath.Join(customDir, h, "key.pem") {
+		t.Fatalf("expected custom fullchain.pem/key.pem, got %+v ok=%v", paths, ok)
+	}
+}

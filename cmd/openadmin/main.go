@@ -255,8 +255,12 @@ func main() {
 		Port:     hostname.Port,
 		CertFile: certPaths.CertFile,
 		KeyFile:  certPaths.KeyFile,
-		Handler:  handler,
-		Logger:   appLog,
+		CertSource: func() (string, string, bool) {
+			p, ok := bootstrap.CheckSSLExists(host)
+			return p.CertFile, p.KeyFile, ok
+		},
+		Handler: handler,
+		Logger:  appLog,
 	}); err != nil {
 		appLog.Printf("server error: %v", err)
 		fmt.Fprintf(os.Stderr, "server error: %v\n", err)

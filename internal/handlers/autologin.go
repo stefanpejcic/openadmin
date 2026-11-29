@@ -18,6 +18,7 @@ import (
 
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
+	"openadmin/internal/bootstrap"
 	"openadmin/internal/config"
 )
 
@@ -32,17 +33,10 @@ type Autologin struct {
 	AdminPort string
 }
 
-// autologinCaddyfilePath / autologinCaddyCertDirs are the paths this
-// handler's own local SSL-exists/domain-lookup checks use -- kept separate
-// from internal/panelinfo and internal/bootstrap's own copies, which serve
-// different, differently-cached call sites.
-var (
-	autologinCaddyfilePath = "/etc/openpanel/caddy/Caddyfile"
-	autologinCaddyCertDirs = []string{
-		"/etc/openpanel/caddy/ssl/acme-v02.api.letsencrypt.org-directory/",
-		"/etc/openpanel/caddy/ssl/custom/",
-	}
-)
+// autologinCaddyfilePath is the path this handler's own domain lookup uses --
+// kept separate from internal/panelinfo and internal/bootstrap's own copies,
+// which serve different, differently-cached call sites.
+var autologinCaddyfilePath = "/etc/openpanel/caddy/Caddyfile"
 
 // AutologinTokenBaseDir is the /etc/openpanel/openpanel/core/users/ prefix
 // -- a var so tests can point it at a scratch directory instead of the
@@ -110,17 +104,12 @@ var autologinOpenpanelPortRun = func() string {
 	return port
 }
 
-// autologinCheckSSLExistsRun uses a looser local check than
-// bootstrap.CheckSSLExists: directory exists and is non-empty, without
-// requiring specific .crt/.key filenames.
+// autologinCheckSSLExistsRun reports whether the OpenPanel domain has a
+// cert/key pair, the same lookup OpenPanel itself uses to decide whether it
+// serves https.
 var autologinCheckSSLExistsRun = func(domain string) bool {
-	for _, base := range autologinCaddyCertDirs {
-		entries, err := os.ReadDir(filepath.Join(base, domain))
-		if err == nil && len(entries) > 0 {
-			return true
-		}
-	}
-	return false
+	_, ok := bootstrap.CheckSSLExists(domain)
+	return ok
 }
 
 const autologinTokenCharset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"

@@ -158,13 +158,8 @@ func TestSSLPageGetRendersWhenStatusSucceeds(t *testing.T) {
 	}
 }
 
-// TestSSLPageGetCrashesWhenStatusCheckFails locks in a genuine bug (see
-// domains_ssl.go's file header): `keys` is only ever assigned when the
-// status check succeeds, so rendering the page whenever it doesn't hits a
-// referenced-before-assignment crash -- an unhandled exception. This is
-// reproduced deliberately via panic()+RecoverMiddleware rather than
-// silently rendering a graceful empty state.
-func TestSSLPageGetCrashesWhenStatusCheckFails(t *testing.T) {
+// A failing status check used to crash the page (500), it now renders with the error flashed.
+func TestSSLPageGetRendersWhenStatusCheckFails(t *testing.T) {
 	stubOpencliSSL(t, map[string]struct {
 		stdout, stderr string
 		exitCode       int
@@ -172,6 +167,8 @@ func TestSSLPageGetCrashesWhenStatusCheckFails(t *testing.T) {
 	}{
 		"example.com status": {stderr: "no certificate configured", exitCode: 1},
 	})
+	dir := withScratchCaddyDomainsDir(t)
+	os.WriteFile(filepath.Join(dir, "example.com.conf"), []byte("example.com {\n}\n"), 0644)
 
 	h := &SSLPage{}
 	srv, client := newSSLPageTestServer(t, h)
@@ -182,8 +179,11 @@ func TestSSLPageGetCrashesWhenStatusCheckFails(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusInternalServerError {
-		t.Fatalf("expected 500 (reproducing the referenced-before-assignment crash), got %d: %s", resp.StatusCode, truncate(string(body)))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
+	}
+	if !strings.Contains(string(body), "no certificate configured") {
+		t.Fatalf("expected the status error to be flashed, got %s", truncate(string(body)))
 	}
 }
 
@@ -213,17 +213,19 @@ func TestSSLPagePostLogsActionReturnsJSON(t *testing.T) {
 	}
 }
 
-// TestSSLPagePostAutosslCrashes locks in the other genuine bug: every POST
-// with action=autossl ends by trying to redirect to a route name that
-// doesn't exist anywhere in this app, so it always 500s.
-func TestSSLPagePostAutosslCrashes(t *testing.T) {
+// "Switch back to AutoSSL" for a user's domain runs opencli and lands back on the SSL page (it used to 500).
+func TestSSLPagePostAutosslRedirectsForOwnedDomain(t *testing.T) {
 	stubOpencliSSL(t, map[string]struct {
 		stdout, stderr string
 		exitCode       int
 		err            error
 	}{
-		"example.com auto": {stdout: "AutoSSL enabled", exitCode: 0},
+		"example.com auto":   {stdout: "Updated example.com to use AutoSSL.", exitCode: 0},
+		"example.com status": {stdout: "autossl", exitCode: 0},
+		"example.com info":   {stdout: "", exitCode: 0},
 	})
+	dir := withScratchCaddyDomainsDir(t)
+	os.WriteFile(filepath.Join(dir, "example.com.conf"), []byte("example.com {\n}\n"), 0644)
 
 	h := &SSLPage{}
 	srv, client := newSSLPageTestServer(t, h)
@@ -234,8 +236,78 @@ func TestSSLPagePostAutosslCrashes(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusInternalServerError {
-		t.Fatalf("expected 500 (reproducing the url-build crash), got %d: %s", resp.StatusCode, truncate(string(body)))
+	if resp.StatusCode != http.StatusOK || resp.Request.URL.Path != "/domains/ssl/example.com" {
+		t.Fatalf("expected to land back on the SSL page, got %d at %s: %s", resp.StatusCode, resp.Request.URL.Path, truncate(string(body)))
+	}
+	if !strings.Contains(string(body), "Updated example.com to use AutoSSL.") {
+		t.Fatalf("expected the opencli message to be flashed, got %s", truncate(string(body)))
+	}
+}
+
+// For the panel hostname (a block in the main Caddyfile) AutoSSL drops the custom tls
+// line and the pasted cert, without opencli, which can't resolve an owner for it.
+func TestSSLPagePostAutosslRemovesCaddyfileCustomSSL(t *testing.T) {
+	withScratchCaddyDomainsDir(t)
+
+	caddyDir := t.TempDir()
+	sslDir := filepath.Join(caddyDir, "ssl-custom")
+	certDir := filepath.Join(sslDir, "panel.example")
+	os.MkdirAll(certDir, 0755)
+	os.WriteFile(filepath.Join(certDir, "fullchain.pem"), []byte("cert"), 0644)
+	os.WriteFile(filepath.Join(certDir, "key.pem"), []byte("key"), 0600)
+
+	caddyfilePath := filepath.Join(caddyDir, "Caddyfile")
+	withTLS := "panel.example {\n    reverse_proxy localhost:2087\n    tls " + filepath.Join(certDir, "fullchain.pem") + " " + filepath.Join(certDir, "key.pem") + "\n}\n\nhttp://panel.example {\n    reverse_proxy localhost:2087\n}\n"
+	os.WriteFile(caddyfilePath, []byte(withTLS), 0644)
+
+	origCaddyfile, origSSLDir := sslMainCaddyfilePath, sslCustomCaddySSLDir
+	sslMainCaddyfilePath, sslCustomCaddySSLDir = caddyfilePath, sslDir
+	t.Cleanup(func() { sslMainCaddyfilePath, sslCustomCaddySSLDir = origCaddyfile, origSSLDir })
+
+	origValidate := caddyValidateRun
+	caddyValidateRun = func() (string, string, int, error) { return "", "", 0, nil }
+	t.Cleanup(func() { caddyValidateRun = origValidate })
+	reloaded := false
+	origReload := caddyReloadRun
+	caddyReloadRun = func() error { reloaded = true; return nil }
+	t.Cleanup(func() { caddyReloadRun = origReload })
+
+	opencliCalled := false
+	origOpencli := opencliSSLRun
+	opencliSSLRun = func(args ...string) (string, string, int, error) { opencliCalled = true; return "", "", 1, nil }
+	t.Cleanup(func() { opencliSSLRun = origOpencli })
+
+	h := &SSLPage{}
+	srv, client := newSSLPageTestServer(t, h)
+
+	resp, err := client.PostForm(srv.URL+"/domains/ssl/panel.example", url.Values{"action": {"autossl"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
+	}
+	if !strings.Contains(string(body), "Updated panel.example to use AutoSSL.") {
+		t.Fatalf("expected success flash, got %s", truncate(string(body)))
+	}
+	if opencliCalled {
+		t.Fatal("opencli must not be called for the panel hostname")
+	}
+	if !reloaded {
+		t.Fatal("expected caddy to be reloaded")
+	}
+	got, _ := os.ReadFile(caddyfilePath)
+	want := "panel.example {\n    reverse_proxy localhost:2087\n}\n\nhttp://panel.example {\n    reverse_proxy localhost:2087\n}\n"
+	if string(got) != want {
+		t.Fatalf("expected the tls line to be removed and nothing else, got:\n%s", got)
+	}
+	if _, err := os.Stat(certDir); !os.IsNotExist(err) {
+		t.Fatalf("expected the custom cert dir to be removed, stat err=%v", err)
+	}
+	if !strings.Contains(string(body), "AutoSSL") {
+		t.Fatalf("expected the page to report AutoSSL, got %s", truncate(string(body)))
 	}
 }
 

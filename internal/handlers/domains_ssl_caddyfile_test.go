@@ -301,3 +301,134 @@ func TestApplyCaddyfileCustomSSLDomainNotFound(t *testing.T) {
 		t.Fatal("expected an error for a domain with no matching Caddyfile block")
 	}
 }
+
+// A cert Caddy rejects must not stay on disk: OpenPanel and OpenAdmin would pick it up as the hostname's custom cert
+func TestApplyCaddyfileCustomSSLRestoresCertFilesOnValidationFailure(t *testing.T) {
+	dir := t.TempDir()
+	caddyfilePath := filepath.Join(dir, "Caddyfile")
+	os.WriteFile(caddyfilePath, []byte(sampleCaddyfile), 0644)
+	sslDir := filepath.Join(dir, "ssl-custom")
+
+	origCaddyfile, origSSLDir, origValidate := sslMainCaddyfilePath, sslCustomCaddySSLDir, caddyValidateRun
+	sslMainCaddyfilePath, sslCustomCaddySSLDir = caddyfilePath, sslDir
+	caddyValidateRun = func() (string, string, int, error) { return "", "boom", 1, nil }
+	t.Cleanup(func() {
+		sslMainCaddyfilePath, sslCustomCaddySSLDir, caddyValidateRun = origCaddyfile, origSSLDir, origValidate
+	})
+
+	cert := filepath.Join(sslDir, "example.net", "fullchain.pem")
+	key := filepath.Join(sslDir, "example.net", "key.pem")
+	newCert := "-----BEGIN CERTIFICATE-----\nnew\n-----END CERTIFICATE-----"
+	newKey := "-----BEGIN PRIVATE KEY-----\nnew\n-----END PRIVATE KEY-----"
+
+	// nothing there before: nothing there after
+	if _, err := applyCaddyfileCustomSSL("example.net", newCert, newKey); err == nil {
+		t.Fatal("expected a validation error")
+	}
+	if _, err := os.Stat(cert); !os.IsNotExist(err) {
+		t.Fatalf("rejected cert must be removed, stat err=%v", err)
+	}
+	if _, err := os.Stat(key); !os.IsNotExist(err) {
+		t.Fatalf("rejected key must be removed, stat err=%v", err)
+	}
+
+	if _, err := os.Stat(filepath.Dir(cert)); !os.IsNotExist(err) {
+		t.Fatal("the cert dir created for the rejected cert must be removed again")
+	}
+
+	// a working custom cert before: the same one after
+	os.MkdirAll(filepath.Dir(cert), 0755)
+	os.WriteFile(cert, []byte("old cert"), 0644)
+	os.WriteFile(key, []byte("old key"), 0600)
+	if _, err := applyCaddyfileCustomSSL("example.net", newCert, newKey); err == nil {
+		t.Fatal("expected a validation error")
+	}
+	if b, _ := os.ReadFile(cert); string(b) != "old cert" {
+		t.Fatalf("expected the previous cert back, got %q", b)
+	}
+	if b, _ := os.ReadFile(key); string(b) != "old key" {
+		t.Fatalf("expected the previous key back, got %q", b)
+	}
+}
+
+func TestRemoveCaddyfileCustomSSLRevertsOnValidationFailure(t *testing.T) {
+	dir := t.TempDir()
+	sslDir := filepath.Join(dir, "ssl-custom")
+	certDir := filepath.Join(sslDir, "example.net")
+	os.MkdirAll(certDir, 0755)
+	os.WriteFile(filepath.Join(certDir, "fullchain.pem"), []byte("cert"), 0644)
+	os.WriteFile(filepath.Join(certDir, "key.pem"), []byte("key"), 0600)
+
+	withTLS := strings.Replace(sampleCaddyfile, "example.net {\n    reverse_proxy localhost:2087\n}",
+		"example.net {\n    reverse_proxy localhost:2087\n    tls "+filepath.Join(certDir, "fullchain.pem")+" "+filepath.Join(certDir, "key.pem")+"\n}", 1)
+	caddyfilePath := filepath.Join(dir, "Caddyfile")
+	os.WriteFile(caddyfilePath, []byte(withTLS), 0644)
+
+	origCaddyfile, origSSLDir, origValidate, origReload := sslMainCaddyfilePath, sslCustomCaddySSLDir, caddyValidateRun, caddyReloadRun
+	sslMainCaddyfilePath, sslCustomCaddySSLDir = caddyfilePath, sslDir
+	caddyValidateRun = func() (string, string, int, error) { return "", "boom", 1, nil }
+	reloaded := false
+	caddyReloadRun = func() error { reloaded = true; return nil }
+	t.Cleanup(func() {
+		sslMainCaddyfilePath, sslCustomCaddySSLDir, caddyValidateRun, caddyReloadRun = origCaddyfile, origSSLDir, origValidate, origReload
+	})
+
+	if _, err := removeCaddyfileCustomSSL("example.net"); err == nil {
+		t.Fatal("expected a validation error")
+	}
+	if reloaded {
+		t.Fatal("caddy must not be reloaded after a failed validation")
+	}
+	if got, _ := os.ReadFile(caddyfilePath); string(got) != withTLS {
+		t.Fatal("expected the Caddyfile to be reverted")
+	}
+	if _, err := os.Stat(filepath.Join(certDir, "fullchain.pem")); err != nil {
+		t.Fatal("the custom cert must stay while the Caddyfile still points at it")
+	}
+}
+
+// with no tls line on the hostname block (the IP block keeps its own tls sub-block) only leftover files are cleaned
+func TestRemoveCaddyfileCustomSSLWithoutTLSLineOnlyCleansFiles(t *testing.T) {
+	dir := t.TempDir()
+	caddyfilePath := filepath.Join(dir, "Caddyfile")
+	os.WriteFile(caddyfilePath, []byte(sampleCaddyfile), 0644)
+	sslDir := filepath.Join(dir, "ssl-custom")
+	certDir := filepath.Join(sslDir, "example.net")
+	os.MkdirAll(certDir, 0755)
+	os.WriteFile(filepath.Join(certDir, "fullchain.pem"), []byte("leftover"), 0644)
+
+	origCaddyfile, origSSLDir, origValidate, origReload := sslMainCaddyfilePath, sslCustomCaddySSLDir, caddyValidateRun, caddyReloadRun
+	sslMainCaddyfilePath, sslCustomCaddySSLDir = caddyfilePath, sslDir
+	validated := false
+	caddyValidateRun = func() (string, string, int, error) { validated = true; return "", "", 0, nil }
+	caddyReloadRun = func() error { return nil }
+	t.Cleanup(func() {
+		sslMainCaddyfilePath, sslCustomCaddySSLDir, caddyValidateRun, caddyReloadRun = origCaddyfile, origSSLDir, origValidate, origReload
+	})
+
+	if _, err := removeCaddyfileCustomSSL("example.net"); err != nil {
+		t.Fatal(err)
+	}
+	if validated {
+		t.Fatal("nothing changed in the Caddyfile, no need to validate it")
+	}
+	if got, _ := os.ReadFile(caddyfilePath); string(got) != sampleCaddyfile {
+		t.Fatal("the Caddyfile must stay untouched when the hostname has no tls line")
+	}
+	if _, err := os.Stat(certDir); !os.IsNotExist(err) {
+		t.Fatal("expected leftover custom cert files to be removed")
+	}
+}
+
+func TestCaddyValidateReasonKeepsLastLine(t *testing.T) {
+	stderr := `{"level":"info","msg":"using config from file"}` + "\n" + `{"level":"info","msg":"adapted config to JSON"}` + "\nError: loading certificates: tls: failed to find any PEM data in certificate input\n"
+	if got := caddyValidateReason(stderr); got != "Error: loading certificates: tls: failed to find any PEM data in certificate input" {
+		t.Fatalf("got %q", got)
+	}
+	if got := caddyValidateReason(`{"level":"error","ts":1,"msg":"loading tls app module: provision tls: loading certificates: x509: malformed certificate"}`); got != "loading tls app module: provision tls: loading certificates: x509: malformed certificate" {
+		t.Fatalf("got %q", got)
+	}
+	if got := caddyValidateReason("  \n"); got != "unknown error" {
+		t.Fatalf("got %q", got)
+	}
+}

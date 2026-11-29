@@ -34,8 +34,10 @@ type Options struct {
 	Port     int
 	CertFile string
 	KeyFile  string
-	Handler  http.Handler
-	Logger   *log.Logger
+	// CertSource, when set, is asked again now and then so a renewed or replaced cert is served without a restart
+	CertSource CertSource
+	Handler    http.Handler
+	Logger     *log.Logger
 }
 
 // Run starts the HTTP(S) server and blocks until SIGINT/SIGTERM triggers a
@@ -69,7 +71,7 @@ func Run(opts Options) error {
 		if useTLS {
 			var ln net.Listener
 			if ln, err = net.Listen("tcp", srv.Addr); err == nil {
-				err = serveTLS(srv, ln, opts.CertFile, opts.KeyFile)
+				err = serveTLS(srv, ln, opts.CertFile, opts.KeyFile, opts.CertSource, opts.Logger)
 			}
 		} else {
 			err = srv.ListenAndServe()

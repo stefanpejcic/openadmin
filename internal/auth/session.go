@@ -5,6 +5,7 @@ import (
 	"encoding/gob"
 	"net/http"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gorilla/sessions"
 
@@ -151,11 +152,22 @@ type Flash struct {
 	Message  string
 }
 
+// maxFlashLen keeps a flash well inside the 4096-byte session cookie: a longer one (a command's whole
+// stderr) made Save fail, so the message and the redirect's cookie were silently dropped
+const maxFlashLen = 1000
+
 // AddFlash queues a flash message under the given category.
 func AddFlash(w http.ResponseWriter, r *http.Request, mgr *Manager, message, category string) error {
 	sess, err := mgr.Get(r)
 	if err != nil {
 		return err
+	}
+	if len(message) > maxFlashLen {
+		cut := maxFlashLen
+		for cut > 0 && !utf8.RuneStart(message[cut]) {
+			cut--
+		}
+		message = message[:cut] + "…"
 	}
 	sess.AddFlash(Flash{Category: category, Message: message})
 	return sess.Save(r, w)

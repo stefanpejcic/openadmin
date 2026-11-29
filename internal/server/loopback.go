@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/tls"
 	"errors"
+	"log"
 	"net"
 	"net/http"
 	"slices"
@@ -12,14 +13,14 @@ import (
 )
 
 // Caddy proxies the hostname to reverse_proxy localhost:<port> over plain HTTP, so in TLS mode loopback still gets plain HTTP or every request via 443 is a 400
-func serveTLS(srv *http.Server, ln net.Listener, certFile, keyFile string) error {
-	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+func serveTLS(srv *http.Server, ln net.Listener, certFile, keyFile string, source CertSource, logger *log.Logger) error {
+	reloader, err := newCertReloader(certFile, keyFile, source, logger)
 	if err != nil {
 		_ = ln.Close()
 		return err
 	}
 	cfg := srv.TLSConfig.Clone()
-	cfg.Certificates = []tls.Certificate{cert}
+	cfg.GetCertificate = reloader.GetCertificate
 	// Serve only wires up HTTP/2 when the server's own TLSConfig lists h2
 	if !slices.Contains(cfg.NextProtos, "h2") {
 		cfg.NextProtos = append([]string{"h2", "http/1.1"}, cfg.NextProtos...)

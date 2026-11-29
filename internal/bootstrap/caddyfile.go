@@ -113,26 +113,40 @@ type CertPaths struct {
 	CertType string // "letsencrypt" or "custom"
 }
 
-// CheckSSLExists looks for <host>.crt/<host>.key under each of
-// CaddyCertDirs in order.
-func CheckSSLExists(host string) (CertPaths, bool) {
+// CertCandidates lists the cert/key pairs for host in lookup order across
+// CaddyCertDirs: a custom cert is fullchain.pem/key.pem (what OpenAdmin's SSL
+// page and `opencli domains-ssl custom` write) or <host>.crt/<host>.key (older
+// guides), a Let's Encrypt one is always <host>.crt/<host>.key.
+func CertCandidates(host string) []CertPaths {
+	var out []CertPaths
 	for _, baseDir := range CaddyCertDirs {
 		certDir := filepath.Join(baseDir, host)
-		certFile := filepath.Join(certDir, host+".crt")
-		keyFile := filepath.Join(certDir, host+".key")
+		if strings.Contains(baseDir, "letsencrypt") {
+			out = append(out, CertPaths{filepath.Join(certDir, host+".crt"), filepath.Join(certDir, host+".key"), "letsencrypt"})
+			continue
+		}
+		out = append(out,
+			CertPaths{filepath.Join(certDir, "fullchain.pem"), filepath.Join(certDir, "key.pem"), "custom"},
+			CertPaths{filepath.Join(certDir, host+".crt"), filepath.Join(certDir, host+".key"), "custom"},
+		)
+	}
+	return out
+}
 
-		if fileExists(certFile) && fileExists(keyFile) {
-			certType := "custom"
-			if strings.Contains(baseDir, "letsencrypt") {
-				certType = "letsencrypt"
-			}
-			return CertPaths{CertFile: certFile, KeyFile: keyFile, CertType: certType}, true
+// CheckSSLExists returns the first pair from CertCandidates where both files exist.
+func CheckSSLExists(host string) (CertPaths, bool) {
+	if host == "" {
+		return CertPaths{}, false
+	}
+	for _, c := range CertCandidates(host) {
+		if fileExists(c.CertFile) && fileExists(c.KeyFile) {
+			return c, true
 		}
 	}
 	return CertPaths{}, false
 }
 
 func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
+	st, err := os.Stat(path)
+	return err == nil && st.Mode().IsRegular()
 }

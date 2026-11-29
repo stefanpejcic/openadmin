@@ -5,31 +5,9 @@
 // crypto/x509 or any cert-parsing library, it just shells out to
 // `opencli domains-ssl <domain> info` and hands the raw text through.
 //
-// IMPORTANT: this file deliberately reproduces two genuine, serious bugs
-// rather than fixing them, since real users may already depend on (or have
-// worked around) this exact behavior:
-//
-//  1. Every POST with action=autossl ends by trying to redirect to a route
-//     name that doesn't actually exist anywhere in this app. Building that
-//     URL always fails, turning into a bare 500 response. So today,
-//     clicking "Switch back to AutoSSL" always 500s -- the underlying
-//     opencli command still runs and its flash message is still queued
-//     before the crash, but the user only sees it if they separately
-//     navigate to another page afterward. (action=custom used to share this
-//     bug too, back when it took filesystem paths instead of a pasted
-//     cert/key; now that it stages the pasted content itself, it redirects
-//     back to the SSL page properly instead.)
-//  2. In the GET-rendering code, `keys` is only ever assigned once the SSL
-//     status check succeeds; if the `opencli domains-ssl <domain> status`
-//     call fails (nonzero exit, or the subprocess call itself errors),
-//     `keys` is referenced before it's ever assigned, which is an unhandled
-//     crash -> another bare 500. In other words, this page can normally
-//     only render successfully when the domain's SSL status check
-//     currently succeeds.
-//
-// Both are reproduced here via a deliberate panic(), letting the existing
-// RecoverMiddleware (errors.go) render the same generic error page an
-// unhandled exception would.
+// The panel's own hostname isn't an opencli-managed domain, it is a site
+// block in the main Caddyfile, so both "custom" and "autossl" edit that file
+// directly for it (domains_ssl_caddyfile.go) instead of calling opencli.
 package handlers
 
 import (
@@ -157,12 +135,6 @@ func isRelativeToSSLHomeDir(resolved string) bool {
 		strings.HasPrefix(resolved+"/", sslCustomKeysHomeDir)
 }
 
-// panicDomainCustomSSLBuildError reproduces the URL-build crash described
-// in the file-level comment.
-func panicDomainCustomSSLBuildError() {
-	panic("could not build url for endpoint 'domain_custom_ssl' (no such endpoint)")
-}
-
 // ServeSSL handles GET|POST /domains/ssl/{domain_name}.
 func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain_name")
@@ -223,13 +195,27 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 			return
 
 		case "autossl":
-			stdout, stderr, exitCode, err := opencliSSLRun(domainName, "auto")
-			if err == nil && exitCode == 0 {
-				auth.AddFlash(w, r, h.Sessions, strings.TrimSpace(stdout), "success")
-			} else if err == nil {
-				auth.AddFlash(w, r, h.Sessions, strings.TrimSpace(stderr), "error")
+			if domainConfMissingOrEmpty(domainName) {
+				// the panel hostname: opencli has no owner to resolve for it
+				message, autoErr := removeCaddyfileCustomSSL(domainName)
+				if autoErr != nil {
+					auth.AddFlash(w, r, h.Sessions, "An error occurred: "+autoErr.Error(), "error")
+				} else {
+					auth.AddFlash(w, r, h.Sessions, message, "success")
+				}
+			} else {
+				stdout, stderr, exitCode, err := opencliSSLRun(domainName, "auto")
+				switch {
+				case err != nil:
+					auth.AddFlash(w, r, h.Sessions, "An error occurred: "+err.Error(), "error")
+				case exitCode == 0:
+					auth.AddFlash(w, r, h.Sessions, strings.TrimSpace(stdout), "success")
+				default:
+					auth.AddFlash(w, r, h.Sessions, strings.TrimSpace(stderr), "error")
+				}
 			}
-			panicDomainCustomSSLBuildError()
+			http.Redirect(w, r, "/domains/ssl/"+domainName, http.StatusSeeOther)
+			return
 
 		case "diagnose":
 			// caddy logs errors for every domain, a few days of them is well past a thousand lines
@@ -258,12 +244,10 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var currentSetting, keys string
-	var currentSettingSet, keysSet bool
 
 	if domainConfMissingOrEmpty(domainName) {
 		if setting, k, found := caddyfileDomainSSLInfo(domainName); found {
-			currentSetting, currentSettingSet = setting, true
-			keys, keysSet = k, true
+			currentSetting, keys = setting, k
 			webtemplates.Render(w, "domains_ssl.html", mergeChrome(map[string]interface{}{
 				"DomainName":     domainName,
 				"CurrentSetting": currentSetting,
@@ -281,32 +265,15 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 		auth.AddFlash(w, r, h.Sessions, "An error occurred: "+statusErr.Error(), "error")
 	case statusExit == 0:
 		currentSetting = strings.ToLower(strings.TrimSpace(statusStdout))
-		currentSettingSet = true
 
 		infoStdout, _, infoExit, infoErr := opencliSSLRun(domainName, "info")
 		if infoErr != nil {
 			auth.AddFlash(w, r, h.Sessions, "An error occurred: "+infoErr.Error(), "error")
-		} else {
-			if infoExit == 0 {
-				keys = strings.TrimSpace(infoStdout)
-			} else {
-				keys = ""
-			}
-			keysSet = true
+		} else if infoExit == 0 {
+			keys = strings.TrimSpace(infoStdout)
 		}
 	default:
-		currentSetting = ""
-		currentSettingSet = true
 		auth.AddFlash(w, r, h.Sessions, strings.TrimSpace(statusStderr), "error")
-	}
-
-	// See the file-level comment: this reproduces a genuine
-	// referenced-before-assignment crash.
-	if !currentSettingSet {
-		panic("UnboundLocalError: cannot access local variable 'current_setting' where it is not associated with a value")
-	}
-	if !keysSet {
-		panic("UnboundLocalError: cannot access local variable 'keys' where it is not associated with a value")
 	}
 
 	webtemplates.Render(w, "domains_ssl.html", mergeChrome(map[string]interface{}{
