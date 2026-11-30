@@ -172,6 +172,7 @@ func (wf *WAF) ServeWAFRules(w http.ResponseWriter, r *http.Request) {
 				auth.AddFlash(w, r, wf.Sessions, "Rules set "+ruleName+" can't be disabled, all other rules depend on it and every request would be blocked.", "error")
 			case action == "off" && strings.HasSuffix(matchedFile, ".conf"):
 				if err := os.Rename(rulePath, rulePath+".disabled"); err == nil {
+					wafRulesReloadRun()
 					auth.AddFlash(w, r, wf.Sessions, "Rules set disabled. Restart Caddy to apply changes.", "success")
 				}
 			case action == "on" && strings.HasSuffix(matchedFile, ".conf.disabled"):
@@ -181,6 +182,7 @@ func (wf *WAF) ServeWAFRules(w http.ResponseWriter, r *http.Request) {
 				// suffix strip is sufficient here.
 				newPath := strings.TrimSuffix(rulePath, ".disabled")
 				if err := os.Rename(rulePath, newPath); err == nil {
+					wafRulesReloadRun()
 					auth.AddFlash(w, r, wf.Sessions, "Rules set enabled. Restart Caddy to apply changes.", "success")
 				}
 			default:
@@ -389,7 +391,7 @@ func (wf *WAF) handleStatusAction(w http.ResponseWriter, r *http.Request, action
 		out, err = wafRedownloadProfile(key)
 		done = "App profile " + key + " downloaded again."
 		if err == nil {
-			caddyReloadRun()
+			wafRulesReloadRun()
 		}
 	default:
 		return false
