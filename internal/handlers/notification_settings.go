@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -463,7 +464,9 @@ func (n *NotificationSettings) HandleUpdate(w http.ResponseWriter, r *http.Reque
 
 	if newServices := formValueOrNil(r, "services"); newServices != nil {
 		current := notifConfig.Get("DEFAULT", "services", "")
-		if merged := mergeNotifServices(*newServices, current); merged != current {
+		if !validNotifServices(*newServices) {
+			errMsgs = append(errMsgs, "Invalid services value, use service names like panel,admin,caddy.")
+		} else if merged := mergeNotifServices(*newServices, current); merged != current {
 			runOpenCLINotificationUpdate("services", merged)
 		}
 	}
@@ -599,7 +602,24 @@ func updateSMTPFieldIfChanged(r *http.Request, mainConfig config.Data, field str
 	runOpenCLI("", "opencli", "config", "update", field, *newVal)
 }
 
+var notifServiceNameRe = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+// validNotifServices is a comma list of service names, empty means none
+func validNotifServices(v string) bool {
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" && !notifServiceNameRe.MatchString(s) {
+			return false
+		}
+	}
+	return true
+}
+
 func runOpenCLINotificationUpdate(key, value string) {
+	// opencli writes the value into notifications.ini as is, a line break would add lines of its own
+	if strings.ContainsAny(value, "\r\n") {
+		log.Printf("notification setting %s not saved, the value has a line break", key)
+		return
+	}
 	runOpenCLI("", "opencli", "admin", "notifications", "update", key, value)
 }
 
@@ -707,7 +727,8 @@ func mergeNotifServices(posted, current string) string {
 		add(s)
 	}
 	for _, s := range strings.Split(current, ",") {
-		if s = strings.TrimSpace(s); !onPage[s] {
+		// a broken entry already in the file is dropped, not written back
+		if s = strings.TrimSpace(s); !onPage[s] && notifServiceNameRe.MatchString(s) {
 			add(s)
 		}
 	}
