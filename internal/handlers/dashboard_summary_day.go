@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"net/url"
 	"openadmin/internal/cluster"
 	"os"
 	"path/filepath"
@@ -38,6 +39,8 @@ type summaryDay struct {
 	WAF *summaryWAF
 	// sentinel's blocklist check of the server IP that day, nil when it didn't run (no mail server, relay host, no mailboxes)
 	RBL *summaryRBL
+	// sentinel's check of hosted domains on domain blocklists that day, nil when it didn't run
+	DomainRBL *summaryDomainRBL
 }
 
 type summaryHealth struct {
@@ -94,6 +97,51 @@ func (r *summaryRBL) Answered() int {
 	return max(r.Checked-len(r.Refused), 0)
 }
 
+// rblDomainsDataDir has sentinel's daily domain blocklist result, one <day>.json each
+var rblDomainsDataDir = "/var/lib/openpanel/rbl-domains"
+
+type summaryDomainRBL struct {
+	// hosted domains that were looked up
+	Domains int `json:"domains"`
+	// lists that answered, and the ones that didn't
+	Lists     []string `json:"lists"`
+	Unchecked []string `json:"unchecked"`
+	// lookups the check ran out of time for
+	LeftOver int                    `json:"left_over"`
+	Listed   []summaryDomainListing `json:"listed"`
+}
+
+type summaryDomainListing struct {
+	// the listed name, a hosted domain or the parent of hosted subdomains
+	Name   string `json:"name"`
+	List   string `json:"list"`
+	Reason string `json:"reason"`
+	// hosted domains under that name and the accounts they belong to
+	Domains []string `json:"domains"`
+	Users   []string `json:"users"`
+	// user page for each of Users, through the cluster's open link for another server
+	Links []string `json:"links,omitempty"`
+}
+
+// summaryDomainRBLFor is sentinel's domain blocklist check of that day, nil when it didn't run
+func summaryDomainRBLFor(day string) *summaryDomainRBL {
+	raw, err := os.ReadFile(filepath.Join(rblDomainsDataDir, day+".json"))
+	if err != nil {
+		return nil
+	}
+	var r summaryDomainRBL
+	if json.Unmarshal(raw, &r) != nil || (len(r.Lists) == 0 && len(r.Unchecked) == 0) {
+		return nil
+	}
+	for i := range r.Listed {
+		r.Listed[i].Links = make([]string, len(r.Listed[i].Users))
+		for j, u := range r.Listed[i].Users {
+			r.Listed[i].Links[j] = "/users/" + url.PathEscape(u)
+		}
+	}
+	return &r
+}
+
 // summaryRBLFor is sentinel's blocklist check of that day, nil when it didn't run
 func summaryRBLFor(day string) *summaryRBL {
 	raw, err := os.ReadFile(filepath.Join(rblDataDir, day+".json"))
@@ -113,9 +161,9 @@ func loadSummaryDay(db *sql.DB, day string) *summaryDay {
 	if err != nil {
 		return nil
 	}
-	out := &summaryDay{Health: summaryHealthFor(day), Mail: summaryMailFor(d), Malware: summaryMalwareFor(db, day), Backup: summaryBackupFor(day), Speeds: summarySpeedsFor(db, day), WAF: summaryWAFFor(db, day), RBL: summaryRBLFor(day)}
+	out := &summaryDay{Health: summaryHealthFor(day), Mail: summaryMailFor(d), Malware: summaryMalwareFor(db, day), Backup: summaryBackupFor(day), Speeds: summarySpeedsFor(db, day), WAF: summaryWAFFor(db, day), RBL: summaryRBLFor(day), DomainRBL: summaryDomainRBLFor(day)}
 	out.Problems, out.MoreProblems = summaryProblemsFor(day, 8)
-	if out.Health == nil && out.Mail == nil && len(out.Problems) == 0 && len(out.Malware) == 0 && out.Backup == nil && len(out.Speeds) == 0 && out.WAF == nil && out.RBL == nil {
+	if out.Health == nil && out.Mail == nil && len(out.Problems) == 0 && len(out.Malware) == 0 && out.Backup == nil && len(out.Speeds) == 0 && out.WAF == nil && out.RBL == nil && out.DomainRBL == nil {
 		return nil
 	}
 	return out
@@ -432,7 +480,7 @@ func summaryServerDays(db *sql.DB, userID int64, day, hostname string) []summary
 	var mu sync.Mutex
 	ClusterManager.CallAllData("summary_health", day, func(id, name string, raw json.RawMessage) {
 		var d summaryDay
-		if json.Unmarshal(raw, &d) != nil || (d.Health == nil && d.Mail == nil && len(d.Problems) == 0 && len(d.Malware) == 0 && d.Backup == nil && len(d.Speeds) == 0 && d.WAF == nil && d.RBL == nil) {
+		if json.Unmarshal(raw, &d) != nil || (d.Health == nil && d.Mail == nil && len(d.Problems) == 0 && len(d.Malware) == 0 && d.Backup == nil && len(d.Speeds) == 0 && d.WAF == nil && d.RBL == nil && d.DomainRBL == nil) {
 			return
 		}
 		if d.WAF != nil {
@@ -451,6 +499,13 @@ func summaryServerDays(db *sql.DB, userID int64, day, hostname string) []summary
 		}
 		if d.Backup != nil {
 			d.Backup.Link = ClusterManager.OpenLink(userID, id, d.Backup.Link)
+		}
+		if d.DomainRBL != nil {
+			for i := range d.DomainRBL.Listed {
+				for j, l := range d.DomainRBL.Listed[i].Links {
+					d.DomainRBL.Listed[i].Links[j] = ClusterManager.OpenLink(userID, id, l)
+				}
+			}
 		}
 		for i := range d.Malware {
 			d.Malware[i].Server = name

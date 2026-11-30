@@ -283,7 +283,7 @@ func notificationSettingKey(n Notification) string {
 		return "ratelimit"
 	case t == "Mail delivery problems":
 		return "mail"
-	case t == "Server IP is on a mail blocklist":
+	case t == "Server IP is on a mail blocklist", t == "Hosted domains are on a blocklist":
 		return "rbl"
 	case strings.Contains(t, "SWAP"):
 		return "swap"
