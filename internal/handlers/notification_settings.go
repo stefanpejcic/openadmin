@@ -47,7 +47,7 @@ var (
 		"user_ip", "user_password", "user_rename", "user_transfer", "user_quota",
 		"ftp_create", "ftp_delete", "ftp_password",
 		"domains_add", "domains_delete", "domains_status", "domains_ssl", "domains_hsts",
-		"imunify_scan", "docker_backup", "docker_update",
+		"imunify_scan", "realtime_scan", "docker_backup", "docker_update",
 	}
 )
 
@@ -169,6 +169,7 @@ var notifUserActionOrder = []struct{ Key, Label, Tooltip string }{
 	{"domains_ssl", "SSL type changed", "Fires when SSL type is changed to AutoSSL or Custom SSL is configured."},
 	{"domains_hsts", "HSTS enabled/disabled", "Triggered when HSTS is toggled for a domain name."},
 	{"imunify_scan", "ImunifyAV scan started/finished", "Fires when an ImunifyAV malware scan starts, finishes or finds malware."},
+	{"realtime_scan", "Real-time malware scan", "Fires when real-time malware scanning finds infected files. Detections that follow within 30 minutes update the same notification."},
 	{"docker_backup", "Backup failed", "Fires when the scheduled admin backup fails for one or more users."},
 	{"docker_update", "Docker image update failed", "Fires when the scheduled Docker image update has problems."},
 }
