@@ -57,7 +57,7 @@ func setNotificationServiceMonitored(serviceName string, monitored bool) {
 	present := false
 	for _, s := range strings.Split(notifConfig.Get("DEFAULT", "services", ""), ",") {
 		s = strings.TrimSpace(s)
-		if s == "" {
+		if s == "" || !notifServiceNameRe.MatchString(s) {
 			continue
 		}
 		if s == serviceName {

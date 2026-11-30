@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -109,6 +110,7 @@ var notifServiceOrder = []struct{ Key, Name, Desc string }{
 	{"admin", "OpenAdmin", "Receive a notification when OpenAdmin UI fails."},
 	{"caddy", "Caddy", "Receive a notification when webserver is not responding."},
 	{"mysql", "MySQL", "Receive a notification when database is unreachable."},
+	{"phpmyadmin", "phpMyAdmin", "Receive a notification when phpMyAdmin is down and users can't open their databases."},
 	{"podman", "Podman", "Receive a notification when Podman service is down."},
 	{"named", "BIND9", "Receive a notification when DNS service is down or not responding to requests."},
 	{"csf", "Sentinel Firewall", "Receive a notification when CSF is disabled."},
@@ -181,6 +183,10 @@ func (n *NotificationSettings) ServeSettings(w http.ResponseWriter, r *http.Requ
 	enabledServices := map[string]bool{}
 	for _, s := range strings.Split(notifConfig.Get("DEFAULT", "services", ""), ",") {
 		enabledServices[strings.TrimSpace(s)] = true
+	}
+	// sentinel still reads docker as podman from configs older than the podman switch
+	if enabledServices["docker"] {
+		enabledServices["podman"] = true
 	}
 	modules := modulesEnabledList(ModulesConfigFilePath)
 	services := make([]notifServiceView, 0, len(notifServiceOrder))
@@ -456,8 +462,13 @@ func (n *NotificationSettings) HandleUpdate(w http.ResponseWriter, r *http.Reque
 	updateSMTPFieldIfChanged(r, mainConfig, "mail_password", nil)
 	updateSMTPFieldIfChanged(r, mainConfig, "mail_default_sender", isValidEmail)
 
-	if newServices := formValueOrNil(r, "services"); newServices != nil && *newServices != notifConfig.Get("DEFAULT", "services", "") {
-		runOpenCLINotificationUpdate("services", *newServices)
+	if newServices := formValueOrNil(r, "services"); newServices != nil {
+		current := notifConfig.Get("DEFAULT", "services", "")
+		if !validNotifServices(*newServices) {
+			errMsgs = append(errMsgs, "Invalid services value, use service names like panel,admin,caddy.")
+		} else if merged := mergeNotifServices(*newServices, current); merged != current {
+			runOpenCLINotificationUpdate("services", merged)
+		}
 	}
 
 	for _, toggle := range defaultToggles {
@@ -591,7 +602,24 @@ func updateSMTPFieldIfChanged(r *http.Request, mainConfig config.Data, field str
 	runOpenCLI("", "opencli", "config", "update", field, *newVal)
 }
 
+var notifServiceNameRe = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+// validNotifServices is a comma list of service names, empty means none
+func validNotifServices(v string) bool {
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" && !notifServiceNameRe.MatchString(s) {
+			return false
+		}
+	}
+	return true
+}
+
 func runOpenCLINotificationUpdate(key, value string) {
+	// opencli writes the value into notifications.ini as is, a line break would add lines of its own
+	if strings.ContainsAny(value, "\r\n") {
+		log.Printf("notification setting %s not saved, the value has a line break", key)
+		return
+	}
 	runOpenCLI("", "opencli", "admin", "notifications", "update", key, value)
 }
 
@@ -680,3 +708,29 @@ func isRecipientList(v string) bool {
 
 // SMTP usernames aren't always email addresses, e.g. SES access key IDs like AKIA..., so just reject blank/whitespace.
 func isValidSMTPUsername(v string) bool { return v != "" && !strings.ContainsAny(v, " \t\n") }
+
+// mergeNotifServices keeps services the page has no switch for, so saving the form can't silently stop sentinel checking them
+func mergeNotifServices(posted, current string) string {
+	onPage := map[string]bool{"docker": true}
+	for _, s := range notifServiceOrder {
+		onPage[s.Key] = true
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(s string) {
+		if s = strings.TrimSpace(s); s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	for _, s := range strings.Split(posted, ",") {
+		add(s)
+	}
+	for _, s := range strings.Split(current, ",") {
+		// a broken entry already in the file is dropped, not written back
+		if s = strings.TrimSpace(s); !onPage[s] && notifServiceNameRe.MatchString(s) {
+			add(s)
+		}
+	}
+	return strings.Join(out, ",")
+}
