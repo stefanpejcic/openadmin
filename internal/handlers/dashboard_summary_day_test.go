@@ -234,3 +234,17 @@ func TestMainAttentionProblem(t *testing.T) {
 		t.Fatalf("same title with different numbers counts as one: %q", got)
 	}
 }
+
+func TestSummaryPageCountsOnlyAnsweredMailBlocklists(t *testing.T) {
+	rbl := &summaryRBL{IP: "203.0.113.10", Checked: 9, Refused: []string{"ix.dnsbl.manitu.net"}}
+	data := dashboardPageData{Summary: &serverSummary{Date: "2026-11-30", DayLabel: "Monday", Accounts: 1}, SummaryDays: []summaryServerDay{{Name: "s1.example.com", Day: &summaryDay{RBL: rbl}}}}
+	out, err := webtemplates.RenderToString("dashboard_summary.html", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"not listed on any of 8 lists", "ix.dnsbl.manitu.net could not be checked"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("summary page is missing %q", want)
+		}
+	}
+}
