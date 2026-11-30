@@ -372,6 +372,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	imunifyScan := &handlers.ImunifyScan{MySQL: d.MySQL, Sessions: sessions}
 	waf := &handlers.WAF{Sessions: sessions, MySQL: d.MySQL}
 	botControl := &handlers.BotControl{Sessions: sessions, MySQL: d.MySQL}
+	crowdsec := &handlers.CrowdSec{Sessions: sessions}
 	sshHandlers := &handlers.SSH{Sessions: sessions}
 	podmanHandlers := &handlers.Podman{Sessions: sessions, MySQL: d.MySQL}
 	backupsHandlers := &handlers.Backups{Sessions: sessions, MySQL: d.MySQL}
@@ -1015,6 +1016,10 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /server/processes/{pid}/{action}", auth.RequireAdmin(sessions, authOpts, processManager.ServeProcessAction))
 	mux.HandleFunc("POST /server/processes/{pid}/{action}", auth.RequireAdmin(sessions, authOpts, processManager.ServeProcessAction))
 	mux.HandleFunc("GET /tasks", auth.RequireAdmin(sessions, authOpts, tasks.ServeTasks))
+	mux.HandleFunc("GET /security/crowdsec", auth.RequireAdmin(sessions, authOpts, crowdsec.ServeCrowdSec))
+	mux.HandleFunc("POST /security/crowdsec", auth.RequireAdmin(sessions, authOpts, crowdsec.ServeCrowdSec))
+	mux.HandleFunc("POST /security/crowdsec/install", auth.RequireAdmin(sessions, authOpts, crowdsec.ServeCrowdSecInstall))
+	mux.HandleFunc("GET /security/crowdsec/install/status", auth.RequireAdmin(sessions, authOpts, crowdsec.ServeCrowdSecInstallStatus))
 	mux.HandleFunc("GET /security/imunify/", auth.RequireLogin(sessions, authOpts, imunify.ServeImunifyGUI))
 	mux.HandleFunc("GET /security/imunify/assets/static/{filename...}", auth.RequireLogin(sessions, authOpts, imunify.ServeImunifyStatic))
 	mux.HandleFunc("POST /security/imunify/install", auth.RequireAdmin(sessions, authOpts, imunify.ServeImunifyInstall))

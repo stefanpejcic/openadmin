@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+
+    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+        <header>
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="min-w-0 grow">
+                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">CrowdSec</h1>
+                    <p class="max-w-3xl text-sm text-gray-500 dark:text-gray-400">Reads the SSH and website logs, blocks attacking IP addresses in the firewall and pulls the CrowdSec community blocklist. It runs next to CSF and keeps its blocks in its own firewall table.</p>
+                </div>
+                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                    <form method="post" action="/security/crowdsec">
+                        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+                        <input type="hidden" name="action" value="refresh"/>
+                        <button type="submit" title="Copies the IPs from the CSF allow list into CrowdSec so they are never blocked" class="inline-flex items-center whitespace-nowrap rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">Sync CSF allow list</button>
+                    </form>
+                </div>
+            </div>
+        </header>
+    </div>
+
+    <div class="px-4 py-6 sm:px-6 lg:px-8">
+        <div class="max-w-7xl space-y-6">
+
+            {{if not .Status.Running}}
+            <div class="flex flex-col gap-3 rounded-md bg-red-50 p-4 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between dark:bg-red-950/70 dark:text-red-400">
+                <div>
+                    <h2 class="text-sm font-semibold">CrowdSec is not running</h2>
+                    <p class="mt-1 text-xs">Nothing is being detected and the blocklist is not updated until it runs again.</p>
+                </div>
+                <form method="post" action="/security/crowdsec" class="shrink-0">
+                    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+                    <input type="hidden" name="action" value="start"/>
+                    <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Start CrowdSec</button>
+                </form>
+            </div>
+            {{else if not .Status.BouncerRunning}}
+            <div class="flex flex-col gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 sm:flex-row sm:items-center sm:justify-between dark:bg-yellow-950/70 dark:text-yellow-500">
+                <div>
+                    <h2 class="text-sm font-semibold">The firewall bouncer is not running</h2>
+                    <p class="mt-1 text-xs">CrowdSec still detects attackers, but nothing is blocked until the bouncer runs.</p>
+                </div>
+                <form method="post" action="/security/crowdsec" class="shrink-0">
+                    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+                    <input type="hidden" name="action" value="start"/>
+                    <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Start the bouncer</button>
+                </form>
+            </div>
+            {{end}}
+
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
+                    <dt class="text-sm text-gray-500 dark:text-gray-400">Detection</dt>
+                    <dd class="mt-2 flex items-center gap-2">{{if .Status.Running}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Running</span>{{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Stopped</span>{{end}}{{if .Status.Version}}<span class="text-xs text-gray-500">v{{.Status.Version}}</span>{{end}}</dd>
+                </div>
+                <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
+                    <dt class="text-sm text-gray-500 dark:text-gray-400">Firewall blocking</dt>
+                    <dd class="mt-2">{{if .Status.BouncerRunning}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Running</span>{{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Stopped</span>{{end}}</dd>
+                </div>
+                <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
+                    <dt class="text-sm text-gray-500 dark:text-gray-400">Blocked from this server</dt>
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">{{.Status.BlockedLocal}}</dd>
+                </div>
+                <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
+                    <dt class="text-sm text-gray-500 dark:text-gray-400">Blocked from CrowdSec lists</dt>
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">{{.Status.BlockedCommunity}}</dd>
+                    {{if and .Status.Running (eq .Status.BlockedCommunity 0)}}<p class="mt-1 text-xs text-gray-500">The community list arrives a few hours after install.</p>{{end}}
+                </div>
+            </dl>
+
+            <form method="post" action="/security/crowdsec" class="flex flex-col gap-3 rounded-md border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+                <input type="hidden" name="action" value="sharing"/>
+                <input type="hidden" name="sharing" value="{{if .Status.Sharing}}off{{else}}on{{end}}"/>
+                <div>
+                    <h2 class="flex items-center gap-2 text-sm font-semibold">Report attackers to CrowdSec {{if .Status.Sharing}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">On</span>{{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-700 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-300 dark:ring-gray-400/20">Off</span>{{end}}</h2>
+                    <p class="mt-1 max-w-3xl text-xs text-gray-500 dark:text-gray-400">When on, the IP address, attack type and time of each detection on this server are sent to CrowdSec. Website content, visitors and logs are never sent. CrowdSec gives a smaller community blocklist to servers that don't report.</p>
+                </div>
+                <button type="submit" class="inline-flex items-center whitespace-nowrap rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 shrink-0">{{if .Status.Sharing}}Turn off{{else}}Turn on{{end}}</button>
+            </form>
+
+            <section class="space-y-3">
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                        <h2 class="text-base font-semibold">Blocked now</h2>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">IP addresses blocked because of what they did on this server, or blocked by hand. The community blocklist is not listed here.</p>
+                    </div>
+                    <form method="post" action="/security/crowdsec" class="flex flex-wrap items-center gap-2">
+                        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+                        <input type="hidden" name="action" value="ban"/>
+                        <input type="text" name="ip" required aria-label="IP address or range" placeholder="IP address or range" class="w-48 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"/>
+                        <select name="duration" aria-label="Block for" class="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                            <option value="4h">4 hours</option>
+                            <option value="24h">24 hours</option>
+                            <option value="7d">7 days</option>
+                            <option value="30d">30 days</option>
+                        </select>
+                        <input type="text" name="reason" maxlength="80" aria-label="Reason" placeholder="Reason (optional)" class="w-40 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"/>
+                        <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Block</button>
+                    </form>
+                </div>
+                <div class="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800">
+                    <table class="w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
+                        <thead class="bg-gray-50 text-left text-xs text-gray-500 dark:bg-gray-900">
+                            <tr>
+                                <th class="px-4 py-2.5 font-medium">IP address</th>
+                                <th class="px-4 py-2.5 font-medium">Reason</th>
+                                <th class="px-4 py-2.5 font-medium">Country</th>
+                                <th class="px-4 py-2.5 font-medium">Network</th>
+                                <th class="px-4 py-2.5 font-medium">Blocked at (UTC)</th>
+                                <th class="px-4 py-2.5 font-medium">Time left</th>
+                                <th class="px-4 py-2.5 text-right font-medium"><span class="sr-only">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                            {{range .Bans}}
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
+                                <td class="px-4 py-2.5 font-mono">{{.IP}}</td>
+                                <td class="px-4 py-2.5">{{.Reason}}{{if eq .Origin "cscli"}} <span class="text-xs text-gray-500">(by hand)</span>{{end}}</td>
+                                <td class="px-4 py-2.5 text-gray-500">{{if .Country}}{{.Country}}{{else}}-{{end}}</td>
+                                <td class="px-4 py-2.5 text-gray-500">{{if .Network}}{{.Network}}{{else}}-{{end}}</td>
+                                <td class="px-4 py-2.5 whitespace-nowrap text-gray-500">{{.Created}}</td>
+                                <td class="px-4 py-2.5 whitespace-nowrap text-gray-500">{{.Expires}}</td>
+                                <td class="px-4 py-2.5 text-right">
+                                    <form method="post" action="/security/crowdsec">
+                                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"/>
+                                        <input type="hidden" name="action" value="unban"/>
+                                        <input type="hidden" name="ip" value="{{.IP}}"/>
+                                        <button type="submit" class="text-sm font-medium text-blue-600 hover:underline hover:underline-offset-4 dark:text-blue-400">Unblock</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {{else}}
+                            <tr><td colspan="7" class="px-4 py-6 text-center text-gray-500">No IP address is blocked from this server right now.</td></tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="space-y-3">
+                <div>
+                    <h2 class="text-base font-semibold">Recent detections</h2>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">The last 25 attacks CrowdSec noticed on this server.</p>
+                </div>
+                <div class="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800">
+                    <table class="w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
+                        <thead class="bg-gray-50 text-left text-xs text-gray-500 dark:bg-gray-900">
+                            <tr>
+                                <th class="px-4 py-2.5 font-medium">Time (UTC)</th>
+                                <th class="px-4 py-2.5 font-medium">IP address</th>
+                                <th class="px-4 py-2.5 font-medium">What it did</th>
+                                <th class="px-4 py-2.5 font-medium">Country</th>
+                                <th class="px-4 py-2.5 font-medium">Network</th>
+                                <th class="px-4 py-2.5 text-right font-medium">Log lines</th>
+                                <th class="px-4 py-2.5 font-medium">Result</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                            {{range .Alerts}}
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
+                                <td class="px-4 py-2.5 whitespace-nowrap text-gray-500">{{.Created}}</td>
+                                <td class="px-4 py-2.5 font-mono">{{.IP}}</td>
+                                <td class="px-4 py-2.5">{{.Reason}}</td>
+                                <td class="px-4 py-2.5 text-gray-500">{{if .Country}}{{.Country}}{{else}}-{{end}}</td>
+                                <td class="px-4 py-2.5 text-gray-500">{{if .Network}}{{.Network}}{{else}}-{{end}}</td>
+                                <td class="px-4 py-2.5 text-right font-mono">{{.Events}}</td>
+                                <td class="px-4 py-2.5">{{if .Banned}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Blocked</span>{{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-700 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-300 dark:ring-gray-400/20">Logged</span>{{end}}</td>
+                            </tr>
+                            {{else}}
+                            <tr><td colspan="7" class="px-4 py-6 text-center text-gray-500">Nothing detected yet.</td></tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    </main>
+
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

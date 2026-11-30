@@ -204,6 +204,7 @@ var modernAreas = []navArea{
 				// resellers don't get the WAF overview, their WAF pages start at their domains
 				tabSpec{reseller, "/security/waf/domains", "Web firewall (Coraza)", waf},
 				tabSpec{admin || (reseller && hasModule(c.EnabledModules, "bot_control")), "/security/bot-control", "AI & Bot Control", strings.HasPrefix(path, "/security/bot-control")},
+				tabSpec{admin, "/security/crowdsec", "CrowdSec", strings.HasPrefix(path, "/security/crowdsec")},
 				tabSpec{true, "/security/imunify", "ImunifyAV", strings.HasPrefix(path, "/security/imunify")},
 				tabSpec{admin, "/security/basic_auth", "Basic auth", strings.HasPrefix(path, "/security/basic_auth")},
 				tabSpec{admin, "/security/2fa", "Two-factor authentication", strings.HasPrefix(path, "/security/2fa")},
