@@ -87,3 +87,51 @@ func TestFirewallSMTPBlockPostRunsCommand(t *testing.T) {
 		t.Fatalf("calls = %v, want [true false false]", calls)
 	}
 }
+
+func TestFirewallSMTPBlockPostShowsFlash(t *testing.T) {
+	stubSMTPBlockStatus(t, smtpBlockState{Enabled: true, Ports: "25"}, nil)
+	orig := smtpBlockSetRun
+	smtpBlockSetRun = func(context.Context, bool) (string, error) { return "", nil }
+	t.Cleanup(func() { smtpBlockSetRun = orig })
+
+	srv, client := newFirewallTestServer(t, &Firewall{})
+	resp, err := client.PostForm(srv.URL+"/security/firewall/smtp-block", url.Values{"enabled": {"1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(body), "Outgoing port 25 is now blocked for every account.") {
+		t.Fatalf("flash missing after the redirect: %s", truncate(string(body)))
+	}
+
+	resp, err = client.Get(srv.URL + "/security/firewall")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if strings.Contains(string(body), "Outgoing port 25 is now blocked") {
+		t.Fatal("flash shown twice")
+	}
+}
+
+func TestFirewallSMTPBlockPostShowsError(t *testing.T) {
+	stubSMTPBlockStatus(t, smtpBlockState{}, nil)
+	orig := smtpBlockSetRun
+	smtpBlockSetRun = func(context.Context, bool) (string, error) {
+		return "Error: CSF is not installed (/etc/csf/csf.conf not found).", errors.New("exit status 1")
+	}
+	t.Cleanup(func() { smtpBlockSetRun = orig })
+
+	srv, client := newFirewallTestServer(t, &Firewall{})
+	resp, err := client.PostForm(srv.URL+"/security/firewall/smtp-block", url.Values{"enabled": {"1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(body), "Could not change the outgoing port 25 block.") || !strings.Contains(string(body), "CSF is not installed") {
+		t.Fatalf("error flash missing: %s", truncate(string(body)))
+	}
+}

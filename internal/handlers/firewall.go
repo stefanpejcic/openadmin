@@ -188,11 +188,15 @@ func (f *Firewall) ServeFirewallSettings(w http.ResponseWriter, r *http.Request)
 		defer cancel()
 		// older opencli has no email-smtp-block, the bar is just left out then
 		st, err := smtpBlockStatusRun(ctx)
-		webtemplates.Render(w, "security_csf.html", mergeChrome(map[string]interface{}{
+		data := map[string]interface{}{
 			"CSRFToken":      csrf.Token(r),
 			"SMTPBlockKnown": err == nil,
 			"SMTPBlock":      st,
-		}, r, "ConfigServer Firewall"))
+		}
+		if f.Sessions != nil {
+			data["Flashes"] = auth.PopFlashes(w, r, f.Sessions)
+		}
+		webtemplates.Render(w, "security_csf.html", mergeChrome(data, r, "ConfigServer Firewall"))
 		return
 	}
 	// not installed is a normal state here, so it gets its own page instead of the 404 error page
