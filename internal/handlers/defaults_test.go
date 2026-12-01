@@ -594,7 +594,7 @@ func TestAdviseWebserver(t *testing.T) {
 		text   string
 	}{
 		{map[string]int{"WordPress": 12, "Joomla": 3, "NodeJS": 4}, "litespeed,openlitespeed,apache", "12 of 19 sites on this server are WordPress"},
-		{map[string]int{"NodeJS": 3, "Python": 2, "n8n": 1, "WordPress": 4}, "nginx", "6 of 10 sites on this server are Node.js/Python apps"},
+		{map[string]int{"NodeJS": 3, "Python": 2, "n8n": 1, "WordPress": 4}, "nginx", "6 of 10 sites on this server are Node.js/Python/.NET apps"},
 		{map[string]int{"Java": 2, "ruby": 2, "PHP": 1}, "openresty", "Java/Ruby apps, which run best on OpenResty"},
 		{map[string]int{"Drupal": 2, "websitebuilder": 1, "": 1}, "apache,nginx", "4 of 4 sites on this server are other CMS/PHP sites"},
 		{map[string]int{"WordPress": 2, "Drupal": 2}, "litespeed,openlitespeed,apache", "WordPress"},

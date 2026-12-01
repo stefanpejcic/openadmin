@@ -22,7 +22,7 @@ var moduleAreaRules = []struct {
 	{"email", regexp.MustCompile(`^/(emails|webmail)\b`)},
 	{"db", regexp.MustCompile(`^/(mysql|postgresql|mongodb)\b`)},
 	{"files", regexp.MustCompile(`^/(files|ftp|disk-usage|inodes|fix-permissions|backup|cronjobs)`)},
-	{"runtimes", regexp.MustCompile(`^/(php|python|nodejs|ruby|java|n8n)\b`)},
+	{"runtimes", regexp.MustCompile(`^/(php|python|nodejs|ruby|java|dotnet|n8n)\b`)},
 	{"server", regexp.MustCompile(`^/(containers|cache|server|services|process-manager|error-logs)\b`)},
 }
 

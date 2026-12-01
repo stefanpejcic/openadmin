@@ -272,7 +272,7 @@ type detailStatsWidget struct {
 	RAMHumanUsage     string
 	RAMHumanTotal     string
 
-	// names of the rings at 90% or more, the tab then suggests checking usage and the plan limits
+	// names of the resource rings at 90% or more, the tab then suggests checking usage and the plan limits; count limits like domains or emails are soft and left out
 	OverLimit []string
 }
 
@@ -956,11 +956,6 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	widget = widget.withOverLimit()
 	if v, err := strconv.ParseFloat(tasks.Pct, 64); err == nil && v >= 90 {
 		widget.OverLimit = append(widget.OverLimit, "Processes")
-	}
-	for _, p := range planUsage {
-		if !p.Unlimited() && p.Percent() >= 90 {
-			widget.OverLimit = append(widget.OverLimit, p.Label)
-		}
 	}
 	webtemplates.Render(w, "user_detail.html", userDetailPageData{
 		Chrome:            chrome,
