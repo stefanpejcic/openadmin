@@ -403,9 +403,10 @@ func stripSuspendedPrefix(username string) string {
 	return username
 }
 
-func readDiskUsageFor(username string) (diskUsage, bool) {
+// readDiskUsageFor takes the context, report rows are system users and those keep their name when the panel user is renamed
+func readDiskUsageFor(userContext string) (diskUsage, bool) {
 	all := readDiskUsageAll()
-	d, ok := all[stripSuspendedPrefix(username)]
+	d, ok := all[userContext]
 	return d, ok
 }
 
@@ -685,7 +686,11 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		plain := stripSuspendedPrefix(uname)
-		d, hasDisk := diskAll[plain]
+		diskKey, _ := row["server"].(string)
+		if diskKey == "" {
+			diskKey = plain
+		}
+		d, hasDisk := diskAll[diskKey]
 		widgets[uname] = buildUsageWidget(strings.Contains(uname, "SUSPENDED_"), statsAll[plain], d, hasDisk)
 		annotateUserUsage(row, widgets[uname])
 	}
@@ -886,7 +891,7 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	disk, _ := readDiskUsageFor(username)
+	disk, _ := readDiskUsageFor(userData.Context)
 	stats, hasStats := readUsageStatsFor(userData.Context)
 	serverIP := firstIPFor(username)
 	if serverIP == "" || ipTypeOf(serverIP) == "Invalid" {
