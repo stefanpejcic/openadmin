@@ -1,6 +1,9 @@
 package handlers
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1211,5 +1215,52 @@ func TestEmailConfigurationFiles(t *testing.T) {
 	}
 	if _, _, _, ok := emailConfigurationFile("evil", "info@ex.com", conn); ok {
 		t.Fatalf("unknown types must be refused")
+	}
+}
+
+func TestServeEmailsWebmailLinkGolubRedirectsToSSO(t *testing.T) {
+	origClient, origToken := runningWebmailClient, createGolubToken
+	runningWebmailClient = func() string { return "golub" }
+	createGolubToken = func(email string) (string, bool) { return "gtok", true }
+	t.Cleanup(func() { runningWebmailClient, createGolubToken = origClient, origToken })
+
+	e := &Emails{}
+	srv, client := newEmailsTestServer(t, e)
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }
+
+	resp, err := client.Get(srv.URL + "/emails/webmail/user@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if loc := resp.Header.Get("Location"); !strings.HasSuffix(loc, "/sso?token=gtok") || strings.Contains(loc, "//sso") {
+		t.Fatalf("expected a golub SSO redirect, got %q", loc)
+	}
+}
+
+func TestGolubSSOTokenSignsPayload(t *testing.T) {
+	secret := strings.Repeat("k", 64)
+	now := time.Unix(1700000000, 0)
+	token, err := golubSSOToken(secret, "ana@example.com", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 2 {
+		t.Fatalf("token %q", token)
+	}
+	payload, _ := base64.RawURLEncoding.DecodeString(parts[0])
+	f := strings.Split(string(payload), "|")
+	if len(f) != 5 || f[0] != "ana@example.com" || f[1] != strconv.FormatInt(now.Add(golubTokenTTL).Unix(), 10) {
+		t.Fatalf("payload %q", payload)
+	}
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write(payload)
+	if parts[1] != base64.RawURLEncoding.EncodeToString(m.Sum(nil)) {
+		t.Fatal("bad signature")
+	}
+	if _, err := golubSSOToken("short", "ana@example.com", now); err == nil {
+		t.Fatal("short key accepted")
 	}
 }
