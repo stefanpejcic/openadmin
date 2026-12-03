@@ -4,6 +4,8 @@
 package handlers
 
 import (
+	"context"
+	"encoding/json"
 	"log"
 	"mime"
 	"net/http"
@@ -12,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gorilla/csrf"
 
@@ -152,16 +155,75 @@ func (f *Firewall) ServeCSFIframe(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(output))
 }
 
+// smtpBlockState is what opencli email-smtp-block status --json prints
+type smtpBlockState struct {
+	Enabled    bool     `json:"enabled"`
+	Ports      string   `json:"ports"`
+	AllowUsers []string `json:"allow_users"`
+}
+
+var smtpBlockStatusRun = func(ctx context.Context) (smtpBlockState, error) {
+	var st smtpBlockState
+	out, err := exec.CommandContext(ctx, "opencli", "email-smtp-block", "status", "--json").Output()
+	if err != nil {
+		return st, err
+	}
+	err = json.Unmarshal(out, &st)
+	return st, err
+}
+
+var smtpBlockSetRun = func(ctx context.Context, on bool) (string, error) {
+	action := "off"
+	if on {
+		action = "on"
+	}
+	out, err := exec.CommandContext(ctx, "opencli", "email-smtp-block", action).CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
 // ServeFirewallSettings handles GET /security/firewall.
 func (f *Firewall) ServeFirewallSettings(w http.ResponseWriter, r *http.Request) {
 	if firewallCommandAvailableRun("csf") {
-		webtemplates.Render(w, "security_csf.html", mergeChrome(map[string]interface{}{
-			"CSRFToken": csrf.Token(r),
-		}, r, "ConfigServer Firewall"))
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		// older opencli has no email-smtp-block, the bar is just left out then
+		st, err := smtpBlockStatusRun(ctx)
+		data := map[string]interface{}{
+			"CSRFToken":      csrf.Token(r),
+			"SMTPBlockKnown": err == nil,
+			"SMTPBlock":      st,
+		}
+		if f.Sessions != nil {
+			data["Flashes"] = auth.PopFlashes(w, r, f.Sessions)
+		}
+		webtemplates.Render(w, "security_csf.html", mergeChrome(data, r, "ConfigServer Firewall"))
 		return
 	}
 	// not installed is a normal state here, so it gets its own page instead of the 404 error page
 	if err := webtemplates.Render(w, "security_csf_not_installed.html", mergeChrome(map[string]interface{}{}, r, "Firewall (Not Installed)")); err != nil {
 		log.Printf("render security_csf_not_installed.html: %v", err)
 	}
+}
+
+// HandleSMTPBlock handles POST /security/firewall/smtp-block, enabled=1 turns the outgoing port 25 block on
+func (f *Firewall) HandleSMTPBlock(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	on := r.PostFormValue("enabled") == "1"
+	// csf -r can take a while on a busy server
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	defer cancel()
+	out, err := smtpBlockSetRun(ctx, on)
+	if err != nil {
+		log.Printf("opencli email-smtp-block: %v: %s", err, out)
+		msg := "Could not change the outgoing port 25 block."
+		if out != "" {
+			msg += " " + out
+		}
+		auth.AddFlash(w, r, f.Sessions, msg, "error")
+	} else if on {
+		auth.AddFlash(w, r, f.Sessions, "Outgoing port 25 is now blocked for every account. Websites can still send through the mail server, and on ports 465 and 587.", "success")
+	} else {
+		auth.AddFlash(w, r, f.Sessions, "Outgoing port 25 is no longer blocked.", "success")
+	}
+	http.Redirect(w, r, "/security/firewall", http.StatusSeeOther)
 }
