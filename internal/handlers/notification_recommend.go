@@ -210,8 +210,8 @@ func userActionGroupName(key string) string {
 		return "FTP"
 	case strings.HasPrefix(key, "domains_"):
 		return "Domains"
-	case strings.HasPrefix(key, "imunify_"):
-		return "ImunifyAV"
+	case strings.HasPrefix(key, "imunify_"), key == "realtime_scan":
+		return "Malware Scanning"
 	case key == "docker_backup":
 		return "Backups"
 	case key == "docker_update":
