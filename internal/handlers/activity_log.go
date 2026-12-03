@@ -365,6 +365,8 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /security/basic_auth":           func(r *http.Request) string { return "Changed Basic Authentication" },
 	"POST /security/blacklist-useragents": func(r *http.Request) string { return "Edited blocked user agents" },
 	"POST /security/waf":                  func(r *http.Request) string { return "Changed WAF settings" },
+	"POST /security/crowdsec":             func(r *http.Request) string { return actJoin("CrowdSec:", r.PostFormValue("action"), r.PostFormValue("ip")) },
+	"POST /security/crowdsec/install":     func(r *http.Request) string { return "Started the CrowdSec installation" },
 	"POST /security/waf/rules":            func(r *http.Request) string { return "Changed WAF rules" },
 	"POST /security/waf/rules/{target}": func(r *http.Request) string {
 		return actJoin("Changed WAF rules for", actPath(r, "target"))
