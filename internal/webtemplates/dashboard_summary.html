@@ -191,7 +191,7 @@
             {{if .Rules}}
             <div>
                 <h3 class="text-xs font-medium text-gray-500 dark:text-gray-500">Top rules</h3>
-                <ul role="list" class="mt-2 space-y-1.5">
+                <ul role="list" class="mt-2 space-y-2">
                     {{range .Rules}}<li class="flex items-center justify-between gap-2 text-sm"><span class="min-w-0 truncate text-gray-900 dark:text-gray-50" title="{{.Msg}}">{{.Msg}} <span class="font-mono text-xs text-gray-400 dark:text-gray-600">{{.ID}}</span></span><span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-500">{{.CountLabel}}</span></li>{{end}}
                 </ul>
             </div>
@@ -199,7 +199,7 @@
             {{if .Domains}}
             <div>
                 <h3 class="text-xs font-medium text-gray-500 dark:text-gray-500">Most attacked websites</h3>
-                <ul role="list" class="mt-2 space-y-1.5">
+                <ul role="list" class="mt-2 space-y-2">
                     {{range .Domains}}<li class="flex items-center justify-between gap-2 text-sm"><span class="flex min-w-0 items-center gap-2 truncate text-gray-900 dark:text-gray-50"><img class="size-4 shrink-0 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="truncate">{{.Name}}</span>{{if .Username}} <a href="{{.Link}}" class="text-gray-500 hover:text-gray-900 hover:underline dark:hover:text-gray-50">{{stripSuspendedPrefix .Username}}</a>{{end}}{{if .Server}} <span class="text-xs text-gray-400 dark:text-gray-600">{{.Server}}</span>{{end}}</span><span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-500">{{.CountLabel}}</span></li>{{end}}
                 </ul>
             </div>
@@ -207,7 +207,7 @@
             {{if .IPs}}
             <div>
                 <h3 class="text-xs font-medium text-gray-500 dark:text-gray-500">Top blocked addresses</h3>
-                <ul role="list" class="mt-2 space-y-1.5">
+                <ul role="list" class="mt-2 space-y-2">
                     {{range .IPs}}<li class="flex items-center justify-between gap-2 text-sm"><span class="min-w-0 truncate font-mono text-gray-900 dark:text-gray-50">{{.IP}}{{if .Country}} <span class="font-sans text-xs text-gray-500 dark:text-gray-500">{{.Country}}</span>{{end}}{{if gt .Domains 1}} <span class="font-sans text-xs text-gray-500 dark:text-gray-500">on {{.Domains}} websites</span>{{end}}</span><span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-500">{{.CountLabel}}</span></li>{{end}}
                 </ul>
             </div>
@@ -384,6 +384,51 @@
                 {{end}}{{end}}
             </ul>
             {{end}}
+        </div>
+    </div>
+    {{end}}
+
+    {{$anyDom := false}}{{range .}}{{if .Day.DomainRBL}}{{$anyDom = true}}{{end}}{{end}}
+    {{if $anyDom}}
+    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+
+    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+        <div>
+            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Domain blocklists</h2>
+            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Every hosted domain is looked up once a day on the blocklists that mail filters and security tools use. A listed domain usually has a hacked website or mailbox behind it.</p>
+        </div>
+        <div class="lg:col-span-2">
+            <ul role="list" class="divide-y divide-gray-200 text-sm dark:divide-gray-800">
+                {{range .}}{{$sd := .}}{{with .Day.DomainRBL}}
+                <li class="py-2 text-gray-900 dark:text-gray-50">
+                    <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        {{if $multi}}<span class="whitespace-nowrap font-medium"><span class="mr-1.5 inline-block size-2.5 rounded-xs align-middle {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</span>{{end}}
+                        {{if .Listed}}
+                        <span class="font-semibold text-red-600 dark:text-red-500">{{len .Listed}} listed</span>
+                        <span class="text-gray-500">of {{.Domains}} domains on {{len .Lists}} {{if eq (len .Lists) 1}}list{{else}}lists{{end}}</span>
+                        {{else if .Lists}}
+                        <span class="text-emerald-700 dark:text-emerald-500">none of {{.Domains}} domains is listed on {{len .Lists}} {{if eq (len .Lists) 1}}list{{else}}lists{{end}}</span>
+                        {{else}}
+                        <span class="text-yellow-700 dark:text-yellow-500">{{.Domains}} domains could not be checked</span>
+                        {{end}}
+                    </p>
+                    {{if .Listed}}
+                    <ul role="list" class="mt-2 space-y-2">
+                        {{range .Listed}}{{$l := .}}
+                        <li class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                            <span class="font-mono text-xs font-medium">{{.Name}}</span>
+                            <span>{{.List}}: {{.Reason}}</span>
+                            {{range $i, $u := .Users}}<a href="{{if lt $i (len $l.Links)}}{{index $l.Links $i}}{{else}}/users/{{$u}}{{end}}" class="text-gray-500 hover:text-gray-900 hover:underline dark:hover:text-gray-50">{{stripSuspendedPrefix $u}}</a>{{end}}
+                            {{if or (gt (len .Domains) 1) (and (eq (len .Domains) 1) (ne (index .Domains 0) .Name))}}<span class="w-full text-xs text-gray-500">Hosted under it: {{range $i, $d := .Domains}}{{if $i}}, {{end}}{{$d}}{{end}}</span>{{end}}
+                        </li>
+                        {{end}}
+                    </ul>
+                    {{end}}
+                    {{if .Unchecked}}<p class="mt-1 text-xs text-gray-500">{{range $i, $z := .Unchecked}}{{if $i}}, {{end}}{{$z}}{{end}} could not be checked, it refuses or doesn't answer queries from this server.</p>{{end}}
+                    {{if .LeftOver}}<p class="mt-1 text-xs text-gray-500">{{.LeftOver}} lookups were not done, the check ran out of time.</p>{{end}}
+                </li>
+                {{end}}{{end}}
+            </ul>
         </div>
     </div>
     {{end}}

@@ -235,6 +235,59 @@ func TestMainAttentionProblem(t *testing.T) {
 	}
 }
 
+func TestSummaryDomainRBLFor(t *testing.T) {
+	orig := rblDomainsDataDir
+	t.Cleanup(func() { rblDomainsDataDir = orig })
+	rblDomainsDataDir = t.TempDir()
+	os.WriteFile(filepath.Join(rblDomainsDataDir, "2026-11-30.json"), []byte(`{"day":"2026-11-30","domains":35,"names":40,"lists":["Spamhaus DBL","SURBL"],"unchecked":["URIBL"],"left_over":0,
+"listed":[{"name":"example.com","list":"Spamhaus DBL","zone":"dbl.spamhaus.org","answer":"127.0.1.4","reason":"phishing","domains":["shop.example.com","blog.example.com"],"users":["stefan","SUSPENDED_ana"]}]}`), 0644)
+	os.WriteFile(filepath.Join(rblDomainsDataDir, "2026-11-29.json"), []byte(`{"day":"2026-11-29","domains":0,"lists":[],"unchecked":[],"listed":[]}`), 0644)
+
+	r := summaryDomainRBLFor("2026-11-30")
+	if r == nil || r.Domains != 35 || len(r.Lists) != 2 || len(r.Unchecked) != 1 || len(r.Listed) != 1 {
+		t.Fatalf("domain blocklist result wrong: %+v", r)
+	}
+	l := r.Listed[0]
+	if l.Name != "example.com" || l.List != "Spamhaus DBL" || l.Reason != "phishing" || len(l.Domains) != 2 || len(l.Links) != 2 || l.Links[0] != "/users/stefan" || l.Links[1] != "/users/SUSPENDED_ana" {
+		t.Fatalf("listing wrong: %+v", l)
+	}
+	if summaryDomainRBLFor("2026-11-29") != nil {
+		t.Fatalf("a run that reached no list should be nil")
+	}
+	if summaryDomainRBLFor("2026-11-28") != nil {
+		t.Fatalf("a day without a result file should be nil")
+	}
+}
+
+func TestSummaryPageRendersDomainBlocklists(t *testing.T) {
+	listed := &summaryDay{DomainRBL: &summaryDomainRBL{Domains: 35, Lists: []string{"Spamhaus DBL", "SURBL"}, Unchecked: []string{"URIBL"},
+		Listed: []summaryDomainListing{{Name: "example.com", List: "Spamhaus DBL", Reason: "phishing", Domains: []string{"shop.example.com", "blog.example.com"}, Users: []string{"SUSPENDED_stefan"}, Links: []string{"/_cluster/open?node=n2&path=users"}}}}}
+	clean := &summaryDay{DomainRBL: &summaryDomainRBL{Domains: 4, Lists: []string{"Spamhaus DBL", "SURBL", "URIBL"}}}
+	data := dashboardPageData{Summary: &serverSummary{Date: "2026-11-30", DayLabel: "Monday", Accounts: 1},
+		SummaryDays: []summaryServerDay{{Name: "s1.example.com", Color: "bg-blue-500", Day: listed}, {Name: "s2.example.com", Color: "bg-violet-500", Day: clean}}}
+	out, err := webtemplates.RenderToString("dashboard_summary.html", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{">Domain blocklists<", "1 listed", "of 35 domains on 2 lists", "example.com", "Spamhaus DBL: phishing", `href="/_cluster/open?node=n2&amp;path=users"`, ">stefan<", "Hosted under it: shop.example.com, blog.example.com", "URIBL could not be checked", "none of 4 domains is listed on 3 lists", "s2.example.com"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("summary page is missing %q", want)
+		}
+	}
+	if strings.Contains(out, ">Mail<") {
+		t.Fatalf("the mail section should stay hidden without mail or IP blocklist data")
+	}
+
+	none := dashboardPageData{Summary: &serverSummary{Date: "2026-11-30", DayLabel: "Monday", Accounts: 1}, SummaryDays: []summaryServerDay{{Name: "s1.example.com", Day: &summaryDay{Mail: &summaryMail{Received: 1}}}}}
+	out, err = webtemplates.RenderToString("dashboard_summary.html", none)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "Domain blocklists") {
+		t.Fatalf("the section should be hidden when no server has a result")
+	}
+}
+
 func TestSummaryPageCountsOnlyAnsweredMailBlocklists(t *testing.T) {
 	rbl := &summaryRBL{IP: "203.0.113.10", Checked: 9, Refused: []string{"ix.dnsbl.manitu.net"}}
 	data := dashboardPageData{Summary: &serverSummary{Date: "2026-11-30", DayLabel: "Monday", Accounts: 1}, SummaryDays: []summaryServerDay{{Name: "s1.example.com", Day: &summaryDay{RBL: rbl}}}}
