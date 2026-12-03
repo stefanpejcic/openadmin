@@ -111,6 +111,7 @@ var notifServiceOrder = []struct{ Key, Name, Desc string }{
 	{"caddy", "Caddy", "Receive a notification when webserver is not responding."},
 	{"mysql", "MySQL", "Receive a notification when database is unreachable."},
 	{"phpmyadmin", "phpMyAdmin", "Receive a notification when phpMyAdmin is down and users can't open their databases."},
+	{"gavran", "Gavran", "Receive a notification when Gavran is down and users can't open their databases."},
 	{"podman", "Podman", "Receive a notification when Podman service is down."},
 	{"named", "BIND9", "Receive a notification when DNS service is down or not responding to requests."},
 	{"csf", "Sentinel Firewall", "Receive a notification when CSF is disabled."},

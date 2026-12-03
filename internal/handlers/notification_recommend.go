@@ -158,7 +158,10 @@ func serviceAdvice(key string, modules []string) (whenOff, whenOn string) {
 			return "Recommended: on, Sentinel Firewall (CSF) is installed on this server.", ""
 		}
 		return "", "CSF isn't installed, so this check has nothing to monitor."
-	case key == "phpmyadmin":
+	case key == "phpmyadmin" || key == "gavran":
+		if currentDBClient() != key {
+			return "", dbClientNames[key] + " is not the database client users get, " + dbClientNames[currentDBClient()] + " is."
+		}
 		if hasModule(modules, "phpmyadmin") {
 			return "Recommended: on, the phpMyAdmin module is enabled so users open their databases with it.", ""
 		}

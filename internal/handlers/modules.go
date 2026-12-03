@@ -174,9 +174,11 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		saved := strings.Split(enabledModulesValue, ",")
 
 		// added in 1.7.60 to autostart phpmyadmin when enabled module
+		// the module turns on whichever database client is chosen, phpmyadmin or gavran
 		phpmyadminEnabled := hasModule(saved, "phpmyadmin")
-		updateServiceInDockerCompose("phpmyadmin", phpmyadminEnabled)
-		setNotificationServiceMonitored("phpmyadmin", phpmyadminEnabled)
+		dbClient := currentDBClient()
+		updateServiceInDockerCompose(dbClient, phpmyadminEnabled)
+		setNotificationServiceMonitored(dbClient, phpmyadminEnabled)
 		updateServiceInDockerCompose("clamav", hasModule(saved, "malware_scan"))
 		syncImunifyPanelGUI(enabledModulesValue)
 
