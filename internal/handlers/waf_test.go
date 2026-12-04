@@ -30,6 +30,7 @@ func newWAFTestServer(t *testing.T, wf *WAF) (*httptest.Server, *http.Client) {
 	origRulesDir := WAFRulesDir
 	WAFRulesDir = rulesDir
 	t.Cleanup(func() { WAFRulesDir = origRulesDir })
+	stubWAFRulesReload(t)
 
 	origOpenpanelConfig := config.OpenpanelConfigPath
 	config.OpenpanelConfigPath = filepath.Join(dir, "openpanel.config")
@@ -159,9 +160,20 @@ func TestServeWAFRulesRendersHTML(t *testing.T) {
 	}
 }
 
+// stubWAFRulesReload keeps tests from running opencli and counts the rule reloads
+func stubWAFRulesReload(t *testing.T) *int {
+	t.Helper()
+	n := 0
+	orig := wafRulesReloadRun
+	wafRulesReloadRun = func() { n++ }
+	t.Cleanup(func() { wafRulesReloadRun = orig })
+	return &n
+}
+
 func TestServeWAFRulesPOSTTogglesOff(t *testing.T) {
 	wf := &WAF{}
 	srv, client := newWAFTestServer(t, wf)
+	ruleReloads := stubWAFRulesReload(t)
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return nil }
 
 	os.WriteFile(filepath.Join(WAFRulesDir, "sqli.conf"), []byte("rule1\n"), 0644)
@@ -180,6 +192,9 @@ func TestServeWAFRulesPOSTTogglesOff(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(WAFRulesDir, "sqli.conf.disabled")); err != nil {
 		t.Fatal("expected sqli.conf renamed to sqli.conf.disabled")
+	}
+	if *ruleReloads != 1 {
+		t.Fatalf("expected one rules reload, got %d", *ruleReloads)
 	}
 }
 

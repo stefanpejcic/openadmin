@@ -50,6 +50,7 @@ func withWAFScratch(t *testing.T) (domainsDir, logDir string, reloads *int) {
 	wafGitLogRun = func(string, string) string { return "abc123|2026-10-08|fix(921120): standardize lowercase" }
 	wafGitRun = func(string, ...string) (string, error) { return "0", nil }
 	wafBackgroundFetch = func([]string) {}
+	stubWAFRulesReload(t)
 	t.Cleanup(func() {
 		CaddyDomainsConfDir, WAFLogDir, WAFPluginsDir, WAFCRSDir = origDomains, origLogs, origPlugins, origCRS
 		wafDomainOwners, caddyReloadRun, wafGitLogRun, wafGitRun, wafBackgroundFetch = origOwners, origReload, origGit, origGitRun, origBg
@@ -112,12 +113,16 @@ func TestServeWAFRulesGlobalExclusionsSaveAndHidden(t *testing.T) {
 	withWAFScratch(t)
 	wf := &WAF{}
 	srv, client := newWAFTestServer(t, wf)
+	ruleReloads := stubWAFRulesReload(t)
 
 	body := wafPost(t, client, srv.URL+"/security/waf/rules", url.Values{
 		"action": {"global_exclusions"}, "removed_rules": {"942100 920350"}, "removed_tags": {"attack-xss"},
 	})
 	if !strings.Contains(body, "Server-wide rule exclusions saved.") {
 		t.Fatalf("expected success flash, got %s", truncate(body))
+	}
+	if *ruleReloads != 1 {
+		t.Fatalf("expected one rules reload, got %d", *ruleReloads)
 	}
 	content, err := os.ReadFile(wafGlobalExclusionsPath())
 	if err != nil {
