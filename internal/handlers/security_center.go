@@ -279,6 +279,74 @@ func notThere(state, tool string) string {
 	return ""
 }
 
+// malwareScanRow is one row for the scanners, a server needs one of them working, not both
+func malwareScanRow(by map[string]secLayer) (SecRow, bool) {
+	imu, hasImu := by["imunify_scan"]
+	clam, hasClam := by["clamav"]
+	if !hasImu && !hasClam {
+		return SecRow{}, false
+	}
+	fi, fc, repair := secFacts(imu.Facts), secFacts(clam.Facts), by["auto_repair"]
+	r := SecRow{ID: "malware_scan", Stage: "inside", Name: "Malware scanner",
+		Does:   "Scans every account's files for malware on a schedule, and lets users scan their own folders.",
+		Why:    "Catches malware that was already there, or slipped past the real-time scan.",
+		Rec:    "One working scanner is enough. Keep the ImunifyAV scan monthly and run it at night. ClamAV needs about 1 GB while it scans, so leave it off on servers with less than 4 GB of memory.",
+		Impact: "medium", Action: "Open", Link: "/security/imunify/"}
+	var tools, now []string
+	if imu.State == "on" {
+		tools = append(tools, "ImunifyAV")
+		now = append(now, "ImunifyAV scans every account each "+fi.str("interval")+".")
+	}
+	if clam.State == "on" {
+		tools = append(tools, "ClamAV")
+		now = append(now, "Users can scan their own folders with ClamAV.")
+		r.MemoryMB += clam.MemoryMB
+	}
+	if hasImu && imu.State != "missing" {
+		r.MemoryMB += imu.MemoryMB
+	}
+	switch {
+	case len(tools) > 0:
+		r.State = "on"
+	case imu.State == "unknown":
+		r.State = "unknown"
+		now = append(now, notThere("unknown", "ImunifyAV"))
+	case imu.State == "off" || clam.State == "off":
+		r.State, r.Primary = "off", true
+		if imu.State == "off" {
+			tools = append(tools, "ImunifyAV")
+			now = append(now, "ImunifyAV is installed but no scan schedule is set.")
+		}
+		if clam.State == "off" {
+			tools = append(tools, "ClamAV")
+			now = append(now, "The ClamAV container is "+fc.str("container")+".")
+		}
+	default:
+		r.State, r.Action, r.Primary = "missing", "Install", true
+		now = append(now, "No malware scanner is installed.")
+	}
+	if !hasImu || imu.State == "missing" {
+		r.Action, r.Link = "Modules", "/settings/modules"
+		if r.State == "missing" {
+			r.Action, r.Link = "Install", "/security/imunify/"
+		}
+	}
+	r.Tool, r.Now = strings.Join(tools, " + "), strings.Join(now, " ")
+	var act []string
+	if d := fi.str("last_scan"); imu.State == "on" && d != "" {
+		act = append(act, fmt.Sprintf("Last scan %s: %s checked, %s found.", d, secPlural(fi.num("last_scan_files"), "file", "files"), secPlural(fi.num("last_scan_malicious"), "infected file", "infected files")))
+	}
+	switch {
+	case imu.State != "on":
+	case repair.State == "on":
+		act = append(act, "Infected files are repaired in place ("+secFacts(repair.Facts).str("license")+" license).")
+	case repair.State == "off":
+		act = append(act, "Infected files are only reported. Repairing them needs a paid ImunifyAV+ license.")
+	}
+	r.Act = strings.Join(act, " ")
+	return r, true
+}
+
 // securityRows turns the layer report into the page rows, in page order
 func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 	by := map[string]secLayer{}
@@ -286,6 +354,19 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 		by[l.ID] = l
 	}
 	var rows []SecRow
+	cost := func(row *SecRow, mem int) {
+		row.MemoryMB = mem
+		if row.CostShort == "" && mem > 0 {
+			row.CostShort = fmt.Sprintf("%d MB memory", mem)
+			// the measured figure wins over the label the row was written with
+			switch {
+			case mem >= 800:
+				row.Impact = "high"
+			case mem >= 300 && row.Impact != "high":
+				row.Impact = "medium"
+			}
+		}
+	}
 	add := func(id string, build func(f secFacts, row *SecRow)) {
 		l, ok := by[id]
 		if !ok {
@@ -297,17 +378,7 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 			f = secFacts{}
 		}
 		build(f, &row)
-		row.MemoryMB = l.MemoryMB
-		if row.CostShort == "" && l.MemoryMB > 0 {
-			row.CostShort = fmt.Sprintf("%d MB memory", l.MemoryMB)
-			// the measured figure wins over the label the row was written with
-			switch {
-			case l.MemoryMB >= 800:
-				row.Impact = "high"
-			case l.MemoryMB >= 300 && row.Impact != "high":
-				row.Impact = "medium"
-			}
-		}
+		cost(&row, l.MemoryMB)
 		rows = append(rows, row)
 	}
 
@@ -386,6 +457,10 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 		}
 		if r.State == "on" || r.State == "partial" {
 			r.Act = fmt.Sprintf("%s in the last 24 hours.", secPlural(f.num("blocked_24h"), "request blocked", "requests blocked"))
+			if f.flag("blocked_24h_capped") {
+				// busy logs are only read up to a cap, so the real number is higher
+				r.Act = "At least " + r.Act
+			}
 		}
 		if off := f.list("domains_off"); r.State == "partial" && len(off) > 0 && len(off) <= 5 {
 			r.Act = "Not protected: " + strings.Join(off, ", ") + ". " + r.Act
@@ -442,57 +517,10 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 			r.Now = "The malware-realtime command is not in this opencli version."
 		}
 	})
-	add("imunify_scan", func(f secFacts, r *SecRow) {
-		*r = SecRow{ID: r.ID, State: r.State, Stage: "inside", Name: "Scheduled full scan", Tool: "ImunifyAV",
-			Does:   "Scans every account's files for malware on a schedule.",
-			Why:    "Catches malware that was already there, or slipped past the real-time scan.",
-			Rec:    "Keep monthly. Run it at night.",
-			Impact: "medium", CostShort: "Busy for hours per scan", Action: "Open", Link: "/security/imunify/"}
-		switch r.State {
-		case "on":
-			r.Now = "Runs every " + f.str("interval") + "."
-			if d := f.str("last_scan"); d != "" {
-				r.Act = fmt.Sprintf("Last scan %s: %s checked, %s found.", d, secPlural(f.num("last_scan_files"), "file", "files"), secPlural(f.num("last_scan_malicious"), "infected file", "infected files"))
-			}
-		case "off":
-			r.Now = "No schedule is set, so files are only scanned by hand."
-		default:
-			r.Now = notThere(r.State, "ImunifyAV")
-			if r.State == "missing" {
-				r.Action = "Install"
-			}
-		}
-	})
-	add("clamav", func(f secFacts, r *SecRow) {
-		*r = SecRow{ID: r.ID, State: r.State, Stage: "inside", Name: "User-started scans", Tool: "ClamAV",
-			Does:   "Lets users scan their own folders from their panel.",
-			Why:    "Lets customers check their own sites without opening a ticket.",
-			Rec:    "Keep on if the server has 4 GB of memory or more. On smaller servers, turn it off.",
-			Impact: "high", CostShort: "About 1 GB while scanning", Action: "Modules", Link: "/settings/modules"}
-		switch r.State {
-		case "on":
-			r.Now = "Available to users."
-		case "off":
-			r.Now = "The ClamAV container is " + f.str("container") + "."
-		default:
-			r.Now = "ClamAV is not set up."
-		}
-	})
-	add("auto_repair", func(f secFacts, r *SecRow) {
-		*r = SecRow{ID: r.ID, State: r.State, Stage: "inside", Name: "Automatic repair", Tool: "ImunifyAV+",
-			Does:   "Removes the malicious code from infected files instead of only moving them away.",
-			Why:    "Quarantine breaks a site if the infected file was a real part of it. Repair keeps the site running.",
-			Rec:    "Worth it on servers with many WordPress sites.",
-			Impact: "none", CostShort: "Same scanner, no extra", Action: "Open", Link: "/security/imunify/"}
-		switch r.State {
-		case "on":
-			r.Now = "Licensed (" + f.str("license") + ")."
-		case "off":
-			r.Now = "Needs a paid ImunifyAV+ license."
-		default:
-			r.Now = notThere(r.State, "ImunifyAV")
-		}
-	})
+	if row, ok := malwareScanRow(by); ok {
+		cost(&row, row.MemoryMB)
+		rows = append(rows, row)
+	}
 
 	add("rbl_server", func(f secFacts, r *SecRow) {
 		*r = SecRow{ID: r.ID, State: r.State, Stage: "mail", Name: "Server IP blacklist check", Tool: "Sentinel",

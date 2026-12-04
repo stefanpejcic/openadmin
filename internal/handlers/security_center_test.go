@@ -91,6 +91,43 @@ func TestSecurityRowsTextFromFacts(t *testing.T) {
 	}
 }
 
+func TestMalwareScannerIsOneRow(t *testing.T) {
+	layers := func(imu, clam, repair string) *secReport {
+		return &secReport{Layers: []secLayer{
+			{ID: "imunify_scan", State: imu, MemoryMB: 40, Facts: map[string]any{"interval": "month", "last_scan": "2026-12-01", "last_scan_files": 2394.0, "last_scan_malicious": 0.0}},
+			{ID: "clamav", State: clam, MemoryMB: 900, Facts: map[string]any{"container": "exited"}},
+			{ID: "auto_repair", State: repair, Facts: map[string]any{"license": "imunifyAVPlus"}},
+		}}
+	}
+	// one working scanner is enough, a missing ClamAV is not a problem
+	rows := securityRows(layers("on", "missing", "off"), 0, 0)
+	r := findRow(rows, "malware_scan")
+	if r == nil || r.State != "on" || r.Tool != "ImunifyAV" || r.Primary || r.MemoryMB != 40 ||
+		r.Act != "Last scan 2026-12-01: 2,394 files checked, 0 infected files found. Infected files are only reported. Repairing them needs a paid ImunifyAV+ license." {
+		t.Fatalf("imunify only: %+v", r)
+	}
+	for _, id := range []string{"imunify_scan", "clamav", "auto_repair"} {
+		if findRow(rows, id) != nil {
+			t.Errorf("%s should be part of the Malware scanner row", id)
+		}
+	}
+	if r := findRow(securityRows(layers("on", "on", "on"), 0, 0), "malware_scan"); r == nil || r.State != "on" || r.Tool != "ImunifyAV + ClamAV" || r.MemoryMB != 940 || r.Impact != "high" || !strings.Contains(r.Act, "repaired in place (imunifyAVPlus license)") {
+		t.Fatalf("both: %+v", r)
+	}
+	if r := findRow(securityRows(layers("missing", "on", "missing"), 0, 0), "malware_scan"); r == nil || r.State != "on" || r.Tool != "ClamAV" || r.Link != "/settings/modules" || r.Act != "" {
+		t.Fatalf("clamav only: %+v", r)
+	}
+	if r := findRow(securityRows(layers("off", "off", "off"), 0, 0), "malware_scan"); r == nil || r.State != "off" || !r.Primary || !strings.Contains(r.Now, "no scan schedule") || !strings.Contains(r.Now, "container is exited") {
+		t.Fatalf("both off: %+v", r)
+	}
+	if r := findRow(securityRows(layers("missing", "missing", "missing"), 0, 0), "malware_scan"); r == nil || r.State != "missing" || r.Now != "No malware scanner is installed." || r.Action != "Install" {
+		t.Fatalf("none: %+v", r)
+	}
+	if r := findRow(securityRows(layers("unknown", "missing", "unknown"), 0, 0), "malware_scan"); r == nil || r.State != "unknown" {
+		t.Fatalf("no answer: %+v", r)
+	}
+}
+
 func TestSecurityRowsAdmin2FAStates(t *testing.T) {
 	rep := &secReport{}
 	if r := findRow(securityRows(rep, 2, 3), "admin_2fa"); r == nil || r.State != "partial" || r.Now != "2 of 3 admins use it." {
@@ -172,7 +209,7 @@ func TestSecurityCenterRendersAfterRefresh(t *testing.T) {
 	w = httptest.NewRecorder()
 	s.ServeSecurityCenter(w, httptest.NewRequest(http.MethodGet, "/security/center", nil))
 	body := w.Body.String()
-	for _, want := range []string{"Security center", "Web application firewall", "200 IPs are on the deny list", "Review domains", "Before traffic reaches the server", "~119 MB"} {
+	for _, want := range []string{"Security center", "Web application firewall", "200 IPs are on the deny list", "Review domains", "Before traffic reaches the server", "~119 MB", "Malware scanner"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page is missing %q", want)
 		}
