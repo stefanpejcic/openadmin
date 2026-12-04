@@ -3,12 +3,15 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
 )
 
@@ -192,7 +195,45 @@ func TestSecurityCenterShowsCommandError(t *testing.T) {
 	waitSecIdle(t)
 	w := httptest.NewRecorder()
 	(&SecurityCenter{Sessions: auth.NewManager("test-secret", false)}).ServeSecurityCenter(w, httptest.NewRequest(http.MethodGet, "/security/center", nil))
-	if !strings.Contains(w.Body.String(), "opencli security status failed") {
-		t.Fatalf("an old opencli without the command should show an error, got:\n%s", w.Body.String())
+	if !strings.Contains(w.Body.String(), "opencli security status failed: Usage: opencli ... (the answer is not JSON)") {
+		t.Fatalf("an old opencli without the command should show what it printed, got:\n%s", w.Body.String())
+	}
+}
+
+func TestSecFailureKeepsCommandOutput(t *testing.T) {
+	err := errors.New("exit status 1")
+	if got := secFailure("Error: csf.conf\n  is missing\n", err); got != "opencli security status failed: Error: csf.conf is missing (exit status 1)" {
+		t.Errorf("got %q", got)
+	}
+	if got := secFailure("", err); got != "opencli security status failed: exit status 1" {
+		t.Errorf("no output: got %q", got)
+	}
+	if got := secFailure(strings.Repeat("x", 900), err); len(got) > 480 {
+		t.Errorf("long output should be cut, got %d bytes", len(got))
+	}
+}
+
+func TestAdmin2FASkipsResellers(t *testing.T) {
+	origPath := admindb.Path
+	admindb.Path = filepath.Join(t.TempDir(), "users.db")
+	t.Cleanup(func() { admindb.Path = origPath })
+	db, err := admindb.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	for name, role := range map[string]string{"root": "admin", "second": "admin", "shop": "reseller", "shop2": "reseller"} {
+		if err := db.CreateUser(name, "hash", role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"root", "shop"} {
+		if err := db.SetTOTP(name, "secret", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	with, total := (&SecurityCenter{DB: db}).admin2FA()
+	if with != 1 || total != 2 {
+		t.Fatalf("want 1 of 2 admins, got %d of %d", with, total)
 	}
 }

@@ -2,9 +2,11 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -30,8 +32,26 @@ const securityCenterTTL = 10 * time.Minute
 var securityStatusRun = func(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "opencli", "security", "status", "--json").Output()
-	return string(out), err
+	var stdout, stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, "opencli", "security", "status", "--json")
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		// on failure the caller shows what the command printed, wherever it printed it
+		return strings.TrimSpace(stderr.String() + "\n" + stdout.String()), err
+	}
+	return stdout.String(), nil
+}
+
+// secFailure is the error line on the page: what the command said, then how it ended
+func secFailure(out string, err error) string {
+	msg := strings.Join(strings.Fields(out), " ")
+	if len(msg) > 400 {
+		msg = msg[:400] + "…"
+	}
+	if msg == "" {
+		return "opencli security status failed: " + err.Error()
+	}
+	return "opencli security status failed: " + msg + " (" + err.Error() + ")"
 }
 
 type secLayer struct {
@@ -67,15 +87,15 @@ func refreshSecurityStatus() {
 	go func() {
 		out, err := securityStatusRun(context.Background())
 		var rep secReport
-		if err == nil {
-			err = json.Unmarshal([]byte(out), &rep)
+		if err == nil && json.Unmarshal([]byte(out), &rep) != nil {
+			err = fmt.Errorf("the answer is not JSON")
 		}
 		secCache.Lock()
 		defer secCache.Unlock()
 		secCache.running = false
 		secCache.at = time.Now()
 		if err != nil {
-			secCache.err = "opencli security status failed: " + err.Error()
+			secCache.err = secFailure(out, err)
 			return
 		}
 		secCache.report, secCache.err = &rep, ""
@@ -151,10 +171,12 @@ func (s *SecurityCenter) ServeSecurityCenter(w http.ResponseWriter, r *http.Requ
 			data.CheckedAt = t.Local().Format("2 Jan 15:04")
 		}
 	}
-	webtemplates.Render(w, "security_center.html", data)
+	if err := webtemplates.Render(w, "security_center.html", data); err != nil {
+		log.Printf("render security_center.html: %v", err)
+	}
 }
 
-// admin2FA counts active admins and how many of them have two-factor login on
+// admin2FA counts active admins and how many of them have two-factor login on, resellers share the table and are skipped
 func (s *SecurityCenter) admin2FA() (with, total int) {
 	if s.DB == nil {
 		return 0, 0
@@ -164,7 +186,7 @@ func (s *SecurityCenter) admin2FA() (with, total int) {
 		return 0, 0
 	}
 	for _, u := range users {
-		if !u.IsActive {
+		if !u.IsActive || u.Role == "reseller" {
 			continue
 		}
 		total++
