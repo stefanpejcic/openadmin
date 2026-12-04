@@ -49,6 +49,7 @@ func TestSecurityRowsTextFromFacts(t *testing.T) {
 		"firewall":    "200 IPs are on the deny list",
 		"waf":         "3 of 36 domains are not protected.",
 		"ssh":         "Root can log in with a password. Port 22.",
+		"os_updates":  "212 security updates are waiting.",
 		"admin_2fa":   "None of the 7 admins has it set up.",
 		"blocklists":  "No list is turned on.",
 		"brute_force": "Blocks after 5 failed SSH logins",
@@ -80,7 +81,7 @@ func TestSecurityRowsTextFromFacts(t *testing.T) {
 		t.Errorf("brute_force with 475 MB: %+v", r)
 	}
 	// layers the page doesn't know yet are left out instead of showing a blank row
-	for _, id := range []string{"something_new", "crowdsec", "os_updates", "kernel_patch"} {
+	for _, id := range []string{"something_new", "crowdsec", "kernel_patch"} {
 		if findRow(rows, id) != nil {
 			t.Errorf("%s has no row on the page, it should be left out", id)
 		}

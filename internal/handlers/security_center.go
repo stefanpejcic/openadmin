@@ -24,7 +24,7 @@ type SecurityCenter struct {
 	DB       *admindb.DB
 }
 
-// the status command takes a few seconds, so the page shows the last result and refreshes it in the background
+// the status command takes 5 to 20 seconds, so the page shows the last result and refreshes it in the background
 const securityCenterTTL = 10 * time.Minute
 
 var securityStatusRun = func(ctx context.Context) (string, error) {
@@ -180,7 +180,7 @@ var secStageInfo = []SecStage{
 	{Key: "web", Title: "At the website", Sub: "Every web request is checked before the site answers."},
 	{Key: "inside", Title: "If something gets in", Sub: "Catches files and scripts that got past the first two layers."},
 	{Key: "mail", Title: "Mail", Sub: "Tells you when the server gets a bad name for spam."},
-	{Key: "server", Title: "The server itself", Sub: "Who can log in."},
+	{Key: "server", Title: "The server itself", Sub: "Who can log in, and whether the system has its fixes."},
 }
 
 func securityStages(rows []SecRow) []SecStage {
@@ -495,6 +495,25 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 		}
 	})
 
+	add("os_updates", func(f secFacts, r *SecRow) {
+		*r = SecRow{ID: r.ID, State: r.State, Stage: "server", Name: "Security updates",
+			Does:   "Installs fixes for known holes in the system software.",
+			Why:    "Most break-ins use holes that already have a fix.",
+			Rec:    "Install weekly from the terminal. Reboot when the kernel updates.",
+			Impact: "none", CostShort: "Some need a reboot", Action: "Terminal", Link: "/terminal"}
+		switch r.State {
+		case "on":
+			r.Now = "Up to date."
+		case "warn":
+			r.Now = secPlural(f.num("security_updates"), "security update is", "security updates are") + " waiting."
+			r.Primary = true
+		default:
+			r.Now = "Could not check for updates."
+		}
+		if f.flag("reboot_needed") {
+			r.Now += " A reboot is needed to finish earlier updates."
+		}
+	})
 	if admins > 0 {
 		state := "on"
 		now := fmt.Sprintf("All %d admins use it.", admins)
