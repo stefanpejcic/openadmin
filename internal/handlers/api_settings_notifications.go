@@ -100,6 +100,12 @@ func (a *APISettingsNotifications) handlePost(w http.ResponseWriter, r *http.Req
 	for _, key := range httpNumericKeys {
 		apiNotifUpdateNumericIfChanged(data, key, httpConfig[key])
 	}
+	// a bool would read as 0 or 1 and 0 turns the check off, so only numbers count here
+	if v, ok := data[mailQueueKey]; ok && v != nil && !isBool(v) {
+		if n, ok := apiNotifToInt(v); ok && n >= 0 && n <= mailQueueMax && apiNotifChanged(notifDefault[mailQueueKey], strconv.Itoa(n)) {
+			runOpenCLINotificationUpdate(mailQueueKey, strconv.Itoa(n))
+		}
+	}
 
 	if newWebhook != nil && *newWebhook != normalizeWebhookURLs(notifDefault["webhook_url"]) {
 		runOpenCLINotificationUpdate("webhook_url", *newWebhook)
@@ -290,3 +296,5 @@ func apiNotifUpdateNumericIfChanged(data map[string]interface{}, key, currentVal
 		runOpenCLINotificationUpdate(key, strconv.Itoa(n))
 	}
 }
+
+func isBool(v interface{}) bool { _, ok := v.(bool); return ok }

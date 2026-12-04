@@ -2491,7 +2491,7 @@
                 "method": "POST",
                 "path": "/api/settings/notifications",
                 "auth": "RequireAPIAdmin",
-                "description": "Updates notification thresholds, HTTP connection limits, webhook URL, notification email, SMTP settings, per-action/default toggles, and the SSH allowlist -- each field is applied only when present (and changed) in the JSON body, and a malformed SSH allowlist entry (invalid IP/CIDR) fails the whole request with a 400.",
+                "description": "Updates notification thresholds, HTTP connection limits, the mail queue threshold (mail_queue, 0 turns the check off), webhook URL, notification email, SMTP settings, per-action/default toggles, and the SSH allowlist -- each field is applied only when present (and changed) in the JSON body, and a malformed SSH allowlist entry (invalid IP/CIDR) fails the whole request with a 400.",
                 "body": {
                     "load": 90,
                     "cpu": 90,
@@ -2500,6 +2500,7 @@
                     "swap": 90,
                     "max_total_conn": 1000,
                     "max_conn_per_ip": 50,
+                    "mail_queue": 500,
                     "webhook_url": "https://hooks.example.com/notify",
                     "email": "admin@example.com",
                     "mail_server": "smtp.example.com",
@@ -2511,6 +2512,8 @@
                     "mail_default_sender": "admin@example.com",
                     "update": "yes",
                     "attack": "yes",
+                    "mail_hold": "yes",
+                    "smtp_block": "yes",
                     "admin_create": "yes",
                     "ssh_whitelist": "203.0.113.0/24\n198.51.100.10/32\n"
                 },

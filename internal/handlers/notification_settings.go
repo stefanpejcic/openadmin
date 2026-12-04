@@ -38,7 +38,11 @@ var (
 var (
 	notifNumericKeys = []string{"load", "cpu", "ram", "du", "swap", "mail_bounce", "mail_defer"}
 	httpNumericKeys  = []string{"max_total_conn", "max_conn_per_ip"}
-	defaultToggles   = []string{"update", "attack", "ratelimit", "limit", "login", "ssh", "reboot", "dns", "mail", "rbl"}
+	defaultToggles   = []string{"update", "attack", "ratelimit", "limit", "login", "ssh", "reboot", "dns", "mail", "rbl", "smtp_block", "mail_hold"}
+	// emails waiting before sentinel warns, 0 turns the check off
+	mailQueueKey     = "mail_queue"
+	mailQueueDefault = "500"
+	mailQueueMax     = 1000000
 	actionToggles    = []string{
 		"admin_status", "admin_api", "admin_create", "reseller_create",
 		"admin_password", "admin_rename", "admin_suspend", "admin_unsuspend",
@@ -81,6 +85,8 @@ type notificationSettingsPageData struct {
 	AttackEnabled      bool
 	MaxTotalConn       string
 	MaxConnPerIP       string
+	MailQueue          string
+	MailHold           bool
 	CSRFToken          string
 	Flashes            []auth.Flash
 }
@@ -138,6 +144,7 @@ var notifServerActionOrder = []struct{ Key, Label, Tooltip string }{
 	{"update", "New update available", "Triggered when a new version of OpenPanel is available for update."},
 	{"mail", "Mail delivery problems", "Checked once a day from yesterday's mail log, the same numbers as Emails > Summary reports: fires when bounced or deferred mail goes over the Mail bounced / Mail deferred thresholds, or when the mail server isn't running."},
 	{"rbl", "Server IP on a mail blocklist", "Checked once a day when this server sends its own mail (mail server running, email accounts, no relay host): fires when the server IP is on one of the blocklists in /etc/openpanel/openadmin/config/rbl.txt. The result also shows in the daily summary."},
+	{"smtp_block", "Blocked outgoing mail on port 25", "Only checked while Security > Firewall > Block outgoing mail on port 25 is on: fires when an account tried to connect straight to other mail servers, which is how malware on a hacked website sends spam. Every detection is also written to /var/log/openpanel/admin/smtp_block.log."},
 }
 
 var notifUserActionOrder = []struct{ Key, Label, Tooltip string }{
@@ -235,6 +242,11 @@ func (n *NotificationSettings) ServeSettings(w http.ResponseWriter, r *http.Requ
 		maxConnPerIP = "500"
 	}
 
+	mailQueue := notifConfig.Get("DEFAULT", mailQueueKey, "")
+	if mailQueue == "" {
+		mailQueue = mailQueueDefault
+	}
+
 	peaks := readTrafficPeaks(SentinelSnapshotsPath)
 	domains := notifDomainCountRun(n.MySQL)
 	if domains < 0 && peaks.Total > 0 {
@@ -267,6 +279,8 @@ func (n *NotificationSettings) ServeSettings(w http.ResponseWriter, r *http.Requ
 		AttackEnabled:     notifConfig.Get("DEFAULT", "attack", "") == "yes",
 		MaxTotalConn:      maxTotalConn,
 		MaxConnPerIP:      maxConnPerIP,
+		MailQueue:         mailQueue,
+		MailHold:          notifConfig.Get("DEFAULT", "mail_hold", "yes") != "no",
 		CSRFToken:         csrf.Token(r),
 		Flashes:           auth.PopFlashes(w, r, n.Sessions),
 	}
@@ -434,6 +448,11 @@ func (n *NotificationSettings) HandleUpdate(w http.ResponseWriter, r *http.Reque
 	for _, key := range httpNumericKeys {
 		updateNumericIfChanged(r, key, notifConfig.Get("HTTP", key, ""))
 	}
+	if v := formValueOrNil(r, mailQueueKey); v != nil {
+		if n, ok := mailQueueValue(*v); ok && strconv.Itoa(n) != strings.TrimSpace(notifConfig.Get("DEFAULT", mailQueueKey, "")) {
+			runOpenCLINotificationUpdate(mailQueueKey, strconv.Itoa(n))
+		}
+	}
 
 	var errMsgs []string
 	r.ParseForm()
@@ -577,6 +596,15 @@ func onOffToYesNo(v string) string {
 		return "yes"
 	}
 	return "no"
+}
+
+// mailQueueValue accepts 0 (check off) up to mailQueueMax, anything else is left unsaved
+func mailQueueValue(v string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 0 || n > mailQueueMax {
+		return 0, false
+	}
+	return n, true
 }
 
 func updateNumericIfChanged(r *http.Request, key, currentVal string) {
