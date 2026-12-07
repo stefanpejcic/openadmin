@@ -302,3 +302,19 @@ func TestSecurityWafMonitorText(t *testing.T) {
 		t.Fatalf("monitor: %+v", r)
 	}
 }
+
+func TestSecurityAccessRows(t *testing.T) {
+	open := secLayer{ID: "admin_access", State: "partial", Facts: map[string]any{"port": float64(2087), "port_open": true, "hostname": "server.example.com", "basic_auth": false, "disabled": false, "allow_rules": float64(0)}}
+	api := secLayer{ID: "api_access", State: "warn", Facts: map[string]any{"port": float64(2087), "port_open": true, "enabled": true, "disabled": false}}
+	rows := securityRows(secReportOf(open, api), 0, 0)
+	if r := findRow(rows, "admin_access"); r == nil || r.Now != "Anyone can reach the login page on port 2087 and server.example.com." || !r.Primary {
+		t.Fatalf("admin open: %+v", r)
+	}
+	if r := findRow(rows, "api_access"); r == nil || r.Now != "The API is on and port 2087 is open to everyone." || r.Link != "/settings/api" {
+		t.Fatalf("api open: %+v", r)
+	}
+	closed := secLayer{ID: "admin_access", State: "on", Facts: map[string]any{"port": float64(2087), "port_open": false, "allow_rules": float64(2)}}
+	if r := findRow(securityRows(secReportOf(closed), 0, 0), "admin_access"); r == nil || r.Now != "Port 2087 is closed in the firewall. 2 allow rules open it for some IPs." {
+		t.Fatalf("admin closed: %+v", r)
+	}
+}

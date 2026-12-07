@@ -631,6 +631,62 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 			Now:    now,
 			Impact: "none", Action: "Set up 2FA", Link: "/security/2fa", Primary: state != "on"})
 	}
+	add("admin_access", func(f secFacts, r *SecRow) {
+		*r = SecRow{ID: r.ID, State: r.State, Stage: "server", Name: "Admin panel access", Tool: "OpenAdmin",
+			Does:   "Decides who can even reach the OpenAdmin login page.",
+			Why:    "A login page open to the whole internet gets password guessing and every new exploit first. Hiding it stops that before the password matters.",
+			Rec:    "Allow the admin port only from your own IPs in the firewall, or turn on Basic Auth. Turn OpenAdmin off when you don't use it.",
+			Impact: "none", Action: "Basic auth", Link: "/security/basic_auth"}
+		port := f.num("port")
+		var where []string
+		if f.flag("port_open") {
+			where = append(where, fmt.Sprintf("port %d", port))
+		}
+		if h := f.str("hostname"); h != "" {
+			where = append(where, h)
+		}
+		switch {
+		case f.flag("disabled"):
+			r.Now = "OpenAdmin is turned off."
+		case f.flag("basic_auth"):
+			r.Now = "Basic Auth asks for a second password before the login page."
+		case r.State == "on":
+			r.Now = fmt.Sprintf("Port %d is closed in the firewall.", port)
+			if n := f.num("allow_rules"); n > 0 {
+				r.Now += " " + secPlural(n, "allow rule opens", "allow rules open") + " it for some IPs."
+			}
+		default:
+			r.Now = "Anyone can reach the login page on " + strings.Join(where, " and ") + "."
+			r.Primary = true
+		}
+		if f.flag("no_firewall") && !f.flag("disabled") {
+			r.Act = "No firewall is installed, so the port can't be limited to your IPs."
+		} else if r.State == "partial" {
+			r.Act = "Other options: limit the port to your IPs in Firewall, or turn OpenAdmin off on Disable OpenAdmin."
+		}
+	})
+	add("api_access", func(f secFacts, r *SecRow) {
+		*r = SecRow{ID: r.ID, State: r.State, Stage: "server", Name: "API access", Tool: "OpenAdmin API",
+			Does:   "Lets billing systems like WHMCS manage accounts with an API token.",
+			Why:    "The API skips Basic Auth, so when it is on and the port is open, anyone who gets a token can manage every account.",
+			Rec:    "Turn the API off if no billing system uses it. If one does, allow the admin port only from the billing server's IP.",
+			Impact: "none", Action: "API settings", Link: "/settings/api"}
+		switch {
+		case !f.flag("enabled"):
+			r.Now = "The API is off."
+		case f.flag("disabled"):
+			r.Now = "The API is on, but OpenAdmin is turned off."
+		case r.State == "warn":
+			r.Now = fmt.Sprintf("The API is on and port %d is open to everyone.", f.num("port"))
+			if !f.flag("port_open") && f.str("hostname") != "" {
+				r.Now = "The API is on and answers everyone on " + f.str("hostname") + "."
+			}
+			r.Primary = true
+			r.Act = "If a billing system uses it, keep it on and allow the port only from that server in Firewall."
+		default:
+			r.Now = "The API is on, and the admin port is closed to everyone else."
+		}
+	})
 	add("ssh", func(f secFacts, r *SecRow) {
 		*r = SecRow{ID: r.ID, State: r.State, Stage: "server", Name: "SSH login",
 			Does:   "Controls who can log in to the server's command line.",
