@@ -950,11 +950,11 @@ type emailConnInfo struct {
 	SSL      bool
 }
 
-// emailConnectionInfo follows mailserver.env, TLS only exists once opencli domain gave it a hostname with a cert
+// emailConnectionInfo follows mailserver.env, TLS only exists once opencli domain gave it a hostname with a cert, mail.<domain> once opencli email-sni got that one
 var emailConnectionInfo = func(address, publicIP string) emailConnInfo {
 	env, _ := parseMailserverEnvFile(EmailsMailserverEnvFile)
 	if host := env["OVERRIDE_HOSTNAME"]; host != "" && env["SSL_TYPE"] != "" {
-		return emailConnInfo{Address: address, Host: host, IMAPPort: 993, POP3Port: 995, SMTPPort: 465, Security: "SSL/TLS", SSL: true}
+		return emailsDomainHost(emailConnInfo{Address: address, Host: host, IMAPPort: 993, POP3Port: 995, SMTPPort: 465, Security: "SSL/TLS", SSL: true}, publicIP)
 	}
 	return emailConnInfo{Address: address, Host: publicIP, IMAPPort: 143, POP3Port: 110, SMTPPort: 587, Security: "No encryption"}
 }
