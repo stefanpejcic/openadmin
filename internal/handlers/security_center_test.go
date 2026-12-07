@@ -336,3 +336,26 @@ func TestSecuritySSLRow(t *testing.T) {
 		t.Fatalf("ssl ok: %+v", r)
 	}
 }
+
+func TestSecuritySSHSessionsRow(t *testing.T) {
+	l := secLayer{ID: "ssh_sessions", State: "warn", Facts: map[string]any{
+		"active":                  []any{map[string]any{"user": "root", "ip": "203.0.113.5", "count": float64(2)}},
+		"logins_7d":               float64(12),
+		"ips_7d":                  float64(3),
+		"password_logins_7d":      float64(2),
+		"root_password_logins_7d": float64(1),
+		"failed_24h":              float64(1500),
+		"recent":                  []any{map[string]any{"time": "2026-12-07T11:11:45+00:00", "user": "root", "ip": "198.51.100.7", "method": "password"}},
+	}}
+	r := findRow(securityRows(secReportOf(l), 0, 0), "ssh_sessions")
+	if r == nil || r.Now != "Logged in now: root from 203.0.113.5 (2 sessions). Root logged in with a password 1 time this week." || !r.Primary {
+		t.Fatalf("ssh sessions now: %+v", r)
+	}
+	if !strings.HasPrefix(r.Act, "12 logins from 3 IPs in the last 7 days, 2 with a password. Recent: root from 198.51.100.7 with password at ") || !strings.HasSuffix(r.Act, "1,500 failed attempts in the last 24 hours.") {
+		t.Fatalf("ssh sessions act: %q", r.Act)
+	}
+	none := secLayer{ID: "ssh_sessions", State: "on", Facts: map[string]any{"active": []any{}}}
+	if r := findRow(securityRows(secReportOf(none), 0, 0), "ssh_sessions"); r == nil || r.Now != "Nobody is logged in over SSH." || r.Act != "" {
+		t.Fatalf("nobody: %+v", r)
+	}
+}

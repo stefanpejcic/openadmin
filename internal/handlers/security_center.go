@@ -254,6 +254,51 @@ func (f secFacts) list(k string) []string {
 }
 
 // thousands puts commas in big counts, 15231 reads better as 15,231
+type secSession struct {
+	User, IP string
+	Count    int
+}
+
+type secLogin struct{ Time, User, IP, Method string }
+
+// sessions reads a list of {user, ip, count} objects from the report
+func (f secFacts) sessions(k string) []secSession {
+	var out []secSession
+	for _, o := range f.objects(k) {
+		out = append(out, secSession{User: o.str("user"), IP: o.str("ip"), Count: o.num("count")})
+	}
+	return out
+}
+
+// logins reads a list of {time, user, ip, method} objects from the report
+func (f secFacts) logins(k string) []secLogin {
+	var out []secLogin
+	for _, o := range f.objects(k) {
+		out = append(out, secLogin{Time: o.str("time"), User: o.str("user"), IP: o.str("ip"), Method: o.str("method")})
+	}
+	return out
+}
+
+func (f secFacts) objects(k string) []secFacts {
+	arr, _ := f[k].([]any)
+	var out []secFacts
+	for _, v := range arr {
+		if m, ok := v.(map[string]any); ok {
+			out = append(out, secFacts(m))
+		}
+	}
+	return out
+}
+
+// secShortTime turns journal time 2026-12-07T11:11:45+00:00 into 7 Dec 11:11 in the server's zone
+func secShortTime(s string) string {
+	t, err := time.Parse("2006-01-02T15:04:05-07:00", s)
+	if err != nil {
+		return s
+	}
+	return t.Local().Format("2 Jan 15:04")
+}
+
 func thousands(n int) string {
 	s := fmt.Sprint(n)
 	for i := len(s) - 3; i > 0; i -= 3 {
@@ -680,6 +725,53 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 			Now:    now,
 			Impact: "none", Action: "Set up 2FA", Link: "/security/2fa", Primary: state != "on"})
 	}
+	add("ssh_sessions", func(f secFacts, r *SecRow) {
+		*r = SecRow{ID: r.ID, State: r.State, Stage: "server", Name: "SSH sessions",
+			Does:   "Shows who is logged in to the server right now, and who logged in this week.",
+			Why:    "A login you don't recognize is the first sign that a password or key leaked.",
+			Rec:    "Check the list now and then. Log in with keys, and close sessions you no longer use.",
+			Impact: "none", Action: "SSH settings", Link: "/server/ssh"}
+		var who []string
+		for _, s := range f.sessions("active") {
+			w := s.User + " from " + s.IP
+			if s.Count > 1 {
+				w += fmt.Sprintf(" (%d sessions)", s.Count)
+			}
+			who = append(who, w)
+		}
+		switch {
+		case len(who) == 0:
+			r.Now = "Nobody is logged in over SSH."
+		default:
+			r.Now = "Logged in now: " + strings.Join(who, ", ") + "."
+		}
+		if n := len(openWebTerminals("host")); n > 0 {
+			r.Now += " " + secPlural(n, "root web terminal is", "root web terminals are") + " open in OpenAdmin."
+		}
+		if n := f.num("root_password_logins_7d"); n > 0 {
+			r.Now += fmt.Sprintf(" Root logged in with a password %s this week.", secPlural(n, "time", "times"))
+			r.Primary = true
+		}
+		var act []string
+		if n := f.num("logins_7d"); n > 0 {
+			a := fmt.Sprintf("%s from %s in the last 7 days", secPlural(n, "login", "logins"), secPlural(f.num("ips_7d"), "IP", "IPs"))
+			if p := f.num("password_logins_7d"); p > 0 {
+				a += fmt.Sprintf(", %d with a password", p)
+			}
+			act = append(act, a+".")
+		}
+		if rec := f.logins("recent"); len(rec) > 0 {
+			var parts []string
+			for _, x := range rec {
+				parts = append(parts, fmt.Sprintf("%s from %s with %s at %s", x.User, x.IP, x.Method, secShortTime(x.Time)))
+			}
+			act = append(act, "Recent: "+strings.Join(parts, "; ")+".")
+		}
+		if n := f.num("failed_24h"); n > 0 {
+			act = append(act, thousands(n)+" failed attempts in the last 24 hours.")
+		}
+		r.Act = strings.Join(act, " ")
+	})
 	add("admin_access", func(f secFacts, r *SecRow) {
 		*r = SecRow{ID: r.ID, State: r.State, Stage: "server", Name: "Admin panel access", Tool: "OpenAdmin",
 			Does:   "Decides who can even reach the OpenAdmin login page.",
