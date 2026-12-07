@@ -274,3 +274,31 @@ func TestAdmin2FASkipsResellers(t *testing.T) {
 		t.Fatalf("want 1 of 2 admins, got %d of %d", with, total)
 	}
 }
+
+func secReportOf(layers ...secLayer) *secReport { return &secReport{Layers: layers} }
+
+func TestSecurityOSRow(t *testing.T) {
+	ok := secLayer{ID: "os", State: "on", Facts: map[string]any{"name": "Ubuntu 26.04.1 LTS", "eol": "2031-05-29", "eol_days": float64(1633), "kernel_running": "7.0.0-44-generic", "kernel_pending": false}}
+	r := findRow(securityRows(secReportOf(ok), 0, 0), "os")
+	if r == nil || r.Now != "Supported until 2031-05-29." || r.Tool != "Ubuntu 26.04.1 LTS" || r.Primary || r.Act != "Running kernel 7.0.0-44-generic." {
+		t.Fatalf("supported os: %+v", r)
+	}
+	pending := secLayer{ID: "os", State: "warn", Facts: map[string]any{"eol": "2031-05-29", "eol_days": float64(1633), "kernel_running": "7.0.0-43-generic", "kernel_newest": "7.0.0-44-generic", "kernel_pending": true}}
+	r = findRow(securityRows(secReportOf(pending), 0, 0), "os")
+	if r == nil || !strings.Contains(r.Now, "Kernel 7.0.0-44-generic is installed, but 7.0.0-43-generic is still running.") || !r.Primary || r.Link != "/server/reboot" {
+		t.Fatalf("pending kernel: %+v", r)
+	}
+	old := secLayer{ID: "os", State: "warn", Facts: map[string]any{"eol": "2025-05-31", "eol_days": float64(-555), "extended_support": "2030-05-31"}}
+	r = findRow(securityRows(secReportOf(old), 0, 0), "os")
+	if r == nil || r.Now != "Security support ended on 2025-05-31." || r.Link != "/server/migrate" || !strings.Contains(r.Act, "2030-05-31") {
+		t.Fatalf("ended support: %+v", r)
+	}
+}
+
+func TestSecurityWafMonitorText(t *testing.T) {
+	l := secLayer{ID: "waf", State: "partial", Facts: map[string]any{"domains": float64(10), "domains_on": float64(8), "domains_off": []any{}, "domains_monitor": []any{"a.com", "b.com"}, "module": true, "image": true}}
+	r := findRow(securityRows(secReportOf(l), 0, 0), "waf")
+	if r == nil || r.Now != "2 domains only log attacks and let them through." || !strings.HasPrefix(r.Act, "Monitor only: a.com, b.com.") {
+		t.Fatalf("monitor: %+v", r)
+	}
+}

@@ -410,6 +410,10 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 		case "on":
 			r.Now = fmt.Sprintf("Blocks after %d failed SSH logins, %d FTP or %d mail.", f.num("ssh_tries"), f.num("ftp_tries"), f.num("mail_tries"))
 			r.Act = fmt.Sprintf("%s in the last 24 hours, %s since the log started.", secPlural(f.num("blocks_24h"), "IP blocked", "IPs blocked"), thousands(f.num("blocks_total")))
+			if f.flag("blocks_total_capped") {
+				// only the end of a big log is read
+				r.Act = fmt.Sprintf("%s in the last 24 hours, at least %s in total.", secPlural(f.num("blocks_24h"), "IP blocked", "IPs blocked"), thousands(f.num("blocks_total")))
+			}
 		case "off":
 			r.Now = "lfd is not running, or SSH blocking is set to 0."
 		default:
@@ -443,7 +447,15 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 		case "on":
 			r.Now = fmt.Sprintf("On for all %s.", secPlural(total, "domain", "domains"))
 		case "partial":
-			r.Now = fmt.Sprintf("%d of %d domains are not protected.", total-on, total)
+			off, mon := len(f.list("domains_off")), len(f.list("domains_monitor"))
+			switch {
+			case mon > 0 && off > 0:
+				r.Now = fmt.Sprintf("%d of %d domains are not protected, %d more only log attacks.", off, total, mon)
+			case mon > 0:
+				r.Now = fmt.Sprintf("%s only %s attacks and let them through.", secPlural(mon, "domain", "domains"), map[bool]string{true: "logs", false: "log"}[mon == 1])
+			default:
+				r.Now = fmt.Sprintf("%d of %d domains are not protected.", total-on, total)
+			}
 			r.Action, r.Link, r.Primary = "Review domains", "/security/waf/domains", true
 		case "off":
 			if !f.flag("module") || !f.flag("image") {
@@ -464,6 +476,9 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 		}
 		if off := f.list("domains_off"); r.State == "partial" && len(off) > 0 && len(off) <= 5 {
 			r.Act = "Not protected: " + strings.Join(off, ", ") + ". " + r.Act
+		}
+		if mon := f.list("domains_monitor"); r.State == "partial" && len(mon) > 0 && len(mon) <= 5 {
+			r.Act = "Monitor only: " + strings.Join(mon, ", ") + ". " + r.Act
 		}
 	})
 	add("waf_rules", func(f secFacts, r *SecRow) {
@@ -538,7 +553,7 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 			r.Now = "The daily check is turned off."
 			r.Action = "Turn on"
 		default:
-			r.Now = "No check has run yet."
+			r.Now = "No check has run yet. Sentinel checks once a day."
 		}
 		if at := f.str("checked_at"); at != "" {
 			r.Act = "Last check: " + at + "."
@@ -563,6 +578,42 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 		if f.flag("reboot_needed") {
 			r.Now += " A reboot is needed to finish earlier updates."
 		}
+	})
+	add("os", func(f secFacts, r *SecRow) {
+		*r = SecRow{ID: r.ID, State: r.State, Stage: "server", Name: "Operating system", Tool: f.str("name"),
+			Does:   "The system release the server runs, and the kernel it booted.",
+			Why:    "A release past its end of support gets no more security fixes, and a new kernel only protects the server after a reboot.",
+			Rec:    "Stay on a supported release and reboot after kernel updates. OpenPanel isn't tied to one OS, so you can move everything to a new server with a current one.",
+			Impact: "none", CostShort: "A reboot now and then", Action: "Reboot", Link: "/server/reboot"}
+		var now []string
+		eol, days := f.str("eol"), f.num("eol_days")
+		switch {
+		case eol == "":
+			now = append(now, "Support end date is not known for this release.")
+		case days < 0:
+			now = append(now, "Security support ended on "+eol+".")
+		case days < 183:
+			now = append(now, fmt.Sprintf("Security support ends in %d days, on %s.", days, eol))
+		default:
+			now = append(now, "Supported until "+eol+".")
+		}
+		if f.flag("kernel_pending") {
+			now = append(now, "Kernel "+f.str("kernel_newest")+" is installed, but "+f.str("kernel_running")+" is still running.")
+			r.Primary = true
+		}
+		if eol != "" && days < 183 {
+			r.Action, r.Link, r.Primary = "Migrate", "/server/migrate", true
+			if es := f.str("extended_support"); es != "" {
+				r.Act = "Paid extended support runs until " + es + ", if the server has it."
+			}
+		}
+		if k := f.str("kernel_running"); k != "" && !f.flag("kernel_pending") {
+			r.Act = strings.TrimSpace(r.Act + " Running kernel " + k + ".")
+		}
+		if r.State == "unknown" {
+			now = []string{"Could not read /etc/os-release."}
+		}
+		r.Now = strings.Join(now, " ")
 	})
 	if admins > 0 {
 		state := "on"
