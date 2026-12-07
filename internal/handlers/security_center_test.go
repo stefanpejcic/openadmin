@@ -318,3 +318,21 @@ func TestSecurityAccessRows(t *testing.T) {
 		t.Fatalf("admin closed: %+v", r)
 	}
 }
+
+func TestSecuritySSLRow(t *testing.T) {
+	l := secLayer{ID: "ssl", State: "warn", Facts: map[string]any{"domains": float64(5), "valid": float64(2), "custom": float64(1),
+		"no_cert": []any{"new.com"}, "self_signed": []any{"self.com"}, "expiring": []any{"soon.com"}, "expired": []any{"own.com"},
+		"acme_failed_24h": []any{"new.com"}, "rate_limited": true}}
+	r := findRow(securityRows(secReportOf(l), 0, 0), "ssl")
+	want := "2 of 5 domains have a valid certificate. 1 certificate has expired. 1 certificate runs out within 14 days and didn't renew. 2 domains still have a self-signed or no certificate, usually because they don't point to this server. Let's Encrypt is rate limiting new certificates."
+	if r == nil || r.Now != want || !r.Primary || r.Stage != "web" {
+		t.Fatalf("ssl row: %+v", r)
+	}
+	if !strings.Contains(r.Act, "Expired: own.com.") || !strings.Contains(r.Act, "Failed to get a certificate in the last 24 hours: new.com.") || !strings.Contains(r.Act, "1 domain uses a custom certificate") {
+		t.Fatalf("ssl act: %q", r.Act)
+	}
+	ok := secLayer{ID: "ssl", State: "on", Facts: map[string]any{"domains": float64(3), "valid": float64(3)}}
+	if r := findRow(securityRows(secReportOf(ok), 0, 0), "ssl"); r == nil || r.Now != "All 3 domains have a valid certificate." {
+		t.Fatalf("ssl ok: %+v", r)
+	}
+}

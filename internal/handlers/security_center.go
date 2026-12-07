@@ -497,6 +497,55 @@ func securityRows(rep *secReport, admins2FA, admins int) []SecRow {
 			r.Now = "The rule set is not installed."
 		}
 	})
+	add("ssl", func(f secFacts, r *SecRow) {
+		*r = SecRow{ID: r.ID, State: r.State, Stage: "web", Name: "SSL certificates", Tool: "Caddy + Let's Encrypt",
+			Does:   "Encrypts the traffic between visitors and every site, and renews the certificates on its own.",
+			Why:    "Browsers block sites with an expired or self-signed certificate, and logins over plain HTTP can be read on the way.",
+			Rec:    "Point each domain to this server so Let's Encrypt can issue its certificate. Replace custom certificates before they run out.",
+			Impact: "none", CostShort: "Renews on its own", Action: "Domains", Link: "/domains"}
+		total, valid := f.num("domains"), f.num("valid")
+		noCert, self, soon, expired := f.list("no_cert"), f.list("self_signed"), f.list("expiring"), f.list("expired")
+		var now []string
+		switch {
+		case r.State == "missing":
+			now = append(now, "No domains yet.")
+		case valid == total:
+			now = append(now, fmt.Sprintf("All %s have a valid certificate.", secPlural(total, "domain", "domains")))
+		default:
+			now = append(now, fmt.Sprintf("%d of %d domains have a valid certificate.", valid, total))
+		}
+		if len(expired) > 0 {
+			now = append(now, secPlural(len(expired), "certificate has", "certificates have")+" expired.")
+			r.Primary = true
+		}
+		if len(soon) > 0 {
+			now = append(now, secPlural(len(soon), "certificate runs", "certificates run")+" out within 14 days and didn't renew.")
+			r.Primary = true
+		}
+		if n := len(noCert) + len(self); n > 0 && r.State != "missing" {
+			now = append(now, fmt.Sprintf("%s still %s a self-signed or no certificate, usually because %s point to this server.", secPlural(n, "domain", "domains"), map[bool]string{true: "has", false: "have"}[n == 1], map[bool]string{true: "it doesn't", false: "they don't"}[n == 1]))
+		}
+		if f.flag("rate_limited") {
+			now = append(now, "Let's Encrypt is rate limiting new certificates.")
+			r.Primary = true
+		}
+		r.Now = strings.Join(now, " ")
+		var act []string
+		short := func(label string, list []string) {
+			if len(list) > 0 && len(list) <= 5 {
+				act = append(act, label+": "+strings.Join(list, ", ")+".")
+			} else if len(list) > 5 {
+				act = append(act, fmt.Sprintf("%s: %s and %d more.", label, strings.Join(list[:5], ", "), len(list)-5))
+			}
+		}
+		short("Expired", expired)
+		short("Running out", soon)
+		short("Failed to get a certificate in the last 24 hours", f.list("acme_failed_24h"))
+		if c := f.num("custom"); c > 0 {
+			act = append(act, secPlural(c, "domain uses", "domains use")+" a custom certificate, which doesn't renew on its own.")
+		}
+		r.Act = strings.Join(act, " ")
+	})
 	add("bot_control", func(f secFacts, r *SecRow) {
 		*r = SecRow{ID: r.ID, State: r.State, Stage: "web", Name: "Bot control",
 			Does:   "Lets you allow, slow down or block AI crawlers per site.",
