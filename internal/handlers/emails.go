@@ -660,7 +660,9 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 	webmailStatus, webmailServices := checkWebmailStatus()
 	mailserverStatus := checkMailserverStatus()
 	webmailDomain := getWebmailDomain(e.PublicIP)
-	configData, _ := parseEnvFile()
+	configData, envErr := parseEnvFile()
+	// without a hostname the compose file falls back to local.host, an unreadable env file is not that
+	hostnameMissing := envErr == nil && strings.Trim(configData["OVERRIDE_HOSTNAME"], `"' `) == ""
 	emailStorageLocation := getEmailStorageLocation()
 
 	if r.URL.Query().Get("output") == "json" {
@@ -684,6 +686,7 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 		"WebmailServices":      webmailServices,
 		"WebmailDomain":        webmailDomain,
 		"ConfigData":           configData,
+		"HostnameMissing":      hostnameMissing,
 		"Emails":               totalCount,
 		"EmailStorageLocation": emailStorageLocation,
 		"Flashes":              auth.PopFlashes(w, r, e.Sessions),

@@ -1264,3 +1264,37 @@ func TestGolubSSOTokenSignsPayload(t *testing.T) {
 		t.Fatal("short key accepted")
 	}
 }
+
+func TestServeEmailsSettingsWarnsWhenHostnameMissing(t *testing.T) {
+	e := &Emails{}
+	srv, client := newEmailsTestServer(t, e)
+	os.WriteFile(EmailsMailComposeFile, []byte(""), 0644)
+	emailsPodmanPsRun = func(args ...string) (string, error) { return "openadmin_mailserver\n", nil }
+
+	get := func() string {
+		resp, err := client.Get(srv.URL + "/emails/settings")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return string(body)
+	}
+
+	const warning = "The mail server has no hostname"
+	for _, env := range []string{"ENABLE_CLAMAV=1\n", "OVERRIDE_HOSTNAME=\n", "OVERRIDE_HOSTNAME=\"\"\n"} {
+		os.WriteFile(EmailsMailserverEnvFile, []byte(env), 0644)
+		if !strings.Contains(get(), warning) {
+			t.Fatalf("expected the hostname warning with %q", env)
+		}
+	}
+	os.WriteFile(EmailsMailserverEnvFile, []byte("OVERRIDE_HOSTNAME=panel.example.com\n"), 0644)
+	if strings.Contains(get(), warning) {
+		t.Fatal("expected no warning with a hostname set")
+	}
+	// an env file that can't be read says nothing about the hostname
+	os.Remove(EmailsMailserverEnvFile)
+	if strings.Contains(get(), warning) {
+		t.Fatal("expected no warning without mailserver.env")
+	}
+}
