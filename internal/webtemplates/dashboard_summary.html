@@ -341,7 +341,7 @@
     <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Mail</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">From each mail server's summary report for that day. Deferrals count delivery retries, not messages. Server IP, when the server sends its own mail is checked on blacklists.</p>
+            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">From each mail server's summary report for that day. Deferrals count delivery retries, not messages. When the server sends its own mail, its IP is checked on mail blocklists once a day.</p>
         </div>
         <div class="lg:col-span-2 overflow-x-auto">
             {{$anyMail := false}}{{range .}}{{if .Day.Mail}}{{$anyMail = true}}{{end}}{{end}}
@@ -373,13 +373,13 @@
                     {{if $multi}}<span class="whitespace-nowrap font-medium"><span class="mr-1.5 inline-block size-2.5 rounded-xs align-middle {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</span>{{end}}
                     <span class="font-mono text-xs text-gray-500">{{.IP}}</span>
                     {{if .Listed}}
-                    <span class="font-semibold text-red-600 dark:text-red-500">listed on {{len .Listed}} of {{.Checked}}:</span>
+                    <span class="font-semibold text-red-600 dark:text-red-500">listed on {{len .Listed}} of {{.Answered}}:</span>
                     <span>{{range $i, $l := .Listed}}{{if $i}}, {{end}}{{$l.Zone}}{{end}}</span>
                     <a href="https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3a{{.IP}}" target="_blank" rel="noopener noreferrer" class="text-blue-500 hover:underline hover:underline-offset-4">Look up</a>
                     {{else}}
-                    <span class="text-emerald-700 dark:text-emerald-500">not listed on any of {{.Checked}} lists</span>
+                    <span class="text-emerald-700 dark:text-emerald-500">not listed on any of {{.Answered}} lists</span>
                     {{end}}
-                    {{if .Refused}}<span class="w-full text-xs text-gray-500">{{range $i, $z := .Refused}}{{if $i}}, {{end}}{{$z}}{{end}} refused the query, the server likely uses a public DNS resolver.</span>{{end}}
+                    {{if .Refused}}<span class="w-full text-xs text-gray-500">{{range $i, $z := .Refused}}{{if $i}}, {{end}}{{$z}}{{end}} could not be checked, it refuses or doesn't answer queries from this server.</span>{{end}}
                 </li>
                 {{end}}{{end}}
             </ul>

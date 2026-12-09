@@ -119,7 +119,7 @@ func realControlService(serviceName, serviceType, action string) (bool, string) 
 		"openpanel_mysql": "openpanel_mysql", "caddy": "caddy", "openpanel": "openpanel",
 		"openpanel_dns": "bind9", "openadmin_mailserver": "openadmin_mailserver",
 		"openadmin_ftp": "openadmin_ftp", "clamav": "clamav",
-		"openadmin_roundcube": "roundcube", "openadmin_golub": "golub", "phpmyadmin": "phpmyadmin",
+		"openadmin_roundcube": "roundcube", "openadmin_golub": "golub", "phpmyadmin": "phpmyadmin", "gavran": "gavran",
 	}
 
 	svc, known := dockerServices[serviceName]

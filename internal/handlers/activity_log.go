@@ -397,6 +397,9 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /settings/updates/update_now": func(r *http.Request) string { return "Started an OpenPanel update" },
 	"POST /settings/updates":            func(r *http.Request) string { return "Changed update settings" },
 	"POST /settings/open-panel":         func(r *http.Request) string { return "Changed OpenPanel settings" },
+	"POST /settings/open-panel/db-client": func(r *http.Request) string {
+		return "Switched the database client to " + r.PostFormValue("db_client")
+	},
 	"POST /settings/open-panel/themes/install": func(r *http.Request) string {
 		return "Installed OpenPanel theme " + r.PostFormValue("install_theme")
 	},

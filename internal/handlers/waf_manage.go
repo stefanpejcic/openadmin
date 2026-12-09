@@ -48,6 +48,16 @@ var wafOpenCLIOutput = func(args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
+// wafRulesReloadRun makes caddy read changed rule files in the background, a plain reload keeps the rules it already compiled; injectable for tests
+var wafRulesReloadRun = func() {
+	go func() {
+		// an opencli without 'waf reload' exits non-zero, the plain reload is what ran before
+		if err := exec.Command("opencli", "waf", "reload").Run(); err != nil {
+			caddyReloadRun()
+		}
+	}()
+}
+
 // wafGitLogRun returns `git log --oneline` for a checkout, injectable for tests
 var wafGitLogRun = func(dir string, n string) string {
 	out, err := exec.Command("git", "-C", dir, "log", "-n", n, "--format=%h|%cd|%s", "--date=short").Output()
@@ -411,7 +421,7 @@ func wafWriteGlobalExclusions(rules, tags []string) error {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return err
 		}
-		caddyReloadRun()
+		wafRulesReloadRun()
 		return nil
 	}
 	var b strings.Builder
@@ -425,7 +435,7 @@ func wafWriteGlobalExclusions(rules, tags []string) error {
 	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
 		return err
 	}
-	caddyReloadRun()
+	wafRulesReloadRun()
 	return nil
 }
 

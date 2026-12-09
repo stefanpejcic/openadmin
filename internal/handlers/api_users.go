@@ -200,11 +200,8 @@ func (a *APIUsers) fetchDomainsAndSites(userID interface{}) ([]map[string]interf
 	return domains, sites
 }
 
-// apiDiskUsageForUsername reads QuotaReportPath (users.go) looking for an
-// exact username match -- unlike the HTML users pages, this never strips a
-// "SUSPENDED_" prefix first, matching the raw username the caller asked
-// about.
-func apiDiskUsageForUsername(username string) map[string]interface{} {
+// apiDiskUsageForContext finds the user's row in QuotaReportPath (users.go) by context, the report is keyed by system user
+func apiDiskUsageForContext(userContext string) map[string]interface{} {
 	raw, err := os.ReadFile(QuotaReportPath)
 	if err != nil {
 		return map[string]interface{}{}
@@ -217,7 +214,7 @@ func apiDiskUsageForUsername(username string) map[string]interface{} {
 	}
 	for _, u := range parsed.Users {
 		name, _ := u["username"].(string)
-		if name != username {
+		if name != userContext {
 			continue
 		}
 		homePath, _ := u["home_path"].(string)
@@ -272,13 +269,17 @@ func (a *APIUsers) userDataForAPI(username string) (map[string]interface{}, bool
 	}
 
 	domains, sites := a.fetchDomainsAndSites(row["user_id"])
+	userContext, _ := row["server"].(string)
+	if userContext == "" {
+		userContext = username
+	}
 
 	return map[string]interface{}{
 		"user":       userInfo,
 		"plan":       planInfo,
 		"domains":    domains,
 		"sites":      sites,
-		"disk_usage": apiDiskUsageForUsername(username),
+		"disk_usage": apiDiskUsageForContext(userContext),
 	}, true
 }
 

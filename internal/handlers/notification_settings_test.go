@@ -474,3 +474,41 @@ func TestNotificationActionTogglesAllHaveLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckNotifNumberMatchesSentinelRanges(t *testing.T) {
+	ok := map[string]int{"load": 1, "cpu": 100, "swap": 8, "mail_bounce": 1, "max_total_conn": 9999999, "max_conn_per_ip": 1}
+	for k, n := range ok {
+		if err := checkNotifNumber(k, n); err != nil {
+			t.Errorf("%s=%d should be allowed: %v", k, n, err)
+		}
+	}
+	bad := map[string]int{"load": 0, "cpu": 101, "du": -1, "max_total_conn": 10000000, "max_conn_per_ip": 0}
+	for k, n := range bad {
+		if err := checkNotifNumber(k, n); err == nil {
+			t.Errorf("%s=%d should be rejected", k, n)
+		}
+	}
+	if err := checkNotifNumber("load", 0); err == nil || err.Error() != "Load Avg must be between 1 and 100." {
+		t.Errorf("unexpected message: %v", err)
+	}
+}
+
+func TestUpdateNumericIfChangedReportsBadValues(t *testing.T) {
+	form := func(v string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(url.Values{"cpu": {v}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	}
+	if err := updateNumericIfChanged(form("150"), "cpu", "90"); err == nil {
+		t.Error("150 should be rejected")
+	}
+	if err := updateNumericIfChanged(form("abc"), "cpu", "90"); err == nil {
+		t.Error("abc should be rejected")
+	}
+	if err := updateNumericIfChanged(form(""), "cpu", "90"); err != nil {
+		t.Errorf("an empty field should be left alone: %v", err)
+	}
+	if err := updateNumericIfChanged(form("90"), "cpu", "90"); err != nil {
+		t.Errorf("unchanged value: %v", err)
+	}
+}

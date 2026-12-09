@@ -373,6 +373,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	waf := &handlers.WAF{Sessions: sessions, MySQL: d.MySQL}
 	botControl := &handlers.BotControl{Sessions: sessions, MySQL: d.MySQL}
 	crowdsec := &handlers.CrowdSec{Sessions: sessions}
+	securityCenter := &handlers.SecurityCenter{Sessions: sessions, DB: d.AdminDB}
 	sshHandlers := &handlers.SSH{Sessions: sessions}
 	podmanHandlers := &handlers.Podman{Sessions: sessions, MySQL: d.MySQL}
 	backupsHandlers := &handlers.Backups{Sessions: sessions, MySQL: d.MySQL}
@@ -973,6 +974,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /brand/{file}", auth.RequireAdmin(sessions, authOpts, handlers.ServeBrandFile))
 	mux.HandleFunc("GET /settings/open-panel/theme-screenshot/{theme}", auth.RequireAdmin(sessions, authOpts, handlers.ServeThemeScreenshot))
 	mux.HandleFunc("POST /settings/open-panel/themes/install", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeInstallTheme))
+	mux.HandleFunc("POST /settings/open-panel/db-client", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeDBClient))
 	mux.HandleFunc("POST /settings/open-panel/themes/uninstall", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeUninstallTheme))
 	mux.HandleFunc("POST /settings/open-panel/themes/update", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeUpdateTheme))
 	mux.HandleFunc("GET /settings/open-panel/themes/{theme}/customize", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeThemeSettings))
@@ -1001,6 +1003,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /domains/zone-templates", auth.RequireAdmin(sessions, authOpts, dnsTemplates.ServeDNSZoneTemplates))
 	mux.HandleFunc("GET /configservercsf/iframe/", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFIframe))
 	mux.HandleFunc("POST /configservercsf/iframe/", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFIframe))
+	mux.HandleFunc("GET /security/center", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeSecurityCenter))
+	mux.HandleFunc("POST /security/center", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeSecurityCenter))
 	mux.HandleFunc("GET /security/firewall", auth.RequireAdmin(sessions, authOpts, firewall.ServeFirewallSettings))
 	// csf.pl's UI hardcodes this exact image URL, ServeMux matches it ahead of the general "/static/" pattern since it's more specific
 	mux.HandleFunc("GET /static/configservercsf/{filename...}", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFImages))

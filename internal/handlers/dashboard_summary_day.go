@@ -85,8 +85,13 @@ type summaryRBL struct {
 		Zone   string `json:"zone"`
 		Answer string `json:"answer"`
 	} `json:"listed"`
-	// lists that refused the query, usually because the server uses a public resolver
+	// lists that refused the query or didn't return their test record, so they weren't checked
 	Refused []string `json:"refused"`
+}
+
+// Answered is how many lists gave a usable answer, Checked also counts the ones in Refused
+func (r *summaryRBL) Answered() int {
+	return max(r.Checked-len(r.Refused), 0)
 }
 
 // summaryRBLFor is sentinel's blocklist check of that day, nil when it didn't run
