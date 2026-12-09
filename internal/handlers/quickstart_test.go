@@ -113,6 +113,12 @@ func TestQuickStartFeaturesCustomized(t *testing.T) {
 		t.Fatalf("expected default feature sets to not be flagged as customized")
 	}
 
+	// older installs still list the retired pm2 feature
+	writeLines("default.txt", append(append([]string{}, quickStartDefaultDefaultFeatures...), "pm2"))
+	if quickStartFeaturesCustomized() {
+		t.Fatalf("expected a leftover pm2 line to not be flagged as customized")
+	}
+
 	writeLines("basic.txt", append(append([]string{}, quickStartDefaultBasicFeatures...), "ftp"))
 	if !quickStartFeaturesCustomized() {
 		t.Fatalf("expected an added feature to be flagged as customized")
