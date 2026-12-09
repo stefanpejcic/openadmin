@@ -331,6 +331,7 @@ var helpDocs = map[string]string{
 	"/security/waf/domains":          "admin/security/waf",
 	"/security/bot-control":          "admin/security/waf",
 	"/security/imunify":              "admin/security/imunify",
+	"/security/crowdsec":             "admin/security/crowdsec",
 	"/security/basic_auth":           "admin/security/basic_auth",
 	"/security/2fa":                  "admin/security/2fa",
 	"/security/passkeys":             "admin/security/passkeys",

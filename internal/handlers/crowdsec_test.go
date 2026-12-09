@@ -175,3 +175,31 @@ func TestServeCrowdSecStoppedShowsStart(t *testing.T) {
 		t.Fatal("stopped page should offer to start CrowdSec")
 	}
 }
+
+func TestCrowdsecBanChecksSocketAddressBehindFakedHeader(t *testing.T) {
+	calls := fakeCrowdsec(t, `{}`, false)
+	form := url.Values{"action": {"ban"}, "ip": {"198.51.100.9"}}
+	r := httptest.NewRequest(http.MethodPost, "/security/crowdsec", strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("X-Forwarded-For", "203.0.113.200")
+	r.RemoteAddr = "198.51.100.9:4444"
+	_ = r.ParseForm()
+	if msg, ok := (&CrowdSec{}).action(r.Context(), r); ok || len(*calls) != 0 {
+		t.Fatalf("ban of the admin's own socket address went through: %s %q", msg, *calls)
+	}
+}
+
+func TestCrowdsecUnbanOnlyDeletesLocalDecisions(t *testing.T) {
+	calls := fakeCrowdsec(t, `{}`, false)
+	msg, ok := crowdsecPost(t, url.Values{"action": {"unban"}, "ip": {"203.0.113.77"}})
+	if !ok {
+		t.Fatalf("unban failed: %s", msg)
+	}
+	want := []string{
+		"cscli decisions delete --ip 203.0.113.77 --origin crowdsec",
+		"cscli decisions delete --ip 203.0.113.77 --origin cscli",
+	}
+	if strings.Join(*calls, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %q, want %q", *calls, want)
+	}
+}

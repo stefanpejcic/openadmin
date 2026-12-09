@@ -243,7 +243,7 @@ var crowdsecServerIPs = func() []net.IP {
 }
 
 // crowdsecUnsafeBan says why a block would hurt the server itself, the bouncer drops these on input so loopback or a huge range takes the panel down
-func crowdsecUnsafeBan(target string, client net.IP) string {
+func crowdsecUnsafeBan(target string, clients ...net.IP) string {
 	var n *net.IPNet
 	if ip := net.ParseIP(target); ip != nil {
 		bits := 128
@@ -264,8 +264,10 @@ func crowdsecUnsafeBan(target string, client net.IP) string {
 		n.Contains(net.ParseIP("127.0.0.1")) || n.Contains(net.ParseIP("::1")) {
 		return "Local and private addresses can't be blocked, the server and its containers use them to talk to each other."
 	}
-	if client != nil && n.Contains(client) {
-		return "That is the address you are connected from, blocking it would lock you out."
+	for _, client := range clients {
+		if client != nil && n.Contains(client) {
+			return "That is the address you are connected from, blocking it would lock you out."
+		}
 	}
 	for _, ip := range crowdsecServerIPs() {
 		if n.Contains(ip) {
@@ -273,6 +275,14 @@ func crowdsecUnsafeBan(target string, client net.IP) string {
 		}
 	}
 	return ""
+}
+
+func crowdsecRemoteIP(r *http.Request) net.IP {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	return net.ParseIP(host)
 }
 
 func (cs *CrowdSec) action(ctx context.Context, r *http.Request) (msg string, ok bool) {
@@ -283,7 +293,8 @@ func (cs *CrowdSec) action(ctx context.Context, r *http.Request) (msg string, ok
 		if !valid {
 			return "Enter a valid IP address or range, for example 203.0.113.5 or 203.0.113.0/24.", false
 		}
-		if why := crowdsecUnsafeBan(target, net.ParseIP(clientIP(r))); why != "" {
+		// the header address and the real socket one, a direct connection can fake the headers
+		if why := crowdsecUnsafeBan(target, net.ParseIP(clientIP(r)), crowdsecRemoteIP(r)); why != "" {
 			return why, false
 		}
 		dur, has := crowdsecDurations[r.PostFormValue("duration")]
@@ -307,10 +318,13 @@ func (cs *CrowdSec) action(ctx context.Context, r *http.Request) (msg string, ok
 		if !valid {
 			return "That is not a valid IP address or range.", false
 		}
-		if _, err := crowdsecRun(ctx, "cscli", "decisions", "delete", flag, target); err != nil {
-			return "Could not unblock " + target + ".", false
+		// only this server's own bans, blocklist entries would come back with the next pull anyway
+		for _, origin := range []string{"crowdsec", "cscli"} {
+			if _, err := crowdsecRun(ctx, "cscli", "decisions", "delete", flag, target, "--origin", origin); err != nil {
+				return "Could not unblock " + target + ".", false
+			}
 		}
-		return "Unblocked " + target + ".", true
+		return "Unblocked " + target + ". If it is also on a CrowdSec blocklist it stays blocked, add it to the CSF allow list to let it through.", true
 	case "sharing":
 		v := r.PostFormValue("sharing")
 		if v != "on" && v != "off" {
@@ -332,7 +346,7 @@ func (cs *CrowdSec) action(ctx context.Context, r *http.Request) (msg string, ok
 		if _, err := crowdsecRun(ctx, "opencli", "crowdsec", "refresh"); err != nil {
 			return "Could not refresh CrowdSec.", false
 		}
-		return "Copied the CSF allow list into CrowdSec.", true
+		return "Copied the CSF allow list and the server's own IPs into CrowdSec.", true
 	}
 	return "Unknown action.", false
 }
@@ -346,7 +360,7 @@ func (cs *CrowdSec) ServeCrowdSec(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			kind = "error"
 		}
-		auth.AddFlash(w, r, cs.Sessions, msg, kind)
+		_ = auth.AddFlash(w, r, cs.Sessions, msg, kind)
 		http.Redirect(w, r, "/security/crowdsec", http.StatusSeeOther)
 		return
 	}
@@ -357,7 +371,7 @@ func (cs *CrowdSec) ServeCrowdSec(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !st.Installed {
-		webtemplates.Render(w, "security_crowdsec_not_installed.html", mergeChrome(map[string]any{
+		_ = webtemplates.Render(w, "security_crowdsec_not_installed.html", mergeChrome(map[string]any{
 			"Installing": crowdsecInstallRunning(),
 			"CSRFToken":  csrf.Token(r),
 		}, r, "CrowdSec (Not Installed)"))
@@ -369,7 +383,7 @@ func (cs *CrowdSec) ServeCrowdSec(w http.ResponseWriter, r *http.Request) {
 		bans = crowdsecBans(r.Context())
 		alerts = crowdsecAlerts(r.Context())
 	}
-	webtemplates.Render(w, "security_crowdsec.html", mergeChrome(map[string]any{
+	_ = webtemplates.Render(w, "security_crowdsec.html", mergeChrome(map[string]any{
 		"Status":    st,
 		"Bans":      bans,
 		"Alerts":    alerts,
