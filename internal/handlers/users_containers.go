@@ -27,6 +27,12 @@ import (
 // env var name from a container name in update_container_ram_or_cpu().
 var containerEnvVarSanitizeRe = regexp.MustCompile(`[.-]`)
 
+var containerLimitValueRe = map[string]*regexp.Regexp{
+	"cpu":  regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`),
+	"ram":  regexp.MustCompile(`^[0-9]+(\.[0-9]+)?[gG]?$`),
+	"pids": regexp.MustCompile(`^[0-9]+$`),
+}
+
 // composePortView is one resolved port mapping for a compose service, as
 // shown in the #services tab.
 type composePortView struct {
@@ -357,6 +363,12 @@ func updateContainerRAMOrCPU(context, containerName, action, value string) (cont
 	lowerAction := strings.ToLower(action)
 	if lowerAction != "ram" && lowerAction != "cpu" && lowerAction != "pids" {
 		return containerActionResult{IsDict: true, Message: fmt.Sprintf("Unsupported action: %s. Use 'ram', 'cpu', or 'pids'.", action)}, nil
+	}
+
+	// the value lands in .env and podman args, so only plain numbers get through
+	value = strings.TrimSpace(value)
+	if !containerLimitValueRe[lowerAction].MatchString(value) {
+		return containerActionResult{IsDict: true, Message: fmt.Sprintf("Invalid %s limit '%s'.", strings.ToUpper(action), value)}, nil
 	}
 
 	if lowerAction == "ram" {

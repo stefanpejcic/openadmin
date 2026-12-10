@@ -74,6 +74,27 @@ func TestUpdateContainerPIDsEnvFileNotFound(t *testing.T) {
 	}
 }
 
+// a value that isn't a plain number never reaches .env or podman
+func TestUpdateContainerLimitRejectsBadValues(t *testing.T) {
+	for _, c := range []struct{ action, value string }{
+		{"pids", ""}, {"pids", "-1"}, {"pids", "12\nFOO=1"}, {"cpu", "1;rm"}, {"cpu", ""}, {"ram", "2G\""}, {"ram", "abc"},
+	} {
+		result, err := updateContainerRAMOrCPU("definitely-not-a-real-context-xyz", "web", c.action, c.value)
+		if err != nil {
+			t.Fatalf("%s %q: unexpected error %v", c.action, c.value, err)
+		}
+		if !result.IsDict || !strings.HasPrefix(result.Message, "Invalid ") {
+			t.Fatalf("%s %q: expected an Invalid message, got %+v", c.action, c.value, result)
+		}
+	}
+	for _, c := range []struct{ action, value string }{{"pids", "0"}, {"pids", "1234"}, {"cpu", "0.5"}, {"ram", "2"}, {"ram", "1.5G"}} {
+		result, _ := updateContainerRAMOrCPU("definitely-not-a-real-context-xyz", "web", c.action, c.value)
+		if strings.HasPrefix(result.Message, "Invalid ") {
+			t.Fatalf("%s %q: valid value rejected", c.action, c.value)
+		}
+	}
+}
+
 func TestUpdateContainerRAMOrCPUUnsupportedActionMessage(t *testing.T) {
 	// ServeManageContainer itself never lets an unsupported action reach
 	// updateContainerRAMOrCPU in the real app (it's pre-validated), but this
