@@ -20,8 +20,6 @@ const crowdsecTestDecisions = `[{"created_at":"2026-11-30T11:55:00Z","kind":"csc
 "decisions":[{"duration":"3h59m12.5s","origin":"crowdsec","scenario":"crowdsecurity/http-probing","type":"ban","value":"203.0.113.77"},
 {"duration":"-2m3s","origin":"cscli","scenario":"old","type":"ban","value":"203.0.113.78"}]}]`
 
-const crowdsecTestMetrics = `{"decisions":{"crowdsecurity/ssh-bf":{"crowdsec":{"ban":1}},"ssh:bruteforce":{"CAPI":{"ban":14996}},"http:scan":{"CAPI":{"ban":3200}},"firehol_cybercrime":{"lists":{"ban":40}}}}`
-
 // fakeCrowdsec records every command and answers the ones the page reads
 func fakeCrowdsec(t *testing.T, status string, fail bool) *[]string {
 	t.Helper()
@@ -35,8 +33,6 @@ func fakeCrowdsec(t *testing.T, status string, fail bool) *[]string {
 			return status, nil
 		case strings.HasPrefix(line, "cscli decisions list"), strings.HasPrefix(line, "cscli alerts list"):
 			return crowdsecTestDecisions, nil
-		case strings.HasPrefix(line, "cscli metrics show decisions"):
-			return crowdsecTestMetrics, nil
 		}
 		if fail {
 			return "", errors.New("exit status 1")
@@ -149,7 +145,7 @@ func TestServeCrowdSecRendersPage(t *testing.T) {
 	rec := httptest.NewRecorder()
 	cs.ServeCrowdSec(rec, httptest.NewRequest(http.MethodGet, "/security/crowdsec", nil))
 	body := rec.Body.String()
-	for _, want := range []string{"Blocked now", "203.0.113.77", "http-probing", "3h 59m", "15000", "Recent detections", `name="action" value="unban"`, "What the CrowdSec lists block", "ssh:bruteforce", "14996"} {
+	for _, want := range []string{"Blocked now", "203.0.113.77", "http-probing", "3h 59m", "15000", "Recent detections", `name="action" value="unban"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page is missing %q", want)
 		}
@@ -205,23 +201,5 @@ func TestCrowdsecUnbanOnlyDeletesLocalDecisions(t *testing.T) {
 	}
 	if strings.Join(*calls, "|") != strings.Join(want, "|") {
 		t.Fatalf("got %q, want %q", *calls, want)
-	}
-}
-
-func TestCrowdsecListCountsOnlyPulledLists(t *testing.T) {
-	fakeCrowdsec(t, "", false)
-	got := crowdsecListCounts(context.Background())
-	want := []CrowdSecListCount{
-		{Reason: "ssh:bruteforce", Source: "Community blocklist", Count: 14996},
-		{Reason: "http:scan", Source: "Community blocklist", Count: 3200},
-		{Reason: "firehol_cybercrime", Source: "Subscribed blocklist", Count: 40},
-	}
-	if len(got) != len(want) {
-		t.Fatalf("got %v, want %v", got, want)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("row %d: got %v, want %v", i, got[i], want[i])
-		}
 	}
 }

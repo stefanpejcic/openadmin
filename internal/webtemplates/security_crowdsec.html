@@ -15,8 +15,8 @@
         <header>
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div class="min-w-0 grow">
-                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">CrowdSec</h1>
-                    <p class="max-w-3xl text-sm text-gray-500 dark:text-gray-400">Reads the SSH and website logs, blocks attacking IP addresses in the firewall and pulls the CrowdSec community blocklist. It runs next to CSF and keeps its blocks in its own firewall table.</p>
+                    <h1 class="mb-1 flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-50"><img src="/static/images/crowdsec.png" alt="" width="24" height="24" class="size-6 shrink-0">CrowdSec</h1>
+                    <p class="max-w-3xl text-sm text-gray-500 dark:text-gray-400">Reads the SSH and website logs, blocks attacking IP addresses in the firewall and pulls the CrowdSec community blocklist.</p>
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center gap-2">
                     <form method="post" action="/security/crowdsec">
@@ -77,33 +77,6 @@
                     {{if and .Status.Running (eq .Status.BlockedCommunity 0)}}<p class="mt-1 text-xs text-gray-500">The community list usually arrives within an hour of install.</p>{{end}}
                 </div>
             </dl>
-
-            {{if .Lists}}
-            <details class="rounded-md border border-gray-200 dark:border-gray-800">
-                <summary class="cursor-pointer px-4 py-2.5 text-sm font-medium">What the CrowdSec lists block</summary>
-                <div class="overflow-x-auto border-t border-gray-200 dark:border-gray-800">
-                    <table class="w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
-                        <thead class="bg-gray-50 text-left text-xs text-gray-500 dark:bg-gray-900">
-                            <tr>
-                                <th class="px-4 py-2.5 font-medium">Attack type</th>
-                                <th class="px-4 py-2.5 font-medium">List</th>
-                                <th class="px-4 py-2.5 text-right font-medium">IP addresses</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-                            {{range .Lists}}
-                            <tr>
-                                <td class="px-4 py-2 font-mono text-xs">{{.Reason}}</td>
-                                <td class="px-4 py-2">{{.Source}}</td>
-                                <td class="px-4 py-2 text-right tabular-nums">{{.Count}}</td>
-                            </tr>
-                            {{end}}
-                        </tbody>
-                    </table>
-                </div>
-                <p class="border-t border-gray-200 px-4 py-2 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">The addresses themselves are not listed, there are too many. Run <code>cscli decisions list --origin CAPI</code> on the server to see them.</p>
-            </details>
-            {{end}}
 
             <form method="post" action="/security/crowdsec" class="flex flex-col gap-3 rounded-md border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
                 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
