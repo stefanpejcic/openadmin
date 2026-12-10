@@ -139,6 +139,17 @@ func TestCheckDeliverability(t *testing.T) {
 	if !good.OK || good.SPF.Expected != "v=spf1 ip4:1.2.3.4 -all" {
 		t.Errorf("good.com: %+v", good)
 	}
+	// a record in DNS but no key on this server to compare it with is unverified, not a mismatch
+	dns["mail._domainkey.nokey.com"] = []string{"v=DKIM1; k=rsa; p=XYZ"}
+	if nokey := checkDeliverability(context.Background(), "nokey.com", "1.2.3.4", ""); nokey.DKIM.Status != "unverified" || nokey.OK {
+		t.Errorf("nokey.com: %+v", nokey)
+	}
+	os.MkdirAll(filepath.Join(dir, "other.com"), 0o755)
+	os.WriteFile(filepath.Join(dir, "other.com", "mail.txt"), []byte(`mail._domainkey IN TXT ( "v=DKIM1; k=rsa; " "p=NEW" )`), 0o644)
+	dns["mail._domainkey.other.com"] = []string{"v=DKIM1; k=rsa; p=OLD"}
+	if other := checkDeliverability(context.Background(), "other.com", "1.2.3.4", ""); other.DKIM.Status != "mismatch" {
+		t.Errorf("other.com: %+v", other)
+	}
 	bad := checkDeliverability(context.Background(), "bad.com", "1.2.3.4", "")
 	if bad.OK || bad.DKIM.Status != "missing" || bad.SPF.Status != "wrong_ip" || bad.DMARC.Status != "missing" {
 		t.Errorf("bad.com: %+v", bad)

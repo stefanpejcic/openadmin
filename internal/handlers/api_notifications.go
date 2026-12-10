@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"openadmin/internal/paneldb"
 )
 
 // APINotifications bundles the /api/notifications* and /api/usage/disk
@@ -268,9 +270,19 @@ func (n *APINotifications) ServeDiskUsage(w http.ResponseWriter, r *http.Request
 	}
 
 	scope := scopeFor(r, n.MySQL)
+	// report rows are system users (contexts), map them back so renamed users show under their panel username
+	panelName := map[string]string{}
+	for uname, ctx := range paneldb.UserContexts(n.MySQL) {
+		if ctx != "" {
+			panelName[ctx] = uname
+		}
+	}
 	results := map[string]interface{}{}
 	for _, u := range parsed.Users {
 		username, _ := u["username"].(string)
+		if p, ok := panelName[username]; ok {
+			username = p
+		}
 		if username == "" || !scope.AllowsUser(username) {
 			continue
 		}

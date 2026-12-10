@@ -158,6 +158,14 @@ func serviceAdvice(key string, modules []string) (whenOff, whenOn string) {
 			return "Recommended: on, Sentinel Firewall (CSF) is installed on this server.", ""
 		}
 		return "", "CSF isn't installed, so this check has nothing to monitor."
+	case key == "phpmyadmin" || key == "gavran":
+		if currentDBClient() != key {
+			return "", dbClientNames[key] + " is not the database client users get, " + dbClientNames[currentDBClient()] + " is."
+		}
+		if hasModule(modules, "phpmyadmin") {
+			return "Recommended: on, the phpMyAdmin module is enabled so users open their databases with it.", ""
+		}
+		return "", "The phpMyAdmin module is disabled, so phpMyAdmin is probably not in use."
 	}
 	return "", ""
 }
@@ -202,8 +210,8 @@ func userActionGroupName(key string) string {
 		return "FTP"
 	case strings.HasPrefix(key, "domains_"):
 		return "Domains"
-	case strings.HasPrefix(key, "imunify_"):
-		return "ImunifyAV"
+	case strings.HasPrefix(key, "imunify_"), key == "realtime_scan":
+		return "Malware Scanning"
 	case key == "docker_backup":
 		return "Backups"
 	case key == "docker_update":

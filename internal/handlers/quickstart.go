@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -74,7 +75,7 @@ var quickStartDefaultDefaultFeatures = []string{
 	"docker", "ftp", "emails", "mysql", "remote_mysql", "mysql_import", "mysql_conf",
 	"postgresql", "remote_postgresql", "postgresql_import", "postgresql_conf", "php",
 	"php_options", "php_ini", "phpmyadmin", "pgadmin", "crons", "backups", "wordpress",
-	"website_builder", "pm2", "autoinstaller", "disk_usage", "inodes", "usage", "info",
+	"website_builder", "autoinstaller", "disk_usage", "inodes", "usage", "info",
 	"webserver_conf", "waf", "filemanager", "fix_permissions", "malware_scan", "dns",
 	"redirects", "ssl", "docroot", "domains", "capitalize_domains", "edit_vhost",
 	"domain_logs", "goaccess", "error_logs", "summary", "process_manager", "redis", "memcached", "elasticsearch",
@@ -177,6 +178,8 @@ func quickStartFeatureSetCustomized(path string, defaults []string) bool {
 	if current == nil {
 		return false
 	}
+	// pm2 is retired, older installs still have it in their file
+	current = slices.DeleteFunc(current, func(f string) bool { return f == "pm2" })
 	sort.Strings(current)
 	def := append([]string{}, defaults...)
 	sort.Strings(def)

@@ -81,6 +81,23 @@ func (a *APISettingsNotifications) handlePost(w http.ResponseWriter, r *http.Req
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	for _, key := range append(append([]string{}, notifNumericKeys...), httpNumericKeys...) {
+		v, ok := data[key]
+		if !ok || v == nil {
+			continue
+		}
+		// non-numbers are still skipped further down, like the old API did
+		if n, ok := apiNotifToInt(v); !ok {
+			continue
+		} else if err := checkNotifNumber(key, n); err != nil {
+			writeJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	if v, ok := apiNotifFieldValue(data, "services"); ok && !validNotifServices(v) {
+		writeJSONError(w, http.StatusBadRequest, "Invalid services value, use service names like panel,admin,caddy.")
+		return
+	}
 
 	mainConfig := config.Load(config.OpenpanelConfigPath)
 	notifConfig := config.Load(NotificationsConfigPath)

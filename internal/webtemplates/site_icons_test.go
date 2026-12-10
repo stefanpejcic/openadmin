@@ -45,3 +45,12 @@ func TestSiteTypeSprite(t *testing.T) {
 		t.Errorf("use = %s", use)
 	}
 }
+
+func TestDotNetSiteType(t *testing.T) {
+	if SiteTypeLabel("DotNet") != ".NET" {
+		t.Errorf("label: %s", SiteTypeLabel("DotNet"))
+	}
+	if !strings.Contains(string(SiteTypeUse("DotNet")), `href="#site-type-dotnet"`) {
+		t.Errorf("use: %s", SiteTypeUse("DotNet"))
+	}
+}

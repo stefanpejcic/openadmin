@@ -19,7 +19,7 @@ type siteGroup struct {
 
 var (
 	wpSiteGroup    = siteGroup{"WordPress", "which performs best on LiteSpeed or OpenLiteSpeed, or Apache if your sites rely on .htaccess rules", []string{"litespeed", "openlitespeed", "apache"}}
-	proxySiteGroup = siteGroup{"Node.js/Python apps", "which run best behind Nginx, the fastest reverse proxy", []string{"nginx"}}
+	proxySiteGroup = siteGroup{"Node.js/Python/.NET apps", "which run best behind Nginx, the fastest reverse proxy", []string{"nginx"}}
 	luaSiteGroup   = siteGroup{"Java/Ruby apps", "which run best on OpenResty since it can be scripted with Lua", []string{"openresty"}}
 	otherSiteGroup = siteGroup{"other CMS/PHP sites", "which run well on Apache or Nginx", []string{"apache", "nginx"}}
 )
@@ -31,7 +31,7 @@ func siteGroupFor(siteType string) *siteGroup {
 	switch strings.ToLower(strings.TrimSpace(siteType)) {
 	case "wordpress":
 		return &wpSiteGroup
-	case "nodejs", "node", "python", "n8n":
+	case "nodejs", "node", "python", "n8n", "dotnet":
 		return &proxySiteGroup
 	case "java", "ruby":
 		return &luaSiteGroup

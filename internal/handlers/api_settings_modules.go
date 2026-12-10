@@ -54,10 +54,11 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 	}
 
 	phpmyadminEnabled := strings.Contains(enabledModulesValue, "phpmyadmin")
-	updateServiceInDockerCompose("phpmyadmin", phpmyadminEnabled)
+	dbClient := currentDBClient()
+	updateServiceInDockerCompose(dbClient, phpmyadminEnabled)
 	updateServiceInDockerCompose("clamav", strings.Contains(enabledModulesValue, "malware_scan"))
 	syncImunifyPanelGUI(enabledModulesValue)
-	setNotificationServiceMonitored("phpmyadmin", phpmyadminEnabled)
+	setNotificationServiceMonitored(dbClient, phpmyadminEnabled)
 
 	// A raw substring check against the whole comma-joined value, same as
 	// the HTML admin page's handler -- would also trigger for any

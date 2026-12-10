@@ -1,6 +1,9 @@
 package handlers
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1211,5 +1215,141 @@ func TestEmailConfigurationFiles(t *testing.T) {
 	}
 	if _, _, _, ok := emailConfigurationFile("evil", "info@ex.com", conn); ok {
 		t.Fatalf("unknown types must be refused")
+	}
+}
+
+func TestServeEmailsWebmailLinkGolubRedirectsToSSO(t *testing.T) {
+	origClient, origToken := runningWebmailClient, createGolubToken
+	runningWebmailClient = func() string { return "golub" }
+	createGolubToken = func(email string) (string, bool) { return "gtok", true }
+	t.Cleanup(func() { runningWebmailClient, createGolubToken = origClient, origToken })
+
+	e := &Emails{}
+	srv, client := newEmailsTestServer(t, e)
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }
+
+	resp, err := client.Get(srv.URL + "/emails/webmail/user@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if loc := resp.Header.Get("Location"); !strings.HasSuffix(loc, "/sso?token=gtok") || strings.Contains(loc, "//sso") {
+		t.Fatalf("expected a golub SSO redirect, got %q", loc)
+	}
+}
+
+func TestGolubSSOTokenSignsPayload(t *testing.T) {
+	secret := strings.Repeat("k", 64)
+	now := time.Unix(1700000000, 0)
+	token, err := golubSSOToken(secret, "ana@example.com", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 2 {
+		t.Fatalf("token %q", token)
+	}
+	payload, _ := base64.RawURLEncoding.DecodeString(parts[0])
+	f := strings.Split(string(payload), "|")
+	if len(f) != 5 || f[0] != "ana@example.com" || f[1] != strconv.FormatInt(now.Add(golubTokenTTL).Unix(), 10) {
+		t.Fatalf("payload %q", payload)
+	}
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write(payload)
+	if parts[1] != base64.RawURLEncoding.EncodeToString(m.Sum(nil)) {
+		t.Fatal("bad signature")
+	}
+	if _, err := golubSSOToken("short", "ana@example.com", now); err == nil {
+		t.Fatal("short key accepted")
+	}
+}
+
+func TestServeEmailsSettingsWarnsWhenHostnameMissing(t *testing.T) {
+	e := &Emails{}
+	srv, client := newEmailsTestServer(t, e)
+	os.WriteFile(EmailsMailComposeFile, []byte(""), 0644)
+	emailsPodmanPsRun = func(args ...string) (string, error) { return "openadmin_mailserver\n", nil }
+
+	get := func() string {
+		resp, err := client.Get(srv.URL + "/emails/settings")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return string(body)
+	}
+
+	const warning = "The mail server has no hostname"
+	for _, env := range []string{"ENABLE_CLAMAV=1\n", "OVERRIDE_HOSTNAME=\n", "OVERRIDE_HOSTNAME=\"\"\n"} {
+		os.WriteFile(EmailsMailserverEnvFile, []byte(env), 0644)
+		if !strings.Contains(get(), warning) {
+			t.Fatalf("expected the hostname warning with %q", env)
+		}
+	}
+	os.WriteFile(EmailsMailserverEnvFile, []byte("OVERRIDE_HOSTNAME=panel.example.com\n"), 0644)
+	if strings.Contains(get(), warning) {
+		t.Fatal("expected no warning with a hostname set")
+	}
+	// an env file that can't be read says nothing about the hostname
+	os.Remove(EmailsMailserverEnvFile)
+	if strings.Contains(get(), warning) {
+		t.Fatal("expected no warning without mailserver.env")
+	}
+}
+
+func stubWebmailDNS(t *testing.T, domainOut string, missing bool) {
+	origRun, origMissing := webmailDomainRun, webmailHostMissing
+	webmailDomainRun = func() (string, error) { return domainOut, nil }
+	webmailHostMissing = func(string) bool { return missing }
+	webmailDNSCache.Lock()
+	webmailDNSCache.m = map[string]webmailDNSEntry{}
+	webmailDNSCache.Unlock()
+	t.Cleanup(func() { webmailDomainRun, webmailHostMissing = origRun, origMissing })
+}
+
+func TestWebmailLinkBaseFallsBackWithoutDNS(t *testing.T) {
+	stubWebmailDNS(t, "webmail.example.com/\n", true)
+	if got := webmailLinkBase("203.0.113.5"); got != "http://203.0.113.5:8080/" {
+		t.Fatalf("expected the ip fallback, got %q", got)
+	}
+	if got := getWebmailDomain("203.0.113.5"); got != "https://webmail.example.com/" {
+		t.Fatalf("the settings page must keep showing the domain, got %q", got)
+	}
+}
+
+func TestWebmailLinkBaseKeepsResolvingDomain(t *testing.T) {
+	stubWebmailDNS(t, "webmail.example.com/\n", false)
+	if got := webmailLinkBase("203.0.113.5"); got != "https://webmail.example.com/" {
+		t.Fatalf("expected the domain, got %q", got)
+	}
+}
+
+func TestGetWebmailDomainNoDomainIsFullURL(t *testing.T) {
+	stubWebmailDNS(t, "", true)
+	if got := getWebmailDomain("203.0.113.5"); got != "http://203.0.113.5:8080/" {
+		t.Fatalf("expected a full url, got %q", got)
+	}
+}
+
+func TestServeEmailsWebmailLinkFallsBackToIP(t *testing.T) {
+	stubWebmailDNS(t, "webmail.example.com/\n", true)
+	origToken := createWebmailToken
+	createWebmailToken = func(email, masterPass string) (string, bool) { return "abc123", true }
+	t.Cleanup(func() { createWebmailToken = origToken })
+
+	e := &Emails{MasterPass: "secretpass", PublicIP: "203.0.113.5"}
+	srv, client := newEmailsTestServer(t, e)
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }
+
+	resp, err := client.Get(srv.URL + "/emails/webmail/user@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if loc := resp.Header.Get("Location"); loc != "http://203.0.113.5:8080/autologin.php?token=abc123" {
+		t.Fatalf("expected the ip fallback, got %q", loc)
 	}
 }
