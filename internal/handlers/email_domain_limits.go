@@ -381,8 +381,8 @@ func (e *Emails) ServeDomainLimitsSaveRaw(w http.ResponseWriter, r *http.Request
 func (e *Emails) ServeDomainLimitsHits(w http.ResponseWriter, r *http.Request) {
 	domain := strings.TrimSpace(r.URL.Query().Get("domain"))
 	if domain == "" {
-		w.WriteHeader(http.StatusBadRequest)
 		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{"ok": false, "lines": []string{}})
 		return
 	}
