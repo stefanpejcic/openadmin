@@ -55,6 +55,7 @@
                                   </span>
                               </div>
                               {{if and (eq .MailserverStatus "running") (not .EmailsModuleEnabled)}}<p class="mt-2 text-xs text-yellow-700 dark:text-yellow-500">The mail server is running but the Emails module is disabled, so users can't manage email in OpenPanel. Recommended: <a href="/settings/modules" class="font-medium underline underline-offset-4">enable the Emails module</a>.</p>{{end}}
+                              {{if and (eq .MailserverStatus "running") .HostnameMissing}}<p class="mt-2 text-xs text-yellow-700 dark:text-yellow-500">The mail server has no hostname, so it introduces itself to other mail servers as <code>local.host</code> and mail from this server is more likely to be rejected or marked as spam. Recommended: <a href="/settings/general" class="font-medium underline underline-offset-4">set a domain for the panel</a> and point the server IP's reverse DNS (PTR) to it.</p>{{end}}
                           </div>
                           <div class="col-span-full sm:col-span-3"><p class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Actions</p>
                               <div class="relative w-full mt-2">
