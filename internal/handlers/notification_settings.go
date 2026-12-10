@@ -202,7 +202,7 @@ func (n *NotificationSettings) ServeSettings(w http.ResponseWriter, r *http.Requ
 	thresholds := make([]notifThresholdView, 0, len(notifThresholdOrder))
 	for _, t := range notifThresholdOrder {
 		v := notifThresholdView{
-			Key: t.Key, Label: t.Label, Value: notifConfig.Get("DEFAULT", t.Key, ""),
+			Key: t.Key, Label: t.Label, Value: notifConfig.Get("DEFAULT", t.Key, notifNumericDefaults[t.Key]),
 			ShowPercent: t.Key != "load",
 		}
 		thresholdAdvice(&v, host)
@@ -428,14 +428,18 @@ func (n *NotificationSettings) HandleUpdate(w http.ResponseWriter, r *http.Reque
 	mainConfig := config.Load(config.OpenpanelConfigPath)
 	notifConfig := config.Load(NotificationsConfigPath)
 
+	var errMsgs []string
 	for _, key := range notifNumericKeys {
-		updateNumericIfChanged(r, key, notifConfig.Get("DEFAULT", key, ""))
+		if err := updateNumericIfChanged(r, key, notifConfig.Get("DEFAULT", key, "")); err != nil {
+			errMsgs = append(errMsgs, err.Error())
+		}
 	}
 	for _, key := range httpNumericKeys {
-		updateNumericIfChanged(r, key, notifConfig.Get("HTTP", key, ""))
+		if err := updateNumericIfChanged(r, key, notifConfig.Get("HTTP", key, "")); err != nil {
+			errMsgs = append(errMsgs, err.Error())
+		}
 	}
 
-	var errMsgs []string
 	r.ParseForm()
 	if vals, ok := r.PostForm["webhook_url"]; ok {
 		newWebhook, err := joinWebhookURLs(vals)
@@ -579,18 +583,57 @@ func onOffToYesNo(v string) string {
 	return "no"
 }
 
-func updateNumericIfChanged(r *http.Request, key, currentVal string) {
-	newVal := formValueOrNil(r, key)
-	if newVal == nil {
-		return
+// sentinel's defaults, it uses them when a threshold is missing or out of range
+var notifNumericDefaults = map[string]string{
+	"load": "20", "cpu": "90", "ram": "85", "du": "85", "swap": "40", "mail_bounce": "20", "mail_defer": "20",
+}
+
+// same ranges sentinel accepts, anything else it silently swaps for its default
+func notifNumberRange(key string) (int, int) {
+	if key == "max_total_conn" || key == "max_conn_per_ip" {
+		return 1, 9999999
 	}
-	n, err := strconv.Atoi(*newVal)
+	return 1, 100
+}
+
+func notifNumberLabel(key string) string {
+	for _, t := range notifThresholdOrder {
+		if t.Key == key {
+			return t.Label
+		}
+	}
+	switch key {
+	case "max_total_conn":
+		return "Max total connections"
+	case "max_conn_per_ip":
+		return "Max connections per IP"
+	}
+	return key
+}
+
+func checkNotifNumber(key string, n int) error {
+	if lo, hi := notifNumberRange(key); n < lo || n > hi {
+		return fmt.Errorf("%s must be between %d and %d.", strings.TrimSuffix(notifNumberLabel(key), "."), lo, hi)
+	}
+	return nil
+}
+
+func updateNumericIfChanged(r *http.Request, key, currentVal string) error {
+	newVal := formValueOrNil(r, key)
+	if newVal == nil || strings.TrimSpace(*newVal) == "" {
+		return nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(*newVal))
 	if err != nil {
-		return
+		return fmt.Errorf("%s must be a whole number.", strings.TrimSuffix(notifNumberLabel(key), "."))
+	}
+	if err := checkNotifNumber(key, n); err != nil {
+		return err
 	}
 	if strconv.Itoa(n) != strings.TrimSpace(currentVal) {
 		runOpenCLI("", "opencli", "admin", "notifications", "update", key, strconv.Itoa(n))
 	}
+	return nil
 }
 
 func updateSMTPFieldIfChanged(r *http.Request, mainConfig config.Data, field string, validate func(string) bool) {

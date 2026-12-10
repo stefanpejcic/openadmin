@@ -266,3 +266,17 @@ func TestAPIWebhookValueAcceptsStringOrList(t *testing.T) {
 		t.Fatal("expected nil when webhook_url isn't sent")
 	}
 }
+
+func TestAPISettingsNotificationsPostRejectsOutOfRangeNumbers(t *testing.T) {
+	withScratchNotificationConfig(t)
+	srv, client := newAPISettingsNotificationsTestServer(t)
+
+	for _, body := range []string{`{"load": 0}`, `{"cpu": 101}`, `{"mail_defer": -5}`, `{"max_total_conn": 10000000}`, `{"max_conn_per_ip": 0}`} {
+		resp := postJSON(t, client, srv.URL+"/api/settings/notifications", body)
+		out, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(out), "must be between") {
+			t.Errorf("%s: expected 400 with the allowed range, got %d: %s", body, resp.StatusCode, out)
+		}
+	}
+}
