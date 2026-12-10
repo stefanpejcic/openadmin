@@ -196,7 +196,7 @@ func (f *Firewall) ServeFirewallSettings(w http.ResponseWriter, r *http.Request)
 		if f.Sessions != nil {
 			data["Flashes"] = auth.PopFlashes(w, r, f.Sessions)
 		}
-		webtemplates.Render(w, "security_csf.html", mergeChrome(data, r, "ConfigServer Firewall"))
+		_ = webtemplates.Render(w, "security_csf.html", mergeChrome(data, r, "ConfigServer Firewall"))
 		return
 	}
 	// not installed is a normal state here, so it gets its own page instead of the 404 error page
@@ -219,11 +219,11 @@ func (f *Firewall) HandleSMTPBlock(w http.ResponseWriter, r *http.Request) {
 		if out != "" {
 			msg += " " + out
 		}
-		auth.AddFlash(w, r, f.Sessions, msg, "error")
+		_ = auth.AddFlash(w, r, f.Sessions, msg, "error")
 	} else if on {
-		auth.AddFlash(w, r, f.Sessions, "Outgoing port 25 is now blocked for every account. Websites can still send through the mail server, and on ports 465 and 587.", "success")
+		_ = auth.AddFlash(w, r, f.Sessions, "Outgoing port 25 is now blocked for every account. Websites can still send through the mail server, and on ports 465 and 587.", "success")
 	} else {
-		auth.AddFlash(w, r, f.Sessions, "Outgoing port 25 is no longer blocked.", "success")
+		_ = auth.AddFlash(w, r, f.Sessions, "Outgoing port 25 is no longer blocked.", "success")
 	}
 	http.Redirect(w, r, "/security/firewall", http.StatusSeeOther)
 }
