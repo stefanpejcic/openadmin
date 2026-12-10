@@ -1002,6 +1002,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /configservercsf/iframe/", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFIframe))
 	mux.HandleFunc("POST /configservercsf/iframe/", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFIframe))
 	mux.HandleFunc("GET /security/firewall", auth.RequireAdmin(sessions, authOpts, firewall.ServeFirewallSettings))
+	mux.HandleFunc("POST /security/firewall/smtp-block", auth.RequireAdmin(sessions, authOpts, firewall.HandleSMTPBlock))
 	// csf.pl's UI hardcodes this exact image URL, ServeMux matches it ahead of the general "/static/" pattern since it's more specific
 	mux.HandleFunc("GET /static/configservercsf/{filename...}", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFImages))
 	mux.HandleFunc("GET /login/token/{username}", auth.RequireLogin(sessions, authOpts, autologin.ServeLoginToken))
