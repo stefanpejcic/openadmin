@@ -84,11 +84,7 @@ func (wf *WAF) ServeWAFViewRules(w http.ResponseWriter, r *http.Request) {
 
 	content, err := os.ReadFile(absPath)
 	if err != nil {
-		// The "file not found" branch flashes the wrong (success-sounding)
-		// message, "Files updated successfully!", under the "error"
-		// category. Not a security issue, so this misleading text is
-		// preserved as-is rather than corrected.
-		auth.AddFlash(w, r, wf.Sessions, "Files updated successfully!", "error")
+		auth.AddFlash(w, r, wf.Sessions, "Error: rule file "+filename+" not found.", "error")
 		http.Redirect(w, r, "/security/waf/rules", http.StatusSeeOther)
 		return
 	}
