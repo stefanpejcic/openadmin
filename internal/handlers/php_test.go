@@ -490,3 +490,27 @@ func TestMissingPHPVersions(t *testing.T) {
 		t.Fatal("expected the missing PHP versions hint")
 	}
 }
+
+// anything but major.minor never reaches opencli
+func TestServePHPDefaultVersionPOSTRejectsOddVersions(t *testing.T) {
+	origSet := phpDefaultVersionSetRun
+	called := false
+	phpDefaultVersionSetRun = func(username, version string) error { called = true; return nil }
+	t.Cleanup(func() { phpDefaultVersionSetRun = origSet })
+
+	p := &PHP{}
+	srv, client := newPHPTestServer(t, p)
+	for _, v := range []string{"8", "8.3.1", "php8.3", "8.3;id", "--help", "../8.3"} {
+		resp, err := client.Post(srv.URL+"/json/php/default_version/bob", "application/json", strings.NewReader(`{"version":"`+v+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("%q: status %d, want 400", v, resp.StatusCode)
+		}
+	}
+	if called {
+		t.Fatal("opencli was called for an odd version")
+	}
+}

@@ -188,6 +188,9 @@ var phpDefaultVersionSetRun = func(username, version string) error {
 }
 
 // ServePHPDefaultVersion handles GET/POST /json/php/default_version/{username}.
+// the version goes to opencli as is, so only major.minor gets through
+var phpVersionArgRe = regexp.MustCompile(`^[0-9]{1,2}\.[0-9]{1,2}$`)
+
 func (p *PHP) ServePHPDefaultVersion(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 
@@ -208,6 +211,10 @@ func (p *PHP) ServePHPDefaultVersion(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&body)
 		if body.Version == "" {
 			writeJSONError(w, http.StatusBadRequest, "Version must be provided")
+			return
+		}
+		if !phpVersionArgRe.MatchString(body.Version) {
+			writeJSONError(w, http.StatusBadRequest, "Version must look like 8.3")
 			return
 		}
 		if err := phpDefaultVersionSetRun(username, body.Version); err != nil {
