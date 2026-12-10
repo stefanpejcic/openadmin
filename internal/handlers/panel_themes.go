@@ -146,8 +146,10 @@ var (
 	PanelThemesListLocal = "/etc/openpanel/openpanel/templates/themes.yml"
 )
 
+// themesListTTL is how old the cached list may be before the Theme page downloads it again. The list is only read when an
+// admin opens Settings > OpenPanel or installs/updates a theme, so github is asked at most once an hour and only when someone looks.
 const (
-	themesListTTL      = 24 * time.Hour
+	themesListTTL      = time.Hour
 	themeDownloadMax   = 50 << 20
 	themeUnpackedMax   = 200 << 20
 	themeDownloadLimit = 2 * time.Minute
@@ -209,7 +211,7 @@ func isHTTPSURL(s string) bool {
 	return err == nil && u.Scheme == "https" && u.Host != ""
 }
 
-// loadThemesList returns the theme list, fetched from github at most once a day
+// loadThemesList returns the theme list, downloaded again when the cached copy is older than themesListTTL
 func loadThemesList(ctx context.Context) []RemoteTheme {
 	themesListMu.Lock()
 	defer themesListMu.Unlock()
