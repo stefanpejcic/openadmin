@@ -156,6 +156,54 @@ func crowdsecLeft(s string) string {
 	return strconv.Itoa(m) + "m"
 }
 
+// CrowdSecListCount is how many IPs one community or subscribed list blocks for one attack type
+type CrowdSecListCount struct {
+	Reason string
+	Source string
+	Count  int
+}
+
+// crowdsecListCounts sums the pulled blocklists by attack type, the IPs themselves are too many to list
+func crowdsecListCounts(ctx context.Context) []CrowdSecListCount {
+	out, err := crowdsecRun(ctx, "cscli", "metrics", "show", "decisions", "-o", "json")
+	if err != nil {
+		return nil
+	}
+	var m struct {
+		Decisions map[string]map[string]map[string]int `json:"decisions"`
+	}
+	if json.Unmarshal([]byte(out), &m) != nil {
+		return nil
+	}
+	var rows []CrowdSecListCount
+	for reason, origins := range m.Decisions {
+		for origin, types := range origins {
+			if origin != "CAPI" && origin != "lists" {
+				continue
+			}
+			n := 0
+			for _, c := range types {
+				n += c
+			}
+			if n == 0 {
+				continue
+			}
+			src := "Community blocklist"
+			if origin == "lists" {
+				src = "Subscribed blocklist"
+			}
+			rows = append(rows, CrowdSecListCount{Reason: crowdsecReason(reason), Source: src, Count: n})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Count != rows[j].Count {
+			return rows[i].Count > rows[j].Count
+		}
+		return rows[i].Reason < rows[j].Reason
+	})
+	return rows
+}
+
 // crowdsecBans lists bans made on this server, the community blocklist is too long to show
 func crowdsecBans(ctx context.Context) []CrowdSecBan {
 	out, err := crowdsecRun(ctx, "cscli", "decisions", "list", "-o", "json")
@@ -379,14 +427,17 @@ func (cs *CrowdSec) ServeCrowdSec(w http.ResponseWriter, r *http.Request) {
 	}
 	var bans []CrowdSecBan
 	var alerts []CrowdSecAlert
+	var lists []CrowdSecListCount
 	if st.Running {
 		bans = crowdsecBans(r.Context())
 		alerts = crowdsecAlerts(r.Context())
+		lists = crowdsecListCounts(r.Context())
 	}
 	_ = webtemplates.Render(w, "security_crowdsec.html", mergeChrome(map[string]any{
 		"Status":    st,
 		"Bans":      bans,
 		"Alerts":    alerts,
+		"Lists":     lists,
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, cs.Sessions),
 	}, r, "CrowdSec"))

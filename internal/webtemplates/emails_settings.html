@@ -55,6 +55,7 @@
                                   </span>
                               </div>
                               {{if and (eq .MailserverStatus "running") (not .EmailsModuleEnabled)}}<p class="mt-2 text-xs text-yellow-700 dark:text-yellow-500">The mail server is running but the Emails module is disabled, so users can't manage email in OpenPanel. Recommended: <a href="/settings/modules" class="font-medium underline underline-offset-4">enable the Emails module</a>.</p>{{end}}
+                              {{if and (eq .MailserverStatus "running") .HostnameMissing}}<p class="mt-2 text-xs text-yellow-700 dark:text-yellow-500">The mail server has no hostname, so it introduces itself to other mail servers as <code>local.host</code> and mail from this server is more likely to be rejected or marked as spam. Recommended: <a href="/settings/general" class="font-medium underline underline-offset-4">set a domain for the panel</a> and point the server IP's reverse DNS (PTR) to it.</p>{{end}}
                           </div>
                           <div class="col-span-full sm:col-span-3"><p class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Actions</p>
                               <div class="relative w-full mt-2">
@@ -253,6 +254,7 @@
 
                 <div class="mt-1.5">
                     <p class="text-xs text-gray-500 dark:text-gray-500">Configure domain to be used for webmail service. Webmail will be available on this domain and <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">/webmail</code> on every user domain will redirect to this domain.</p>
+                    {{if .WebmailUnresolved}}<p class="mt-2 text-xs text-yellow-700 dark:text-yellow-500">{{.WebmailUnresolved}} has no DNS record, so it doesn't open. Add an A record that points it at this server. Until it resolves, webmail links open {{.WebmailFallback}} instead.</p>{{end}}
                 </div>
 
 <button type="submit" id="save_domain_webmail_btn" class="mt-4 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save domain</button>

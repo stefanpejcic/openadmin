@@ -16,6 +16,18 @@
     <p class="text-sm text-gray-500 dark:text-gray-500">Manage the server firewall with ConfigServer Firewall.</p>
 </div>
 
+{{if .SMTPBlockKnown}}
+<form method="post" action="/security/firewall/smtp-block" class="flex items-center justify-between gap-4 border-b border-gray-200 px-4 py-3 sm:px-6 lg:px-8 dark:border-gray-800">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+    <input type="hidden" name="enabled" value="{{if .SMTPBlock.Enabled}}0{{else}}1{{end}}"/>
+    <div>
+        <p id="smtp-block-label" class="text-sm font-medium text-gray-900 dark:text-gray-50">Block outgoing mail on port 25</p>
+        <p class="text-sm text-gray-500 dark:text-gray-500">Stops hacked websites from sending spam straight to other mail servers. Websites can still send through the mail server, and on ports 465 and 587.</p>
+    </div>
+    <button type="submit" role="switch" aria-checked="{{if .SMTPBlock.Enabled}}true{{else}}false{{end}}" aria-labelledby="smtp-block-label" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 aria-checked:bg-blue-500 aria-checked:[&>span]:translate-x-4 dark:bg-gray-950 dark:ring-gray-800 dark:aria-checked:bg-blue-500 dark:aria-checked:ring-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></button>
+</form>
+{{end}}
+
 <iframe class="stream-element block w-full border-0" name="myiframe" id="myiframe" src="/configservercsf/iframe/" title="ConfigServer Firewall" style="height: calc(100svh - 4rem);"></iframe>
 
     </main>

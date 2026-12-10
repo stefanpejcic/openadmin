@@ -598,6 +598,9 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 				auth.AddFlash(w, r, e.Sessions, "Failed to update webmail domain.", "error")
 			} else {
 				auth.AddFlash(w, r, e.Sessions, "Webmail domain updated successfully!", "success")
+				if webmailDomainUnresolved(webmailDomain) {
+					_ = auth.AddFlash(w, r, e.Sessions, webmailDomain+" has no DNS record yet. Point it at this server, webmail links use http://"+e.PublicIP+":8080 until it resolves.", "warning")
+				}
 			}
 			http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
 			return
@@ -660,7 +663,9 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 	webmailStatus, webmailServices := checkWebmailStatus()
 	mailserverStatus := checkMailserverStatus()
 	webmailDomain := getWebmailDomain(e.PublicIP)
-	configData, _ := parseEnvFile()
+	configData, envErr := parseEnvFile()
+	// without a hostname the compose file falls back to local.host, an unreadable env file is not that
+	hostnameMissing := envErr == nil && strings.Trim(configData["OVERRIDE_HOSTNAME"], `"' `) == ""
 	emailStorageLocation := getEmailStorageLocation()
 
 	if r.URL.Query().Get("output") == "json" {
@@ -683,7 +688,10 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 		"WebmailStatus":        webmailStatus,
 		"WebmailServices":      webmailServices,
 		"WebmailDomain":        webmailDomain,
+		"WebmailUnresolved":    webmailUnresolvedHost(webmailDomain),
+		"WebmailFallback":      "http://" + e.PublicIP + ":8080",
 		"ConfigData":           configData,
+		"HostnameMissing":      hostnameMissing,
 		"Emails":               totalCount,
 		"EmailStorageLocation": emailStorageLocation,
 		"Flashes":              auth.PopFlashes(w, r, e.Sessions),
@@ -1241,19 +1249,25 @@ func isIPv4(value string) bool {
 	return true
 }
 
-func getWebmailDomain(publicIP string) string {
+// webmailDomainRun is swapped out in tests
+var webmailDomainRun = func() (string, error) {
 	out, err := exec.Command("opencli", "email-webmail").Output()
+	return string(out), err
+}
+
+func getWebmailDomain(publicIP string) string {
+	out, err := webmailDomainRun()
 	if err != nil {
 		return ""
 	}
-	output := strings.TrimSpace(string(out))
+	output := strings.TrimRight(strings.TrimSpace(out), "/")
 	if output != "" {
 		if isIPv4(output) {
 			return "http://" + output + ":8080/"
 		}
 		return "https://" + output + "/"
 	}
-	return publicIP + ":8080"
+	return "http://" + publicIP + ":8080/"
 }
 
 func mailserverExistsAndRunning() bool {
@@ -1416,7 +1430,7 @@ var runningWebmailClient = func() string {
 // ServeEmailsWebmailLink handles GET /emails/webmail/{email}.
 func (e *Emails) ServeEmailsWebmailLink(w http.ResponseWriter, r *http.Request) {
 	email := r.PathValue("email")
-	webmailURL := getWebmailDomain(e.PublicIP)
+	webmailURL := webmailLinkBase(e.PublicIP)
 
 	if !emailsRegex.MatchString(email) {
 		http.Error(w, "Invalid email format", http.StatusInternalServerError)

@@ -42,7 +42,7 @@ var lookupTXT = func(ctx context.Context, name string) []string {
 }
 
 type deliverabilityRecord struct {
-	Status   string `json:"status"` // ok, missing, mismatch or wrong_ip
+	Status   string `json:"status"` // ok, missing, mismatch, unverified or wrong_ip
 	Current  string `json:"current"`
 	Expected string `json:"expected"`
 }
@@ -104,7 +104,10 @@ func checkDeliverability(ctx context.Context, domain, serverIP, zoneTemplate str
 	switch {
 	case row.DKIM.Current == "":
 		row.DKIM.Status = "missing"
-	case row.DKIM.Expected != "" && strings.TrimSpace(row.DKIM.Current) == strings.TrimSpace(row.DKIM.Expected):
+	// a record in DNS but no key here to compare it with (no key for the domain, or the mailserver can't be read) is not a mismatch
+	case row.DKIM.Expected == "":
+		row.DKIM.Status = "unverified"
+	case strings.TrimSpace(row.DKIM.Current) == strings.TrimSpace(row.DKIM.Expected):
 		row.DKIM.Status = "ok"
 	default:
 		row.DKIM.Status = "mismatch"
