@@ -137,7 +137,7 @@ var notifServerActionOrder = []struct{ Key, Label, Tooltip string }{
 	{"ssh", "SSH login from new IP", `Triggered when root SSH access is detected from an unknown IP address. IP can be whitelisted in "Login Whitelist" below.`},
 	{"update", "New update available", "Triggered when a new version of OpenPanel is available for update."},
 	{"mail", "Mail delivery problems", "Checked once a day from yesterday's mail log, the same numbers as Emails > Summary reports: fires when bounced or deferred mail goes over the Mail bounced / Mail deferred thresholds, or when the mail server isn't running."},
-	{"rbl", "Server IP on a mail blocklist", "Checked once a day when this server sends its own mail (mail server running, email accounts, no relay host): fires when the server IP is on one of the blocklists in /etc/openpanel/openadmin/config/rbl.txt. The result also shows in the daily summary."},
+	{"rbl", "Server IP or hosted domains on a blocklist", "Checked once a day. Fires when the server IP is on one of the mail blocklists in /etc/openpanel/openadmin/config/rbl.txt, only when this server sends its own mail (mail server running, email accounts, no relay host), or when a hosted domain is on a domain blocklist (Spamhaus DBL, SURBL, URIBL), which usually means a hacked site or mailbox. Both results also show in the daily summary."},
 }
 
 var notifUserActionOrder = []struct{ Key, Label, Tooltip string }{
