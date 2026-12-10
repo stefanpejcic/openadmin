@@ -92,6 +92,7 @@ func (a *APISettingsModules) handleGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
+	allFeatures = withPluginFeatures(allFeatures)
 	for _, feature := range allFeatures {
 		name, _ := feature["name"].(string)
 		feature["status"] = enabledSet[name]

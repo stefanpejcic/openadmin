@@ -264,6 +264,7 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
+			allFeatures = withPluginFeatures(allFeatures)
 			var b strings.Builder
 			for _, feat := range allFeatures {
 				name, _ := feat["name"].(string)
@@ -321,6 +322,7 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
+	allFeatures = withPluginFeatures(allFeatures)
 
 	// Reuses the module-enablement helper from modules.go.
 	moduleEnabled := modulesEnabledList(ModulesConfigFilePath)

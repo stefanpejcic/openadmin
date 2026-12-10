@@ -210,6 +210,7 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
+	allFeatures = withPluginFeatures(allFeatures)
 	for _, feature := range allFeatures {
 		name, _ := feature["name"].(string)
 		feature["status"] = enabledSet[name]
@@ -220,10 +221,22 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	plugins := pluginsWithUpdates(r.Context())
+	updates := map[string]string{}
+	for _, p := range plugins {
+		updates[p.Folder] = p.UpdateVersion
+	}
+	for _, feature := range allFeatures {
+		if name, _ := feature["name"].(string); feature["type"] == "plugin" {
+			feature["update_version"] = updates[name]
+		}
+	}
 	webtemplates.Render(w, "settings_modules.html", mergeChrome(map[string]interface{}{
-		"Features":  allFeatures,
-		"Groups":    groupModules(allFeatures),
-		"CSRFToken": csrf.Token(r),
-		"Flashes":   auth.PopFlashes(w, r, m.Sessions),
+		"Plugins":          plugins,
+		"AvailablePlugins": availablePlugins(r.Context(), plugins),
+		"Features":         allFeatures,
+		"Groups":           groupModules(allFeatures),
+		"CSRFToken":        csrf.Token(r),
+		"Flashes":          auth.PopFlashes(w, r, m.Sessions),
 	}, r, "Modules"))
 }

@@ -179,16 +179,17 @@ var (
 )
 
 // parseThemesList reads themes.yml and drops entries that can't be installed
-func parseThemesList(data []byte) ([]RemoteTheme, error) {
-	var f struct {
-		Themes []RemoteTheme `yaml:"themes"`
-	}
+func parseThemesList(data []byte) ([]RemoteTheme, error) { return parseRemoteList(data, "themes") }
+
+// parseRemoteList reads the key list of themes.yml or plugins.yml, entries that can't be installed are dropped
+func parseRemoteList(data []byte, key string) ([]RemoteTheme, error) {
+	var f map[string][]RemoteTheme
 	if err := yaml.Unmarshal(data, &f); err != nil {
 		return nil, err
 	}
 	var out []RemoteTheme
 	seen := map[string]bool{}
-	for _, t := range f.Themes {
+	for _, t := range f[key] {
 		if !themeFolderRE.MatchString(t.Folder) || seen[t.Folder] || !isHTTPSURL(t.Download) {
 			continue
 		}
@@ -236,12 +237,17 @@ func loadThemesList(ctx context.Context) []RemoteTheme {
 }
 
 func fetchThemesList(ctx context.Context) ([]RemoteTheme, error) {
-	if PanelThemesListURL == "" {
+	return fetchRemoteList(ctx, PanelThemesListURL, "themes")
+}
+
+// fetchRemoteList downloads a themes.yml or plugins.yml from github
+func fetchRemoteList(ctx context.Context, listURL, key string) ([]RemoteTheme, error) {
+	if listURL == "" {
 		return nil, errors.New("no list url")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, PanelThemesListURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, listURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +263,7 @@ func fetchThemesList(ctx context.Context) ([]RemoteTheme, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseThemesList(data)
+	return parseRemoteList(data, key)
 }
 
 // availableThemes are listed themes that aren't installed yet
