@@ -599,7 +599,7 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 			} else {
 				auth.AddFlash(w, r, e.Sessions, "Webmail domain updated successfully!", "success")
 				if webmailDomainUnresolved(webmailDomain) {
-					auth.AddFlash(w, r, e.Sessions, webmailDomain+" has no DNS record yet. Point it at this server, webmail links use http://"+e.PublicIP+":8080 until it resolves.", "warning")
+					_ = auth.AddFlash(w, r, e.Sessions, webmailDomain+" has no DNS record yet. Point it at this server, webmail links use http://"+e.PublicIP+":8080 until it resolves.", "warning")
 				}
 			}
 			http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
