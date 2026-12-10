@@ -6,7 +6,9 @@ package handlers
 import (
 	"bufio"
 	"context"
+	"crypto/hmac"
 	cryptorand "crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
@@ -596,6 +598,9 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 				auth.AddFlash(w, r, e.Sessions, "Failed to update webmail domain.", "error")
 			} else {
 				auth.AddFlash(w, r, e.Sessions, "Webmail domain updated successfully!", "success")
+				if webmailDomainUnresolved(webmailDomain) {
+					_ = auth.AddFlash(w, r, e.Sessions, webmailDomain+" has no DNS record yet. Point it at this server, webmail links use http://"+e.PublicIP+":8080 until it resolves.", "warning")
+				}
 			}
 			http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
 			return
@@ -658,7 +663,9 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 	webmailStatus, webmailServices := checkWebmailStatus()
 	mailserverStatus := checkMailserverStatus()
 	webmailDomain := getWebmailDomain(e.PublicIP)
-	configData, _ := parseEnvFile()
+	configData, envErr := parseEnvFile()
+	// without a hostname the compose file falls back to local.host, an unreadable env file is not that
+	hostnameMissing := envErr == nil && strings.Trim(configData["OVERRIDE_HOSTNAME"], `"' `) == ""
 	emailStorageLocation := getEmailStorageLocation()
 
 	if r.URL.Query().Get("output") == "json" {
@@ -681,7 +688,10 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 		"WebmailStatus":        webmailStatus,
 		"WebmailServices":      webmailServices,
 		"WebmailDomain":        webmailDomain,
+		"WebmailUnresolved":    webmailUnresolvedHost(webmailDomain),
+		"WebmailFallback":      "http://" + e.PublicIP + ":8080",
 		"ConfigData":           configData,
+		"HostnameMissing":      hostnameMissing,
 		"Emails":               totalCount,
 		"EmailStorageLocation": emailStorageLocation,
 		"Flashes":              auth.PopFlashes(w, r, e.Sessions),
@@ -948,11 +958,11 @@ type emailConnInfo struct {
 	SSL      bool
 }
 
-// emailConnectionInfo follows mailserver.env, TLS only exists once opencli domain gave it a hostname with a cert
+// emailConnectionInfo follows mailserver.env, TLS only exists once opencli domain gave it a hostname with a cert, mail.<domain> once opencli email-sni got that one
 var emailConnectionInfo = func(address, publicIP string) emailConnInfo {
 	env, _ := parseMailserverEnvFile(EmailsMailserverEnvFile)
 	if host := env["OVERRIDE_HOSTNAME"]; host != "" && env["SSL_TYPE"] != "" {
-		return emailConnInfo{Address: address, Host: host, IMAPPort: 993, POP3Port: 995, SMTPPort: 465, Security: "SSL/TLS", SSL: true}
+		return emailsDomainHost(emailConnInfo{Address: address, Host: host, IMAPPort: 993, POP3Port: 995, SMTPPort: 465, Security: "SSL/TLS", SSL: true}, publicIP)
 	}
 	return emailConnInfo{Address: address, Host: publicIP, IMAPPort: 143, POP3Port: 110, SMTPPort: 587, Security: "No encryption"}
 }
@@ -1239,19 +1249,25 @@ func isIPv4(value string) bool {
 	return true
 }
 
-func getWebmailDomain(publicIP string) string {
+// webmailDomainRun is swapped out in tests
+var webmailDomainRun = func() (string, error) {
 	out, err := exec.Command("opencli", "email-webmail").Output()
+	return string(out), err
+}
+
+func getWebmailDomain(publicIP string) string {
+	out, err := webmailDomainRun()
 	if err != nil {
 		return ""
 	}
-	output := strings.TrimSpace(string(out))
+	output := strings.TrimRight(strings.TrimSpace(out), "/")
 	if output != "" {
 		if isIPv4(output) {
 			return "http://" + output + ":8080/"
 		}
 		return "https://" + output + "/"
 	}
-	return publicIP + ":8080"
+	return "http://" + publicIP + ":8080/"
 }
 
 func mailserverExistsAndRunning() bool {
@@ -1365,10 +1381,56 @@ var createWebmailToken = func(email, masterPass string) (string, bool) {
 	return token, true
 }
 
+// EmailsGolubSSOKeyPath is the secret golub verifies SSO tokens with, opencli makes it when switching to golub and the user panel signs with it too
+var EmailsGolubSSOKeyPath = "/etc/openpanel/openpanel/golub_sso.key"
+
+// golub refuses tokens that live longer than a minute
+const golubTokenTTL = 30 * time.Second
+
+// golubSSOToken signs email|expires|nonce|lang|theme the way golub verifies it, golub then logs in as email*openpanel
+func golubSSOToken(secret, email string, now time.Time) (string, error) {
+	if len(secret) < 32 {
+		return "", fmt.Errorf("golub SSO key is missing or too short")
+	}
+	nonce := make([]byte, 16)
+	if _, err := cryptorand.Read(nonce); err != nil {
+		return "", err
+	}
+	payload := strings.Join([]string{email, strconv.FormatInt(now.Add(golubTokenTTL).Unix(), 10), hex.EncodeToString(nonce), "", ""}, "|")
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte(payload))
+	enc := base64.RawURLEncoding
+	return enc.EncodeToString([]byte(payload)) + "." + enc.EncodeToString(m.Sum(nil)), nil
+}
+
+// createGolubToken reads the shared SSO key and signs a token for email
+var createGolubToken = func(email string) (string, bool) {
+	secret, err := os.ReadFile(EmailsGolubSSOKeyPath)
+	if err != nil {
+		return "", false
+	}
+	token, err := golubSSOToken(strings.TrimSpace(string(secret)), email, time.Now())
+	if err != nil {
+		return "", false
+	}
+	return token, true
+}
+
+// runningWebmailClient says which webmail client runs, golub, roundcube or "" for none
+var runningWebmailClient = func() string {
+	_, running := checkWebmailStatus()
+	for _, c := range running {
+		if c == "golub" || c == "roundcube" {
+			return c
+		}
+	}
+	return ""
+}
+
 // ServeEmailsWebmailLink handles GET /emails/webmail/{email}.
 func (e *Emails) ServeEmailsWebmailLink(w http.ResponseWriter, r *http.Request) {
 	email := r.PathValue("email")
-	webmailURL := getWebmailDomain(e.PublicIP)
+	webmailURL := webmailLinkBase(e.PublicIP)
 
 	if !emailsRegex.MatchString(email) {
 		http.Error(w, "Invalid email format", http.StatusInternalServerError)
@@ -1376,6 +1438,18 @@ func (e *Emails) ServeEmailsWebmailLink(w http.ResponseWriter, r *http.Request) 
 	}
 	if !scopeFor(r, e.MySQL).AllowsEmail(email) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	base := strings.TrimRight(webmailURL, "/")
+	if runningWebmailClient() == "golub" {
+		token, ok := createGolubToken(email)
+		if !ok {
+			auth.AddFlash(w, r, e.Sessions, "Error creating a Golub session for user. Check that "+EmailsGolubSSOKeyPath+" exists.", "danger")
+			http.Redirect(w, r, webmailURL, http.StatusSeeOther)
+			return
+		}
+		http.Redirect(w, r, base+"/sso?token="+token, http.StatusSeeOther)
 		return
 	}
 
@@ -1390,7 +1464,7 @@ func (e *Emails) ServeEmailsWebmailLink(w http.ResponseWriter, r *http.Request) 
 		http.Redirect(w, r, webmailURL, http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, webmailURL+"/autologin.php?token="+token, http.StatusSeeOther)
+	http.Redirect(w, r, base+"/autologin.php?token="+token, http.StatusSeeOther)
 }
 
 func emailDomainOf(address string) string {

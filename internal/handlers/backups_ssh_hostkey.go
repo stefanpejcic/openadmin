@@ -91,13 +91,27 @@ func pinBackupSSHHostKey(before, after string) (string, error) {
 	}
 	key := next["SSH_HOST_PUBLIC_KEY"]
 	moved := prev["SSH_HOST_NAME"] != host || prev["SSH_PORT"] != next["SSH_PORT"]
-	// a key kept for the same host, or one the admin just typed, is left alone
+	// a key kept for the same host, or one the admin just typed, is left alone, only its quotes go
 	if key != "" && (!moved || key != prev["SSH_HOST_PUBLIC_KEY"]) {
+		if backupEnvRawValue(after, "SSH_HOST_PUBLIC_KEY") != key {
+			return setBackupEnvValue(after, "SSH_HOST_PUBLIC_KEY", key), nil
+		}
 		return after, nil
 	}
 	fetched, err := backupsFetchSSHHostKey(host, port, next["SSH_USER"])
 	if err != nil {
 		return after, fmt.Errorf("the SSH host key of %s couldn't be read (%v), backups to it won't run until SSH_HOST_PUBLIC_KEY is set", net.JoinHostPort(host, port), err)
 	}
-	return setBackupEnvValue(after, "SSH_HOST_PUBLIC_KEY", `"`+fetched+`"`), nil
+	// no quotes: opencli docker-backup hands backup.env to podman --env-file, which keeps them as part of the key (#1426)
+	return setBackupEnvValue(after, "SSH_HOST_PUBLIC_KEY", fetched), nil
+}
+
+// backupEnvRawValue is key's uncommented value as written, quotes included
+func backupEnvRawValue(content, key string) string {
+	for _, line := range strings.Split(content, "\n") {
+		if m := backupEnvLineRe.FindStringSubmatch(line); m != nil && m[1] == "" && m[2] == key {
+			return strings.TrimSpace(m[3])
+		}
+	}
+	return ""
 }

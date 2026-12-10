@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"html"
 	"io"
@@ -376,6 +377,28 @@ func TestTerminalWebsocketOverRealTLSServer(t *testing.T) {
 		t.Fatalf("login failed, still on /login. status=%d body=%s", resp.StatusCode, truncateBody(string(loginBody)))
 	}
 
+	// the terminal asks for the admin's password again before the websocket opens (GHSA-3mrp-68rg-c3fj), so get a grant the way settings_terminal.html does
+	authReq, err := http.NewRequest(http.MethodPost, baseURL+"/terminal/authorize", strings.NewReader(url.Values{"password": {"integration-test-password"}}.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	authReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	authReq.Header.Set("X-CSRFToken", token)
+	authReq.Header.Set("Referer", baseURL+"/terminal")
+	authResp, err := client.Do(authReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var grant struct {
+		Token string `json:"token"`
+		Error string `json:"error"`
+	}
+	authBody, _ := io.ReadAll(authResp.Body)
+	authResp.Body.Close()
+	if err := json.Unmarshal(authBody, &grant); err != nil || grant.Token == "" {
+		t.Fatalf("terminal authorize failed: status=%d body=%s", authResp.StatusCode, truncateBody(string(authBody)))
+	}
+
 	// a real TLS websocket handshake on the authenticated /ws/terminal route, over HTTP/1.1 like Chrome and Firefox open it while the server doesn't offer websockets over HTTP/2 (see TestRunTLSHTTP2WithoutWebsocketsOverIt)
 	dialer := websocket.Dialer{
 		Jar: jar,
@@ -384,7 +407,7 @@ func TestTerminalWebsocketOverRealTLSServer(t *testing.T) {
 			NextProtos:         []string{"http/1.1"},
 		},
 	}
-	conn, httpResp, err := dialer.Dial("wss://127.0.0.1:18202/ws/terminal", nil)
+	conn, httpResp, err := dialer.Dial("wss://127.0.0.1:18202/ws/terminal?token="+url.QueryEscape(grant.Token), nil)
 	if err != nil {
 		status := ""
 		if httpResp != nil {

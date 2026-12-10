@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
@@ -291,5 +292,46 @@ func TestUpdateThemeSwapsFolder(t *testing.T) {
 	entries, _ := os.ReadDir(dir)
 	if len(entries) != 1 {
 		t.Fatalf("leftovers after update: %v", entries)
+	}
+}
+
+func TestThemesListRefreshesAfterAnHour(t *testing.T) {
+	version, calls := "1.3.4", 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Write([]byte("themes:\n  - folder: modern\n    version: " + version + "\n    download: https://example.com/m.tar.gz\n"))
+	}))
+	defer srv.Close()
+	origURL := PanelThemesListURL
+	PanelThemesListURL = srv.URL
+	t.Cleanup(func() {
+		PanelThemesListURL = origURL
+		themesListMu.Lock()
+		themesListCache, themesListFetched = nil, time.Time{}
+		themesListMu.Unlock()
+	})
+	themesListMu.Lock()
+	themesListCache, themesListFetched = nil, time.Time{}
+	themesListMu.Unlock()
+
+	if l := loadThemesList(t.Context()); len(l) != 1 || l[0].Version != "1.3.4" {
+		t.Fatalf("first load = %+v", l)
+	}
+
+	// a release lands, the page is opened again within the hour: cached copy, no request
+	version = "1.3.5"
+	themesListMu.Lock()
+	themesListFetched = time.Now().Add(-50 * time.Minute)
+	themesListMu.Unlock()
+	if l := loadThemesList(t.Context()); l[0].Version != "1.3.4" || calls != 1 {
+		t.Fatalf("within the hour: version %s, %d requests", l[0].Version, calls)
+	}
+
+	// over an hour old: downloaded again
+	themesListMu.Lock()
+	themesListFetched = time.Now().Add(-61 * time.Minute)
+	themesListMu.Unlock()
+	if l := loadThemesList(t.Context()); l[0].Version != "1.3.5" || calls != 2 {
+		t.Fatalf("after an hour: version %s, %d requests", l[0].Version, calls)
 	}
 }

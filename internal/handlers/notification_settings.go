@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -51,7 +52,7 @@ var (
 		"user_ip", "user_password", "user_rename", "user_transfer", "user_quota",
 		"ftp_create", "ftp_delete", "ftp_password",
 		"domains_add", "domains_delete", "domains_status", "domains_ssl", "domains_hsts",
-		"imunify_scan", "docker_backup", "docker_update",
+		"imunify_scan", "realtime_scan", "docker_backup", "docker_update",
 	}
 )
 
@@ -115,6 +116,8 @@ var notifServiceOrder = []struct{ Key, Name, Desc string }{
 	{"admin", "OpenAdmin", "Receive a notification when OpenAdmin UI fails."},
 	{"caddy", "Caddy", "Receive a notification when webserver is not responding."},
 	{"mysql", "MySQL", "Receive a notification when database is unreachable."},
+	{"phpmyadmin", "phpMyAdmin", "Receive a notification when phpMyAdmin is down and users can't open their databases."},
+	{"gavran", "Gavran", "Receive a notification when Gavran is down and users can't open their databases."},
 	{"podman", "Podman", "Receive a notification when Podman service is down."},
 	{"named", "BIND9", "Receive a notification when DNS service is down or not responding to requests."},
 	{"csf", "Sentinel Firewall", "Receive a notification when CSF is disabled."},
@@ -176,6 +179,7 @@ var notifUserActionOrder = []struct{ Key, Label, Tooltip string }{
 	{"domains_ssl", "SSL type changed", "Fires when SSL type is changed to AutoSSL or Custom SSL is configured."},
 	{"domains_hsts", "HSTS enabled/disabled", "Triggered when HSTS is toggled for a domain name."},
 	{"imunify_scan", "ImunifyAV scan started/finished", "Fires when an ImunifyAV malware scan starts, finishes or finds malware."},
+	{"realtime_scan", "Real-time malware scan", "Fires when real-time malware scanning finds infected files. Detections that follow within 30 minutes update the same notification."},
 	{"docker_backup", "Backup failed", "Fires when the scheduled admin backup fails for one or more users."},
 	{"docker_update", "Docker image update failed", "Fires when the scheduled Docker image update has problems."},
 }
@@ -189,6 +193,10 @@ func (n *NotificationSettings) ServeSettings(w http.ResponseWriter, r *http.Requ
 	for _, s := range strings.Split(notifConfig.Get("DEFAULT", "services", ""), ",") {
 		enabledServices[strings.TrimSpace(s)] = true
 	}
+	// sentinel still reads docker as podman from configs older than the podman switch
+	if enabledServices["docker"] {
+		enabledServices["podman"] = true
+	}
 	modules := modulesEnabledList(ModulesConfigFilePath)
 	services := make([]notifServiceView, 0, len(notifServiceOrder))
 	for _, s := range notifServiceOrder {
@@ -201,7 +209,7 @@ func (n *NotificationSettings) ServeSettings(w http.ResponseWriter, r *http.Requ
 	thresholds := make([]notifThresholdView, 0, len(notifThresholdOrder))
 	for _, t := range notifThresholdOrder {
 		v := notifThresholdView{
-			Key: t.Key, Label: t.Label, Value: notifConfig.Get("DEFAULT", t.Key, ""),
+			Key: t.Key, Label: t.Label, Value: notifConfig.Get("DEFAULT", t.Key, notifNumericDefaults[t.Key]),
 			ShowPercent: t.Key != "load",
 		}
 		thresholdAdvice(&v, host)
@@ -434,19 +442,27 @@ func (n *NotificationSettings) HandleUpdate(w http.ResponseWriter, r *http.Reque
 	mainConfig := config.Load(config.OpenpanelConfigPath)
 	notifConfig := config.Load(NotificationsConfigPath)
 
+	var errMsgs []string
 	for _, key := range notifNumericKeys {
-		updateNumericIfChanged(r, key, notifConfig.Get("DEFAULT", key, ""))
+		if err := updateNumericIfChanged(r, key, notifConfig.Get("DEFAULT", key, "")); err != nil {
+			errMsgs = append(errMsgs, err.Error())
+		}
 	}
 	for _, key := range httpNumericKeys {
-		updateNumericIfChanged(r, key, notifConfig.Get("HTTP", key, ""))
+		if err := updateNumericIfChanged(r, key, notifConfig.Get("HTTP", key, "")); err != nil {
+			errMsgs = append(errMsgs, err.Error())
+		}
 	}
 	if v := formValueOrNil(r, mailQueueKey); v != nil {
-		if n, ok := mailQueueValue(*v); ok && strconv.Itoa(n) != strings.TrimSpace(notifConfig.Get("DEFAULT", mailQueueKey, "")) {
+		if n, ok := mailQueueValue(*v); !ok {
+			if strings.TrimSpace(*v) != "" {
+				errMsgs = append(errMsgs, fmt.Sprintf("Emails waiting must be between 0 and %d.", mailQueueMax))
+			}
+		} else if strconv.Itoa(n) != strings.TrimSpace(notifConfig.Get("DEFAULT", mailQueueKey, "")) {
 			runOpenCLINotificationUpdate(mailQueueKey, strconv.Itoa(n))
 		}
 	}
 
-	var errMsgs []string
 	r.ParseForm()
 	if vals, ok := r.PostForm["webhook_url"]; ok {
 		newWebhook, err := joinWebhookURLs(vals)
@@ -475,8 +491,13 @@ func (n *NotificationSettings) HandleUpdate(w http.ResponseWriter, r *http.Reque
 	updateSMTPFieldIfChanged(r, mainConfig, "mail_password", nil)
 	updateSMTPFieldIfChanged(r, mainConfig, "mail_default_sender", isValidEmail)
 
-	if newServices := formValueOrNil(r, "services"); newServices != nil && *newServices != notifConfig.Get("DEFAULT", "services", "") {
-		runOpenCLINotificationUpdate("services", *newServices)
+	if newServices := formValueOrNil(r, "services"); newServices != nil {
+		current := notifConfig.Get("DEFAULT", "services", "")
+		if !validNotifServices(*newServices) {
+			errMsgs = append(errMsgs, "Invalid services value, use service names like panel,admin,caddy.")
+		} else if merged := mergeNotifServices(*newServices, current); merged != current {
+			runOpenCLINotificationUpdate("services", merged)
+		}
 	}
 
 	for _, toggle := range defaultToggles {
@@ -594,18 +615,57 @@ func mailQueueValue(v string) (int, bool) {
 	return n, true
 }
 
-func updateNumericIfChanged(r *http.Request, key, currentVal string) {
-	newVal := formValueOrNil(r, key)
-	if newVal == nil {
-		return
+// sentinel's defaults, it uses them when a threshold is missing or out of range
+var notifNumericDefaults = map[string]string{
+	"load": "20", "cpu": "90", "ram": "85", "du": "85", "swap": "40", "mail_bounce": "20", "mail_defer": "20",
+}
+
+// same ranges sentinel accepts, anything else it silently swaps for its default
+func notifNumberRange(key string) (int, int) {
+	if key == "max_total_conn" || key == "max_conn_per_ip" {
+		return 1, 9999999
 	}
-	n, err := strconv.Atoi(*newVal)
+	return 1, 100
+}
+
+func notifNumberLabel(key string) string {
+	for _, t := range notifThresholdOrder {
+		if t.Key == key {
+			return t.Label
+		}
+	}
+	switch key {
+	case "max_total_conn":
+		return "Max total connections"
+	case "max_conn_per_ip":
+		return "Max connections per IP"
+	}
+	return key
+}
+
+func checkNotifNumber(key string, n int) error {
+	if lo, hi := notifNumberRange(key); n < lo || n > hi {
+		return fmt.Errorf("%s must be between %d and %d.", strings.TrimSuffix(notifNumberLabel(key), "."), lo, hi)
+	}
+	return nil
+}
+
+func updateNumericIfChanged(r *http.Request, key, currentVal string) error {
+	newVal := formValueOrNil(r, key)
+	if newVal == nil || strings.TrimSpace(*newVal) == "" {
+		return nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(*newVal))
 	if err != nil {
-		return
+		return fmt.Errorf("%s must be a whole number.", strings.TrimSuffix(notifNumberLabel(key), "."))
+	}
+	if err := checkNotifNumber(key, n); err != nil {
+		return err
 	}
 	if strconv.Itoa(n) != strings.TrimSpace(currentVal) {
 		runOpenCLI("", "opencli", "admin", "notifications", "update", key, strconv.Itoa(n))
 	}
+	return nil
 }
 
 func updateSMTPFieldIfChanged(r *http.Request, mainConfig config.Data, field string, validate func(string) bool) {
@@ -619,7 +679,24 @@ func updateSMTPFieldIfChanged(r *http.Request, mainConfig config.Data, field str
 	runOpenCLI("", "opencli", "config", "update", field, *newVal)
 }
 
+var notifServiceNameRe = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+// validNotifServices is a comma list of service names, empty means none
+func validNotifServices(v string) bool {
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" && !notifServiceNameRe.MatchString(s) {
+			return false
+		}
+	}
+	return true
+}
+
 func runOpenCLINotificationUpdate(key, value string) {
+	// opencli writes the value into notifications.ini as is, a line break would add lines of its own
+	if strings.ContainsAny(value, "\r\n") {
+		log.Printf("notification setting %s not saved, the value has a line break", key)
+		return
+	}
 	runOpenCLI("", "opencli", "admin", "notifications", "update", key, value)
 }
 
@@ -708,3 +785,29 @@ func isRecipientList(v string) bool {
 
 // SMTP usernames aren't always email addresses, e.g. SES access key IDs like AKIA..., so just reject blank/whitespace.
 func isValidSMTPUsername(v string) bool { return v != "" && !strings.ContainsAny(v, " \t\n") }
+
+// mergeNotifServices keeps services the page has no switch for, so saving the form can't silently stop sentinel checking them
+func mergeNotifServices(posted, current string) string {
+	onPage := map[string]bool{"docker": true}
+	for _, s := range notifServiceOrder {
+		onPage[s.Key] = true
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(s string) {
+		if s = strings.TrimSpace(s); s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	for _, s := range strings.Split(posted, ",") {
+		add(s)
+	}
+	for _, s := range strings.Split(current, ",") {
+		// a broken entry already in the file is dropped, not written back
+		if s = strings.TrimSpace(s); !onPage[s] && notifServiceNameRe.MatchString(s) {
+			add(s)
+		}
+	}
+	return strings.Join(out, ",")
+}

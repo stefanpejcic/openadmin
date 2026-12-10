@@ -430,9 +430,10 @@ func TestReadDiskUsageAllAndStripSuspendedPrefix(t *testing.T) {
 		t.Fatalf("expected 1 entry, got %d", len(all))
 	}
 
-	d, ok := readDiskUsageFor("SUSPENDED_1730000000_alice")
+	// looked up by context, which a suspended or renamed user keeps
+	d, ok := readDiskUsageFor("alice")
 	if !ok {
-		t.Fatal("expected disk usage to be found via the stripped username")
+		t.Fatal("expected disk usage to be found via the context")
 	}
 	if d.DiskUsed != float64(100) {
 		t.Fatalf("unexpected disk_used: %v", d.DiskUsed)

@@ -38,6 +38,7 @@ func TestPinBackupSSHHostKey(t *testing.T) {
 		{"new host refetches", pinned, strings.Replace(pinned, "box.example.com", "other.example.com", 1), true, "ssh-ed25519 AAAAnew"},
 		{"new port refetches", pinned, strings.Replace(pinned, "SSH_PORT=22", "SSH_PORT=2222", 1), true, "ssh-ed25519 AAAAnew"},
 		{"typed key is kept", pinned, strings.Replace(strings.Replace(pinned, "box.example.com", "other.example.com", 1), "AAAAold", "AAAAtyped", 1), false, "ssh-ed25519 AAAAtyped"},
+		{"typed quoted key is unquoted", "", strings.Replace(pinned, "AAAAold", "AAAAtyped", 1), false, "ssh-ed25519 AAAAtyped"},
 		{"cleared key fetches again", pinned, strings.Replace(pinned, "SSH_HOST_PUBLIC_KEY=\"ssh-ed25519 AAAAold\"", "# SSH_HOST_PUBLIC_KEY=", 1), true, "ssh-ed25519 AAAAnew"},
 	}
 	for _, c := range cases {
@@ -52,6 +53,10 @@ func TestPinBackupSSHHostKey(t *testing.T) {
 			}
 			if got := backupEnvValues(out)["SSH_HOST_PUBLIC_KEY"]; got != c.wantKey {
 				t.Fatalf("SSH_HOST_PUBLIC_KEY = %q, want %q in:\n%s", got, c.wantKey, out)
+			}
+			// podman's --env-file passes quotes on to the backup container (#1426)
+			if c.wantKey != "" && !strings.Contains(out, "\nSSH_HOST_PUBLIC_KEY="+c.wantKey+"\n") {
+				t.Fatalf("expected SSH_HOST_PUBLIC_KEY=%s unquoted in:\n%s", c.wantKey, out)
 			}
 			if strings.Count(out, "SSH_HOST_PUBLIC_KEY") > 1 {
 				t.Fatalf("key written twice:\n%s", out)
@@ -69,7 +74,7 @@ func TestPinBackupSSHHostKeyPlacementAndDefaults(t *testing.T) {
 	if (*calls)[0] != "10.0.0.5:22@bk" {
 		t.Fatalf("expected the default port 22 and the SSH user, got %v", *calls)
 	}
-	if !strings.Contains(out, "# SSH_IDENTITY_PASSPHRASE=\nSSH_HOST_PUBLIC_KEY=\"ecdsa-sha2-nistp256 AAAAkey\"\n\nNOTIFICATION_LEVEL=error\n") {
+	if !strings.Contains(out, "# SSH_IDENTITY_PASSPHRASE=\nSSH_HOST_PUBLIC_KEY=ecdsa-sha2-nistp256 AAAAkey\n\nNOTIFICATION_LEVEL=error\n") {
 		t.Fatalf("expected the key right after the SSH section, got:\n%s", out)
 	}
 }
