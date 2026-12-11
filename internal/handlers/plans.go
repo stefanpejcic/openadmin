@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -427,18 +428,20 @@ func (p *Plans) handleEditPost(w http.ResponseWriter, r *http.Request, planID st
 	http.Redirect(w, r, r.URL.Path, http.StatusSeeOther)
 }
 
-// ServeApplyLog handles GET /plan/apply/{filename}. filename is
-// restricted to its base name (filepath.Base) before joining under /tmp,
-// to prevent a path traversal vulnerability (e.g.
-// filename="../../etc/passwd").
+// planApplyLogRe is the only name opencli plan-edit gives its log, /tmp holds plenty of other root files
+var planApplyLogRe = regexp.MustCompile(`^opencli_plan_apply_[0-9]{8}_[0-9]{6}\.log$`)
+
+// ServeApplyLog handles GET /plan/apply/{filename}, admins only, the log lists every account on the plan
 func (p *Plans) ServeApplyLog(w http.ResponseWriter, r *http.Request) {
+	if denyReseller(w, r) {
+		return
+	}
 	filename := r.PathValue("filename")
-	safeName := filepath.Base(filename)
-	if safeName != filename || safeName == "." || safeName == "/" {
+	if !planApplyLogRe.MatchString(filename) {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return
 	}
-	http.ServeFile(w, r, filepath.Join(os.TempDir(), safeName))
+	http.ServeFile(w, r, filepath.Join(os.TempDir(), filename))
 }
 
 // isPublicIP reports whether ip is a publicly routable address.

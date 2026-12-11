@@ -289,12 +289,12 @@ func TestServeApplyLogServesFileByBaseName(t *testing.T) {
 	origTmp := os.Getenv("TMPDIR")
 	os.Setenv("TMPDIR", dir)
 	t.Cleanup(func() { os.Setenv("TMPDIR", origTmp) })
-	os.WriteFile(filepath.Join(dir, "plan-create.log"), []byte("plan created ok"), 0644)
+	os.WriteFile(filepath.Join(dir, "opencli_plan_apply_20261211_101500.log"), []byte("plan created ok"), 0644)
 
 	plans := &Plans{}
 	srv, client := newPlansTestServer(t, plans, "admin")
 
-	resp, err := client.Get(srv.URL + "/plan/apply/plan-create.log")
+	resp, err := client.Get(srv.URL + "/plan/apply/opencli_plan_apply_20261211_101500.log")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,6 +317,47 @@ func TestServeApplyLogRejectsPathTraversal(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
 		t.Fatalf("expected a path-traversal attempt to be rejected, got 200")
+	}
+}
+
+func TestServeApplyLogOnlyServesPlanApplyLogs(t *testing.T) {
+	dir := t.TempDir()
+	origTmp := os.Getenv("TMPDIR")
+	os.Setenv("TMPDIR", dir)
+	t.Cleanup(func() { os.Setenv("TMPDIR", origTmp) })
+	os.WriteFile(filepath.Join(dir, "server_migrate.log"), []byte("secret"), 0644)
+	os.WriteFile(filepath.Join(dir, ".openpanel_license_cache.json"), []byte("secret"), 0644)
+
+	srv, client := newPlansTestServer(t, &Plans{}, "admin")
+	for _, name := range []string{"server_migrate.log", ".openpanel_license_cache.json", "opencli_plan_apply_x.log"} {
+		resp, err := client.Get(srv.URL + "/plan/apply/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusOK || strings.Contains(string(body), "secret") {
+			t.Fatalf("%s: expected it to be refused, got %d %q", name, resp.StatusCode, body)
+		}
+	}
+}
+
+func TestServeApplyLogForbiddenForReseller(t *testing.T) {
+	dir := t.TempDir()
+	origTmp := os.Getenv("TMPDIR")
+	os.Setenv("TMPDIR", dir)
+	t.Cleanup(func() { os.Setenv("TMPDIR", origTmp) })
+	os.WriteFile(filepath.Join(dir, "opencli_plan_apply_20261211_101500.log"), []byte("alice bob"), 0644)
+
+	srv, client := newPlansTestServer(t, &Plans{}, "reseller")
+	resp, err := client.Get(srv.URL + "/plan/apply/opencli_plan_apply_20261211_101500.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for a reseller, got %d", resp.StatusCode)
 	}
 }
 

@@ -454,7 +454,7 @@ func podmanNormalizeAndDedupRefs(refs []string) []string {
 // store by the time a new user is created, so the Images tab can flag any
 // that are missing -- e.g. a version bump to this file was never followed
 // by a prefetch -- with a one-click Pull.
-const podmanStackComposePath = "/etc/openpanel/docker/compose/1.0/docker-compose.yml"
+const podmanStackComposePath = "/etc/openpanel/docker/compose/2.0/docker-compose.yml"
 
 var (
 	composeImageLineRe  = regexp.MustCompile(`(?m)^\s*image:\s*(\S+)`)

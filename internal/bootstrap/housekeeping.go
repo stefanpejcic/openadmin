@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"log"
 	"os"
+	"path/filepath"
+	"time"
 )
 
 // executablePaths lists files that must be made executable at startup.
@@ -26,6 +28,7 @@ func RunStartupHousekeeping(logger *log.Logger) {
 		makeExecutableIfExists(logger, p)
 	}
 	clearCache(logger, cacheDir)
+	moveComposeTemplateDir(logger, composeTemplateDir, legacyComposeTemplateDir)
 	// a scan killed by a restart can't clean up after itself, it'd keep gigabytes of unpacked images
 	if err := os.RemoveAll(trivyTmpDir); err != nil {
 		logger.Printf("Failed to clear %s: %v", trivyTmpDir, err)
@@ -61,4 +64,36 @@ func clearCache(logger *log.Logger, dir string) {
 		return
 	}
 	logger.Printf("Recreated empty cache directory %s", dir)
+}
+
+// templates for new accounts moved from compose/1.0 to compose/2.0 in 2.0.35, vars so tests can use a scratch dir
+var (
+	composeTemplateDir       = "/etc/openpanel/docker/compose/2.0"
+	legacyComposeTemplateDir = "/etc/openpanel/docker/compose/1.0"
+)
+
+// moveComposeTemplateDir renames an older 1.0 folder to 2.0 and leaves 1.0 as a symlink so old scripts still find it
+func moveComposeTemplateDir(logger *log.Logger, dir, legacy string) {
+	st, err := os.Lstat(legacy)
+	if err != nil || !st.IsDir() {
+		return
+	}
+	// a real 1.0 is what everything used until now, a 2.0 next to it only came with the config download
+	if _, err := os.Lstat(dir); err == nil {
+		aside := dir + ".unused-" + time.Now().Format("20060102150405")
+		if err := os.Rename(dir, aside); err != nil {
+			logger.Printf("Failed to move %s aside: %v", dir, err)
+			return
+		}
+		logger.Printf("Moved the downloaded %s to %s, %s has the templates in use", dir, aside, legacy)
+	}
+	if err := os.Rename(legacy, dir); err != nil {
+		logger.Printf("Failed to move %s to %s: %v", legacy, dir, err)
+		return
+	}
+	if err := os.Symlink(filepath.Base(dir), legacy); err != nil {
+		logger.Printf("Moved %s to %s but couldn't link the old path: %v", legacy, dir, err)
+		return
+	}
+	logger.Printf("Moved %s to %s, %s is now a symlink", legacy, dir, legacy)
 }

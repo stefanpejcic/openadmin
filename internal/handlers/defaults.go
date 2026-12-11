@@ -41,12 +41,12 @@ type Defaults struct {
 // shared with getAvailableServices() below, so one set of vars covers
 // both.
 var (
-	DefaultsEnvPath               = "/etc/openpanel/docker/compose/1.0/.env"
-	DefaultsComposeFilePath       = "/etc/openpanel/docker/compose/1.0/docker-compose.yml"
-	DefaultsAutostartServicesPath = "/etc/openpanel/docker/compose/1.0/autostart.services"
-	DefaultsRemoteComposeURL      = "https://raw.githubusercontent.com/stefanpejcic/openpanel-configuration/refs/heads/main/docker/compose/1.0/docker-compose.yml"
-	DefaultsRemoteEnvURL          = "https://raw.githubusercontent.com/stefanpejcic/openpanel-configuration/refs/heads/main/docker/compose/1.0/.env"
-	DefaultsRemoteAutostartURL    = "https://raw.githubusercontent.com/stefanpejcic/openpanel-configuration/refs/heads/main/docker/compose/1.0/autostart.services"
+	DefaultsEnvPath               = "/etc/openpanel/docker/compose/2.0/.env"
+	DefaultsComposeFilePath       = "/etc/openpanel/docker/compose/2.0/docker-compose.yml"
+	DefaultsAutostartServicesPath = "/etc/openpanel/docker/compose/2.0/autostart.services"
+	DefaultsRemoteComposeURL      = "https://raw.githubusercontent.com/stefanpejcic/openpanel-configuration/refs/heads/main/docker/compose/2.0/docker-compose.yml"
+	DefaultsRemoteEnvURL          = "https://raw.githubusercontent.com/stefanpejcic/openpanel-configuration/refs/heads/main/docker/compose/2.0/.env"
+	DefaultsRemoteAutostartURL    = "https://raw.githubusercontent.com/stefanpejcic/openpanel-configuration/refs/heads/main/docker/compose/2.0/autostart.services"
 	DefaultsTmpDir                = "/tmp/user_defaults"
 )
 

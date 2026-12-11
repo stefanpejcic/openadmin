@@ -727,7 +727,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /plans/{plan_id}", auth.RequireLogin(sessions, authOpts, plans.ServeEdit))
 	mux.HandleFunc("POST /plans/{plan_id}", auth.RequireLogin(sessions, authOpts, plans.ServeEdit))
 	mux.HandleFunc("POST /plan/delete/{plan_name}", auth.RequireLogin(sessions, authOpts, plans.HandleDelete))
-	mux.HandleFunc("GET /plan/apply/{filename}", auth.RequireLogin(sessions, authOpts, plans.ServeApplyLog))
+	mux.HandleFunc("GET /plan/apply/{filename}", auth.RequireAdmin(sessions, authOpts, plans.ServeApplyLog))
 	mux.HandleFunc("GET /system/ips/{username}", auth.RequireLogin(sessions, authOpts, plans.ServeIPAddresses))
 
 	mux.HandleFunc("GET /security/2fa", auth.RequireLogin(sessions, authOpts, twofa.ServeSettings))
