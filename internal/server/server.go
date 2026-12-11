@@ -64,6 +64,11 @@ func Run(opts Options) error {
 		srv.Protocols.SetHTTP2(true)
 	}
 
+	// registered before serving, a SIGTERM that lands once the port answers would otherwise go nowhere
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(stop)
+
 	errCh := make(chan error, 1)
 	go func() {
 		opts.Logger.Println("Server is ready. Spawning workers")
@@ -82,9 +87,6 @@ func Run(opts Options) error {
 		}
 		errCh <- nil
 	}()
-
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
 	select {
 	case err := <-errCh:

@@ -66,7 +66,9 @@ func TestRunPlainHTTPAndGracefulShutdown(t *testing.T) {
 
 	waitForHTTP(t, "http://127.0.0.1:18099/")
 
-	resp, err := http.Get("http://127.0.0.1:18099/")
+	// no keep-alive, Shutdown waits up to 5s on a connection the client opened but never used
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+	resp, err := client.Get("http://127.0.0.1:18099/")
 	if err != nil {
 		t.Fatalf("request failed: %v", err)
 	}
@@ -185,8 +187,9 @@ func TestRunTLSHTTP2WithoutWebsocketsOverIt(t *testing.T) {
 func waitForHTTP(t *testing.T, url string) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	for time.Now().Before(deadline) {
-		resp, err := http.Get(url)
+		resp, err := client.Get(url)
 		if err == nil {
 			resp.Body.Close()
 			return
