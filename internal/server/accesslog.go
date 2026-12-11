@@ -17,7 +17,7 @@ import (
 // isn't gated by dev_mode in the original config, so this middleware runs
 // unconditionally in every mode.
 func NewAccessLogger() (*log.Logger, error) {
-	f, err := os.OpenFile(bootstrap.AccessLogPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	f, err := os.OpenFile(bootstrap.AccessLogPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o640)
 	if err != nil {
 		return nil, err
 	}
