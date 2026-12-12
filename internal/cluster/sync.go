@@ -31,13 +31,13 @@ const (
 // ini files are synced key by key because they mix shared values with per-server ones like the license
 var (
 	iniCoreSections = map[string]map[string]bool{
-		"openpanel": {"USERS": true, "LOGS": true, "STATS": true, "APPS": true, "DOCKER": true, "SECURITY": true, "FILES": true, "DATABASES": true},
+		"openpanel": {"USERS": true, "LOGS": true, "STATS": true, "DOCKER": true, "SECURITY": true, "FILES": true, "DATABASES": true},
 		"admin":     {"USERS": true, "RESELLERS": true, "PANEL": true},
 	}
 	iniCoreKeys = map[string]bool{
 		"openpanel:DEFAULT.dir": true, "openpanel:DEFAULT.brand_name": true, "openpanel:DEFAULT.logo": true, "openpanel:DEFAULT.favicon": true,
 		"openpanel:DEFAULT.logout_url": true, "openpanel:DEFAULT.enabled_modules": true,
-		"openpanel:PANEL.autoupdate": true, "openpanel:PANEL.autopatch": true, "openpanel:PANEL.template": true, "openpanel:PANEL.admin_template": true,
+		"openpanel:PANEL.autoupdate": true, "openpanel:PANEL.autopatch": true, "openpanel:PANEL.template": true,
 		"openpanel:PANEL.screenshots": true, "openpanel:PANEL.favicons": true, "openpanel:PANEL.temporary_links": true, "openpanel:PANEL.favorites_items": true,
 		"openpanel:PANEL.terminal_timeout": true, "openpanel:PANEL.menu_style": true, "openpanel:PANEL.applications_dashboard_items": true,
 	}
