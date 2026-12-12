@@ -567,6 +567,54 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 		emailStorageLocation := r.PostFormValue("email_storage_location")
 
 		switch {
+		case r.PostForm.Has("RELAY_HOST"):
+		    relayKeys := []string{
+		        "DEFAULT_RELAY_HOST",
+		        "RELAY_HOST",
+		        "RELAY_PORT",
+		        "RELAY_USER",
+		        "RELAY_PASSWORD",
+		    }
+		
+		    port, err := strconv.Atoi(r.PostFormValue("RELAY_PORT"))
+		    if err != nil || port < 1 || port > 65535 {
+		        auth.AddFlash(w, r, e.Sessions,
+		            "Invalid relay port.", "error")
+		        http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
+		        return
+		    }
+		
+		    // Restrict values to simple env-safe characters for this test patch.
+		    validValue := regexp.MustCompile(`^[a-zA-Z0-9._@:+/-]*$`)
+		
+		    for _, key := range relayKeys {
+		        if !r.PostForm.Has(key) ||
+		            !validValue.MatchString(r.PostFormValue(key)) {
+		            auth.AddFlash(w, r, e.Sessions,
+		                "Invalid or missing relay setting: "+key, "error")
+		            http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
+		            return
+		        }
+		    }
+		
+		    for _, key := range relayKeys {
+		        if err := updateEnvVariable(key, r.PostFormValue(key)); err != nil {
+		            auth.AddFlash(w, r, e.Sessions,
+		                "Failed to update relay setting: "+key, "error")
+		            http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
+		            return
+		        }
+		    }
+		
+		    emailsRestartMailserverRun()
+		    resetMailserverStatus()
+		
+		    auth.AddFlash(w, r, e.Sessions,
+		        "Relay configuration updated successfully!", "success")
+		
+		    http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
+		    return
+
 		case storageType != "" && emailStorageLocation != "":
 			if storageType != "user_dir" && storageType != "custom" {
 				http.Error(w, "Invalid storage_type", http.StatusBadRequest)
