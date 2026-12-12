@@ -157,7 +157,18 @@ type Flash struct {
 const maxFlashLen = 1000
 
 // AddFlash queues a flash message under the given category.
+// WithFlashCapture makes AddFlash collect into dst instead of the session, API requests have no session to show them on
+func WithFlashCapture(r *http.Request, dst *[]Flash) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), flashCaptureKey{}, dst))
+}
+
+type flashCaptureKey struct{}
+
 func AddFlash(w http.ResponseWriter, r *http.Request, mgr *Manager, message, category string) error {
+	if dst, ok := r.Context().Value(flashCaptureKey{}).(*[]Flash); ok {
+		*dst = append(*dst, Flash{Category: category, Message: message})
+		return nil
+	}
 	sess, err := mgr.Get(r)
 	if err != nil {
 		return err
