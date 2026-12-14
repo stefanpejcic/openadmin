@@ -12,6 +12,7 @@ import (
 
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
+	"openadmin/internal/config"
 )
 
 func apiUIRequest(t *testing.T, method, path, body string) *http.Request {
@@ -215,5 +216,41 @@ func TestWithFormAlias(t *testing.T) {
 	h(httptest.NewRecorder(), apiUIRequest(t, "POST", "/api/x", `{"theme":"saturn"}`))
 	if got != "saturn" {
 		t.Fatalf("install_theme = %q", got)
+	}
+}
+
+// a JSON post with one key goes through the real page handler, no logo upload and the empty captcha_provider the page saves for "none" must not fail it
+func TestAPIOpenpanelSettingsPatchOneKeyThroughThePage(t *testing.T) {
+	withScratchOpenpanelSettingsPaths(t)
+	cfg := config.Data{}
+	for k, v := range validOpenpanelForm() {
+		sec := openpanelSectionForKey(k)
+		if cfg[sec] == nil {
+			cfg[sec] = map[string]string{}
+		}
+		cfg[sec][k] = v[0]
+	}
+	sec := openpanelSectionForKey("captcha_provider")
+	if cfg[sec] == nil {
+		cfg[sec] = map[string]string{}
+	}
+	cfg[sec]["captcha_provider"] = ""
+	if err := config.Save(OpenpanelSettingsConfigPath, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	h := apiUI(APIOpenpanelSettingsPatch((&OpenpanelSettings{Sessions: auth.NewManager("test-secret", false)}).ServeOpenpanelSettings))
+	h(rec, apiUIRequest(t, "POST", "/api/settings/openpanel", `{"brand_name":"New"}`))
+	out := decodeAPIUI(t, rec)
+	if out["success"] != true || out["error"] != nil {
+		t.Fatalf("reply = %v", out)
+	}
+	saved := config.Load(OpenpanelSettingsConfigPath)
+	if got := saved.Get(openpanelSectionForKey("brand_name"), "brand_name", ""); got != "New" {
+		t.Errorf("brand_name = %q", got)
+	}
+	if got := saved.Get(sec, "captcha_provider", "x"); got != "" {
+		t.Errorf("captcha_provider = %q, want it left empty", got)
 	}
 }

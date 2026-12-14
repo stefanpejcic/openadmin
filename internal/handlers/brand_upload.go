@@ -59,7 +59,8 @@ func brandImageExt(b []byte) (string, error) {
 // saveBrandUpload stores the <key>_file upload, if there is one, and returns the url to save in the config
 func saveBrandUpload(r *http.Request, key string) (string, error) {
 	f, _, err := r.FormFile(key + "_file")
-	if errors.Is(err, http.ErrMissingFile) {
+	// the API posts JSON, so no multipart body just means no upload
+	if errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart) {
 		return "", nil
 	}
 	if err != nil {

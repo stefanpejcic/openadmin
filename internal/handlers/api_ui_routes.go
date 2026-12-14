@@ -111,9 +111,22 @@ func APIOpenpanelSettingsPatch(next http.HandlerFunc) http.HandlerFunc {
 			if _, sent := r.PostForm[key]; sent {
 				continue
 			}
-			v := []string{cfg.Get(openpanelSectionForKey(key), key, "")}
+			const unset = "\x00"
+			saved := cfg.Get(openpanelSectionForKey(key), key, unset)
+			// a string key that was never saved stays unsent, the page skips it then instead of failing on ""
+			if saved == unset && !isOpenpanelIntField(key) && key != "weakpass" {
+				continue
+			}
+			if saved == unset {
+				saved = ""
+			}
+			v := []string{saved}
 			if key == "weakpass" && v[0] == "" {
 				v[0] = "no"
+			}
+			// the page saves "none" as an empty value, send it back the way the page would
+			if key == "captcha_provider" && v[0] == "" {
+				v[0] = "none"
 			}
 			r.PostForm[key] = v
 			r.Form[key] = v
