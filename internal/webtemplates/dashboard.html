@@ -740,7 +740,7 @@ const renderNewsItems = (items) => {
                         </div>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">OS</span>
-                            <span id="system-os" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
+                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os" href="/security/center#os" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-os" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
                         </div>
                         <a href="/settings/updates" title="Click to manage Update Preferences" class="block">
                             <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
@@ -756,7 +756,7 @@ const renderNewsItems = (items) => {
                         </a>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Kernel</span>
-                            <span id="system-kernel" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
+                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-kernel" href="/security/center#kernel" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-kernel" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
                         </div>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">CPU</span>
@@ -774,7 +774,7 @@ const renderNewsItems = (items) => {
                         </a>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Package updates</span>
-                            <span id="system-packages" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
+                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os_updates" href="/security/center#os_updates" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-packages" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
                         </div>
                     </div>
 
@@ -1166,6 +1166,31 @@ const renderNewsItems = (items) => {
         }).catch(function () {});
     }
 
+    // the security center only knows this server, so the badges hide while another cluster server is shown
+    let securitySummary = null;
+    function showSecurityBadges(local) {
+        const apply = sum => {
+            document.querySelectorAll('.sec-badge').forEach(a => {
+                const row = sum && sum[a.id.replace('sec-badge-', '')];
+                const show = local && row && (row.status === 'todo');
+                a.classList.toggle('hidden', !show);
+                if (!show) return;
+                a.textContent = row.label;
+                a.title = row.now + ' Open in Security center.';
+                const risk = row.label === 'At risk';
+                a.classList.remove('bg-red-50', 'text-red-700', 'ring-red-600/20', 'dark:bg-red-400/10', 'dark:text-red-400', 'dark:ring-red-400/20', 'bg-yellow-50', 'text-yellow-700', 'ring-yellow-600', 'dark:bg-yellow-400/10', 'dark:text-yellow-500', 'dark:ring-yellow-400/20');
+                a.classList.add.apply(a.classList, risk
+                    ? ['bg-red-50', 'text-red-700', 'ring-red-600/20', 'dark:bg-red-400/10', 'dark:text-red-400', 'dark:ring-red-400/20']
+                    : ['bg-yellow-50', 'text-yellow-700', 'ring-yellow-600', 'dark:bg-yellow-400/10', 'dark:text-yellow-500', 'dark:ring-yellow-400/20']);
+            });
+        };
+        if (securitySummary) { apply(securitySummary); return; }
+        fetch('/security/center/system', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
+            securitySummary = d || {};
+            apply(securitySummary);
+        }).catch(() => {});
+    }
+
     function loadSystemInfo(node) {
     const base = node ? '/_cluster/n/' + encodeURIComponent(node) : '';
     fetch(base + '/json/system')
@@ -1179,6 +1204,7 @@ const renderNewsItems = (items) => {
             document.getElementById('system-processes').textContent = data.running_processes;
             document.getElementById('system-packages').textContent = data.package_updates;
             checkOSEol(data.os, !node);
+            showSecurityBadges(!node);
             // 2.0.22 has the security fixes, anything older gets the update nudge
             var minVersion = [2, 0, 22];
             var v = String(data.openpanel_version || '').match(/(\d+)\.(\d+)\.(\d+)/);

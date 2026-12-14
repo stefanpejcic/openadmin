@@ -369,11 +369,21 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 		return actJoin("CrowdSec:", r.PostFormValue("action"), r.PostFormValue("ip"))
 	},
 	"POST /security/crowdsec/install": func(r *http.Request) string { return "Started the CrowdSec installation" },
-	"POST /security/firewall/smtp-block": func(r *http.Request) string {
-		if r.PostFormValue("enabled") == "1" {
-			return "Blocked outgoing port 25 for all accounts"
+	"POST /security/smtp-restrictions": func(r *http.Request) string {
+		switch r.PostFormValue("action") {
+		case "on":
+			return "Enabled SMTP restrictions"
+		case "off":
+			return "Disabled SMTP restrictions"
+		case "allow":
+			return actJoin("Allowed port 25 for", r.PostFormValue("user"))
+		case "remove":
+			return actJoin("Removed port 25 access for", r.PostFormValue("user"))
 		}
-		return "Allowed outgoing port 25 for all accounts"
+		if r.PostFormValue("enabled") == "1" || r.PostFormValue("enabled") == "true" {
+			return "Enabled SMTP restrictions"
+		}
+		return "Disabled SMTP restrictions"
 	},
 	"POST /security/waf/rules": func(r *http.Request) string { return "Changed WAF rules" },
 	"POST /security/waf/rules/{target}": func(r *http.Request) string {

@@ -199,7 +199,9 @@ var modernAreas = []navArea{
 			admin, reseller := !c.IsReseller, c.IsReseller
 			waf := strings.HasPrefix(path, "/security/waf")
 			return buildTabs(
+				tabSpec{admin, "/security/center", "Security center", strings.HasPrefix(path, "/security/center")},
 				tabSpec{admin, "/security/firewall", "Firewall", strings.HasPrefix(path, "/security/firewall")},
+				tabSpec{admin, "/security/smtp-restrictions", "SMTP restrictions", strings.HasPrefix(path, "/security/smtp-restrictions")},
 				tabSpec{admin, "/security/waf", "Web firewall (Coraza)", waf},
 				// resellers don't get the WAF overview, their WAF pages start at their domains
 				tabSpec{reseller, "/security/waf/domains", "Web firewall (Coraza)", waf},
@@ -324,12 +326,14 @@ var helpDocs = map[string]string{
 	"/services/logs":                 "admin/services/logs",
 	"/services/podman":               "admin/services/podman",
 	"/services/ftp":                  "admin/services/ftp",
+	"/security/center":               "admin/security/center",
 	"/security/firewall":             "admin/security/firewall",
 	"/security/waf":                  "admin/security/waf",
 	"/security/waf/domains":          "admin/security/waf",
 	"/security/bot-control":          "admin/security/waf",
 	"/security/imunify":              "admin/security/imunify",
 	"/security/crowdsec":             "admin/security/crowdsec",
+	"/security/smtp-restrictions":    "admin/security/smtp-restrictions",
 	"/security/basic_auth":           "admin/security/basic_auth",
 	"/security/2fa":                  "admin/security/2fa",
 	"/security/passkeys":             "admin/security/passkeys",

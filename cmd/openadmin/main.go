@@ -239,6 +239,8 @@ func main() {
 	}
 
 	handlers.WarmSystemInfo()
+	// a minute in, so the security check doesn't compete with startup
+	handlers.WarmSecurityCenter(time.Minute)
 
 	accessLog, err := server.NewAccessLogger()
 	if err != nil {
@@ -373,6 +375,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	waf := &handlers.WAF{Sessions: sessions, MySQL: d.MySQL}
 	botControl := &handlers.BotControl{Sessions: sessions, MySQL: d.MySQL}
 	crowdsec := &handlers.CrowdSec{Sessions: sessions}
+	smtpRestrictions := &handlers.SMTPRestrictions{Sessions: sessions, MySQL: d.MySQL}
+	securityCenter := &handlers.SecurityCenter{Sessions: sessions, DB: d.AdminDB, MySQL: d.MySQL}
 	sshHandlers := &handlers.SSH{Sessions: sessions}
 	podmanHandlers := &handlers.Podman{Sessions: sessions, MySQL: d.MySQL}
 	backupsHandlers := &handlers.Backups{Sessions: sessions, MySQL: d.MySQL}
@@ -756,7 +760,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/security/imunify/install", apiAdmin(imunify.ServeImunifyInstall))
 	mux.HandleFunc("GET /api/security/imunify/install/status", apiAdmin(imunify.ServeImunifyInstallStatus))
 	mux.HandleFunc("POST /api/security/imunify/scan/{user}", apiOwner("user", imunifyScan.HandleScanUser))
-	mux.HandleFunc("POST /api/security/firewall/smtp-block", apiAdmin(firewall.HandleSMTPBlock))
+	mux.HandleFunc("POST /api/security/firewall/smtp-block", apiAdmin(smtpRestrictions.HandleSMTPRestrictions))
 	mux.HandleFunc("GET /api/security/waf/rules/{target}", apiScoped(handlers.WithQuery("output", "json", waf.ServeWAFTargetRules)))
 	mux.HandleFunc("POST /api/security/waf/rules/{target}", apiScoped(waf.ServeWAFTargetRules))
 	mux.HandleFunc("GET /api/security/waf/logs/{target}", apiScoped(handlers.WithQuery("output", "json", waf.ServeWAFLogs)))
@@ -1094,8 +1098,12 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /domains/zone-templates", auth.RequireAdmin(sessions, authOpts, dnsTemplates.ServeDNSZoneTemplates))
 	mux.HandleFunc("GET /configservercsf/iframe/", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFIframe))
 	mux.HandleFunc("POST /configservercsf/iframe/", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFIframe))
+	mux.HandleFunc("GET /security/center", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeSecurityCenter))
+	mux.HandleFunc("GET /security/center/system", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeSystemSummary))
+	mux.HandleFunc("POST /security/center", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeSecurityCenter))
 	mux.HandleFunc("GET /security/firewall", auth.RequireAdmin(sessions, authOpts, firewall.ServeFirewallSettings))
-	mux.HandleFunc("POST /security/firewall/smtp-block", auth.RequireAdmin(sessions, authOpts, firewall.HandleSMTPBlock))
+	mux.HandleFunc("GET /security/smtp-restrictions", auth.RequireAdmin(sessions, authOpts, smtpRestrictions.ServeSMTPRestrictions))
+	mux.HandleFunc("POST /security/smtp-restrictions", auth.RequireAdmin(sessions, authOpts, smtpRestrictions.HandleSMTPRestrictions))
 	// csf.pl's UI hardcodes this exact image URL, ServeMux matches it ahead of the general "/static/" pattern since it's more specific
 	mux.HandleFunc("GET /static/configservercsf/{filename...}", auth.RequireAdmin(sessions, authOpts, firewall.ServeCSFImages))
 	mux.HandleFunc("GET /login/token/{username}", auth.RequireLogin(sessions, authOpts, autologin.ServeLoginToken))
@@ -1224,6 +1232,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	handlers.ChromeClusterCount = clusterManager.ClusterCount
 	handlers.ClusterManager = clusterManager
 	clusterPage := &handlers.Cluster{Sessions: sessions, Manager: clusterManager, Licensed: licensed}
+	handlers.SecurityClusterManager = clusterManager
 	clusterAdmin := func(h http.HandlerFunc) http.HandlerFunc { return auth.RequireAdmin(sessions, authOpts, h) }
 	mux.HandleFunc("GET /server/cluster", clusterAdmin(clusterPage.ServePage))
 	mux.HandleFunc("GET /server/cluster/health", clusterAdmin(clusterPage.ServeHealth))

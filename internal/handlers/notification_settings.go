@@ -144,7 +144,7 @@ var notifServerActionOrder = []struct{ Key, Label, Tooltip string }{
 	{"update", "New update available", "Triggered when a new version of OpenPanel is available for update."},
 	{"mail", "Mail delivery problems", "Checked once a day from yesterday's mail log, the same numbers as Emails > Summary reports: fires when bounced or deferred mail goes over the Mail bounced / Mail deferred thresholds, or when the mail server isn't running."},
 	{"rbl", "Server IP on a mail blocklist", "Checked once a day when this server sends its own mail (mail server running, email accounts, no relay host): fires when the server IP is on one of the blocklists in /etc/openpanel/openadmin/config/rbl.txt. The result also shows in the daily summary."},
-	{"smtp_block", "Blocked outgoing mail on port 25", "Only checked while Security > Firewall > Block outgoing mail on port 25 is on: fires when an account tried to connect straight to other mail servers, which is how malware on a hacked website sends spam. Every detection is also written to /var/log/openpanel/admin/smtp_block.log."},
+	{"smtp_block", "Blocked outgoing mail on port 25", "Only checked while Security > SMTP restrictions is enabled: fires when an account tried to connect straight to other mail servers, which is how malware on a hacked website sends spam. Every detection is also written to /var/log/openpanel/admin/smtp_block.log."},
 }
 
 var notifUserActionOrder = []struct{ Key, Label, Tooltip string }{

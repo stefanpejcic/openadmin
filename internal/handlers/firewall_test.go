@@ -42,7 +42,9 @@ func newFirewallTestServer(t *testing.T, f *Firewall) (*httptest.Server, *http.C
 	mux.HandleFunc("GET /configservercsf/iframe/", f.ServeCSFIframe)
 	mux.HandleFunc("POST /configservercsf/iframe/", f.ServeCSFIframe)
 	mux.HandleFunc("GET /security/firewall", f.ServeFirewallSettings)
-	mux.HandleFunc("POST /security/firewall/smtp-block", f.HandleSMTPBlock)
+	smtp := &SMTPRestrictions{Sessions: sessions, MySQL: firewallTestMySQL}
+	mux.HandleFunc("GET /security/smtp-restrictions", smtp.ServeSMTPRestrictions)
+	mux.HandleFunc("POST /security/smtp-restrictions", smtp.HandleSMTPRestrictions)
 	mux.HandleFunc("GET /static/configservercsf/{filename...}", f.ServeCSFImages)
 	mux.HandleFunc("/login-as", func(w http.ResponseWriter, r *http.Request) {
 		auth.LoginUser(w, r, sessions, caller, "203.0.113.1")

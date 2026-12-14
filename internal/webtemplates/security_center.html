@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+
+<style>
+/* the grid tracks aren't in the prebuilt output.css, so they live here */
+.sc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:1rem;row-gap:.25rem}
+.sc-head{display:none}
+.sc-more{display:grid;gap:.75rem;padding-top:.25rem;align-items:stretch}
+.sc-row:focus-visible{outline-offset:-2px}
+.sc-end{justify-self:end}
+.sc-todo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:1rem;row-gap:.125rem}
+@media (min-width:1024px){
+  .sc-row,.sc-head{grid-template-columns:7.5rem minmax(0,1.4fr) minmax(0,1fr)}
+  .sc-head{display:grid;column-gap:1rem}
+  .sc-more{grid-template-columns:repeat(2,minmax(0,1fr));padding-left:9.5rem}
+  .sc-more.sc-act{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sc-row>.sc-o1{order:1}.sc-row>.sc-o2{order:2}.sc-row>.sc-o3{order:3}.sc-row>.sc-o4{order:4}.sc-row>.sc-o5{order:5}
+  .sc-row>.sc-wide{grid-column:auto;padding-left:0}
+  .sc-row>.sc-pill{margin-left:0}
+  .sc-now{font-size:.875rem;line-height:1.25rem}
+  .sc-todo{grid-template-columns:14rem minmax(0,1fr) auto}
+}
+@media (max-width:1023px){
+  .sc-row>.sc-m1{order:1}.sc-row>.sc-m2{order:2}.sc-row>.sc-m3{order:3}.sc-row>.sc-m4{order:4}.sc-row>.sc-m5{order:5}
+  .sc-row>.sc-wide{grid-column:span 2/span 2;padding-left:1.25rem}
+  .sc-row>.sc-pill{margin-left:1.25rem}
+  .sc-todo>.sc-todo-now{grid-column:span 2/span 2}
+}
+</style>
+
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]"
+          x-data="{ show: 'all', open: [],
+                    init() { const id = location.hash.slice(1); const el = id && document.getElementById('sc-' + id); if (el) { if (!this.open.includes(id)) this.open.push(id); this.$nextTick(() => el.scrollIntoView({ block: 'center' })) } },
+                    isOpen(id) { return this.open.includes(id) },
+                    toggle(id) { this.open = this.isOpen(id) ? this.open.filter(x => x !== id) : [...this.open, id] },
+                    visible(status) { return this.show === 'all' || this.show === status } }">
+        {{template "chrome_flashes" .}}
+
+    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+        <header class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div class="min-w-0 grow">
+                <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Security center</h1>
+                <form method="post" action="/security/center" class="flex flex-wrap items-center gap-x-1.5 text-sm text-gray-500">
+                    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+                    <span>Overview of all security features on this server and their current status.</span>
+                    {{if .Ago}}<span title="{{.CheckedAt}}">Last checked {{.Ago}}{{if .Updating}}, refreshing…{{end}}.</span>{{end}}
+                    <button type="submit" {{if .Checking}}disabled{{end}} class="inline-flex items-center gap-1 rounded px-1 text-sm font-medium text-blue-600 hover:underline disabled:text-gray-400 dark:text-blue-400 dark:disabled:text-gray-600">
+                        <svg class="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.463 4.433A9.961 9.961 0 0 1 12 2c5.523 0 10 4.477 10 10 0 2.136-.67 4.116-1.81 5.74L17 12h3A8 8 0 0 0 6.46 6.228l-.997-1.795Zm13.074 15.134A9.961 9.961 0 0 1 12 22C6.477 22 2 17.523 2 12c0-2.136.67-4.116 1.81-5.74L7 12H4a8 8 0 0 0 13.54 5.772l.997 1.795Z"/></svg>
+                        {{if .Checking}}Checking…{{else}}Check again{{end}}
+                    </button>
+                </form>
+            </div>
+            {{if .Rows}}
+            <div role="group" aria-label="Show" class="flex shrink-0 gap-0.5 rounded-md bg-gray-100 p-0.5 text-xs font-medium dark:bg-gray-900">
+                <template x-for="o in [['all','All',{{len .Rows}}],['todo','Needs attention',{{len .Todo}}],['ok','OK',{{.Working}}],['optional','Optional',{{.Optional}}]]">
+                    <button type="button" @click="show=o[0]" :aria-pressed="(show===o[0]).toString()" :class="show===o[0] ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-950 dark:text-gray-50' : 'text-gray-500'" class="inline-flex items-center gap-1.5 rounded px-2.5 py-1 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span x-text="o[1]"></span><span class="tabular-nums text-gray-400" x-text="o[2]"></span></button>
+                </template>
+            </div>
+            {{end}}
+        </header>
+    </div>
+
+    {{if .Checking}}
+    <meta http-equiv="refresh" content="5">
+    {{if and (not .Rows) (not .Error)}}
+    <div class="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
+        <span class="mx-auto flex size-10 items-center justify-center rounded-md bg-white shadow-xs ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800"><svg class="size-5 animate-spin text-gray-400 dark:text-gray-500" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C12.5523 2 13 2.44772 13 3V6C13 6.55228 12.5523 7 12 7C11.4477 7 11 6.55228 11 6V3C11 2.44772 11.4477 2 12 2ZM12 17C12.5523 17 13 17.4477 13 18V21C13 21.5523 12.5523 22 12 22C11.4477 22 11 21.5523 11 21V18C11 17.4477 11.4477 17 12 17ZM22 12C22 12.5523 21.5523 13 21 13H18C17.4477 13 17 12.5523 17 12C17 11.4477 17.4477 11 18 11H21C21.5523 11 22 11.4477 22 12ZM7 12C7 12.5523 6.55228 13 6 13H3C2.44772 13 2 12.5523 2 12C2 11.4477 2.44772 11 3 11H6C6.55228 11 7 11.4477 7 12ZM19.0711 19.0711C18.6805 19.4616 18.0474 19.4616 17.6569 19.0711L15.5355 16.9497C15.145 16.5592 15.145 15.9261 15.5355 15.5355C15.9261 15.145 16.5592 15.145 16.9497 15.5355L19.0711 17.6569C19.4616 18.0474 19.4616 18.6805 19.0711 19.0711ZM8.46447 8.46447C8.07394 8.85499 7.44078 8.85499 7.05025 8.46447L4.92893 6.34315C4.53841 5.95262 4.53841 5.31946 4.92893 4.92893C5.31946 4.53841 5.95262 4.53841 6.34315 4.92893L8.46447 7.05025C8.85499 7.44078 8.85499 8.07394 8.46447 8.46447ZM4.92893 19.0711C4.53841 18.6805 4.53841 18.0474 4.92893 17.6569L7.05025 15.5355C7.44078 15.145 8.07394 15.145 8.46447 15.5355C8.85499 15.9261 8.85499 16.5592 8.46447 16.9497L6.34315 19.0711C5.95262 19.4616 5.31946 19.4616 4.92893 19.0711ZM15.5355 8.46447C15.145 8.07394 15.145 7.44078 15.5355 7.05025L17.6569 4.92893C18.0474 4.53841 18.6805 4.53841 19.0711 4.92893C19.4616 5.31946 19.4616 5.95262 19.0711 6.34315L16.9497 8.46447C16.5592 8.85499 15.9261 8.85499 15.5355 8.46447Z"/></svg></span>
+        <h3 class="mt-4 text-sm font-semibold text-gray-900 dark:text-gray-50">Checking security features</h3>
+        <p class="mt-1 text-sm/6 text-gray-500">The first check can take up to a minute. The page will reload automatically when it is complete.</p>
+        <p class="mt-1 text-sm/6 text-gray-500">Later visits show the last result immediately and refresh it in the background.</p>
+    </div>
+    {{end}}
+    {{end}}
+    {{if .Error}}
+    <div class="border-b border-gray-200 bg-red-50 px-4 py-2 text-sm text-red-900 sm:px-6 lg:px-8 dark:border-gray-800 dark:bg-red-950/70 dark:text-red-400">{{.Error}}</div>
+    {{end}}
+
+    {{if .Rows}}
+    <div class="sc-head border-b border-gray-200 px-4 py-2 text-xs font-medium text-gray-500 sm:px-6 lg:px-8 dark:border-gray-800">
+        <span>Status</span><span>Feature</span><span>Current state</span>
+    </div>
+
+    {{range $si, $st := .Stages}}
+    <section aria-labelledby="sc-{{$st.Key}}" x-show="[{{range $i, $r := $st.Rows}}{{if $i}},{{end}}'{{$r.Status}}'{{end}}].some(s => visible(s))">
+        <header class="flex items-baseline gap-2 border-b border-gray-200 bg-gray-50 px-4 py-1.5 sm:px-6 lg:px-8 dark:border-gray-800 dark:bg-gray-900">
+            <h2 id="sc-{{$st.Key}}" class="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">{{$st.Title}}</h2>
+            <span class="hidden truncate text-xs text-gray-500 md:block">· {{$st.Sub}}</span>
+        </header>
+        <ul class="divide-y divide-gray-200 border-b border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+            {{range $st.Rows}}
+            <li id="sc-{{.ID}}" class="relative scroll-mt-10" x-show="visible('{{.Status}}')">
+                {{if eq .Label "At risk"}}<div class="absolute inset-y-0 left-0 w-1 bg-red-500" aria-hidden="true"></div>{{else if eq .Status "todo"}}<div class="absolute inset-y-0 left-0 w-1 bg-orange-500" aria-hidden="true"></div>{{end}}
+                <div @click="toggle('{{.ID}}')" @keydown.enter.prevent="toggle('{{.ID}}')" @keydown.space.prevent="toggle('{{.ID}}')" role="button" tabindex="0" :aria-expanded="isOpen('{{.ID}}').toString()" class="sc-row cursor-pointer px-4 py-2.5 hover:bg-gray-50 sm:px-6 lg:px-8 dark:hover:bg-gray-900 outline outline-0 outline-blue-500 focus-visible:outline-2">
+                    <span class="sc-pill sc-o1 sc-m3 inline-flex w-fit items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset
+                        {{if eq .Status "ok"}}bg-emerald-50 text-emerald-700 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20
+                        {{else if eq .Status "todo"}}bg-yellow-50 text-yellow-700 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20
+                        {{else}}bg-white text-gray-500 ring-gray-300 dark:bg-gray-950 dark:text-gray-400 dark:ring-gray-800{{end}}"
+                        title="{{if eq .Status "ok"}}Enabled and working.{{else if eq .Status "todo"}}Needs attention, see the details in this row.{{else if eq .Status "optional"}}Not enabled. Not required on this server.{{else}}The check did not respond in time.{{end}}">
+                        {{.Label}}
+                    </span>
+                    <div class="sc-o2 sc-m1 min-w-0">
+                        <p class="flex items-center gap-1.5 text-sm font-medium">
+                            <svg class="size-3.5 shrink-0 text-gray-400 transition-transform" :class="isOpen('{{.ID}}') ? 'rotate-90' : ''" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.172 12 8.222 7.05l1.414-1.414L16 12l-6.364 6.364-1.414-1.414z"/></svg>
+                            <span class="truncate">{{.Name}}</span>
+                            {{if .Tool}}<span class="hidden truncate font-normal text-gray-500 sm:inline">{{.Tool}}</span>{{end}}
+                        </p>
+                        <p class="line-clamp-2 pl-5 text-xs text-gray-500">{{.Does}}</p>
+                    </div>
+                    <p class="sc-wide sc-o3 sc-m4 sc-now line-clamp-2 text-xs {{if eq .Status "todo"}}text-yellow-700 dark:text-yellow-500{{else}}text-gray-500{{end}}">{{.Now}}</p>
+                </div>
+                <div x-show="isOpen('{{.ID}}')" x-cloak class="sc-more {{if .ActLines}}sc-act{{end}} bg-gray-50 px-4 pb-4 text-sm sm:px-6 lg:px-8 dark:bg-gray-900">
+                    <div class="rounded-md border border-gray-200 bg-white p-3 shadow-xs dark:border-gray-800 dark:bg-gray-950"><p class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-50"><svg aria-hidden="true" class="remixicon size-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10Zm-1-11v6h2v-6h-2Zm0-4v2h2V7h-2Z"/></svg>Why it matters</p><p class="mt-1.5 text-gray-600 dark:text-gray-400">{{.Why}}</p></div>
+                    <div class="rounded-md border border-gray-200 bg-white p-3 shadow-xs dark:border-gray-800 dark:bg-gray-950"><p class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-50"><svg aria-hidden="true" class="remixicon size-4 shrink-0 text-yellow-500" viewBox="0 0 24 24" fill="currentColor"><path d="M9.973 18H11v-5h2v5h1.027c.132-1.202.745-2.194 1.74-3.277.113-.122.832-.867.917-.973a6 6 0 1 0-9.37-.002c.086.107.807.853.918.974.996 1.084 1.609 2.076 1.741 3.278ZM10 20v1h4v-1h-4Zm-4.246-5a8 8 0 1 1 12.49.002C17.624 15.774 16 17 16 18.5V21a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.5C8 17 6.375 15.774 5.754 15Z"/></svg>What we recommend</p><p class="mt-1.5 text-gray-600 dark:text-gray-400">{{.RecHTML}}</p></div>
+                    {{if .ActLines}}<div class="rounded-md border border-gray-200 bg-white p-3 shadow-xs dark:border-gray-800 dark:bg-gray-950"><p class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-50"><svg aria-hidden="true" class="remixicon size-4 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="currentColor"><path d="M9 7.539 15 21.539 18.659 13H23v-2h-5.659L15 16.461 9 2.461 5.341 11H1v2h5.659L9 7.539Z"/></svg>Recent activity</p><ul class="mt-1.5 text-gray-600 dark:text-gray-400 space-y-1">{{range .ActLines}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+                </div>
+            </li>
+            {{end}}
+        </ul>
+    </section>
+    {{end}}
+
+    {{end}}
+
+    </main>
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>
