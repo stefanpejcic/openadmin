@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -306,13 +307,72 @@ func updateEnvVariable(key, newValue string) error {
 	if _, ok := data[key]; !ok {
 		return fmt.Errorf("%s not found in the configuration", key)
 	}
-	data[key] = newValue
+	return updateEnvVariables(map[string]string{key: newValue})
+}
 
-	var b strings.Builder
-	for k, v := range data {
-		b.WriteString(k + "=" + v + "\n")
+// updateEnvVariables sets keys in mailserver.env in one write, keeping comments and order, missing keys go at the end
+func updateEnvVariables(vals map[string]string) error {
+	raw, err := os.ReadFile(EmailsMailserverEnvFile)
+	if err != nil {
+		return err
 	}
-	return os.WriteFile(EmailsMailserverEnvFile, []byte(b.String()), 0644)
+	mode := os.FileMode(0644)
+	if st, err := os.Stat(EmailsMailserverEnvFile); err == nil {
+		mode = st.Mode().Perm()
+	}
+	done := map[string]bool{}
+	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
+	for i, line := range lines {
+		t := strings.TrimSpace(line)
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		k, _, found := strings.Cut(t, "=")
+		k = strings.TrimSpace(k)
+		if v, ok := vals[k]; found && ok {
+			lines[i] = k + "=" + v
+			done[k] = true
+		}
+	}
+	keys := make([]string, 0, len(vals))
+	for k := range vals {
+		if !done[k] {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		lines = append(lines, k+"="+vals[k])
+	}
+	return os.WriteFile(EmailsMailserverEnvFile, []byte(strings.Join(lines, "\n")+"\n"), mode)
+}
+
+// relayHostRe allows a host, an IP or postfix's [host]:port form
+var relayHostRe = regexp.MustCompile(`^[A-Za-z0-9.\-\[\]:]*$`)
+
+// relaySettingsFromForm validates the relay form, values go into an env file so no whitespace, quotes or $
+func relaySettingsFromForm(r *http.Request) (map[string]string, string) {
+	vals := map[string]string{}
+	for _, key := range []string{"DEFAULT_RELAY_HOST", "RELAY_HOST", "RELAY_PORT", "RELAY_USER", "RELAY_PASSWORD"} {
+		v := strings.TrimSpace(r.PostFormValue(key))
+		if len(v) > 255 || strings.ContainsAny(v, "\"'`$\\") || strings.IndexFunc(v, func(c rune) bool { return c <= ' ' || c == 0x7f }) >= 0 {
+			return nil, "Invalid " + key + ": no spaces, quotes, $ or backslashes, up to 255 characters."
+		}
+		vals[key] = v
+	}
+	for _, key := range []string{"DEFAULT_RELAY_HOST", "RELAY_HOST"} {
+		if !relayHostRe.MatchString(vals[key]) {
+			return nil, "Invalid " + key + ": use a hostname or IP, optionally as [host]:port."
+		}
+	}
+	if p := vals["RELAY_PORT"]; p != "" {
+		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {
+			return nil, "Invalid relay port."
+		}
+	} else if vals["RELAY_HOST"] != "" {
+		return nil, "Relay port is required when a relay host is set."
+	}
+	return vals, ""
 }
 
 // updateWebmailRedirect is unused -- like dnsSlaveReachableViaSSH in
@@ -568,52 +628,18 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 
 		switch {
 		case r.PostForm.Has("RELAY_HOST"):
-		    relayKeys := []string{
-		        "DEFAULT_RELAY_HOST",
-		        "RELAY_HOST",
-		        "RELAY_PORT",
-		        "RELAY_USER",
-		        "RELAY_PASSWORD",
-		    }
-		
-		    port, err := strconv.Atoi(r.PostFormValue("RELAY_PORT"))
-		    if err != nil || port < 1 || port > 65535 {
-		        auth.AddFlash(w, r, e.Sessions,
-		            "Invalid relay port.", "error")
-		        http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
-		        return
-		    }
-		
-		    // Restrict values to simple env-safe characters for this test patch.
-		    validValue := regexp.MustCompile(`^[a-zA-Z0-9._@:+/-]*$`)
-		
-		    for _, key := range relayKeys {
-		        if !r.PostForm.Has(key) ||
-		            !validValue.MatchString(r.PostFormValue(key)) {
-		            auth.AddFlash(w, r, e.Sessions,
-		                "Invalid or missing relay setting: "+key, "error")
-		            http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
-		            return
-		        }
-		    }
-		
-		    for _, key := range relayKeys {
-		        if err := updateEnvVariable(key, r.PostFormValue(key)); err != nil {
-		            auth.AddFlash(w, r, e.Sessions,
-		                "Failed to update relay setting: "+key, "error")
-		            http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
-		            return
-		        }
-		    }
-		
-		    emailsRestartMailserverRun()
-		    resetMailserverStatus()
-		
-		    auth.AddFlash(w, r, e.Sessions,
-		        "Relay configuration updated successfully!", "success")
-		
-		    http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
-		    return
+			vals, errMsg := relaySettingsFromForm(r)
+			if errMsg != "" {
+				auth.AddFlash(w, r, e.Sessions, errMsg, "error")
+			} else if err := updateEnvVariables(vals); err != nil {
+				auth.AddFlash(w, r, e.Sessions, "Failed to update relay settings: "+err.Error(), "error")
+			} else {
+				emailsRestartMailserverRun()
+				resetMailserverStatus()
+				auth.AddFlash(w, r, e.Sessions, "Relay configuration updated! Mailserver will be restarted in the background to apply it.", "success")
+			}
+			http.Redirect(w, r, "/emails/settings", http.StatusSeeOther)
+			return
 
 		case storageType != "" && emailStorageLocation != "":
 			if storageType != "user_dir" && storageType != "custom" {
