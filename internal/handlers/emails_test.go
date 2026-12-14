@@ -595,6 +595,70 @@ func TestServeEmailsSettingsPOSTChecklistTogglesAndRestarts(t *testing.T) {
 	}
 }
 
+func TestServeEmailsSettingsPOSTRelaySavesAndKeepsComments(t *testing.T) {
+	e := &Emails{}
+	srv, client := newEmailsTestServer(t, e)
+	os.WriteFile(EmailsMailserverEnvFile, []byte("# relay\nRELAY_HOST=\nRELAY_PORT=25\n# creds\nRELAY_USER=\nRELAY_PASSWORD=\nENABLE_CLAMAV=1\n"), 0600)
+	restarted := false
+	emailsRestartMailserverRun = func() { restarted = true }
+
+	resp, err := client.PostForm(srv.URL+"/emails/settings", url.Values{
+		"DEFAULT_RELAY_HOST": {"[smtp.example.com]:587"},
+		"RELAY_HOST":         {"smtp.example.com"},
+		"RELAY_PORT":         {"587"},
+		"RELAY_USER":         {"user@example.com"},
+		"RELAY_PASSWORD":     {"p@ss!w0rd#%&"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if !restarted {
+		t.Fatal("expected the mailserver restart to be triggered")
+	}
+	raw, _ := os.ReadFile(EmailsMailserverEnvFile)
+	want := "# relay\nRELAY_HOST=smtp.example.com\nRELAY_PORT=587\n# creds\nRELAY_USER=user@example.com\nRELAY_PASSWORD=p@ss!w0rd#%&\nENABLE_CLAMAV=1\nDEFAULT_RELAY_HOST=[smtp.example.com]:587\n"
+	if string(raw) != want {
+		t.Fatalf("unexpected env file:\n%s", raw)
+	}
+	if st, _ := os.Stat(EmailsMailserverEnvFile); st.Mode().Perm() != 0600 {
+		t.Fatalf("expected the file mode kept at 0600, got %v", st.Mode().Perm())
+	}
+}
+
+func TestServeEmailsSettingsPOSTRelayRejectsBadValues(t *testing.T) {
+	e := &Emails{}
+	srv, client := newEmailsTestServer(t, e)
+	orig := "RELAY_HOST=\nRELAY_PORT=25\nRELAY_USER=\nRELAY_PASSWORD=\n"
+	restarted := false
+	emailsRestartMailserverRun = func() { restarted = true }
+
+	for name, form := range map[string]url.Values{
+		"newline in password": {"RELAY_HOST": {"smtp.example.com"}, "RELAY_PORT": {"587"}, "RELAY_PASSWORD": {"a\nENABLE_CLAMAV=0"}},
+		"dollar in password":  {"RELAY_HOST": {"smtp.example.com"}, "RELAY_PORT": {"587"}, "RELAY_PASSWORD": {"a$HOME"}},
+		"bad host":            {"RELAY_HOST": {"smtp.example.com;x"}, "RELAY_PORT": {"587"}},
+		"port out of range":   {"RELAY_HOST": {"smtp.example.com"}, "RELAY_PORT": {"70000"}},
+		"host without port":   {"RELAY_HOST": {"smtp.example.com"}, "RELAY_PORT": {""}},
+	} {
+		os.WriteFile(EmailsMailserverEnvFile, []byte(orig), 0644)
+		resp, err := client.PostForm(srv.URL+"/emails/settings", form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if raw, _ := os.ReadFile(EmailsMailserverEnvFile); string(raw) != orig {
+			t.Fatalf("%s: env file changed:\n%s", name, raw)
+		}
+		if !strings.Contains(string(body), "Invalid") && !strings.Contains(string(body), "required") {
+			t.Fatalf("%s: expected an error flash, got %s", name, truncate(string(body)))
+		}
+	}
+	if restarted {
+		t.Fatal("mailserver restarted after a rejected relay form")
+	}
+}
+
 // --- Chrome-restyled page render tests -------------------------------
 //
 // These guard against a template silently truncating mid-render (the

@@ -545,7 +545,8 @@ function emailStorage(current, count) {
 
 
 
-<form  id="relay-form">
+<form method="POST" action="/emails/settings" id="relay-form">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 
 
               <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
@@ -576,7 +577,7 @@ function emailStorage(current, count) {
 
         <div class="col-span-full sm:col-span-3"><label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="RELAY_PORT">Relay port</label>
             <div class="relative w-full mt-2">
-              <input type="number" id="RELAY_PORT" name="RELAY_PORT" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm truncate [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden" min="20" max="35000" placeholder="25" value="{{index .ConfigData "RELAY_PORT"}}">
+              <input type="number" id="RELAY_PORT" name="RELAY_PORT" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm truncate [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden" min="1" max="65535" placeholder="25" value="{{index .ConfigData "RELAY_PORT"}}">
                     </div>
 
                 <div class="mt-1.5">
