@@ -93,6 +93,9 @@ func serveBulkDispatchOrdered(sessions *auth.Manager, h http.Handler, w http.Res
 	if in == nil || in.Type != "password" {
 		req.Value = strings.TrimSpace(req.Value)
 	}
+	if in != nil && in.Type == "checkbox" && req.Value != "1" {
+		req.Value = "0"
+	}
 	if in != nil {
 		if req.Value == "" {
 			bulkError(w, "A value is required for this action.")

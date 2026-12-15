@@ -18,10 +18,57 @@
             <div class="grow">
                 <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Emails</h1>
                 <p class="text-sm text-gray-500 dark:text-gray-500">
-                    {{if .Emails}}
-                        <b>{{len .Emails}}</b> email{{if gt (len .Emails) 1}}s{{end}} hosted on this server.
-                    {{else}}
+                    {{if not .Emails}}
                         No emails yet.
+                    {{else}}
+                        <b>{{len .Emails}}</b> email{{if gt (len .Emails) 1}}s{{end}} hosted on this server.
+                    {{end}}
+                    {{if .Orphans}}
+                        <span x-data="emailOrphans({{toJSON .Orphans}})" x-show="list.length" class="ml-1">
+                            <button type="button" @click="openList()" class="cursor-pointer text-blue-600 hover:underline hover:underline-offset-4 dark:text-blue-500"><b x-text="list.length"></b> <span x-text="list.length === 1 ? 'mailbox' : 'mailboxes'"></span> without an account</button>
+                            <template x-teleport="body">
+                            <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="email-orphans-title" @keydown.escape.window="open = false">
+                                <div class="flex w-full max-w-3xl flex-col rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-900 dark:bg-raised" @click.outside="open = false">
+                                    <div class="px-6 pt-6">
+                                        <h3 id="email-orphans-title" class="text-base font-semibold text-gray-900 dark:text-gray-50">Mailboxes without an account</h3>
+                                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Their accounts were deleted and the stored emails were kept. Creating the same address again brings the emails back, deleting them here frees the space and can't be undone.</p>
+                                    </div>
+                                    <div class="mt-4 max-h-96 overflow-y-auto border-y border-gray-200 dark:border-gray-800">
+                                        <table class="w-full text-sm">
+                                            <thead class="sticky top-0 bg-gray-50 text-xs text-gray-900 dark:bg-gray-900 dark:text-gray-50">
+                                                <tr>
+                                                    <th class="w-10 py-2 pl-4 text-left"><input type="checkbox" class="h-4 w-4" :checked="list.length && selected.length === list.length" @change="selected = $event.target.checked ? list.map(o => o.email) : []" aria-label="Select all"></th>
+                                                    <th class="px-3 py-2 text-left font-semibold">Mailbox</th>
+                                                    <th class="px-3 py-2 text-left font-semibold">User</th>
+                                                    <th class="px-3 py-2 text-right font-semibold">Size</th>
+                                                    <th class="px-3 py-2 pr-4 text-left font-semibold">Last change</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                                                <template x-for="o in list" :key="o.email">
+                                                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
+                                                        <td class="py-2 pl-4"><input type="checkbox" class="h-4 w-4" :value="o.email" x-model="selected" :aria-label="'Select ' + o.email"></td>
+                                                        <td class="px-3 py-2 font-medium text-gray-900 dark:text-gray-50" x-text="o.email"></td>
+                                                        <td class="px-3 py-2 text-gray-600 dark:text-gray-400" x-text="o.owner || 'domain not on this server'"></td>
+                                                        <td class="px-3 py-2 text-right tabular-nums text-gray-600 dark:text-gray-400" x-text="o.size"></td>
+                                                        <td class="px-3 py-2 pr-4 text-gray-600 dark:text-gray-400" x-text="o.modified || '-'"></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p x-show="msg" role="alert" class="px-6 pt-3 text-sm text-red-600 dark:text-red-500" x-text="msg"></p>
+                                    <div class="flex flex-col-reverse gap-2 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                        <span class="text-sm text-gray-500 dark:text-gray-500" x-text="selected.length ? selected.length + ' selected, ' + selectedSize() : 'Total ' + totalSize()"></span>
+                                        <div class="flex flex-col-reverse gap-2 sm:flex-row">
+                                            <button type="button" @click="open = false" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-2 text-center text-sm font-medium shadow-xs border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Close</button>
+                                            <button type="button" @click="remove()" :disabled="busy || !selected.length" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 py-2 text-center text-sm font-medium text-white shadow-xs bg-red-600 hover:bg-red-700 disabled:opacity-50 dark:bg-red-700 dark:hover:bg-red-600" x-text="busy ? 'Deleting...' : (armed ? 'Confirm: delete permanently' : 'Delete stored emails')"></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            </template>
+                        </span>
                     {{end}}
                 </p>
             </div>
@@ -118,6 +165,37 @@
 
 <script>
     const EMAIL_DATA = {{toJSON .EmailPairs}};
+    // the list behind "N mailboxes without an account" in the header, only an administrator gets it
+    function emailOrphans(list) {
+        const fmt = b => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + ' ' + u[i]; };
+        return {
+            list: list || [], selected: [], open: false, busy: false, armed: false, msg: '',
+            openList() { this.selected = []; this.armed = false; this.msg = ''; this.open = true; },
+            totalSize() { return fmt(this.list.reduce((n, o) => n + (o.bytes || 0), 0)); },
+            selectedSize() { return fmt(this.list.filter(o => this.selected.includes(o.email)).reduce((n, o) => n + (o.bytes || 0), 0)); },
+            async remove() {
+                if (!this.selected.length || this.busy) return;
+                if (!this.armed) { this.armed = true; return; }
+                this.busy = true; this.msg = '';
+                try {
+                    const r = await fetch('/emails/api/orphan-delete', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content ?? ''},
+                        body: JSON.stringify({emails: this.selected})
+                    });
+                    const d = await r.json().catch(() => ({}));
+                    // reload the list either way, a partial failure still deleted some
+                    const left = await fetch('/emails/api/orphans').then(x => x.ok ? x.json() : null).catch(() => null);
+                    if (left && Array.isArray(left.orphans)) this.list = left.orphans;
+                    else if (r.ok) this.list = this.list.filter(o => !this.selected.includes(o.email));
+                    if (!r.ok) this.msg = d.message || 'Could not delete the stored emails.';
+                    this.selected = []; this.armed = false;
+                    if (!this.list.length) this.open = false;
+                } catch (e) { this.msg = 'Request failed.'; }
+                this.busy = false;
+            },
+        };
+    }
     // the list comes from the mailserver's files, usage that isn't known yet is fetched from opencli after the page is up
     const EMAIL_USAGE_PENDING = {{if .UsagePending}}true{{else}}false{{end}};
 </script>
@@ -552,11 +630,12 @@
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-500"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8659 3.00017L22.3922 19.5002C22.6684 19.9785 22.5045 20.5901 22.0262 20.8662C21.8742 20.954 21.7017 21.0002 21.5262 21.0002H2.47363C1.92135 21.0002 1.47363 20.5525 1.47363 20.0002C1.47363 19.8246 1.51984 19.6522 1.60761 19.5002L11.1339 3.00017C11.41 2.52187 12.0216 2.358 12.4999 2.63414C12.6519 2.72191 12.7782 2.84815 12.8659 3.00017ZM4.20568 19.0002H19.7941L11.9999 5.50017L4.20568 19.0002ZM10.9999 16.0002H12.9999V18.0002H10.9999V16.0002ZM10.9999 9.00017H12.9999V14.0002H10.9999V9.00017Z"/></svg></span>
                 <div class="min-w-0">
                     <h3 id="emails-accounts-dialog-4-title" class="text-base font-semibold text-gray-900 dark:text-gray-50">Delete <span x-text="activeEmail"></span>?</h3>
-                    <p id="emails-accounts-dialog-4-desc" class="mt-1 text-sm text-gray-500 dark:text-gray-500">This permanently deletes the account. You can't undo this.</p>
-                    <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-400">
-                        <li>All mail stored in the mailbox is lost</li>
-                        <li>The address stops receiving email</li>
-                    </ul>
+                    <p id="emails-accounts-dialog-4-desc" class="mt-1 text-sm text-gray-500 dark:text-gray-500">The address stops sending and receiving email. You can't undo this.</p>
+                    <label class="mt-3 flex items-start gap-2 text-sm text-gray-900 dark:text-gray-50">
+                        <input type="checkbox" x-model="deleteEmailsToo" class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-700">
+                        <span><span class="font-medium">Also permanently delete all stored emails</span>
+                        <span class="block text-gray-500 dark:text-gray-400">If left unchecked, the emails stay on the server and come back if this address is created again.</span></span>
+                    </label>
                 </div>
             </div>
             <div class="px-6 pt-4">
@@ -720,6 +799,7 @@ function emailsApp() {
         deleteLoading: false,
         deleteMsg: '',
         deleteConfirm: '',
+        deleteEmailsToo: false,
 
 
         quotaPct(quota) {
@@ -754,6 +834,7 @@ function emailsApp() {
             this.activeEmail = email;
             this.deleteMsg = '';
             this.deleteConfirm = '';
+            this.deleteEmailsToo = false;
             this.showDeleteModal = true;
         },
 
@@ -984,7 +1065,7 @@ function emailsApp() {
                 const r = await fetch(this.apiUrl(this.activeEmail, '/emails/api/delete'), {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrf()},
-                    body: JSON.stringify({emails: [this.activeEmail]})
+                    body: JSON.stringify({emails: [this.activeEmail], delete_emails: this.deleteEmailsToo})
                 });
                 if (r.ok) {
                     this.emails = this.emails.filter(e => e[0] !== this.activeEmail);

@@ -800,6 +800,8 @@ type emailsAPIRequest struct {
 	Action   string   `json:"action"`
 	Type     string   `json:"type"`
 	Emails   []string `json:"emails"`
+	// also remove the mailbox data, off by default so deleting an account keeps its emails
+	DeleteEmails bool `json:"delete_emails"`
 }
 
 // ServeUpdatePassword, ServeQuotaSet, ServeQuotaDel, ServeRestrict, and
@@ -915,6 +917,15 @@ func (e *Emails) ServeRestrict(w http.ResponseWriter, r *http.Request) {
 	writeJSONMessage(w, http.StatusInternalServerError, "Failed: "+out)
 }
 
+// emailDelArgs is the opencli call without the addresses: -y also removes the mailbox data, -n keeps it (without either the mailserver asks, and with no terminal it keeps it)
+func emailDelArgs(deleteEmails bool) []string {
+	flag := "-n"
+	if deleteEmails {
+		flag = "-y"
+	}
+	return []string{"opencli", "email-setup", "email", "del", flag}
+}
+
 func (e *Emails) ServeDeleteEmails(w http.ResponseWriter, r *http.Request) {
 	var body emailsAPIRequest
 	json.NewDecoder(r.Body).Decode(&body)
@@ -926,7 +937,7 @@ func (e *Emails) ServeDeleteEmails(w http.ResponseWriter, r *http.Request) {
 		writeJSONMessage(w, http.StatusForbidden, "Some of these emails are not on a domain of your users.")
 		return
 	}
-	args := append([]string{"opencli", "email-setup", "email", "del"}, body.Emails...)
+	args := append(emailDelArgs(body.DeleteEmails), body.Emails...)
 	ok, out := runEmailsCmd(args)
 	if ok {
 		writeJSON(w, map[string]string{"message": fmt.Sprintf("Deleted %d account(s).", len(body.Emails))})
@@ -994,6 +1005,8 @@ func (e *Emails) ServeEmailsAccounts(w http.ResponseWriter, r *http.Request) {
 	for _, a := range accounts {
 		pairs = append(pairs, []interface{}{a.Email, a.Quota, emailQuotaPct(a.Quota), "", "", "", "", "", filters[a.Email], sendBlocked[strings.ToLower(a.Email)], receiveBlocked[strings.ToLower(a.Email)], owners[emailDomainOf(a.Email)]})
 	}
+	// mailboxes whose account was deleted with its emails kept, the header links to a list of them
+	orphans := e.emailOrphanRows(r, owners)
 	data := map[string]interface{}{
 		"MailserverStatus": mailserverStatus,
 		"CanAddEmail":      true,
@@ -1003,6 +1016,7 @@ func (e *Emails) ServeEmailsAccounts(w http.ResponseWriter, r *http.Request) {
 		"Emails":           accounts,
 		"EmailPairs":       pairs,
 		"UsagePending":     !usageFresh,
+		"Orphans":          orphans,
 		"Flashes":          auth.PopFlashes(w, r, e.Sessions),
 	}
 	// every bulk action goes through the container, so there's none to offer while it's down

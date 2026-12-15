@@ -365,8 +365,20 @@ func TestAPIServeAccountsDELETESuccess(t *testing.T) {
 	if !strings.Contains(string(body), "Deleted 2 account(s)") {
 		t.Fatalf("unexpected body: %s", body)
 	}
-	if strings.Join(capturedArgs, " ") != "opencli email-setup email del a@b.com c@d.com" {
+	// without delete_emails the mailbox data stays
+	if strings.Join(capturedArgs, " ") != "opencli email-setup email del -n a@b.com c@d.com" {
 		t.Fatalf("unexpected args: %v", capturedArgs)
+	}
+
+	req, _ = http.NewRequest(http.MethodDelete, srv.URL+"/emails/accounts", strings.NewReader(`{"emails":["a@b.com"],"delete_emails":true}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if strings.Join(capturedArgs, " ") != "opencli email-setup email del -y a@b.com" {
+		t.Fatalf("unexpected args with delete_emails: %v", capturedArgs)
 	}
 }
 

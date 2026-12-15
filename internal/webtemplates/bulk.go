@@ -15,7 +15,7 @@ type BulkAction struct {
 
 // BulkInput describes the value field shown on confirm, Options turns it into a select and Fields into a pick-what-to-change select with one field per choice
 type BulkInput struct {
-	Type        string // "number", "text", "email", "password" or "select"
+	Type        string // "number", "text", "email", "password", "select" or "checkbox" (Placeholder is its label, the value is "1" or "0")
 	Placeholder string
 	Hint        string
 	Min         string

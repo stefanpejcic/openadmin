@@ -408,7 +408,8 @@ func EmailAccountsBulkActions() []webtemplates.BulkAction {
 		{Key: "restrict_receive", Icon: "inbox-off", Label: "Restrict receiving", Confirm: "Block the selected email accounts from receiving email?"},
 		{Key: "allow_send", Icon: "send", Label: "Allow sending", Confirm: "Remove the sending restriction from the selected email accounts?"},
 		{Key: "allow_receive", Icon: "inbox", Label: "Allow receiving", Confirm: "Remove the receiving restriction from the selected email accounts?"},
-		{Key: "delete", Icon: "trash", Label: "Delete", Confirm: "Permanently delete the selected email accounts and their mail? This cannot be undone.", Danger: true},
+		{Key: "delete", Icon: "trash", Label: "Delete", Confirm: "Delete the selected email accounts?", Danger: true,
+			Input: &webtemplates.BulkInput{Type: "checkbox", Default: "0", Placeholder: "Also permanently delete their stored emails"}},
 	}
 }
 
@@ -450,7 +451,7 @@ func emailAccountsBulkRoute(action, value, email string) (*BulkCall, BulkResult)
 	case "restrict_send", "restrict_receive", "allow_send", "allow_receive":
 		return call("/emails/api/restrict", map[string]any{"email": email, "action": restrict[action][0], "type": restrict[action][1]})
 	case "delete":
-		return call("/emails/api/delete", map[string]any{"emails": []string{email}})
+		return call("/emails/api/delete", map[string]any{"emails": []string{email}, "delete_emails": value == "1"})
 	}
 	return BulkSkip("Unknown bulk action.")
 }

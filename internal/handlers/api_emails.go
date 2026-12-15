@@ -267,7 +267,11 @@ func (a *APIEmails) ServeAccounts(w http.ResponseWriter, r *http.Request) {
 			writeJSONMessage(w, http.StatusBadRequest, "No emails provided.")
 			return
 		}
-		args := []string{"opencli", "email-setup", "email", "del"}
+		deleteEmails, _ := data["delete_emails"].(bool)
+		if s, ok := data["delete_emails"].(string); ok {
+			deleteEmails = s == "1" || strings.EqualFold(s, "true")
+		}
+		args := emailDelArgs(deleteEmails)
 		for _, e := range emailsList {
 			if s, ok := e.(string); ok {
 				args = append(args, s)
@@ -275,7 +279,7 @@ func (a *APIEmails) ServeAccounts(w http.ResponseWriter, r *http.Request) {
 				args = append(args, apiJSONValueToString(e))
 			}
 		}
-		if !scopeFor(r, a.MySQL).AllowsEmails(args[4:]) {
+		if !scopeFor(r, a.MySQL).AllowsEmails(args[5:]) {
 			writeJSONMessage(w, http.StatusForbidden, "Some of these emails are not on a domain of your users.")
 			return
 		}

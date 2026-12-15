@@ -31,6 +31,11 @@
 <select x-model="bulkValue" data-bulk-input="{{$key}}" required class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2 py-1.5 text-sm">
     {{range .Options}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
 </select>
+{{else if eq .Type "checkbox"}}
+<label class="inline-flex items-center gap-2 text-sm font-normal text-gray-900 dark:text-gray-50">
+    <input type="checkbox" data-bulk-input="{{$key}}" :checked="bulkValue === '1'" @change="bulkValue = $event.target.checked ? '1' : '0'" class="h-4 w-4 rounded border-gray-300 dark:border-gray-700">
+    {{.Placeholder}}
+</label>
 {{else}}
 <input x-model="bulkValue" data-bulk-input="{{$key}}" required type="{{or .Type "text"}}"{{if .Min}} min="{{.Min}}"{{end}}{{if .Max}} max="{{.Max}}"{{end}}{{if .Step}} step="{{.Step}}"{{end}}{{if .Pattern}} pattern="{{.Pattern}}"{{end}} placeholder="{{.Placeholder}}"{{if .Hint}} title="{{.Hint}}"{{end}}{{if eq .Type "password"}} autocomplete="new-password"{{end}}
     class="{{if eq .Type "number"}}w-20{{else}}w-64{{end}} block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2 py-1.5 text-sm">
