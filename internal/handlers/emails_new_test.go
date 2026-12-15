@@ -187,3 +187,69 @@ func TestDeliverabilityJSONMarksDomainsWithAZone(t *testing.T) {
 		t.Fatalf("has_zone wrong: %+v", got)
 	}
 }
+
+func TestDeliverabilityJSONShowsSecurityCenterPTR(t *testing.T) {
+	deliverabilityCacheMu.Lock()
+	origCache := deliverabilityCache
+	deliverabilityCache = deliverabilityResult{at: time.Now(), rows: []deliverabilityRow{}}
+	deliverabilityCacheMu.Unlock()
+	secCache.Lock()
+	origRep := secCache.report
+	secCache.Unlock()
+	t.Cleanup(func() {
+		deliverabilityCacheMu.Lock()
+		deliverabilityCache = origCache
+		deliverabilityCacheMu.Unlock()
+		secCache.Lock()
+		secCache.report = origRep
+		secCache.Unlock()
+	})
+	get := func(rep *secReport) []deliverabilityPTR {
+		secCache.Lock()
+		secCache.report = rep
+		secCache.Unlock()
+		rec := httptest.NewRecorder()
+		(&Emails{}).ServeDeliverability(rec, httptest.NewRequest("GET", "/emails/deliverability?output=json", nil))
+		var out struct {
+			PTR []deliverabilityPTR `json:"ptr"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("bad json: %v %s", err, rec.Body.String())
+		}
+		return out.PTR
+	}
+	if p := get(nil); len(p) != 0 {
+		t.Fatalf("no saved check should show nothing: %+v", p)
+	}
+	ok := secLayer{ID: "ptr", State: "on", Facts: map[string]any{"hostname": "mail.example.com"}}
+	if p := get(&secReport{Layers: []secLayer{ok}}); len(p) != 0 {
+		t.Fatalf("a good PTR should show nothing: %+v", p)
+	}
+	bad := secLayer{ID: "ptr", State: "warn", Facts: map[string]any{"hostname": "mail.example.com", "missing": []any{"203.0.113.3"}}}
+	if p := get(&secReport{Layers: []secLayer{bad}}); len(p) != 1 || p[0].Label != "At risk" || p[0].Now != "No PTR record for 203.0.113.3." || p[0].Act != "Expected PTR record: mail.example.com." {
+		t.Fatalf("missing PTR not shown: %+v", p)
+	}
+
+	// Check again runs the PTR check again and saves it into the security center's report
+	origPTR, origPath := secMailPTR, SecurityCenterCachePath
+	SecurityCenterCachePath = filepath.Join(t.TempDir(), "security-center.json")
+	t.Cleanup(func() { secMailPTR, SecurityCenterCachePath = origPTR, origPath })
+	secMailPTR = func(context.Context) (secLayer, bool) { return ok, true }
+	secCache.Lock()
+	secCache.report = &secReport{CheckedAt: "2026-12-15T10:00:00Z", Layers: []secLayer{{ID: "crowdsec", State: "on"}, bad}}
+	secCache.Unlock()
+	rec := httptest.NewRecorder()
+	(&Emails{}).ServeDeliverability(rec, httptest.NewRequest("GET", "/emails/deliverability?output=json&refresh=1", nil))
+	if strings.Contains(rec.Body.String(), "At risk") {
+		t.Fatalf("refresh still shows the old PTR: %s", rec.Body.String())
+	}
+	secCache.Lock()
+	rep := secCache.report
+	secCache.Unlock()
+	if len(rep.Layers) != 2 || rep.Layers[0].ID != "crowdsec" || rep.Layers[1].State != "on" || rep.CheckedAt != "2026-12-15T10:00:00Z" {
+		t.Fatalf("report not updated right: %+v", rep.Layers)
+	}
+	if b, err := os.ReadFile(SecurityCenterCachePath); err != nil || !strings.Contains(string(b), `"ptr"`) {
+		t.Fatalf("report not saved: %v %s", err, b)
+	}
+}

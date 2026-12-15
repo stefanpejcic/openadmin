@@ -379,10 +379,11 @@ func combineDisk(pages []combinedPage) []diskLine {
 }
 
 func combineDeliverability(pages []combinedPage) map[string]any {
-	domains := []map[string]any{}
+	domains, ptr := []map[string]any{}, []map[string]any{}
 	for _, p := range pages {
 		var data struct {
 			Domains []map[string]any `json:"domains"`
+			PTR     []map[string]any `json:"ptr"`
 		}
 		if json.Unmarshal(p.body, &data) != nil {
 			continue
@@ -391,8 +392,13 @@ func combineDeliverability(pages []combinedPage) map[string]any {
 			d["server"] = p.name
 			domains = append(domains, d)
 		}
+		// each server sends mail from its own IP, so each has its own PTR
+		for _, d := range data.PTR {
+			d["server"] = p.name
+			ptr = append(ptr, d)
+		}
 	}
-	return map[string]any{"domains": domains}
+	return map[string]any{"domains": domains, "ptr": ptr}
 }
 
 const userSearchPrefix = "/search/users/"

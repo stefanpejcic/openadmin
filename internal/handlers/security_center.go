@@ -254,12 +254,10 @@ var secExtraLayers = func(ctx context.Context) []secLayer {
 	}
 	out = append(out, pw)
 	// the queue check only matters on a server that has mailboxes
+	if l, ok := secMailPTR(ctx); ok {
+		out = append(out, l)
+	}
 	if emailAccountsCount() > 0 {
-		hostname := ""
-		if env, err := parseEnvFile(); err == nil {
-			hostname = strings.Trim(env["OVERRIDE_HOSTNAME"], `"' `)
-		}
-		out = append(out, secPTRLayer(ctx, serverPublicIPs(), hostname))
 		if env, err := parseEnvFile(); err == nil {
 			out = append(out, secMailServiceLayers(env)...)
 		}
@@ -387,6 +385,48 @@ var secLookupPTR = func(ctx context.Context, ip string) (names []string, notFoun
 		return nil, true, nil
 	}
 	return names, len(names) == 0 && err == nil, err
+}
+
+// secMailPTR is the PTR check with this server's IPs and mail hostname, only on a server that has mailboxes, swapped in tests
+var secMailPTR = func(ctx context.Context) (secLayer, bool) {
+	if emailAccountsCount() == 0 {
+		return secLayer{}, false
+	}
+	hostname := ""
+	if env, err := parseEnvFile(); err == nil {
+		hostname = strings.Trim(env["OVERRIDE_HOSTNAME"], `"' `)
+	}
+	return secPTRLayer(ctx, serverPublicIPs(), hostname), true
+}
+
+// refreshSecurityPTR runs only the PTR check again and puts it in the saved report, so Check again on the deliverability page updates both pages
+func refreshSecurityPTR(ctx context.Context) *secReport {
+	l, ok := secMailPTR(ctx)
+	secCache.Lock()
+	defer secCache.Unlock()
+	old := secCache.report
+	if old == nil {
+		// no full check yet, the fresh result is only shown and not saved as a report
+		if !ok {
+			return nil
+		}
+		return &secReport{Layers: []secLayer{l}}
+	}
+	rep := &secReport{CheckedAt: old.CheckedAt, TookMS: old.TookMS}
+	for _, x := range old.Layers {
+		if x.ID != "ptr" {
+			rep.Layers = append(rep.Layers, x)
+		}
+	}
+	if ok {
+		rep.Layers = append(rep.Layers, l)
+	}
+	secCache.report = rep
+	if b, err := json.Marshal(rep); err == nil {
+		_ = os.MkdirAll(filepath.Dir(SecurityCenterCachePath), 0o700)
+		_ = os.WriteFile(SecurityCenterCachePath, b, 0o600)
+	}
+	return rep
 }
 
 // secPTRLayer checks that each public IPv4 has a PTR record that matches the mail server's hostname

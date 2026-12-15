@@ -204,6 +204,34 @@ func (e *Emails) allDeliverability(refresh bool) []deliverabilityRow {
 	return rows
 }
 
+// deliverabilityPTR is the reverse DNS problem the security center last found, shown above the domains
+type deliverabilityPTR struct {
+	Label string `json:"label"`
+	Now   string `json:"now"`
+	Act   string `json:"act"`
+}
+
+// securityPTR reuses the security center's saved PTR check, refresh runs that check again, ok only when it needs fixing
+func securityPTR(refresh bool) (deliverabilityPTR, bool) {
+	var rep *secReport
+	if refresh {
+		rep = refreshSecurityPTR(context.Background())
+	} else {
+		secCache.Lock()
+		rep = secCache.report
+		secCache.Unlock()
+	}
+	if rep == nil {
+		return deliverabilityPTR{}, false
+	}
+	for _, row := range securityRows(rep, 0, 0, -1) {
+		if row.ID == "ptr" && row.Status == "todo" {
+			return deliverabilityPTR{Label: row.Label, Now: row.Now, Act: row.Act}, true
+		}
+	}
+	return deliverabilityPTR{}, false
+}
+
 type deliverabilityPageData struct {
 	webtemplates.Chrome
 	CSRFToken string
@@ -214,14 +242,21 @@ type deliverabilityPageData struct {
 func (e *Emails) ServeDeliverability(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("output") == "json" {
 		scope := scopeFor(r, e.MySQL)
-		cached := filterRows(scope, e.allDeliverability(r.URL.Query().Get("refresh") != ""), func(d deliverabilityRow) bool { return scope.AllowsDomain(d.Domain) })
+		refresh := r.URL.Query().Get("refresh") != ""
+		cached := filterRows(scope, e.allDeliverability(refresh), func(d deliverabilityRow) bool { return scope.AllowsDomain(d.Domain) })
 		// a copy, the cached rows are shared and a zone can be added or removed while they're cached
 		rows := make([]deliverabilityRow, len(cached))
 		for i, d := range cached {
 			d.HasZone = fileExists(filepath.Join(BindZonesDir, d.Domain+".zone"))
 			rows[i] = d
 		}
-		writeJSON(w, map[string]interface{}{"domains": rows})
+		ptr := []deliverabilityPTR{}
+		if !scope.IsReseller() {
+			if p, ok := securityPTR(refresh); ok {
+				ptr = append(ptr, p)
+			}
+		}
+		writeJSON(w, map[string]interface{}{"domains": rows, "ptr": ptr})
 		return
 	}
 	webtemplates.Render(w, "emails_deliverability.html", deliverabilityPageData{
