@@ -99,10 +99,16 @@ func (p *PHP) ServePHP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	spRules := loadSnuffleupagusRules()
 	if r.Method == http.MethodPost {
 		r.ParseForm()
 
-		if options := r.PostFormValue("options"); options != "" {
+		if handled, err := p.handleSnuffleupagusPost(w, r, &spRules); err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		} else if handled {
+			// nothing else is in that form
+		} else if options := r.PostFormValue("options"); options != "" {
 			if err := os.WriteFile(phpOptionsPath, []byte(options), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
@@ -152,11 +158,12 @@ func (p *PHP) ServePHP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	webtemplates.Render(w, "settings_php.html", mergeChrome(map[string]interface{}{
-		"Options":    fileContents["options"],
-		"Versions":   versions,
-		"MissingPHP": missingPHPVersions(versionLabels),
-		"CSRFToken":  csrf.Token(r),
-		"Flashes":    auth.PopFlashes(w, r, p.Sessions),
+		"Options":       fileContents["options"],
+		"Versions":      versions,
+		"MissingPHP":    missingPHPVersions(versionLabels),
+		"Snuffleupagus": spRules,
+		"CSRFToken":     csrf.Token(r),
+		"Flashes":       auth.PopFlashes(w, r, p.Sessions),
 	}, r, "PHP Settings"))
 }
 

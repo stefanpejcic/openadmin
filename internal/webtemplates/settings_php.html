@@ -184,6 +184,46 @@
 
 
 </div>
+
+{{if .Snuffleupagus.Present}}
+<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
+<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div>
+        <h2 id="snuffleupagus" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Snuffleupagus rules</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Rules for every account that turned Snuffleupagus on in Block mode. Users turn it on per PHP version when the <a href="/modules" class="font-medium underline hover:no-underline">PHP Snuffleupagus</a> module is enabled and in their feature set.</p>
+        <p class="mt-2 text-sm/6 text-gray-500 dark:text-gray-500">Your rules are checked before they are saved and load before the users' and OpenPanel's rules, so the first match wins: <code>.drop()</code> adds a rule, <code>.allow()</code> turns one of ours off. <a href="https://openpanel.com/docs/admin/settings/php/#snuffleupagus-rules" target="_blank" rel="noopener" class="font-medium underline hover:no-underline">Docs</a></p>
+    </div>
+    <div class="lg:col-span-2 grid grid-cols-1 gap-4">
+      <div class="rounded-md border border-gray-200 p-3 dark:border-gray-800" x-data="{ open: {{if .Snuffleupagus.Error}}true{{else}}false{{end}} }">
+        <form method="POST" data-warn-unsaved>
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <div class="flex items-center justify-between mb-1">
+          <button @click="open = !open" class="flex flex-1 cursor-pointer items-center gap-1 rounded text-left text-sm font-medium text-gray-900 dark:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" type="button" :aria-expanded="open.toString()">
+            Server rules <svg :class="open ? 'rotate-0' : '-rotate-90'" class="remixicon size-5 shrink-0 text-gray-400 transition-transform duration-150 dark:text-gray-600" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"/></svg>
+          </button>
+          <button class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500" type="submit">Check and save</button>
+        </div>
+        <div x-show="open" x-cloak class="relative w-full mt-2">
+          {{if .Snuffleupagus.Error}}<pre class="mb-2 whitespace-pre-wrap rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">{{.Snuffleupagus.Error}}</pre>{{end}}
+          <textarea name="sp_server_rules" aria-label="Snuffleupagus server rules" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-full min-h-24 p-3 font-mono text-xs leading-5 whitespace-pre [tab-size:4]" rows="12" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" placeholder="# e.g. turn off one OpenPanel rule for everyone:&#10;sp.disable_function.function(&quot;curl_init&quot;).allow();&#10;# or add one, users see the alias:&#10;sp.disable_function.function(&quot;phpinfo&quot;).drop().alias(&quot;phpinfo() is disabled on this server&quot;);">{{.Snuffleupagus.Server}}</textarea>
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Saved in <code>/etc/openpanel/php/snuffleupagus/rules.d/50-server.rules</code>, kept by updates. Empty it to remove it.</p>
+        </div>
+        </form>
+      </div>
+      <div class="rounded-md border border-gray-200 p-3 dark:border-gray-800" x-data="{ open: false }">
+        <div class="flex items-center justify-between mb-1">
+          <button @click="open = !open" class="flex flex-1 cursor-pointer items-center gap-1 rounded text-left text-sm font-medium text-gray-900 dark:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" type="button" :aria-expanded="open.toString()">
+            OpenPanel rules <svg :class="open ? 'rotate-0' : '-rotate-90'" class="remixicon size-5 shrink-0 text-gray-400 transition-transform duration-150 dark:text-gray-600" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"/></svg>
+          </button>
+        </div>
+        <div x-show="open" x-cloak class="relative w-full mt-2">
+          <textarea readonly aria-label="OpenPanel Snuffleupagus rules" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-full min-h-24 p-3 font-mono text-xs leading-5 whitespace-pre [tab-size:4] text-gray-500 dark:text-gray-400" rows="16" spellcheck="false" wrap="off">{{.Snuffleupagus.Ours}}</textarea>
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Read only, <code>opencli update</code> replaces this file. To change one of these rules, add an <code>.allow()</code> for it in Server rules.</p>
+        </div>
+      </div>
+    </div>
+</div>
+{{end}}
 <div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
 
   </div>
