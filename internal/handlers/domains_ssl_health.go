@@ -35,30 +35,22 @@ import (
 // sslBaseDir is where opencli stores/mirrors certificate files on the host.
 var sslBaseDir = "/etc/openpanel/caddy/ssl"
 
-// caddyCertContainerPrefix is the path prefix Caddy's own config uses for
-// certificate files (it runs with /etc/openpanel/caddy/ssl bind-mounted
-// there). Custom-cert paths reported by the live admin API get this prefix
-// swapped for sslBaseDir so they can be read from the host.
+// path Caddy uses for certs inside its container, swapped for sslBaseDir to read them from the host
 var caddyCertContainerPrefix = "/data/caddy/certificates/"
 
-// caddyConfigAdminURL is Caddy's local admin API, scoped to just the "http"
-// and "tls" apps (tls_connection_policies + automation policies +
-// certificates.load_files -- everything needed to resolve cert paths).
+// Caddy's local admin API, only the http and tls apps, that's enough to resolve cert paths
 var caddyConfigAdminURL = "http://localhost:2019/config/apps"
 
-// caddyConfigTimeout bounds how long we'll wait on the admin API before
-// falling back to the on-disk naming convention.
+// how long to wait on the admin API before using the on-disk names
 const caddyConfigTimeout = 5 * time.Second
 
-// caddyConfigCacheTTL is how long a fetched (or failed) result is reused
-// before the next /domains page load triggers a fresh admin API call.
+// a fetched or failed result is reused this long before /domains asks the admin API again
 const caddyConfigCacheTTL = 5 * time.Minute
 
 // sslExpiringSoonWindow is how far out "expiring soon" looks.
 const sslExpiringSoonWindow = 14 * 24 * time.Hour
 
-// caddyConfigFetch performs the raw HTTP call. Injectable so tests never
-// make a real request, matching the caddyFetchMetrics pattern in caddy.go.
+// swapped in tests so there's no real request
 var caddyConfigFetch = func() ([]byte, error) {
 	client := &http.Client{Timeout: caddyConfigTimeout}
 	resp, err := client.Get(caddyConfigAdminURL)
@@ -104,8 +96,7 @@ type caddyAppsConfig struct {
 
 // caddyTLSIndex is the parsed, host-path-translated result of a config fetch.
 type caddyTLSIndex struct {
-	// customCertPaths maps a lowercased SNI subject (as it appears in the
-	// live tls_connection_policies) to the host-readable certificate path.
+	// lowercased SNI from tls_connection_policies to the cert path on the host
 	customCertPaths map[string]string
 	ok              bool
 }
@@ -117,9 +108,7 @@ func translateCaddyCertPath(containerPath string) string {
 	return containerPath
 }
 
-// fetchCaddyTLSIndex does one live admin API call and builds the index.
-// ok is false on any transport/parse failure, telling callers to fall back
-// to the on-disk naming convention entirely.
+// fetchCaddyTLSIndex does one admin API call, ok false on any error means use the on-disk names
 func fetchCaddyTLSIndex() caddyTLSIndex {
 	body, err := caddyConfigFetch()
 	if err != nil {
@@ -166,9 +155,7 @@ var (
 	caddyTLSIndexFetchedAt time.Time
 )
 
-// getCaddyTLSIndex returns the cached index, refetching from Caddy's admin
-// API at most once per caddyConfigCacheTTL (a failed fetch is cached too, so
-// an unreachable admin API doesn't get hit on every single page load).
+// getCaddyTLSIndex refetches at most once per TTL, failures are cached too so a dead admin API isn't hit on every page load
 func getCaddyTLSIndex() caddyTLSIndex {
 	caddyTLSIndexMu.Lock()
 	defer caddyTLSIndexMu.Unlock()
@@ -182,8 +169,7 @@ func getCaddyTLSIndex() caddyTLSIndex {
 	return caddyTLSIndexCache
 }
 
-// resetCaddyTLSIndexCache clears the cache so the next call refetches.
-// Exists for tests.
+// resetCaddyTLSIndexCache is for tests
 func resetCaddyTLSIndexCache() {
 	caddyTLSIndexMu.Lock()
 	defer caddyTLSIndexMu.Unlock()
@@ -191,10 +177,7 @@ func resetCaddyTLSIndexCache() {
 	caddyTLSIndexFetchedAt = time.Time{}
 }
 
-// domainCertPath resolves the certificate file to check for a domain, given
-// its automatic/custom/none classification (from readCaddyFileForDomain)
-// and the (possibly unavailable) live Caddy TLS index. Returns "" for
-// sslType "none" -- there's nothing to check.
+// domainCertPath is the cert to check for the domain, "" for sslType none
 func domainCertPath(domain, sslType string, idx caddyTLSIndex) string {
 	switch sslType {
 	case "custom":
@@ -205,9 +188,7 @@ func domainCertPath(domain, sslType string, idx caddyTLSIndex) string {
 		}
 		return filepath.Join(sslBaseDir, "custom", domain, "fullchain.pem")
 	case "automatic":
-		// Caddy never surfaces on-demand-obtained cert paths through its
-		// config (they're not static load_files entries), so this is
-		// always the on-disk naming convention -- live or not.
+		// on-demand certs never show up in Caddy's config, so this is always the on-disk name
 		return filepath.Join(sslBaseDir, "acme-v02.api.letsencrypt.org-directory", domain, domain+".crt")
 	default:
 		return ""
@@ -216,15 +197,12 @@ func domainCertPath(domain, sslType string, idx caddyTLSIndex) string {
 
 // domainSSLHealth is the outcome of checking one domain's certificate file.
 type domainSSLHealth struct {
-	// Status is "" (fine), "expiring", "expired", "missing", or
-	// "unreadable".
+	// "" is fine, otherwise expiring, expired, missing or unreadable
 	Status   string
 	NotAfter time.Time // zero if unknown
 }
 
-// checkDomainSSLHealth reads and parses the resolved certificate file (the
-// leaf certificate, i.e. the first PEM block) to determine expiry. sslType
-// must be the value readCaddyFileForDomain already computed for this domain.
+// checkDomainSSLHealth parses the leaf cert, the first PEM block, for expiry, sslType comes from readCaddyFileForDomain
 func checkDomainSSLHealth(domain, sslType string, idx caddyTLSIndex) domainSSLHealth {
 	path := domainCertPath(domain, sslType, idx)
 	if path == "" {

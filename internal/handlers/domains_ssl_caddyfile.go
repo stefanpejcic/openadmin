@@ -18,11 +18,7 @@ import (
 	"strings"
 )
 
-// sslMainCaddyfilePath / sslCustomCaddySSLDir are vars so tests can point
-// them at scratch files instead of the real system paths. Kept as separate
-// copies rather than reusing autologin.go's autologinCaddyfilePath, per
-// that file's own convention of not sharing path vars across call sites
-// with different caching/lifecycle needs.
+// vars so tests can use scratch files, separate from autologinCaddyfilePath on purpose since the callers cache differently
 var (
 	sslMainCaddyfilePath = "/etc/openpanel/caddy/Caddyfile"
 	sslCustomCaddySSLDir = "/etc/openpanel/caddy/ssl/custom"
@@ -30,8 +26,7 @@ var (
 	sslCaddyStorageDir = "/etc/openpanel/caddy/ssl"
 )
 
-// domainConfMissingOrEmpty reports whether domainName has no (or an empty)
-// per-domain Caddy conf file, i.e. it isn't a domain opencli manages.
+// domainConfMissingOrEmpty is true when the domain has no or an empty Caddy conf, so opencli doesn't manage it
 func domainConfMissingOrEmpty(domainName string) bool {
 	info, err := os.Stat(filepath.Join(CaddyDomainsConfDir, domainName+".conf"))
 	if err != nil {
@@ -40,15 +35,13 @@ func domainConfMissingOrEmpty(domainName string) bool {
 	return info.Size() == 0
 }
 
-// caddyBlockMatch identifies one top-level site block in the Caddyfile
-// whose address list includes the domain being looked up.
+// caddyBlockMatch is a top-level site block whose addresses include the domain
 type caddyBlockMatch struct {
 	headerLine, closeLine int
 	scheme                string // "", "http", or "https" ("" = bare, both schemes)
 }
 
-// caddyAddressHost splits a single Caddyfile site address into its host
-// and scheme, stripping any trailing ":<port>".
+// caddyAddressHost splits a site address into host and scheme and drops :<port>
 func caddyAddressHost(addr string) (host, scheme string) {
 	addr = strings.TrimSpace(addr)
 	switch {
@@ -67,10 +60,7 @@ func caddyAddressHost(addr string) (host, scheme string) {
 	return addr, scheme
 }
 
-// findCaddyfileDomainBlocks scans lines for every top-level site block
-// whose address list contains domainName, tracking brace depth so nested
-// directives (route {}, tls {}, coraza_waf {}, the global options block,
-// ...) are never mistaken for a new top-level block.
+// findCaddyfileDomainBlocks finds top-level site blocks listing domainName, tracks brace depth so route, tls, the global options and such never look like a new block
 func findCaddyfileDomainBlocks(lines []string, domainName string) []caddyBlockMatch {
 	depth := 0
 	type pending struct {
@@ -104,9 +94,7 @@ func findCaddyfileDomainBlocks(lines []string, domainName string) []caddyBlockMa
 	return matches
 }
 
-// pickCaddyfileBlockForTLS prefers a block that can actually terminate TLS
-// (bare or explicit https://) over an http://-only duplicate of the same
-// domain, since that's where a `tls` directive belongs.
+// prefer a block that serves TLS, bare or https://, over an http:// only copy since that's where tls goes
 func pickCaddyfileBlockForTLS(matches []caddyBlockMatch) (caddyBlockMatch, bool) {
 	for _, m := range matches {
 		if m.scheme != "http" {
@@ -119,8 +107,7 @@ func pickCaddyfileBlockForTLS(matches []caddyBlockMatch) (caddyBlockMatch, bool)
 	return caddyBlockMatch{}, false
 }
 
-// tlsDirective locates an existing `tls ...` line or `tls { ... }`
-// sub-block directly inside a site block's body.
+// tlsDirective is a tls line or tls { } block directly in a site block
 type tlsDirective struct {
 	startLine, endLine int
 	indent             string
@@ -149,8 +136,7 @@ func findTLSDirective(lines []string, bodyStart, bodyEnd int) (tlsDirective, boo
 	return tlsDirective{}, false
 }
 
-// inferCaddyBlockIndent guesses the body indentation of a site block from
-// its first non-blank line, falling back to a reasonable default.
+// inferCaddyBlockIndent takes the indent of the block's first non-blank line, or a default
 func inferCaddyBlockIndent(lines []string, bodyStart, bodyEnd int) string {
 	for i := bodyStart; i <= bodyEnd && i < len(lines); i++ {
 		trimmed := strings.TrimLeft(lines[i], " \t")
@@ -162,8 +148,7 @@ func inferCaddyBlockIndent(lines []string, bodyStart, bodyEnd int) string {
 	return "    "
 }
 
-// setCaddyfileCustomTLS replaces (or inserts) the `tls <cert> <key>` line
-// inside block, returning the whole updated file as lines.
+// setCaddyfileCustomTLS replaces or adds the tls <cert> <key> line in block and returns the whole file
 func setCaddyfileCustomTLS(lines []string, block caddyBlockMatch, certPath, keyPath string) []string {
 	if dir, ok := findTLSDirective(lines, block.headerLine+1, block.closeLine-1); ok {
 		newLine := dir.indent + "tls " + certPath + " " + keyPath
@@ -183,11 +168,7 @@ func setCaddyfileCustomTLS(lines []string, block caddyBlockMatch, certPath, keyP
 	return result
 }
 
-// caddyfileDomainSSLInfo reports the current SSL setting for domainName as
-// configured directly in the main Caddyfile, mirroring what
-// `opencli domains-ssl <domain> status`/`info` reports for opencli-managed
-// domains. found is false when domainName has no matching site block at
-// all (i.e. it's neither opencli-managed nor hand-configured in Caddy).
+// caddyfileDomainSSLInfo is what opencli domains-ssl status/info would say, but for a domain in the main Caddyfile, found is false when there's no block for it at all
 func caddyfileDomainSSLInfo(domainName string) (currentSetting, keys string, found bool) {
 	content, err := os.ReadFile(sslMainCaddyfilePath)
 	if err != nil {
@@ -234,13 +215,7 @@ func caddyAutoCertKeys(domainName string) string {
 	return ""
 }
 
-// applyCaddyfileCustomSSL writes the pasted cert/key content under
-// sslCustomCaddySSLDir and points domainName's site block at them directly
-// in the main Caddyfile (the same host paths are reachable from inside the
-// caddy container, since /etc/openpanel/caddy is bind-mounted through
-// as-is), then validates and reloads Caddy. On validation failure the
-// Caddyfile is reverted, matching domains_caddy_files.go's own
-// write-then-validate-then-revert pattern for the same file.
+// writes the pasted cert and key to sslCustomCaddySSLDir and points the domain's block at them, same paths inside the container since the dir is bind-mounted, reverts the Caddyfile if validate fails
 func applyCaddyfileCustomSSL(domainName, certificate, privateKey string) (message string, err error) {
 	original, readErr := os.ReadFile(sslMainCaddyfilePath)
 	if readErr != nil {
@@ -258,8 +233,7 @@ func applyCaddyfileCustomSSL(domainName, certificate, privateKey string) (messag
 	}
 	certPath := filepath.Join(certDir, "fullchain.pem")
 	keyPath := filepath.Join(certDir, "key.pem")
-	// OpenPanel, OpenAdmin and the mailserver pick up whatever cert sits here, so a
-	// pair Caddy rejects must not stay behind: put back what was there before
+	// OpenPanel, OpenAdmin and the mailserver use whatever cert is here, so put the old one back if Caddy rejects the new pair
 	restoreCert, restoreKey := snapshotFile(certPath), snapshotFile(keyPath)
 	revert := func() {
 		os.WriteFile(sslMainCaddyfilePath, original, 0o644)
@@ -298,8 +272,7 @@ func applyCaddyfileCustomSSL(domainName, certificate, privateKey string) (messag
 	return "Updated " + domainName + " to use custom SSL.", nil
 }
 
-// caddyValidateReason keeps the line that says what is wrong: `caddy validate` prints its JSON log
-// lines first and the actual "Error: ..." last
+// caddyValidateReason picks the Error: line, caddy validate prints JSON logs first and the real error last
 func caddyValidateReason(stderr string) string {
 	lines := strings.Split(strings.TrimSpace(stderr), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
@@ -330,11 +303,7 @@ func snapshotFile(path string) func() {
 	return func() { os.WriteFile(path, old, mode) }
 }
 
-// removeCaddyfileCustomSSL is "Switch back to AutoSSL" for a domain that lives in the
-// main Caddyfile (the panel hostname): it drops the site block's `tls` directive, which
-// leaves Caddy issuing the cert itself as in a fresh install, and deletes the pasted cert
-// so nothing that looks up the hostname's cert keeps using it. Same
-// write-validate-revert-reload steps as applyCaddyfileCustomSSL.
+// AutoSSL for the panel hostname in the main Caddyfile, drops the tls line so Caddy issues the cert itself and deletes the pasted cert, same write-validate-revert-reload as applyCaddyfileCustomSSL
 func removeCaddyfileCustomSSL(domainName string) (message string, err error) {
 	original, readErr := os.ReadFile(sslMainCaddyfilePath)
 	if readErr != nil {

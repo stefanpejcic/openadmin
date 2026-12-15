@@ -49,8 +49,7 @@ func (a *APIServerMigrate) ServeMigrate(w http.ResponseWriter, r *http.Request) 
 	if raw, err := os.ReadFile(MigrateProcessPIDFile); err == nil {
 		pid, convErr := strconv.Atoi(strings.TrimSpace(string(raw)))
 		if convErr != nil {
-			// A corrupt pid file produces a generic 500 rather than being
-			// silently treated as some other status.
+			// a corrupt pid file is a plain 500, not some other status
 			writeJSONError(w, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}

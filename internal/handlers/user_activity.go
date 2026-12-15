@@ -21,14 +21,7 @@ import (
 	"time"
 )
 
-// activeSessionUsernamesRun scans Redis for every live openpanel session
-// and returns the set of usernames that own at least one, mapped to the
-// literal string "active" (the value is always this same constant, to
-// match /json/user_activity_status's existing response shape).
-//
-// A package var (not a plain function) so tests can stub it out instead of
-// touching a real redis socket -- see features.go's
-// invalidateOpenpanelUserFeaturesCacheRun for the same pattern.
+// usernames with a live openpanel session in Redis, value is always "active" to match /json/user_activity_status, var so tests skip real redis
 var activeSessionUsernamesRun = func() (map[string]string, error) {
 	conn, err := net.DialTimeout("unix", FeaturesRedisSocketPath, 2*time.Second)
 	if err != nil {
@@ -77,8 +70,7 @@ var activeSessionUsernamesRun = func() (map[string]string, error) {
 	return status, nil
 }
 
-// respCommand sends args to Redis as a RESP array-of-bulk-strings request
-// (the standard way to issue any command) and returns the parsed reply.
+// respCommand sends args as a RESP array of bulk strings and reads the reply
 func respCommand(rw *bufio.ReadWriter, args ...string) (interface{}, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "*%d\r\n", len(args))
@@ -94,10 +86,7 @@ func respCommand(rw *bufio.ReadWriter, args ...string) (interface{}, error) {
 	return respRead(rw.Reader)
 }
 
-// respRead parses one RESP2 reply: simple string (+), error (-), integer
-// (:), bulk string ($, nil as "$-1"), or array (*, nil as "*-1", recursing
-// for nested elements). That covers everything SCAN/HGET can reply with --
-// this is not a general-purpose RESP3 client.
+// respRead parses one RESP2 reply, enough for SCAN and HGET, not a general client
 func respRead(r *bufio.Reader) (interface{}, error) {
 	line, err := r.ReadString('\n')
 	if err != nil {

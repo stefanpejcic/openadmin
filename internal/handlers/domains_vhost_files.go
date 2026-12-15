@@ -28,16 +28,10 @@ type VHostFileEditor struct {
 	Sessions *auth.Manager
 }
 
-// VHostHomeDir is the home directory prefix used to locate both a
-// VirtualHost file's bind path and its context's .env file.
+// home prefix for vhost bind paths and the context's .env
 var VHostHomeDir = "/home"
 
-// getWebserverFor reads WEB_SERVER= out of /home/<context>/.env to learn
-// which webserver container to restart after saving a VirtualHost file.
-// Note the quirk preserved here rather than fixed: on a missing .env file
-// it returns the literal string ".env file not found." as the "webserver"
-// value (not an error/empty result) -- that string then flows straight
-// into the podman restart call and the success-flash message below.
+// getWebserverFor reads WEB_SERVER from /home/<context>/.env, a missing .env returns the text ".env file not found." which then goes into the restart and the flash, old quirk kept
 func getWebserverFor(context string) string {
 	envPath := filepath.Join(VHostHomeDir, context, ".env")
 	f, err := os.Open(envPath)
@@ -54,11 +48,7 @@ func getWebserverFor(context string) string {
 		}
 		idx := strings.Index(trimmed, "=")
 		if idx < 0 {
-			// A line without '=' is skipped rather than treated as an
-			// error: a real .env file always has '=' on every
-			// non-comment line, so this would only matter for a
-			// hand-corrupted file, and introducing a panic path for
-			// that isn't worth it.
+			// a line without = is skipped, only a hand-broken .env has that
 			continue
 		}
 		key := strings.TrimSpace(trimmed[:idx])
@@ -71,9 +61,7 @@ func getWebserverFor(context string) string {
 	return ""
 }
 
-// ServeEditVHostFile handles GET /domains/vhost, GET
-// /domains/vhost/{username}/{domain_name} and POST
-// /domains/vhost/{username}/{domain_name}.
+// ServeEditVHostFile handles GET /domains/vhost, GET /domains/vhost/{username}/{domain_name} and POST /domains/vhost/{username}/{domain_name}.
 func (h *VHostFileEditor) ServeEditVHostFile(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 	domainName := r.PathValue("domain_name")
@@ -100,11 +88,7 @@ func (h *VHostFileEditor) ServeEditVHostFile(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// queryContextByUsername returns an empty string when MySQL is down or
-	// there's no such user, which produces a nonexistent path
-	// ("/home//docker-data/..."), so the observable outcome (file not
-	// found -> error flash below) is the same as if it had returned
-	// something more descriptive.
+	// "" on a DB error or missing user gives /home//docker-data/... which ends in the same file not found flash
 	context, _ := queryContextByUsername(h.MySQL, username)
 	bindFilePath := filepath.Join(VHostHomeDir, context, "docker-data", "volumes", context+"_webserver_data", "_data", domainName+".conf")
 

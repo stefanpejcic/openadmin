@@ -13,9 +13,7 @@ import (
 
 // APISettingsGeneral bundles the /api/settings/general handler.
 type APISettingsGeneral struct {
-	// DevMode mirrors General.DevMode: read once at process startup and
-	// never refreshed afterward, so this endpoint keeps reporting (and
-	// comparing against) the old value until OpenAdmin actually restarts.
+	// read once at startup like General.DevMode, stays old until OpenAdmin restarts
 	DevMode bool
 }
 
@@ -27,8 +25,7 @@ type apiSettingsGeneralBody struct {
 	DevMode        string `json:"dev_mode"`
 }
 
-// ServeSettingsGeneral handles GET/POST /api/settings/general. Wrap with
-// (*APIAuth).RequireAPIAdmin.
+// ServeSettingsGeneral handles GET/POST /api/settings/general. Wrap with (*APIAuth).RequireAPIAdmin.
 func (g *APISettingsGeneral) ServeSettingsGeneral(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		g.handlePost(w, r)
@@ -55,9 +52,7 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// A non-numeric port value is rejected with a 400 here rather than
-	// left to crash the request the way an unhandled int() conversion
-	// error would.
+	// a non-numeric port is a 400 instead of the crash int() would give
 	adminPort := 2087
 	if body.AdminPort != "" {
 		n, err := strconv.Atoi(body.AdminPort)
@@ -115,10 +110,7 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 		openadminRestartNeeded = true
 	}
 
-	// The proxy is (re)applied on every POST -- to the submitted value, or
-	// back to "openpanel" when none was given -- and the OpenAdmin restart
-	// flag always ends up set below regardless of whether the proxy (or
-	// anything else) actually changed.
+	// the proxy is applied on every POST, back to openpanel if empty, and the restart flag is always set below
 	if body.OpenpanelProxy != "" && body.OpenpanelProxy != "openpanel" {
 		generalSetProxyRun(body.OpenpanelProxy)
 		changes = append(changes, "proxy")

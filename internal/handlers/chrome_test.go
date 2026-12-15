@@ -21,11 +21,7 @@ func withScratchNotificationsLogForChrome(t *testing.T, lines ...string) {
 	}
 }
 
-// TestBuildChromeUnreadNotificationsCountsAllNotJustLast5 guards against a
-// real bug: the unread badge used to only scan the last 5 log lines, so it
-// could never report more than 5 even with many more unread notifications,
-// and dismissing one only nudged the count within that narrow window
-// instead of reflecting the real total.
+// the unread badge used to scan only the last 5 lines so it never showed more than 5
 func TestBuildChromeUnreadNotificationsCountsAllNotJustLast5(t *testing.T) {
 	lines := make([]string, 12)
 	for i := range lines {

@@ -150,8 +150,7 @@ func TestPlansListResellerWithoutAllowedPlansIsEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer mysqlDB.Close()
-	// no ExpectQuery set up -- the handler must not even query MySQL when a
-	// reseller has no allowed_plans configured; it returns early instead
+	// no ExpectQuery, a reseller without allowed_plans returns before touching MySQL
 
 	plans := &Plans{MySQL: mysqlDB}
 	srv, client := newPlansTestServer(t, plans, "reseller")
@@ -254,8 +253,7 @@ func TestPlansEditFormRendersHTML(t *testing.T) {
 }
 
 func TestPlansCreateAndDeleteFallBackGracefullyWithoutOpenCLI(t *testing.T) {
-	// opencli isn't installed in this test environment, so create/delete
-	// must fail gracefully (flash an error, redirect) rather than crash.
+	// no opencli in tests, create and delete must flash an error and redirect, not crash
 	mysqlDB, _, err := sqlmock.New()
 	if err != nil {
 		t.Fatal(err)

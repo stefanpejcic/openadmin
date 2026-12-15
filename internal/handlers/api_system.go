@@ -20,14 +20,12 @@ import (
 	"openadmin/internal/podman"
 )
 
-// APISystem bundles the /api/docker/info, /api/ips, /api/system, and
-// /api/usage/* handlers.
+// APISystem holds the /api/docker/info, /api/ips, /api/system and /api/usage handlers
 type APISystem struct {
 	MySQL *sql.DB
 }
 
-// apiDockerInfoRun runs `podman info --format json`. Injectable so tests
-// never shell out to a real podman binary.
+// runs podman info --format json, swapped in tests
 var apiDockerInfoRun = func() ([]byte, error) {
 	cmd, err := podman.Command("default", "info", "--format", "json")
 	if err != nil {
@@ -51,22 +49,14 @@ func (s *APISystem) ServeDockerInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, data)
 }
 
-// apiIPFileBaseDir is the per-user account directory each ip.json lives
-// under (shared in spirit with AutologinTokenBaseDir in autologin.go, kept
-// as its own independent constant since the two paths can be configured
-// separately).
+// where each user's ip.json lives, separate from AutologinTokenBaseDir since they can be configured apart
 var apiIPFileBaseDir = "/etc/openpanel/openpanel/core/users"
 
-// ServeIPs handles GET /api/ips: every user's dedicated IP, read from each
-// account's own ip.json (accounts with no such file, or an unparseable
-// one, are simply omitted).
+// every user's dedicated IP from their ip.json, missing or broken files are skipped
 func (s *APISystem) ServeIPs(w http.ResponseWriter, r *http.Request) {
 	users, err := paneldb.GetAllUsers(s.MySQL, "")
 	if err != nil {
-		// The user list is never expected to fail to load here; a caller
-		// iterating over it unconditionally would simply crash, so this
-		// does too rather than papering over a broken user table with an
-		// empty response.
+		// a broken user table should crash here, not come back as an empty list
 		panic(err)
 	}
 
@@ -90,11 +80,7 @@ func (s *APISystem) ServeIPs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, usersIPs)
 }
 
-// ServeSystemInfo handles GET /api/system. Deliberately mirrors
-// (*Dashboard).ServeSystemInfo's field-by-field construction (dashboard.go)
-// rather than sharing a helper across packages-internal boundaries; both
-// delegate to the same underlying osPrettyName/cpuModelName/
-// packageUpdatesCount primitives.
+// same fields as Dashboard.ServeSystemInfo built by hand here, both use osPrettyName, cpuModelName and packageUpdatesCount
 func (s *APISystem) ServeSystemInfo(w http.ResponseWriter, r *http.Request) {
 	info := systemInfo{
 		CPU: "Unavailable", Uptime: "Unavailable", RunningProcesses: "Unavailable",
@@ -122,16 +108,12 @@ func (s *APISystem) ServeSystemInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, info)
 }
 
-// ServeCPUUsage handles GET /api/usage/cpu: a 1-second blocking per-core
-// sample, identical to the dashboard's /json/cpu widget.
+// 1 second per-core sample, same as the dashboard's /json/cpu
 func (s *APISystem) ServeCPUUsage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, cpuUsageSnapshot())
 }
 
-// ServeMemoryUsage handles GET /api/usage/memory. Same total/available/used
-// figures as the dashboard's /json/memory widget (ramUsageSnapshot in
-// dashboard.go), but reshaped into this endpoint's own (narrower, no swap)
-// two-key response.
+// same numbers as the dashboard's /json/memory but only total and used keys, no swap
 func (s *APISystem) ServeMemoryUsage(w http.ResponseWriter, r *http.Request) {
 	mem := readMemInfo()
 	total := mem["MemTotal"]
@@ -158,12 +140,7 @@ func (s *APISystem) ServeMemoryUsage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ServeDiskUsage handles GET /api/usage/server: every mounted filesystem
-// (skipping pseudo-filesystems and /snap), each with a statfs-derived usage
-// summary. Same total/used/free/percent formula as the dashboard's
-// /json/disk widget (diskUsageSnapshot in dashboard.go), but without that
-// widget's extra /boot and /etc/bind exclusions, matching this endpoint's
-// own narrower filter.
+// every mounted filesystem minus pseudo fs and /snap, same math as /json/disk but without its /boot and /etc/bind skips
 func (s *APISystem) ServeDiskUsage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, apiDiskPartitionsUsage())
 }

@@ -19,9 +19,7 @@ import (
 	"openadmin/internal/paneldb"
 )
 
-// quickStartStep is one row of onboarding steps 2 ("Server configuration")
-// and 3 ("Users and plans"): a link to the relevant settings page, its
-// "what we offer" pitch, and whether it's already done.
+// one row of onboarding steps 2 and 3, a link to the settings page, what we offer there and whether it's done
 type quickStartStep struct {
 	Label       string
 	Description string
@@ -30,17 +28,13 @@ type quickStartStep struct {
 	Done        bool
 }
 
-// onboardingServiceRef is one container/systemd unit backing an
-// onboardingServiceItem -- some items (Email + Webmail) start more than
-// one real service together.
+// a container or systemd unit behind an onboarding item, Email + Webmail starts more than one
 type onboardingServiceRef struct {
 	RealName    string
 	ServiceType string // "docker" or "system" -- passed straight through to POST /services
 }
 
-// onboardingServiceItem is one row of onboarding step 1 ("Enable modules/
-// services"): a toggleable service, pre-checked from its live running
-// status.
+// one toggle in onboarding step 1, prechecked from whether it's running
 type onboardingServiceItem struct {
 	Label       string
 	Description string
@@ -49,8 +43,7 @@ type onboardingServiceItem struct {
 	Active      bool
 }
 
-// quickStartDefaultModules is the factory-default enabled_modules list from
-// openpanel-configuration's default openpanel.config.
+// default enabled_modules from openpanel-configuration's openpanel.config
 var quickStartDefaultModules = []string{
 	"services", "filemanager", "autoinstaller", "domains", "ssl", "php", "dns", "locale",
 	"account", "sessions", "mysql", "mysql_import", "remote_mysql", "process_manager",
@@ -59,10 +52,7 @@ var quickStartDefaultModules = []string{
 	"login_history", "activity", "twofa", "goaccess", "docroot",
 }
 
-// quickStartDefaultBasicFeatures / quickStartDefaultDefaultFeatures are the
-// factory-default feature lists for the "basic" and "default" feature sets
-// (openpanel-configuration/openpanel/features/{basic,default}.txt) -- the
-// two feature sets used by the two factory-default hosting plans.
+// default basic and default feature sets from openpanel-configuration, used by the two default plans
 var quickStartDefaultBasicFeatures = []string{
 	"services", "account", "locale", "mysql", "remote_mysql", "mysql_import", "php",
 	"php_options", "crons", "wordpress", "website_builder", "autoinstaller", "info", "waf",
@@ -82,9 +72,7 @@ var quickStartDefaultDefaultFeatures = []string{
 	"opensearch", "temporary_links", "login_history", "twofa", "activity", "services",
 }
 
-// quickStartDefaultPlanFields are the factory-default field values for the
-// two plans openpanel-configuration seeds on install (id 1 "Standard plan",
-// id 2 "Developer Plus"), keyed by plan name.
+// default fields of the two seeded plans, Standard plan and Developer Plus, by name
 var quickStartDefaultPlanFields = map[string]map[string]string{
 	"Standard plan": {
 		"domains_limit": "0", "websites_limit": "10", "email_limit": "0", "ftp_limit": "0",
@@ -98,8 +86,7 @@ var quickStartDefaultPlanFields = map[string]map[string]string{
 	},
 }
 
-// quickStartParseEnv parses a .env-style file (KEY="value" per line) into a
-// flat map. Returns nil if the file can't be read.
+// quickStartParseEnv reads KEY="value" lines into a map, nil if unreadable
 func quickStartParseEnv(path string) map[string]string {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -139,8 +126,7 @@ var quickStartAutoModules = map[string]bool{
 	"email_import": true, "email_migrate": true, "email_export": true, "email_default": true, "imunifyav": true,
 }
 
-// quickStartModulesCustomized reports whether the enabled_modules list
-// differs (in either direction) from the factory default set.
+// quickStartModulesCustomized is true when enabled_modules differs from the default either way
 func quickStartModulesCustomized(modulesConfigPath string) bool {
 	enabled := modulesEnabledList(modulesConfigPath)
 	if enabled == nil {
@@ -186,16 +172,13 @@ func quickStartFeatureSetCustomized(path string, defaults []string) bool {
 	return !quickStartStringSliceEqual(current, def)
 }
 
-// quickStartFeaturesCustomized reports whether either of the two
-// factory-default feature sets ("basic", "default") has been edited from
-// its shipped contents.
+// true when basic or default feature set was edited
 func quickStartFeaturesCustomized() bool {
 	return quickStartFeatureSetCustomized(FeaturesDir+"basic.txt", quickStartDefaultBasicFeatures) ||
 		quickStartFeatureSetCustomized(FeaturesDir+"default.txt", quickStartDefaultDefaultFeatures)
 }
 
-// quickStartPHPWebserverCustomized reports whether the default PHP version
-// or webserver (used for new accounts) differ from the factory defaults.
+// true when the default PHP or webserver for new accounts changed
 func quickStartPHPWebserverCustomized() bool {
 	current := quickStartParseEnv(DefaultsEnvPath)
 	if current == nil {
@@ -218,9 +201,7 @@ func quickStartRowString(v interface{}) string {
 	return strings.TrimSpace(fmt.Sprint(v))
 }
 
-// quickStartPlansCustomized reports whether the hosting plans differ from
-// the two factory-default plans -- a different plan count, a renamed/
-// replaced default plan, or any edited field on either.
+// true when plans differ from the two defaults, count, name or any field
 func quickStartPlansCustomized(db *sql.DB) bool {
 	if db == nil {
 		return false
@@ -249,8 +230,7 @@ func quickStartPlansCustomized(db *sql.DB) bool {
 	return len(seen) != len(quickStartDefaultPlanFields)
 }
 
-// quickStartSMTPConfigured reports whether an SMTP server has been set for
-// outgoing notification emails, and an address for them to go to.
+// true when an SMTP server and a notification address are set
 func quickStartSMTPConfigured() bool {
 	cfg := config.Load(config.OpenpanelConfigPath)
 	return strings.TrimSpace(cfg.Get("SMTP", "mail_server", "")) != "" && strings.TrimSpace(cfg.Get("DEFAULT", "email", "")) != ""
@@ -261,23 +241,17 @@ func quickStartBackupsScheduled() bool {
 	return backupsUserSchedule() != backupScheduleChoices["disabled"]
 }
 
-// quickStartPanelDomainConfigured reports whether a custom domain has been
-// set for panel access. This is NOT read from openpanel.config's [DEFAULT]
-// force_domain key -- installs commonly have no such key at all, since
-// generalAdminDomain() (the same live check the /settings/general page
-// itself uses) instead shells out via "opencli domain".
+// true when a panel domain is set, checked live through opencli domain like /settings/general since force_domain is often missing
 func quickStartPanelDomainConfigured() bool {
 	return generalAdminDomain() != ""
 }
 
-// quickStartLicenseConfigured reports whether an Enterprise license key is
-// configured (same test as apiFeatureEnabled's license check).
+// true when a license key is set, same check as apiFeatureEnabled
 func quickStartLicenseConfigured() bool {
 	return config.Load(config.OpenpanelConfigPath).Get("LICENSE", "key", "") != ""
 }
 
-// quickStartDNSConfigured reports whether the "dns" module is enabled AND
-// at least one custom nameserver (ns1-ns4) has been set.
+// true when the dns module is on and at least one of ns1-ns4 is set
 func quickStartDNSConfigured() bool {
 	dnsEnabled := false
 	for _, m := range modulesEnabledList(chromeSite.ModulesConfig) {
@@ -298,12 +272,7 @@ func quickStartDNSConfigured() bool {
 	return false
 }
 
-// quickStartPodmanImagesReady reports whether the Podman images a fresh
-// account actually needs are already downloaded: redis, plus at least one
-// of the three webserver images (nginx/apache/openlitespeed). Only
-// already-downloaded images count -- podmanListImages(nil, nil) with no
-// stack refs never synthesizes a NotDownloaded row, so every row here is
-// real.
+// true when redis and one of nginx, apache or openlitespeed are downloaded, podmanListImages without stack refs only lists real images
 func quickStartPodmanImagesReady() bool {
 	hasRedis, hasWebserver := false, false
 	for _, img := range podmanListImages(nil, nil) {
@@ -319,9 +288,7 @@ func quickStartPodmanImagesReady() bool {
 	return hasRedis && hasWebserver
 }
 
-// quickStartUpdatePreferencesCustomized reports whether the update
-// preference differs from the factory default ("minor_and_major": both
-// autoupdate and autopatch "on").
+// true when updates aren't the default minor_and_major with autoupdate and autopatch on
 func quickStartUpdatePreferencesCustomized() bool {
 	cfg := config.Load(config.OpenpanelConfigPath)
 	autoupdate := strings.ToLower(strings.TrimSpace(cfg.Get("PANEL", "autoupdate", "on")))
@@ -329,20 +296,13 @@ func quickStartUpdatePreferencesCustomized() bool {
 	return autoupdate != "on" || autopatch != "on"
 }
 
-// onboardingServiceActive looks up a single service's live running status
-// from the same docker/systemd caches services.go's /services page uses,
-// treating "unknown" as not active (a safe default for a pre-checked
-// checkbox -- we'd rather under- than over-claim something is running).
+// running status from the same caches as /services, unknown counts as off so we don't precheck something that isn't running
 func onboardingServiceActive(realName, serviceType string, dockerCache, systemdCache map[string]bool, userCount int) bool {
 	status := getServiceStatusFromCache(map[string]interface{}{"real_name": realName, "type": serviceType}, dockerCache, systemdCache, userCount)
 	return status != nil && *status
 }
 
-// onboardingServiceItems builds onboarding step 1 ("Enable modules/
-// services"): Community gets OpenPanel + the firewall; Enterprise also
-// gets email/webmail, FTP, DNS, phpMyAdmin, and ImunifyAV. Each item's
-// Active is its real, current running status -- these back checkboxes the
-// user can toggle, not a Done/not-done link.
+// step 1 toggles, Community gets OpenPanel and the firewall, Enterprise adds email/webmail, FTP, DNS, phpMyAdmin and ImunifyAV, Active is the live status
 func onboardingServiceItems(licenseType string, userCount int) []onboardingServiceItem {
 	isEnterprise := licenseType == "Enterprise"
 
@@ -420,8 +380,7 @@ func onboardingServiceItems(licenseType string, userCount int) []onboardingServi
 	)
 }
 
-// onboardingConfigSteps builds onboarding step 2 ("Server configuration").
-// DNS/nameservers is Enterprise-only, Community gets the license step as an upgrade.
+// step 2, DNS is Enterprise only and Community gets the license step as an upgrade
 func onboardingConfigSteps(licenseType string, adminTOTPEnabled bool) []quickStartStep {
 	steps := []quickStartStep{
 		{

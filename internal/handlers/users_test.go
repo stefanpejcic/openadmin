@@ -250,13 +250,7 @@ func TestUsersDetailRendersHTML(t *testing.T) {
 	}
 }
 
-// TestUsersDetailShowsPlanLimitsNotEnvFile covers a bug where the
-// CPU/Memory summary in the page header was read from the user's own
-// /home/<context>/.env file (TOTAL_CPU/TOTAL_RAM) instead of the plan the
-// account is actually on. A user's .env is user-writable data, not a
-// source of truth for their plan's limits, and can drift from it (e.g. an
-// admin changes the plan without regenerating .env, or a user edits their
-// own compose overrides) -- the display must reflect the plans table.
+// the header showed CPU/Memory from the user's .env instead of their plan, .env is user data and drifts from the plan
 func TestUsersDetailShowsPlanLimitsNotEnvFile(t *testing.T) {
 	mysqlDB, mock, err := sqlmock.New()
 	if err != nil {
@@ -352,9 +346,7 @@ func TestManageUserUnsuspendStripsLastUnderscoreSegment(t *testing.T) {
 	u := &Users{MySQL: mysqlDB}
 	srv, client := newUsersTestServer(t, u, "admin")
 
-	// opencli isn't installed in this test environment, so this exercises
-	// the graceful-failure path -- the important thing is that it doesn't
-	// panic and redirects back to /users either way
+	// no opencli in tests, it must not panic and redirects to /users either way
 	resp, err := client.PostForm(srv.URL+"/user/unsuspend/SUSPENDED_1730000000_alice", url.Values{})
 	if err != nil {
 		t.Fatal(err)
@@ -379,11 +371,7 @@ func TestManageUserPermissionsResetDeletesCustomFeaturesFile(t *testing.T) {
 	u := &Users{MySQL: mysqlDB}
 	srv, client := newUsersTestServer(t, u, "admin")
 
-	// userFeaturesPath("alice") points at a real system path
-	// (/home/alice/features.txt) not writable/removable in this sandbox --
-	// the important thing is os.Remove's IsNotExist case is treated as
-	// success rather than an error, matching a user who was never
-	// customized in the first place.
+	// /home/alice/features.txt can't be touched here, what matters is IsNotExist on remove counts as success
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := client.PostForm(srv.URL+"/user/permissions_reset/alice", url.Values{})
 	if err != nil {
@@ -640,9 +628,7 @@ func TestServeResourceUsageHistoryNotFoundUsesStrippedUsernameForContextLookup(t
 		t.Fatal(err)
 	}
 	defer mysqlDB.Close()
-	// ServeResourceUsageHistory strips "SUSPENDED_..." before doing
-	// anything else, including the context lookup -- assert the plain
-	// username is what's actually queried for.
+	// SUSPENDED_ is stripped before the context lookup, so the plain name gets queried
 	mock.ExpectQuery(`SELECT server FROM users WHERE username = \?`).
 		WithArgs("alice").
 		WillReturnRows(sqlmock.NewRows([]string{"server"}).AddRow("alice"))
@@ -790,8 +776,7 @@ func TestServeUserLogRejectsMissingUserDashPrefix(t *testing.T) {
 	u := &Users{MySQL: mysqlDB}
 	srv, client := newUsersTestServer(t, u, "admin")
 
-	// The real reachable URL is /json/user-activity/alice, not
-	// /json/activity/alice -- the latter must 404, not be silently accepted.
+	// the real URL is /json/user-activity/alice, /json/activity/alice must 404
 	resp, err := client.Get(srv.URL + "/json/activity/alice")
 	if err != nil {
 		t.Fatal(err)
@@ -841,9 +826,7 @@ func TestServeUserLogParsedNotFoundUsesGenericMessage(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", resp.StatusCode, truncate(string(body)))
 	}
-	// Deliberately generic -- unlike the raw/download 404s below, which
-	// mention the log type -- because it comes from a separate code path
-	// that was never unified with those.
+	// generic on purpose, this path was never unified with the raw/download 404s that mention the type
 	if !strings.Contains(string(body), `"error":"Log not found"`) {
 		t.Fatalf("expected the generic not-found message, got %s", truncate(string(body)))
 	}

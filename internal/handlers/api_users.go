@@ -25,15 +25,10 @@ type APIUsers struct {
 	PublicIP string
 }
 
-// ForbiddenUsernamesPath lists (one per line) usernames account creation
-// must refuse, case-insensitively.
+// usernames account creation refuses, one per line, case insensitive
 var ForbiddenUsernamesPath = "/etc/openpanel/openadmin/config/forbidden_usernames.txt"
 
-// isJSONRequest reports whether the request declares a JSON body via its
-// Content-Type header. This only checks the declared media type, not
-// whether the body actually parses -- a request with this header set but
-// an empty or malformed body still counts, matching how every handler here
-// gates on "is this even meant to be JSON" before trying to decode it.
+// isJSONRequest only checks Content-Type, an empty or broken body still counts
 func isJSONRequest(r *http.Request) bool {
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil {
@@ -42,13 +37,7 @@ func isJSONRequest(r *http.Request) bool {
 	return mt == "application/json" || strings.HasSuffix(mt, "+json")
 }
 
-// apiCheckOutputRun runs an opencli invocation and captures only its
-// stdout, leaving stderr to go wherever the process's own stderr goes.
-// This intentionally does NOT capture stderr: on failure, the caller only
-// ever has whatever partial stdout was produced before the process exited
-// non-zero, which is often empty since opencli reports errors on stderr --
-// callers surface that empty string rather than substituting anything more
-// helpful, matching the underlying command's own output contract.
+// stdout only on purpose, opencli errors go to stderr so a failure often returns "" and callers pass that on as is
 var apiCheckOutputRun = func(args ...string) (output string, runErr error) {
 	cmd := exec.Command(args[0], args[1:]...)
 	var out bytes.Buffer
@@ -58,11 +47,7 @@ var apiCheckOutputRun = func(args ...string) (output string, runErr error) {
 	return out.String(), err
 }
 
-// scanRowsAsOrderedMaps converts *sql.Rows into a slice of column-name ->
-// value maps, decoding []byte to string. When a query selects two columns
-// under the same alias, the later one wins -- map assignment in column
-// order naturally does this, mirroring how a dict-building cursor would
-// overwrite the same key twice.
+// scanRowsAsOrderedMaps turns rows into column maps, []byte as string, a duplicate alias keeps the later column like a dict cursor
 func scanRowsAsOrderedMaps(rows *sql.Rows) ([]map[string]interface{}, error) {
 	columns, err := rows.Columns()
 	if err != nil {
@@ -135,8 +120,7 @@ func (a *APIUsers) fetchUserPlanRow(username string) (map[string]interface{}, bo
 	return maps[0], true
 }
 
-// fetchDomainsAndSites returns every domain owned by userID (deduplicated,
-// in first-seen order) plus every site attached to any of those domains.
+// fetchDomainsAndSites is userID's domains, deduped in first seen order, plus every site on them
 func (a *APIUsers) fetchDomainsAndSites(userID interface{}) ([]map[string]interface{}, []map[string]interface{}) {
 	domains := []map[string]interface{}{}
 	sites := []map[string]interface{}{}
@@ -234,8 +218,7 @@ func apiDiskUsageForContext(userContext string) map[string]interface{} {
 	return map[string]interface{}{}
 }
 
-// userDataForAPI builds the nested user/plan/domains/sites/disk_usage
-// payload for GET /api/users/{username}.
+// userDataForAPI builds the user, plan, domains, sites and disk_usage payload for GET /api/users/{username}
 func (a *APIUsers) userDataForAPI(username string) (map[string]interface{}, bool) {
 	row, ok := a.fetchUserPlanRow(username)
 	if !ok {
@@ -283,9 +266,7 @@ func (a *APIUsers) userDataForAPI(username string) (map[string]interface{}, bool
 	}, true
 }
 
-// ServeUsers handles GET/POST /api/users and
-// GET/POST/DELETE/PATCH/PUT /api/users/{username}. Wrap with
-// (*APIAuth).RequireAPIOwnerOrAdmin("username", ...).
+// ServeUsers handles GET/POST /api/users and GET/POST/DELETE/PATCH/PUT /api/users/{username}. Wrap with (*APIAuth).RequireAPIOwnerOrAdmin("username", ...).
 func (a *APIUsers) ServeUsers(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 
@@ -293,9 +274,7 @@ func (a *APIUsers) ServeUsers(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		a.handleGet(w, r, username)
 	case http.MethodPost:
-		// A POST to /api/users/{username} behaves identically to a POST to
-		// /api/users: the path segment is never consulted here, only the
-		// JSON body's own "username" field is used to create the account.
+		// POST /api/users/{username} acts like POST /api/users, the body's username is used and the path is ignored
 		a.handleCreate(w, r)
 	case http.MethodPut:
 		a.handleChangePlan(w, r, username)
@@ -330,8 +309,7 @@ func (a *APIUsers) handleGet(w http.ResponseWriter, r *http.Request, username st
 	writeJSON(w, map[string]interface{}{"users": users})
 }
 
-// apiUserListEntry picks the fields GET /api/users returns from a GetAllUsers row, users.* also holds
-// the password hash and otp_secret, so this is an allowlist rather than the row minus a few keys
+// apiUserListEntry is an allowlist since users.* also holds the password hash and otp_secret
 func apiUserListEntry(row paneldb.RowMap) map[string]interface{} {
 	username, _ := row["username"].(string)
 	return map[string]interface{}{
@@ -528,14 +506,7 @@ func (a *APIUsers) handleDelete(w http.ResponseWriter, r *http.Request, username
 	})
 }
 
-// ServeAutologin handles POST /api/users/{username}/autologin: generates a
-// one-time admin_token file the user-panel's /login_autologin route reads
-// to sign the caller in as username. This lives on its own POST route
-// rather than being dispatched by HTTP method on /api/users/{username}:
-// CONNECT requests use an authority-form target (host:port), not a URL
-// path, so no ordinary HTTP client library can address a path-based
-// resource with that method -- a dedicated route is the only reliable way
-// to expose this action.
+// writes the one-time admin_token that the user panel's /login_autologin reads, own POST route since nothing can send CONNECT to a path
 func (a *APIUsers) ServeAutologin(w http.ResponseWriter, r *http.Request) {
 	if !isJSONRequest(r) {
 		writeJSONError(w, http.StatusBadRequest, "Invalid JSON format")
@@ -576,10 +547,7 @@ func (a *APIUsers) ServeAutologin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"link": link})
 }
 
-// ServePermissionsReset handles POST /api/users/{username}/permissions/reset:
-// deletes the user's per-account features.txt override (if any), so their
-// permissions revert to following their plan's feature-set defaults. JSON
-// counterpart to users.go's HandleManage "permissions_reset" action.
+// deletes the user's features.txt override so permissions follow the plan again, JSON side of HandleManage permissions_reset
 func (a *APIUsers) ServePermissionsReset(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 	currentUser := APIUserFromContext(r)

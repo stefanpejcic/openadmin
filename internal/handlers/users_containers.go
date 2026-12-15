@@ -23,8 +23,7 @@ import (
 	"openadmin/internal/podman"
 )
 
-// containerEnvVarSanitizeRe replaces '.' and '-' with '_' when deriving an
-// env var name from a container name in update_container_ram_or_cpu().
+// . and - become _ when turning a container name into an env var name
 var containerEnvVarSanitizeRe = regexp.MustCompile(`[.-]`)
 
 var containerLimitValueRe = map[string]*regexp.Regexp{
@@ -33,25 +32,20 @@ var containerLimitValueRe = map[string]*regexp.Regexp{
 	"pids": regexp.MustCompile(`^[0-9]+$`),
 }
 
-// composePortView is one resolved port mapping for a compose service, as
-// shown in the #services tab.
+// one resolved port mapping of a service on the #services tab
 type composePortView struct {
 	HostIP    string
 	Published string
 	Target    string
 }
 
-// composeEnvView is one environment variable for a compose service. Whether
-// it's masked by default (password/token/... in the key) is decided
-// client-side by the template's Alpine component, matching the original
-// Python/Jinja page.
+// one env var of a service, the template's Alpine decides what to mask by key name like the old page
 type composeEnvView struct {
 	Key   string
 	Value string
 }
 
-// composeServiceView is one service parsed from a user's docker-compose.yml,
-// as rendered in the #services tab's table.
+// one service from the user's docker-compose.yml on the #services tab
 type composeServiceView struct {
 	Name          string
 	ContainerName string // falls back to Name when the compose file doesn't set one
@@ -123,8 +117,7 @@ func composeVolumes(v interface{}) []string {
 	return out
 }
 
-// composeStringOrEmpty stringifies a decoded JSON value, treating a missing
-// key (nil) as "" rather than apiJSONValueToString's literal "<nil>".
+// composeStringOrEmpty gives "" for nil instead of apiJSONValueToString's "<nil>"
 func composeStringOrEmpty(v interface{}) string {
 	if v == nil {
 		return ""
@@ -132,16 +125,7 @@ func composeStringOrEmpty(v interface{}) string {
 	return apiJSONValueToString(v)
 }
 
-// composeSizeToBytes converts a resolved compose memory limit into bytes.
-// podman-compose's resolved config normally emits this as a plain number of
-// bytes, but a string like "512M"/"0.5G" is handled defensively too, in
-// case some version leaves it unresolved. ok is false for a zero, missing,
-// or unparseable value -- matching the original page treating those as
-// "no limit set", not "limit is zero". apiContainersData decodes the
-// resolved config with yaml.v3 (podman-compose's "config" output is YAML,
-// not JSON, even though it's JSON-compatible), which decodes a bare
-// integer literal into Go's int, not float64 -- unlike encoding/json --
-// so both numeric cases are needed here.
+// compose memory limit to bytes, usually a plain number but 512M style strings too, yaml.v3 gives int not float64 so both, ok false means no limit like the old page
 func composeSizeToBytes(v interface{}) (bytes float64, ok bool) {
 	switch t := v.(type) {
 	case float64:
@@ -174,14 +158,7 @@ func composeSizeToBytes(v interface{}) (bytes float64, ok bool) {
 	}
 }
 
-// composeServicesForUser parses a user's resolved docker-compose config
-// (via apiContainersData's same podman-compose plumbing) into the
-// #services tab's view model. A missing/invalid compose file, or one with
-// no "services" key, returns nil -- the template shows "invalid or
-// missing" in that case, same as the original Python/Jinja page did.
-// Services are sorted by name for a stable render (unlike Python's
-// dict-preserves-insertion-order, Go's JSON decoding into a map does not
-// preserve the compose file's declaration order).
+// resolved compose services for the #services tab sorted by name since maps lose the file order, nil for a missing or broken file so the template says invalid or missing
 func composeServicesForUser(mysqlDB *sql.DB, username string) []composeServiceView {
 	data, err := apiContainersData(mysqlDB, username)
 	if err != nil {
@@ -256,11 +233,7 @@ func composeServicesForUser(mysqlDB *sql.DB, username string) []composeServiceVi
 	return views
 }
 
-// splitFileLinesPreserving splits a text file into lines the way a
-// line-by-line file iteration would: each element keeps its original
-// trailing "\n" (the last line only if the file itself ends with one), with
-// no synthetic empty trailing element the way a naive
-// strings.Split(content, "\n") would add.
+// splitFileLinesPreserving keeps each line's \n and doesn't add an empty last element like strings.Split does
 func splitFileLinesPreserving(content string) []string {
 	if content == "" {
 		return nil
@@ -272,9 +245,7 @@ func splitFileLinesPreserving(content string) []string {
 	return parts
 }
 
-// containerComposeCaptureRun is injectable so tests never shell out to a
-// real podman-compose binary. A nonzero exit is reported via err (an
-// *exec.ExitError).
+// nonzero exit comes back as *exec.ExitError, swapped in tests
 var containerComposeCaptureRun = func(context, dir string, args ...string) (stdout, stderr string, err error) {
 	cmd, cmdErr := podman.ComposeCommand(context, args...)
 	if cmdErr != nil {
@@ -288,10 +259,7 @@ var containerComposeCaptureRun = func(context, dir string, args ...string) (stdo
 	return outBuf.String(), errBuf.String(), runErr
 }
 
-// containerExistsRun is injectable so tests never shell out to a real
-// podman binary. Any failure (nonzero exit, exec error) reads as "doesn't
-// exist" -- this check only needs to know whether the container is present,
-// not why a lookup might have failed.
+// any failure counts as not there, we only care whether it exists, swapped in tests
 var containerExistsRun = func(context, containerName string) bool {
 	cmd, err := podman.Command(context, "inspect", containerName)
 	if err != nil {
@@ -300,9 +268,7 @@ var containerExistsRun = func(context, containerName string) bool {
 	return cmd.Run() == nil
 }
 
-// containerPodmanUpdateRun is injectable so tests never shell out to a real
-// podman binary; it runs the `podman update ...` call used in
-// updateContainerRAMOrCPU.
+// runs the podman update for updateContainerRAMOrCPU, swapped in tests
 var containerPodmanUpdateRun = func(context, dir string, args []string) error {
 	cmd, err := podman.Command(context, args...)
 	if err != nil {
@@ -312,9 +278,7 @@ var containerPodmanUpdateRun = func(context, dir string, args []string) error {
 	return cmd.Run()
 }
 
-// restartContainerCmd does podman-compose down then up -d, with no error
-// handling of its own -- a failure here is meant to propagate all the way
-// out uncaught.
+// compose down then up -d, errors go straight up unhandled on purpose
 func restartContainerCmd(context, containerName string) error {
 	path := filepath.Join(containerHomeBase, context)
 	if _, stderr, err := containerComposeCaptureRun(context, path, "down", containerName); err != nil {
@@ -336,10 +300,7 @@ func composeRunError(stderr string, err error) error {
 	return err
 }
 
-// containerActionResult models updateContainerRAMOrCPU's two possible
-// return shapes: a plain success string (IsDict=false) or a
-// {"success": bool, "message": str} failure dict (IsDict=true, Success is
-// always false in practice -- see updateContainerRAMOrCPU).
+// either a plain success string or a {"success": false, "message": ...} dict, see updateContainerRAMOrCPU
 type containerActionResult struct {
 	IsDict  bool
 	Success bool
@@ -352,10 +313,7 @@ type containerActionResult struct {
 // containerHomeBase is where user contexts keep their compose project, swapped in tests
 var containerHomeBase = "/home"
 
-// updateContainerRAMOrCPU updates a container's RAM, CPU, or PIDs limit. The
-// returned error is non-nil only for the one case that's genuinely
-// unhandled here (a restart_container() failure while resetting a limit to
-// 0/unlimited) -- callers should treat that as a bare 500, not a flash.
+// sets a container's RAM, CPU or PIDs limit, error is only for a failed restart while resetting to unlimited and should be a bare 500
 func updateContainerRAMOrCPU(context, containerName, action, value string) (containerActionResult, error) {
 	path := filepath.Join(containerHomeBase, context)
 	envVar := containerEnvVarSanitizeRe.ReplaceAllString(strings.ToUpper(containerName), "_") + "_" + strings.ToUpper(action)
@@ -482,10 +440,7 @@ func startOrStopContainer(context, containerName, action string, pull bool) star
 	return startStopResult{Success: true, Message: message}
 }
 
-// ServeManageContainer handles POST
-// /containers/{username}/{action}/{container_name}. Like every other route
-// in this file, it never strips a "SUSPENDED_..." prefix from username
-// before the ownership check.
+// doesn't strip SUSPENDED_ before the ownership check, like the rest of this file
 func (u *Users) ServeManageContainer(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 	action := r.PathValue("action")
@@ -526,8 +481,7 @@ func (u *Users) ServeManageContainer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			// restart_container() failing while resetting the limit to
-			// 0/unlimited is treated as a bare 500, no flash message.
+			// a failed restart while resetting to unlimited is a bare 500, no flash
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
@@ -535,9 +489,7 @@ func (u *Users) ServeManageContainer(w http.ResponseWriter, r *http.Request) {
 		case result.IsDict && !result.Success:
 			auth.AddFlash(w, r, u.Sessions, result.Message, "error")
 		case result.IsDict:
-			// Dead in practice (updateContainerRAMOrCPU never actually
-			// returns a success dict, only a plain string on success), kept
-			// for structural parity with the IsDict-based branching above.
+			// never happens since success is always a plain string, kept to match the IsDict branches
 			auth.AddFlash(w, r, u.Sessions, result.Message, "success")
 		default:
 			auth.AddFlash(w, r, u.Sessions, result.Message, "info")
@@ -574,10 +526,7 @@ func (u *Users) ServeManageContainer(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/users/"+username+"#services", http.StatusSeeOther)
 }
 
-// containerStatsRun is injectable so tests never shell out to a real podman
-// binary. Runs `podman stats --all --no-stream --format {{json .}}` (the
-// exit code is inspected manually rather than treating any nonzero exit as
-// a hard error).
+// podman stats --all --no-stream as JSON lines, exit code checked by hand, swapped in tests
 var containerStatsRun = func(context string) (stdout string, exitCode int, err error) {
 	cmd, cmdErr := podman.Command(context, "stats", "--all", "--no-stream", "--format", "{{json .}}")
 	if cmdErr != nil {
@@ -596,10 +545,7 @@ var containerStatsRun = func(context string) (stdout string, exitCode int, err e
 	return outBuf.String(), 0, nil
 }
 
-// getAllContainersStats returns a nil/false result to cover both "the
-// command itself failed to run" and "it ran but returned nonzero" -- both
-// map to ServeContainersStats's 500 response. Any individual line that
-// isn't valid JSON is silently skipped rather than fatal to the rest.
+// false for both failed to run and nonzero exit, either is a 500, bad JSON lines are skipped
 func getAllContainersStats(context string) ([]json.RawMessage, bool) {
 	stdout, exitCode, err := containerStatsRun(context)
 	if err != nil || exitCode != 0 {

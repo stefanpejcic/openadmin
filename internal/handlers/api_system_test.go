@@ -108,7 +108,7 @@ func TestAPIServeIPsReadsPerUserIPFile(t *testing.T) {
 
 	os.MkdirAll(filepath.Join(baseDir, "alice"), 0755)
 	os.WriteFile(filepath.Join(baseDir, "alice", "ip.json"), []byte(`{"ip":"1.2.3.4"}`), 0644)
-	// bob has no ip.json at all -- should simply be omitted.
+	// bob has no ip.json so he's left out
 
 	s := &APISystem{MySQL: db}
 	srv := httptest.NewServer(newAPISystemMux(s))

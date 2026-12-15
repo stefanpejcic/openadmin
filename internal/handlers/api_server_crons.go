@@ -8,10 +8,7 @@ import "net/http"
 // APIServerCrons bundles the /api/server/crons handler.
 type APIServerCrons struct{}
 
-// ServeCrons handles GET/POST /api/server/crons. Reuses the same
-// cron-line parsing/rewriting primitives (readCronJobs, addOrUpdateCron)
-// as the HTML /server/crons page in cronjobs.go, just with a JSON body
-// instead of an HTML form as the write path's input.
+// same cron helpers as /server/crons, just JSON in instead of a form
 func (a *APIServerCrons) ServeCrons(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var body struct {
@@ -21,10 +18,7 @@ func (a *APIServerCrons) ServeCrons(w http.ResponseWriter, r *http.Request) {
 				Logging    bool   `json:"logging"`
 			} `json:"jobs"`
 		}
-		// A "jobs" value that parses as JSON but isn't an array (e.g. a
-		// string or object) fails this typed decode and is reported as the
-		// same "Invalid JSON format" error as a malformed body, rather than
-		// the more specific "jobs must be a non-empty list" message.
+		// jobs that parse but aren't an array fail the typed decode and get the generic Invalid JSON format
 		if !apiDecodeJSONBody(r, &body) {
 			writeJSONError(w, http.StatusBadRequest, "Invalid JSON format")
 			return

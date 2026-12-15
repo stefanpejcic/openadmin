@@ -5,15 +5,13 @@ import (
 	"os"
 )
 
-// RestartFlagPath and DisabledFlagPath are vars (not consts) so tests can
-// point them at a scratch fixture instead of the real /root path.
+// vars so tests can point them at fixtures
 var (
 	RestartFlagPath  = "/root/openadmin_restart_needed"
 	DisabledFlagPath = "/root/openadmin_is_disabled"
 )
 
-// RemoveRestartFlag removes the restart-needed flag file if present.
-// Best-effort: logs on failure but never aborts startup.
+// RemoveRestartFlag deletes the restart-needed flag if there, failure is only logged
 func RemoveRestartFlag(logger *log.Logger) {
 	if _, err := os.Stat(RestartFlagPath); err != nil {
 		return
@@ -25,8 +23,7 @@ func RemoveRestartFlag(logger *log.Logger) {
 	logger.Println("Removed the restart-needed flag for OpenAdmin panel.")
 }
 
-// ExitIfDisabled checks for the disabled-flag file: if present, log and
-// exit(1) before anything binds a socket.
+// ExitIfDisabled exits before anything binds a socket when the disabled flag exists
 func ExitIfDisabled(logger *log.Logger) {
 	if _, err := os.Stat(DisabledFlagPath); err != nil {
 		return

@@ -141,10 +141,7 @@ func TestRequireEnterpriseGate(t *testing.T) {
 	}
 }
 
-// TestBackgroundRecheckDoesNotDeadlock guards against the pattern
-// StartBackgroundRecheck's goroutine must not fall back into: holding
-// c.mu.Lock() across a checkStartup() call, which locks c.mu itself
-// (RWMutex isn't reentrant, so that wedges every future Valid() call).
+// the recheck goroutine must not hold c.mu across checkStartup, it locks c.mu itself and that wedges Valid()
 func TestBackgroundRecheckDoesNotDeadlock(t *testing.T) {
 	withScratchCache(t)
 	withMockAPI(t, func(w http.ResponseWriter, r *http.Request) {

@@ -12,12 +12,10 @@ import (
 
 var localContexts = map[string]bool{"": true, "default": true, "root": true}
 
-// IsLocal reports whether context refers to root's own local podman stack
-// rather than a per-user remote one (an empty context maps to local too).
+// IsLocal is true for root's own stack, "" counts as local
 func IsLocal(context string) bool { return localContexts[context] }
 
-// Socket returns the CONTAINER_HOST URL for a user's rootless podman
-// instance.
+// Socket is the CONTAINER_HOST URL for a user's rootless podman
 func Socket(username string) (string, error) {
 	u, err := user.Lookup(username)
 	if err != nil {
@@ -26,8 +24,7 @@ func Socket(username string) (string, error) {
 	return "unix:///run/user/" + u.Uid + "/podman/podman.sock", nil
 }
 
-// Env is the local process environment, plus CONTAINER_HOST for a per-user
-// (non-local) context. extra is layered on top last, so it always wins.
+// Env is our env plus CONTAINER_HOST for a user context, extra goes last so it wins
 func Env(context string, extra map[string]string) ([]string, error) {
 	env := os.Environ()
 	if !IsLocal(context) {
@@ -52,9 +49,7 @@ func Argv(context string, args ...string) []string {
 	return append(prefix, args...)
 }
 
-// Command builds an *exec.Cmd for a podman invocation against context,
-// with the env already wired up. The caller sets Dir/Stdout/Stderr/etc. as
-// needed before Run()/Start().
+// Command is a podman exec.Cmd for context with env set, the caller sets Dir and output
 func Command(context string, args ...string) (*exec.Cmd, error) {
 	argv := Argv(context, args...)
 	env, err := Env(context, nil)
@@ -66,10 +61,7 @@ func Command(context string, args ...string) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-// ComposeCommand builds an *exec.Cmd for podman-compose. No --remote flag
-// is passed (podman-compose inserts extra podman args after the
-// subcommand, where --remote isn't valid; CONTAINER_HOST alone is enough
-// for it to auto-detect remote mode).
+// no --remote since podman-compose puts podman args after the subcommand where it's invalid, CONTAINER_HOST is enough
 func ComposeCommand(context string, args ...string) (*exec.Cmd, error) {
 	env, err := Env(context, nil)
 	if err != nil {

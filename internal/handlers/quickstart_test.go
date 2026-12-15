@@ -49,20 +49,20 @@ func TestQuickStartDNSConfigured(t *testing.T) {
 	config.OpenpanelConfigPath = openpanelConfigPath
 	t.Cleanup(func() { config.OpenpanelConfigPath = origOpenpanelConfigPath })
 
-	// dns module disabled, no nameservers -- not configured.
+	// dns off and no nameservers, not configured
 	os.WriteFile(modulesPath, []byte("enabled_modules=services,filemanager\n"), 0644)
 	os.WriteFile(openpanelConfigPath, []byte("[DEFAULT]\nns1=\n"), 0644)
 	if quickStartDNSConfigured() {
 		t.Fatalf("expected DNS to not be flagged as configured when the module is disabled")
 	}
 
-	// dns module enabled, but no nameservers set -- still not configured.
+	// dns on but no nameservers, still not configured
 	os.WriteFile(modulesPath, []byte("enabled_modules=services,dns\n"), 0644)
 	if quickStartDNSConfigured() {
 		t.Fatalf("expected DNS to not be flagged as configured without any nameserver set")
 	}
 
-	// dns module enabled AND a nameserver set -- configured.
+	// dns on and a nameserver set, configured
 	os.WriteFile(openpanelConfigPath, []byte("[DEFAULT]\nns1=ns1.example.com\n"), 0644)
 	if !quickStartDNSConfigured() {
 		t.Fatalf("expected DNS to be flagged as configured once module is enabled and a nameserver is set")

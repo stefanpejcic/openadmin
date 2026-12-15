@@ -122,18 +122,12 @@ func (s *APISecurity) ServeBlacklistUseragents(w http.ResponseWriter, r *http.Re
 
 // --- disable OpenAdmin ---
 
-// apiSecurityDisableAdminRun is injectable so tests never shell out for
-// real. The real implementation starts the command and doesn't wait for
-// it to finish, same as ServeDisableAdmin's HTML equivalent.
+// swapped in tests, the real one starts the command without waiting like the HTML page does
 var apiSecurityDisableAdminRun = func() {
 	_ = exec.Command("opencli", "admin", "off").Start()
 }
 
-// HandleDisableAdmin handles POST /api/security/disable-admin. Unlike the
-// HTML page backing the same action (SecurityToggles.ServeDisableAdmin),
-// this route carries no additional in-handler role check beyond the
-// shared admin-or-user gate applied by RequireAPIAdmin -- a "user" role
-// caller can trigger this the same as an "admin" caller.
+// only RequireAPIAdmin applies here, no extra check like the HTML page has, so the user role can do this too
 func (s *APISecurity) HandleDisableAdmin(w http.ResponseWriter, r *http.Request) {
 	apiSecurityDisableAdminRun()
 	writeJSON(w, map[string]interface{}{
@@ -157,8 +151,7 @@ func (s *APISecurity) ServeFirewall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Encoded the same way as ServeCSFIframe in firewall.go: csf.pl reads one
-	// line and URL-decodes each value.
+	// encoded like ServeCSFIframe, csf.pl reads one line and URL-decodes each value
 	vals := url.Values{}
 	for k, v := range data {
 		vals.Set(k, fmt.Sprintf("%v", v))
@@ -190,11 +183,7 @@ func (s *APISecurity) ServeFirewall(w http.ResponseWriter, r *http.Request) {
 
 // --- WAF status ---
 
-// apiWAFModuleStatus reports "on"/"off" the same way wafModuleEnabled does
-// (an unstructured, case-insensitive search for "waf" anywhere in
-// openpanel.config), but -- unlike wafModuleEnabled, which silently treats
-// a missing/unreadable config file as "off" -- surfaces the read error so
-// the caller can report it as a failure instead of a false "off" reading.
+// apiWAFModuleStatus searches openpanel.config for waf like wafModuleEnabled but returns read errors instead of a false off
 func apiWAFModuleStatus() (string, error) {
 	f, err := os.Open(config.OpenpanelConfigPath)
 	if err != nil {

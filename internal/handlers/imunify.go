@@ -38,8 +38,7 @@ var imunifyCommandAvailableRun = func(name string) bool {
 	return err == nil
 }
 
-// imunifyIsPortOpenRun does a plain TCP dial with a 1s timeout, no
-// protocol-level handshake.
+// plain TCP dial with 1s timeout, no handshake
 var imunifyIsPortOpenRun = func(host string, port int) bool {
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(host, strconv.Itoa(port)), 1*time.Second)
 	if err != nil {
@@ -49,23 +48,13 @@ var imunifyIsPortOpenRun = func(host string, port int) bool {
 	return true
 }
 
-// imunifyStartDetachedRun, despite the name, blocks the request until
-// "opencli imunify start" actually exits -- it is not detached/
-// non-blocking at all. That (mis-named but real) blocking behavior is
-// preserved here rather than "fixed" into an actually-async start.
+// blocks until opencli imunify start exits despite the name, kept that way
 var imunifyStartDetachedRun = func() {
 	cmd := exec.Command("opencli", "imunify", "start")
 	_ = cmd.Run()
 }
 
-// imunifyWaitForPortRun polls imunifyIsPortOpenRun for a few seconds after
-// a fresh start instead of relying on a single immediate re-check.
-// "opencli imunify start" returning (or the port accepting a bare TCP
-// connection) doesn't mean the app behind it has finished initializing --
-// a single dial right after start can race a still-warming-up backend,
-// which is why the GUI previously failed to load on the first open after a
-// cold start but worked on the very next one (by then the backend had
-// caught up).
+// poll for a few seconds after start, the port can open before the app behind it is ready and the GUI failed on first open after a cold start
 var imunifyWaitForPortRun = func(host string, port int) bool {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -102,8 +91,7 @@ func imunifyInstallRunning() bool {
 	return err == nil && processAlive(pid)
 }
 
-// imunifyGetTokenRun returns ("", false) for both a nonzero exit and a
-// failure to even start the binary.
+// ("", false) for a nonzero exit and for failing to run at all
 var imunifyGetTokenRun = func(username string) (string, bool) {
 	out, err := exec.Command("imunify360-agent", "login", "get", "--username", username).Output()
 	if err != nil {
@@ -268,9 +256,7 @@ func (im *Imunify) ServeImunifyInstallStatus(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, map[string]interface{}{"status": status, "output": output, "installed": imunifyCommandAvailableRun("imunify360-agent")})
 }
 
-// imunifyProxyRun performs the actual reverse-proxy call to the local PHP
-// service. Injectable so tests don't need a real PHP service listening on
-// :9000.
+// the actual proxy call to the local PHP service on :9000, swapped in tests
 var imunifyProxyRun = func(r *http.Request) (status int, header http.Header, body []byte, err error) {
 	targetURL := "http://127.0.0.1:9000" + r.URL.Path
 	if r.URL.RawQuery != "" {
@@ -339,12 +325,7 @@ func (im *Imunify) ServeImunifyPHP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		invalidateImunifyUsers()
 	}
-	// Copies every upstream header through verbatim, including
-	// Content-Encoding/Transfer-Encoding, even though `body` here is
-	// already the fully-read (and possibly auto-decompressed) response
-	// bytes. This can produce a mismatched Content-Encoding header if the
-	// upstream gzips its response; preserved as-is since it's the real
-	// (if questionable) upstream behavior being proxied.
+	// copies upstream headers as is incl Content-Encoding even though body is already read and maybe decompressed, kept as the original did
 	for k, vv := range header {
 		for _, v := range vv {
 			w.Header().Add(k, v)

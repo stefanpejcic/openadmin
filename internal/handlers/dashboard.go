@@ -59,9 +59,7 @@ type dashboardResellerData struct {
 	AllowedPlans    []string
 }
 
-// dashboardPageData is the combined shape webtemplates/dashboard.html
-// renders against: the shared chrome plus every field either the admin or
-// reseller branch might use (the branch not taken leaves its half zeroed).
+// dashboardPageData is chrome plus every field the admin or reseller branch uses, the other half stays zero
 type dashboardPageData struct {
 	webtemplates.Chrome
 	dashboardAdminData
@@ -87,16 +85,11 @@ type dashboardPageData struct {
 	OSMoveHint bool
 }
 
-// onboardingPageData is the shape webtemplates/onboarding.html renders
-// against: the 3-step onboarding wizard shown after login until dismissed
-// (see ServeOnboardingPage).
+// onboardingPageData is the 3-step wizard shown after login until it's dismissed
 type onboardingPageData struct {
 	webtemplates.Chrome
 	Flashes []auth.Flash
-	// Next is where "Skip to dashboard" and the final dismiss button
-	// should land, when onboarding was reached via a deep-linked login
-	// redirect (see finalizeLogin in login.go). Empty means the default,
-	// "/dashboard".
+	// where Skip and the final dismiss go when onboarding came from a deep-link login, empty means /dashboard
 	Next string
 
 	OnboardingServices []onboardingServiceItem
@@ -104,8 +97,7 @@ type onboardingPageData struct {
 	UserPlanSteps      []quickStartStep
 }
 
-// blocksToGB converts a 1024-byte block count to GiB, rounded to 2
-// decimals; returns "N/A" if it isn't a number.
+// blocksToGB turns 1024-byte blocks into GiB with 2 decimals, N/A if it's not a number
 func blocksToGB(blocks interface{}) string {
 	var f float64
 	switch v := blocks.(type) {
@@ -124,8 +116,6 @@ func blocksToGB(blocks interface{}) string {
 	return strconv.FormatFloat(gb, 'f', 2, 64)
 }
 
-// dashboardPercent computes current/max*100, rounded to 1 decimal, or 0 if
-// either side is zero/not a number (e.g. max == "unlimited").
 // meterFillClass colors a usage meter, blue below 70%, yellow from 70%, red from 90%
 func meterFillClass(pct string) string {
 	p, _ := strconv.ParseFloat(pct, 64)
@@ -139,6 +129,7 @@ func meterFillClass(pct string) string {
 	}
 }
 
+// dashboardPercent is current/max*100 with 1 decimal, 0 if either is zero or not a number like unlimited
 func dashboardPercent(current, max string) string {
 	c, cerr := strconv.ParseFloat(current, 64)
 	m, merr := strconv.ParseFloat(max, 64)
@@ -149,9 +140,7 @@ func dashboardPercent(current, max string) string {
 	return strconv.FormatFloat(pct, 'f', -1, 64)
 }
 
-// ServeDashboard handles GET "/" and GET "/dashboard". Renders the admin
-// summary for admin/user roles, or the reseller-scoped summary for
-// resellers.
+// admin summary for admin and user roles, the reseller scoped one for resellers
 func (d *Dashboard) ServeDashboard(w http.ResponseWriter, r *http.Request) {
 	user := auth.CurrentUser(r)
 	wantJSON := r.URL.Query().Get("output") == "json"
@@ -422,8 +411,7 @@ func (d *Dashboard) serveAdminDashboardError(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// safeNextPath returns next if it's a safe same-origin relative path (the
-// same test finalizeLogin uses before trusting one), or "" otherwise.
+// safeNextPath is next if it's a safe same-origin relative path like finalizeLogin checks, else ""
 func safeNextPath(next string) string {
 	if next != "" && strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//") {
 		return next
@@ -431,10 +419,7 @@ func safeNextPath(next string) string {
 	return ""
 }
 
-// ServeOnboardingPage handles GET /onboarding: the 3-step onboarding
-// wizard shown as the default landing page right after login (see
-// finalizeLogin/HandlePasskeyComplete in login.go) until it's dismissed.
-// Resellers never see it -- they're bounced straight to /dashboard.
+// the 3-step wizard that's the landing page after login until dismissed, resellers go straight to /dashboard
 func (d *Dashboard) ServeOnboardingPage(w http.ResponseWriter, r *http.Request) {
 	user := auth.CurrentUser(r)
 	if user == nil || user.Role == "reseller" {
@@ -587,11 +572,7 @@ func processCount() string {
 	return strconv.Itoa(n)
 }
 
-// localContainerCount counts containers in the local (root/"default")
-// podman context only. Per-user remote podman contexts are not yet
-// handled here -- see the backlog -- so this undercounts on installs with
-// per-user rootless podman stacks.
-// localContainerCount is every running container on the server, root's from podman and each account's rootless ones by their conmon, which root's podman can't see
+// localContainerCount is every running container, root's from podman and each account's rootless ones by their conmon since root's podman can't see those
 func localContainerCount() int {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -623,9 +604,7 @@ func emailCount() int {
 	return emailAccountsCount()
 }
 
-// HandleQuickStartDismiss handles POST /api/quickstart/dismiss: creates
-// ChromeQuickStartSkipFilePath (chrome.go) if it doesn't already exist, so
-// buildChrome's QuickStartShow never fires again.
+// creates ChromeQuickStartSkipFilePath so Quick Start never shows again
 func (d *Dashboard) HandleQuickStartDismiss(w http.ResponseWriter, r *http.Request) {
 	if _, err := os.Stat(ChromeQuickStartSkipFilePath); os.IsNotExist(err) {
 		if err := os.MkdirAll(filepath.Dir(ChromeQuickStartSkipFilePath), 0755); err != nil {
@@ -659,9 +638,7 @@ type systemInfo struct {
 	PackageUpdates   string `json:"package_updates"`
 }
 
-// osPrettyName reads the PRETTY_NAME= line from /etc/os-release, the
-// standard cross-distro source for a human-readable OS name (Ubuntu,
-// Debian, RHEL, ... all provide it).
+// osPrettyName is PRETTY_NAME from /etc/os-release, every distro has it
 func osPrettyName() string {
 	raw, err := os.ReadFile("/etc/os-release")
 	if err != nil {
@@ -675,13 +652,7 @@ func osPrettyName() string {
 	return "Unavailable"
 }
 
-// cpuModelName detects the CPU model via lscpu.
-//
-// LC_ALL/LANG are forced to "C" here: on a non-English locale (e.g.
-// LANG=sr_RS.UTF-8) lscpu prints localized field labels ("Назив модела:"
-// instead of "Model name:"), which would otherwise make this always fall
-// through to "Unavailable" on such a host. Forcing the C locale avoids
-// that.
+// cpuModelName runs lscpu with LC_ALL=C since on sr_RS and such the labels are translated and Model name never matches
 func cpuModelName() string {
 	cmd := exec.Command("lscpu")
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
@@ -700,8 +671,7 @@ func cpuModelName() string {
 	return "Unavailable"
 }
 
-// packageUpdatesCount checks for pending package updates via apt, dnf, or
-// yum, in that priority order.
+// packageUpdatesCount asks apt, then dnf, then yum
 func packageUpdatesCount() string {
 	if _, err := exec.LookPath("apt"); err == nil {
 		out, err := exec.Command("apt", "list", "--upgradable").Output()
@@ -779,8 +749,7 @@ func (d *Dashboard) ServeSystemInfo(w http.ResponseWriter, r *http.Request) {
 
 // --- /json/user_activity_status ---
 
-// ServeUserActivityStatus handles GET /json/user_activity_status. This is
-// always computed fresh, never cached.
+// always computed fresh, no cache
 func (d *Dashboard) ServeUserActivityStatus(w http.ResponseWriter, r *http.Request) {
 	status, err := activeSessionUsernamesRun()
 	if err != nil {
@@ -799,20 +768,16 @@ func (d *Dashboard) ServeUserActivityStatus(w http.ResponseWriter, r *http.Reque
 
 // --- /json/combined_activity ---
 
-// combinedActivityEntry pairs a raw activity.log line with its parsed
-// timestamp so lines from different users' log files can be merged and
-// sorted by recency.
+// a raw activity.log line plus its time so lines from all users can be sorted together
 type combinedActivityEntry struct {
 	timestamp time.Time
 	line      string
 }
 
-// CombinedActivityLogsDir is the per-user activity.log parent dir ServeCombinedActivity scans;
-// a package var (rather than a local const) so tests can point it at a temp dir.
+// var so tests can point it at a temp dir
 var CombinedActivityLogsDir = "/etc/openpanel/openpanel/core/users"
 
-// ServeCombinedActivity handles GET /json/combined_activity. Resellers only
-// see activity for accounts they own -- admins/users see everyone's.
+// resellers see only their own accounts' activity, admins see everyone's
 func (d *Dashboard) ServeCombinedActivity(w http.ResponseWriter, r *http.Request) {
 	logsDir := CombinedActivityLogsDir
 
@@ -847,13 +812,11 @@ func (d *Dashboard) ServeCombinedActivity(w http.ResponseWriter, r *http.Request
 			continue
 		}
 		logPath := logsDir + "/" + e.Name() + "/activity.log"
-		// A user's own most recent 20 lines are always a superset of
-		// whatever of theirs could end up in the global top 20, so
-		// tailing per-file before the global sort/truncate below is safe.
+		// a user's last 20 lines cover anything of theirs that can end up in the global top 20, so tailing per file first is fine
 		for _, line := range tailLines(logPath, 20) {
 			parsed := parseGenericUserLogLine(line, activityConf)
 			if parsed == nil {
-				// Missing/malformed date, IP, or action -- skip.
+				// missing or broken date, IP or action
 				continue
 			}
 			ts, err := time.Parse("2006-01-02 15:04:05", parsed["timestamp"])
@@ -881,10 +844,7 @@ func (d *Dashboard) ServeCombinedActivity(w http.ResponseWriter, r *http.Request
 
 // --- /json/{resource} ---
 
-// ServeResourceUsage handles GET /json/{resource}: live cpu/memory/load/
-// disk snapshots for the dashboard header's resource-usage widget. "io"
-// and "network" resources aren't implemented -- see the backlog -- they're
-// not called by any page this Go build serves.
+// live cpu, memory, load and disk for the dashboard widget, io and network aren't done since no page here calls them
 func (d *Dashboard) ServeResourceUsage(w http.ResponseWriter, r *http.Request) {
 	resource := r.PathValue("resource")
 	switch resource {
@@ -905,8 +865,7 @@ func (d *Dashboard) ServeResourceUsage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// cpuStatSample is one line of /proc/stat: idle is the sum of the idle and
-// iowait fields, and total is the sum of all the CPU-time fields.
+// one /proc/stat line, idle is idle+iowait and total is all the time fields
 type cpuStatSample struct {
 	idle, total uint64
 }
@@ -938,8 +897,7 @@ func readCPUStatPerCore() map[string]cpuStatSample {
 	return out
 }
 
-// cpuUsageSnapshot takes a 1-second blocking sample of per-core CPU
-// percent.
+// cpuUsageSnapshot blocks for 1 second to sample per-core CPU percent
 func cpuUsageSnapshot() map[string]float64 {
 	first := readCPUStatPerCore()
 	time.Sleep(1 * time.Second)
@@ -977,11 +935,7 @@ func cpuUsageSnapshot() map[string]float64 {
 	return result
 }
 
-// ioUsageSnapshot reads per-device disk I/O counters from /proc/diskstats.
-// Field positions and the sectors-to-bytes conversion (x 512) follow the
-// kernel's documented diskstats format (Documentation/admin-guide/iostats.rst).
-// loop and ram devices are skipped as noise; everything else (including
-// partitions) is reported, one entry per device name.
+// ioUsageSnapshot reads /proc/diskstats per device, sectors x512 per iostats.rst, loop and ram skipped, partitions kept
 func ioUsageSnapshot() map[string]interface{} {
 	raw, err := os.ReadFile("/proc/diskstats")
 	if err != nil {
@@ -1016,11 +970,7 @@ func ioUsageSnapshot() map[string]interface{} {
 	return result
 }
 
-// networkUsageSnapshot reads per-interface network counters from
-// /proc/net/dev. Field order matches /proc/net/dev's documented layout:
-// 8 receive counters (bytes, packets, errs, drop, fifo, frame, compressed,
-// multicast) followed by 8 transmit counters (bytes, packets, errs, drop,
-// fifo, colls, carrier, compressed).
+// networkUsageSnapshot reads /proc/net/dev, 8 receive counters then 8 transmit counters
 func networkUsageSnapshot() map[string]interface{} {
 	raw, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
@@ -1104,8 +1054,7 @@ func humanReadableGB(bytesVal uint64) string {
 	return fmt.Sprintf("%.2f GB", float64(bytesVal)/(1024*1024*1024))
 }
 
-// ramUsageSnapshot returns RAM/swap totals plus a human-readable summary,
-// as a three-key JSON shape.
+// ramUsageSnapshot is RAM and swap totals plus a readable summary
 func ramUsageSnapshot() map[string]interface{} {
 	mem := readMemInfo()
 	total := mem["MemTotal"]
@@ -1177,14 +1126,7 @@ var diskUsagePseudoFstypes = map[string]bool{
 	"nsfs": true, "fuse.fuse-overlayfs": true, "ramfs": true,
 }
 
-// diskUsageSnapshot lists mounted filesystems (skipping pseudo-filesystems
-// and the /snap, /boot, /etc/bind, /run prefixes), each with a
-// statfs-derived usage summary (used = total - free-including-reserved-
-// blocks; percent = used / (used + free-available-to-non-root) * 100).
-// /run is excluded by prefix (on top of tmpfs already being a pseudo
-// fstype) because systemd mounts some of its own bind-credential dirs
-// under it as "ramfs" -- also now a pseudo fstype, but the prefix exclusion
-// is the more robust fix against whatever else might show up there.
+// mounted filesystems minus pseudo fs and /snap, /boot, /etc/bind, /run, used is total minus free incl reserved and percent uses root-free space, /run also because systemd mounts ramfs credential dirs there
 func diskUsageSnapshot() []map[string]interface{} {
 	raw, err := os.ReadFile("/proc/mounts")
 	if err != nil {
@@ -1266,12 +1208,10 @@ func tailLines(path string, n int) []string {
 
 // --- /server/resource-usage, /server/resource-usage/history(/data) ---
 
-// ResourceUsageSnapshotFile is the sentinel JSONL snapshot log the
-// resource-usage history reads from.
+// the sentinel JSONL snapshot log the usage history reads
 var ResourceUsageSnapshotFile = "/var/log/openpanel/admin/sentinel_snapshots.jsonl"
 
-// resourceUsagePeriodLabels maps a lookback window in minutes to its
-// display label.
+// lookback minutes to label
 var resourceUsagePeriodLabels = map[int]string{
 	5: "5 minutes", 15: "15 minutes", 30: "30 minutes", 60: "1 hour",
 	180: "3 hours", 360: "6 hours", 720: "12 hours", 1440: "24 hours",
@@ -1334,10 +1274,7 @@ func lastResourceUsageSnapshot() (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// loadResourceUsageSnapshots reads the sentinel JSONL file, finds the
-// latest "ts" scanning from the end, and returns every row whose "ts" is
-// >= (latest - minutes), oldest-first (the file's natural top-to-bottom
-// order). Rows that fail to parse are skipped.
+// rows from the last minutes before the newest ts, oldest first, rows that don't parse are skipped
 func loadResourceUsageSnapshots(minutes int) []json.RawMessage {
 	raw, err := os.ReadFile(ResourceUsageSnapshotFile)
 	if err != nil {
@@ -1435,8 +1372,7 @@ func (d *Dashboard) ServeResourceUsageHistory(w http.ResponseWriter, r *http.Req
 	}, r, "Resource usage history"))
 }
 
-// ServeResourceUsageHistoryData handles GET
-// /server/resource-usage/history/data.
+// ServeResourceUsageHistoryData handles GET /server/resource-usage/history/data.
 func (d *Dashboard) ServeResourceUsageHistoryData(w http.ResponseWriter, r *http.Request) {
 	minutes := 60
 	if m, err := strconv.Atoi(r.URL.Query().Get("minutes")); err == nil {

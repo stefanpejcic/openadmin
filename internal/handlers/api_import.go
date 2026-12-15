@@ -16,8 +16,7 @@ import (
 	"strings"
 )
 
-// APIImport bundles the /api/import/* and /api/support-adjacent import
-// handlers.
+// APIImport holds the /api/import handlers
 type APIImport struct{}
 
 // apiImportPanelDisplayNames lists the backup panel types /api/import/{panel_type} accepts, resellers only get openpanel
@@ -106,19 +105,14 @@ func (a *APIImport) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 	writeJSON(w, importLogsFor(r))
 }
 
-// writeJSONFailure writes the {"success": false, "error": message} shape
-// used by every import/transfer action route below on failure.
+// writeJSONFailure writes {"success": false, "error": message}
 func writeJSONFailure(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": message})
 }
 
-// apiServeImportLog reads a log file under logDir named by the
-// {log_filename...} path wildcard and reports its contents as JSON. A
-// path that escapes logDir is treated the same as a missing file (404),
-// matching the underlying safe_join_or_400 check's "no path, or not a
-// file" outcome.
+// apiServeImportLog returns a log under logDir as JSON, a path escaping logDir is a 404 like a missing file
 func apiServeImportLog(w http.ResponseWriter, r *http.Request, logDir string) {
 	logFilename := r.PathValue("log_filename")
 
@@ -165,17 +159,12 @@ func (a *APIImport) ServeTransferImportLog(w http.ResponseWriter, r *http.Reques
 	apiServeImportLog(w, r, ImporterTransferLogDir)
 }
 
-// ServeListBackupFiles handles GET /api/import/backup-files: identical to
-// the HTML admin route's response shape (a flat array of matched paths),
-// so it delegates straight to it.
+// same response as the HTML route, a flat list of paths, so just delegate
 func (a *APIImport) ServeListBackupFiles(w http.ResponseWriter, r *http.Request) {
 	(&Importer{}).ServeListBackupFiles(w, r)
 }
 
-// ServeTransfers handles GET/POST /api/import/transfers: GET lists every
-// transfer log file (delegating to the HTML admin route's identical
-// response shape), POST starts a new transfer from a JSON body instead of
-// a form post.
+// GET lists transfer logs via the HTML route, POST starts a transfer from JSON instead of a form
 func (a *APIImport) ServeTransfers(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		(&Importer{}).ServeListTransfers(w, r)
@@ -224,12 +213,7 @@ func (a *APIImport) ServeTransfers(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ServeTransfersForUser handles GET /api/import/transfers/{username}. Wrap
-// with (*APIAuth).RequireAPIOwnerOrAdmin("username", ...) -- ownership is
-// already enforced by that middleware, so this only strips a
-// "SUSPENDED_" prefix (mirroring apiContainersDisplayUsername's handling
-// of the same suspended-account naming convention elsewhere in the API)
-// before scanning the transfer logs.
+// ownership is checked by RequireAPIOwnerOrAdmin, this only strips SUSPENDED_ before scanning the logs
 func (a *APIImport) ServeTransfersForUser(w http.ResponseWriter, r *http.Request) {
 	username := apiContainersDisplayUsername(r.PathValue("username"))
 	writeJSON(w, scanTransfersForUsername(username))

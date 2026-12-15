@@ -94,8 +94,7 @@ func TestAPISecurity2FAStatusGeneratesFreshSecretEachCall(t *testing.T) {
 	json.NewDecoder(resp2.Body).Decode(&body2)
 	resp2.Body.Close()
 
-	// The API is stateless -- unlike the session-backed HTML enrollment
-	// page, it must NOT reuse the same pending secret across requests.
+	// stateless API, it must not reuse the pending secret across requests
 	if body1["secret"] == body2["secret"] {
 		t.Fatal("expected a fresh secret on each call, got the same one twice")
 	}
@@ -212,9 +211,7 @@ func TestAPISecurity2FAEnableMissingFieldsIs400(t *testing.T) {
 }
 
 func TestAPISecurity2FAEnableValidatesCodeBeforeUserLookup(t *testing.T) {
-	// An invalid code must be reported even if the calling token's user has
-	// been deleted in the meantime -- code verification happens before the
-	// user row is fetched.
+	// a bad code is reported even when the token's user is gone since the code is checked first
 	srv, db, token := newAPISecurity2FATestServer(t, "user")
 	db.DeleteUser("alice")
 

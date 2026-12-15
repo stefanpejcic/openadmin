@@ -22,14 +22,12 @@ import (
 // APIJWTExpiry is how long an issued access token stays valid.
 const APIJWTExpiry = 15 * time.Minute
 
-// apiJWTClaims is deliberately minimal: only the subject (username) is
-// used by anything downstream of validation.
+// only the subject (username) is used after validation
 type apiJWTClaims struct {
 	jwt.RegisteredClaims
 }
 
-// createAPIToken signs a new HS256 JWT for username, valid for
-// APIJWTExpiry, using secretKey as the signing key.
+// createAPIToken signs an HS256 JWT for username valid for APIJWTExpiry
 func createAPIToken(username, secretKey string) (string, error) {
 	now := time.Now()
 	claims := apiJWTClaims{
@@ -44,8 +42,7 @@ func createAPIToken(username, secretKey string) (string, error) {
 	return token.SignedString([]byte(secretKey))
 }
 
-// parseAPIToken validates the bearer token from the Authorization header
-// and returns the username (JWT subject) it was issued for.
+// parseAPIToken validates the bearer token and returns its username
 func parseAPIToken(r *http.Request, secretKey string) (string, bool) {
 	authHeader := r.Header.Get("Authorization")
 	tokenString, ok := strings.CutPrefix(authHeader, "Bearer ")
@@ -63,16 +60,14 @@ func parseAPIToken(r *http.Request, secretKey string) (string, bool) {
 	return claims.Subject, true
 }
 
-// APIAuth bundles the dependencies every /api/* handler and its
-// role-gating middleware need.
+// APIAuth holds what /api handlers and their role middleware need
 type APIAuth struct {
 	DB        *admindb.DB
 	MySQL     *sql.DB
 	SecretKey string
 }
 
-// actingAPIUser resolves the bearer token to a real, currently-active
-// admindb user, or nil if the token is missing/invalid/for an unknown user.
+// actingAPIUser is the active user behind the bearer token, nil if the token is bad or the user is gone
 func (a *APIAuth) actingAPIUser(r *http.Request) *admindb.User {
 	username, ok := parseAPIToken(r, a.SecretKey)
 	if !ok {
@@ -86,12 +81,7 @@ func (a *APIAuth) actingAPIUser(r *http.Request) *admindb.User {
 	return user
 }
 
-// ActingAPIUserOr404 resolves the caller the same way the role-gating
-// middlewares below do, writing the same 404 body they use when the
-// token's user no longer exists. A handful of bare-@jwt_required() routes
-// (no shared role decorator) do this same acting-user lookup inline
-// instead of going through a role-gating middleware; this lets their Go
-// handlers do the same without duplicating the JSON body.
+// ActingAPIUserOr404 does the role middleware lookup inline with the same 404 body, for routes that only need a valid token
 func (a *APIAuth) ActingAPIUserOr404(w http.ResponseWriter, r *http.Request) (*admindb.User, bool) {
 	user := a.actingAPIUser(r)
 	if user == nil {
@@ -104,47 +94,30 @@ func (a *APIAuth) ActingAPIUserOr404(w http.ResponseWriter, r *http.Request) (*a
 type apiUserContextKey struct{}
 type apiUsernameContextKey struct{}
 
-// withAPIUser stashes the resolved acting user on the request context so
-// handlers can read it back via APIUserFromContext instead of re-parsing
-// the bearer token themselves.
+// withAPIUser puts the resolved user on the context so handlers don't parse the token again
 func withAPIUser(r *http.Request, user *admindb.User) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), apiUserContextKey{}, user))
 }
 
-// withAPIUsername stashes the raw JWT subject on the request context,
-// available even when the acting user's DB row is gone (see
-// RequireAPIToken below) or was never looked up at all.
+// withAPIUsername puts the raw JWT subject on the context, set even when the user row is gone
 func withAPIUsername(r *http.Request, username string) *http.Request {
 	activity.SetActor(r.Context(), username)
 	return r.WithContext(context.WithValue(r.Context(), apiUsernameContextKey{}, username))
 }
 
-// APIUserFromContext returns the acting user resolved by one of the
-// role-gating RequireAPI* middlewares below. Guaranteed non-nil under
-// those; under plain RequireAPIToken it's nil if the token's user no
-// longer exists in the DB -- use APIUsernameFromContext if only the raw
-// identity is needed.
+// APIUserFromContext is never nil under the role middlewares, under plain RequireAPIToken it's nil if the user was deleted, use APIUsernameFromContext then
 func APIUserFromContext(r *http.Request) *admindb.User {
 	user, _ := r.Context().Value(apiUserContextKey{}).(*admindb.User)
 	return user
 }
 
-// APIUsernameFromContext returns the JWT subject of the current request,
-// set by any of the RequireAPI* middlewares. Always non-empty once one of
-// them has run.
+// APIUsernameFromContext is the JWT subject, always set once a RequireAPI middleware ran
 func APIUsernameFromContext(r *http.Request) string {
 	username, _ := r.Context().Value(apiUsernameContextKey{}).(string)
 	return username
 }
 
-// RequireAPIToken only validates that the bearer token itself is present
-// and well-formed -- no acting-user DB lookup and no role check. This
-// mirrors a bare @jwt_required() route: most of them (e.g. /api/whoami)
-// never touch the acting user's DB row at all, just the JWT's identity
-// claim, so requiring the row to still exist here would reject requests
-// Python happily serves. Handlers that do need the full acting user (a
-// minority of the bare-decorated routes) resolve it themselves via
-// ActingAPIUserOr404, same as their Python counterparts do inline.
+// RequireAPIToken only checks the token, no user lookup or role check, routes like /api/whoami work for a deleted user like they did in Python, handlers that need the user call ActingAPIUserOr404
 func (a *APIAuth) RequireAPIToken(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		username, ok := parseAPIToken(r, a.SecretKey)
@@ -161,8 +134,7 @@ func (a *APIAuth) RequireAPIToken(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// RequireAPIAdmin allows the "admin" and "user" roles, blocking "reseller"
-// -- the JWT-API equivalent of RequireAdmin for session-based routes.
+// RequireAPIAdmin lets admin and user roles through and blocks resellers
 func (a *APIAuth) RequireAPIAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := a.actingAPIUser(r)
@@ -190,8 +162,7 @@ func (a *APIAuth) RequireAPIAdminOrReseller(next http.HandlerFunc) http.HandlerF
 	}
 }
 
-// RequireAPISuperAdmin only allows role == "admin", for reboot/root-password/
-// impersonation-class actions.
+// RequireAPISuperAdmin is role admin only, for reboot, root password and impersonation
 func (a *APIAuth) RequireAPISuperAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := a.actingAPIUser(r)
@@ -203,8 +174,7 @@ func (a *APIAuth) RequireAPISuperAdmin(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// RequireAPIOwnerOrAdmin allows "admin"/"user" roles through unconditionally;
-// a "reseller" must own the account named by the {pathParam} path value.
+// RequireAPIOwnerOrAdmin passes admin and user, a reseller has to own the account in {pathParam}
 func (a *APIAuth) RequireAPIOwnerOrAdmin(pathParam string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := a.actingAPIUser(r)
@@ -221,22 +191,13 @@ func (a *APIAuth) RequireAPIOwnerOrAdmin(pathParam string, next http.HandlerFunc
 	}
 }
 
-// apiFeatureEnabled reports whether the JSON REST API is actually
-// reachable right now: a license key must be configured (any non-empty
-// string -- not necessarily a validated Enterprise license) AND [PANEL]
-// api must be "on". If either is false, every /api/* route -- including
-// /api/ itself -- behaves as if it were never registered at all. Both
-// checks are read fresh (not through config.Openpanel()'s process-lifetime
-// cache), same as apiEnabled() above, so toggling either takes effect on
-// the next request rather than requiring a restart.
+// apiFeatureEnabled needs any license key and [PANEL] api=on, otherwise every /api route acts unregistered, read fresh so toggling needs no restart
 func apiFeatureEnabled() bool {
 	licenseKey := config.Load(config.OpenpanelConfigPath).Get("LICENSE", "key", "")
 	return licenseKey != "" && apiEnabled()
 }
 
-// RequireAPIFeatureEnabled wraps a handler so it returns the same
-// "API access is disabled" JSON body used by the 404 fallback whenever the
-// API isn't currently reachable, instead of ever running the real handler.
+// RequireAPIFeatureEnabled returns the "API access is disabled" body instead of running next while the API is off
 func RequireAPIFeatureEnabled(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !apiFeatureEnabled() {

@@ -21,17 +21,7 @@ type Reboot struct {
 
 var RebootDisableFlagPath = "/root/disable_openadmin_reboot_ui"
 
-// rebootGracefulRun/rebootHardRun are injectable so tests never actually
-// reboot the machine, matching the ftpPsRun/controlServiceRun pattern used
-// throughout this package.
-//
-// A *blocking* subprocess call here would mean the handler never
-// returns, so the "reboot in progress" HTML response (whose own JS is
-// supposed to immediately start polling /server/reboot/status) would
-// never actually get flushed to the browser before the reboot/sysrq
-// command ran and the machine went down. Using Start() instead of Run()
-// launches the command in the background and returns immediately, so
-// the response can reach the browser before the machine restarts.
+// swapped in tests so nothing reboots, Start not Run so the reboot page gets to the browser before the machine goes down
 var (
 	rebootGracefulRun = func() error {
 		return exec.Command("sh", "-c", "sleep 15 && reboot").Start()

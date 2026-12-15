@@ -161,11 +161,7 @@ func TestServePHPVersionDomainPOSTSuccess(t *testing.T) {
 	}
 }
 
-// TestServePHPVersionDomainPOSTLiteSpeedRejectionExitsZeroButIsAnError
-// covers opencli php-domain --update's real quirk: it prints an "ERROR:"
-// message and exits 0 (not 1) when the domain's webserver is LiteSpeed, so
-// the handler must treat that as a failure by inspecting the text, not the
-// exit code.
+// php-domain --update prints ERROR and exits 0 for LiteSpeed, so the handler has to read the text
 func TestServePHPVersionDomainPOSTLiteSpeedRejectionExitsZeroButIsAnError(t *testing.T) {
 	origSet := phpDomainVersionSetRun
 	phpDomainVersionSetRun = func(domain, version string) (string, error) {

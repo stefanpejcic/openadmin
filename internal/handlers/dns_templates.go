@@ -16,8 +16,7 @@ type DNSTemplates struct {
 	Sessions *auth.Manager
 }
 
-// DNSZoneTemplateIPv4Path / DNSZoneTemplateIPv6Path are the on-disk BIND
-// zone template files this handler edits.
+// the BIND zone templates this page edits
 var (
 	DNSZoneTemplateIPv4Path = "/etc/openpanel/bind9/zone_template.txt"
 	DNSZoneTemplateIPv6Path = "/etc/openpanel/bind9/zone_template_ipv6.txt"

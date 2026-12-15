@@ -146,8 +146,7 @@ var (
 	PanelThemesListLocal = "/etc/openpanel/openpanel/templates/themes.yml"
 )
 
-// themesListTTL is how old the cached list may be before the Theme page downloads it again. The list is only read when an
-// admin opens Settings > OpenPanel or installs/updates a theme, so github is asked at most once an hour and only when someone looks.
+// the theme list is only read when an admin opens Settings > OpenPanel or installs a theme, so github gets asked at most hourly and only then
 const (
 	themesListTTL      = time.Hour
 	themeDownloadMax   = 50 << 20
@@ -498,8 +497,7 @@ func newerVersion(remote, local string) bool {
 	return false
 }
 
-// ServeUninstallTheme handles POST /settings/open-panel/themes/uninstall, deletes the theme folder,
-// users who picked it go back to the server theme and if it was the server theme that goes back to Default
+// deletes the theme folder, users on it go back to the server theme, and if it was the server theme that goes back to Default
 func (o *OpenpanelSettings) ServeUninstallTheme(w http.ResponseWriter, r *http.Request) {
 	folder := r.PostFormValue("theme")
 	t, ok := readPanelTheme(folder)

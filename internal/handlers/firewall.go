@@ -19,8 +19,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// Firewall bundles the /configservercsf/iframe/ and /security/firewall
-// handlers.
+// Firewall holds the CSF iframe and /security/firewall handlers
 type Firewall struct {
 	Sessions *auth.Manager
 }
@@ -28,13 +27,7 @@ type Firewall struct {
 // CSFScriptPath is the hardcoded path to the csf.pl script.
 var CSFScriptPath = "/usr/local/admin/modules/security/csf.pl"
 
-// csfImagesDir holds csf.pl's own UI icons. DisplayUI.pm hardcodes the
-// image src it emits as "/static/configservercsf/...", so that URL is
-// fixed regardless of how it's served on this end -- this serves the
-// directory directly instead of the old approach of symlinking it into
-// the static/ dir at startup (see internal/bootstrap/housekeeping.go),
-// which required static/ to stay a real directory rather than an
-// embedded FS.
+// csf.pl's icons, DisplayUI.pm hardcodes /static/configservercsf/... so we serve the dir there directly instead of symlinking into static/ like before
 var csfImagesDir = "/etc/csf/ui/images"
 
 // ServeCSFImages handles GET /static/configservercsf/{filename...}.
@@ -59,15 +52,12 @@ func (f *Firewall) ServeCSFImages(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, filePath)
 }
 
-// firewallCommandAvailableRun / firewallCSFRun are injectable so tests
-// never shell out to a real binary.
+// swapped in tests so nothing real runs
 var firewallCommandAvailableRun = func(command string) bool {
 	return exec.Command(command, "--version").Run() == nil
 }
 
-// firewallCSFRun invokes csf.pl. A non-zero exit is NOT treated as an
-// error -- stdout is used regardless of exit code. Only a failure to even
-// start the process (e.g. csf.pl missing) is treated as an error here.
+// stdout is used whatever the exit code, only failing to start csf.pl is an error
 var firewallCSFRun = func(tmpFile string) (string, error) {
 	cmd := exec.Command(CSFScriptPath, tmpFile)
 	out, err := cmd.Output()
@@ -92,9 +82,7 @@ func (f *Firewall) ServeCSFIframe(w http.ResponseWriter, r *http.Request) {
 		}
 		vals.Set(k, v[0])
 	}
-	// csf.pl reads only the first line of the temp file, splits it on & and =
-	// and URL-decodes each value, so the values must be encoded: raw editor
-	// text with newlines was cut to its first line on save.
+	// csf.pl reads the first line only, splits on & and = and URL-decodes, so encode or multi-line editor text gets cut on save
 	qs := vals.Encode()
 
 	var output string
@@ -112,11 +100,7 @@ func (f *Firewall) ServeCSFIframe(w http.ResponseWriter, r *http.Request) {
 		} else {
 			out, runErr := firewallCSFRun(tmpName)
 			if runErr != nil {
-				// Quirk preserved here: a genuine failure to run csf.pl
-				// (e.g. the script missing entirely) falls through to the
-				// SAME generic "Unable to create csf UI temp file" message
-				// used for actual temp-file errors, mislabeling the real
-				// cause.
+				// failing to run csf.pl shows the same "Unable to create csf UI temp file" text as a temp file error, old quirk kept
 				output = "Unable to create csf UI temp file: " + runErr.Error()
 			} else {
 				output = out
@@ -124,10 +108,7 @@ func (f *Firewall) ServeCSFIframe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// csf.pl's own UI (Sentinel::DisplayUI) renders many independent
-	// <form> elements on a single page -- one per action button/row, not
-	// just one for the whole page -- so the token must be injected into
-	// every one of them, not just the first.
+	// csf.pl renders lots of separate forms, one per button or row, so every one needs the token
 	token := `<input type="hidden" name="csrf_token" value="` + csrf.Token(r) + `">`
 	var b strings.Builder
 	rest := output

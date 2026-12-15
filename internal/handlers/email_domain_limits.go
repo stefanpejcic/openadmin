@@ -19,9 +19,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// PostfwdConfigPath / EmailsMailLogPath / EmailsRatelimitScript are the
-// paths and command used to read/write postfwd's rate-limit config, tail
-// the mail log, and invoke the rate-limit management script.
+// postfwd rate limit config, the mail log and the rate limit script
 var (
 	PostfwdConfigPath     = "/usr/local/mail/openmail/postfwd/postfwd.cf"
 	EmailsMailLogPath     = "/usr/local/mail/openmail/docker-data/dms/mail-logs/mail.log"
@@ -41,11 +39,7 @@ var (
 	postfwdLimitRe  = regexp.MustCompile(`rate\(\w+/(\d+)/3600`)
 )
 
-// splitPostfwdBlocks breaks the content into blocks at every newline
-// immediately followed by "id=", without consuming the "id=" itself as
-// part of the delimiter. Go's RE2 has no lookahead support, so this walks
-// lines directly instead, starting a new block at each line beginning with
-// "id=".
+// splitPostfwdBlocks starts a new block at each line starting with id=, RE2 has no lookahead
 func splitPostfwdBlocks(content string) []string {
 	lines := strings.Split(content, "\n")
 	var blocks []string
@@ -107,8 +101,7 @@ func readPostfwdRaw() string {
 	return string(raw)
 }
 
-// hupPostfwdRun sends a fire-and-forget podman kill, without waiting for it
-// to complete.
+// fire and forget podman kill, no waiting
 var hupPostfwdRun = func() {
 	cmd, err := podman.Command("default", "kill", "--signal=HUP", "postfwd")
 	if err != nil {
@@ -127,8 +120,7 @@ func buildPostfwdRule(username string, limit int, domain string) string {
 		"                action=rate(op_account/" + n + "/3600/450 4.7.1 sorry, OpenPanel account reached limit of " + n + " emails per hour)\n\n"
 }
 
-// writeDomainRule replaces any existing rule block for this exact rule ID,
-// then appends the freshly built rule.
+// writeDomainRule replaces any block with this rule id and appends the new one
 func writeDomainRule(username string, limit int, domain string) (bool, string) {
 	ok, out := writeDomainRuleNoReload(username, limit, domain)
 	if ok {
@@ -157,8 +149,7 @@ func writeDomainRuleNoReload(username string, limit int, domain string) (bool, s
 	return true, "OK: " + username + " limit=" + strconv.Itoa(limit) + "/hr domain=" + domain
 }
 
-// getPostfwdCountersRun queries postfwd's live counters over its
-// management port via `nc`, inside the postfwd container.
+// reads postfwd's live counters with nc on its management port inside the container
 var getPostfwdCountersRun = func() map[string]int {
 	cmd, err := podman.Command("default", "exec", "postfwd", "sh", "-c", `echo "show counters" | nc 127.0.0.1 10040`)
 	if err != nil {
@@ -180,8 +171,7 @@ var getPostfwdCountersRun = func() map[string]int {
 	return counters
 }
 
-// getLimitHitsRun returns the last N mail.log lines mentioning a domain's
-// rate-limit rejections.
+// last n mail.log lines with rate limit rejections for the domain
 var getLimitHitsRun = func(domain string, n int) []string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

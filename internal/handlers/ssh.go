@@ -24,9 +24,7 @@ type SSH struct {
 	Sessions *auth.Manager
 }
 
-// SSHDConfigPath / SSHAuthorizedKeysPath are vars (test-seams) so tests
-// can point them at scratch files. SSHAuthorizedKeysPath is resolved
-// once at package init rather than per request.
+// vars so tests can use scratch files, the authorized_keys path is resolved once at init
 var (
 	SSHDConfigPath        = "/etc/ssh/sshd_config"
 	SSHAuthorizedKeysPath = sshDefaultAuthorizedKeysPath()
@@ -62,18 +60,13 @@ func sshUnit() string {
 	return "ssh"
 }
 
-// sshStatusRun / sshExecuteActionRun / sshRestartServiceRun are injectable
-// so tests never shell out to systemctl.
+// swapped in tests so systemctl never runs
 var sshStatusRun = func() string {
 	out, _ := exec.Command("systemctl", "is-active", sshUnit()).Output()
 	return strings.TrimSpace(string(out))
 }
 
-// sshExecuteActionRun runs the systemctl command and discards the
-// result entirely, so a failing systemctl command is silently ignored --
-// the caller always flashes success regardless. This (surprising but
-// real) fire-and-forget behavior is kept as-is rather than turned into
-// an error-checked call.
+// runs systemctl and ignores the result, the caller always flashes success, kept that way
 var sshExecuteActionRun = func(action string) {
 	_ = exec.Command("systemctl", action, sshUnit()).Run()
 }
@@ -93,9 +86,7 @@ func sshDefaultSettings() sshSettings {
 	return sshSettings{Port: "22", PasswordAuth: "yes", PubkeyAuth: "no", PermitRootLogin: "yes"}
 }
 
-// sshParseSettings does a full top-to-bottom scan where the LAST
-// matching line (commented or active) for each directive wins, not the
-// first.
+// sshParseSettings lets the last matching line win, commented or not
 func sshParseSettings(raw string) sshSettings {
 	settings := sshDefaultSettings()
 	scanner := bufio.NewScanner(strings.NewReader(raw))
@@ -140,8 +131,7 @@ func sshReadConfig() (string, error) {
 	return string(raw), nil
 }
 
-// sshUpdateConfigRun overwrites the whole file with client-supplied
-// content, then restarts sshd.
+// writes the whole sshd_config from the client and restarts sshd
 var sshUpdateConfigRun = func(newConfig string) error {
 	if err := os.WriteFile(SSHDConfigPath, []byte(newConfig), 0644); err != nil {
 		return err
@@ -150,16 +140,7 @@ var sshUpdateConfigRun = func(newConfig string) error {
 	return nil
 }
 
-// sshUpdateSettingsRun rewrites every line matching one of the 4
-// directives (commented or active) in place.
-//
-// The real UI's one <form> always submits all 4 fields together, so a
-// partial update is only reachable via a direct API call -- e.g.
-// submitting only "port". This merges only the fields that were
-// actually submitted on top of the settings currently on disk, leaving
-// any omitted directive's line untouched, rather than writing an empty
-// value into the other 3 directives and potentially locking out SSH
-// access entirely.
+// rewrites the 4 directives in place, only the ones sent, an API call with just port must not blank the others and lock SSH out
 var sshUpdateSettingsRun = func(newSettings sshSettings) error {
 	raw, err := sshReadConfig()
 	if err != nil {
@@ -215,9 +196,7 @@ type sshAuthorizedKey struct {
 	Key     string `json:"key"`
 }
 
-// sshGetAuthorizedKeys treats a "#"-prefixed line as the pending comment
-// for the NEXT key line; a comment with no following key line (e.g. a
-// trailing comment) is discarded.
+// a # line is the comment for the next key, a comment with no key after it is dropped
 func sshGetAuthorizedKeys() []sshAuthorizedKey {
 	f, err := os.Open(SSHAuthorizedKeysPath)
 	if err != nil {
@@ -305,10 +284,7 @@ func (s *SSH) ServeSSH(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// This is a cascading if-chain (not else-if): an "action" flash
-		// doesn't return early, so a request that also carries e.g.
-		// "config" or the basic settings fields performs BOTH operations
-		// in one round trip.
+		// if chain on purpose, a request with action and config or settings does all of them
 		if action != "" {
 			sshExecuteActionRun(action)
 			auth.AddFlash(w, r, s.Sessions, "SSH service has been "+action+"ed.", "success")

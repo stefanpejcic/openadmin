@@ -18,15 +18,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// ServerUtils bundles the small self-contained server-admin endpoints
-// (timezone, root password, RAM/swap cache dropping), mirroring
-// modules/server/timezone.py, root_password.py, and drop_ram.py.
-//
-// The command runners below (timedatectlRun, passwdRun, dropCacheRun,
-// swapCycleRun) are package-level function vars specifically so tests can
-// stub them out -- passwd root, drop_caches, and swapoff/swapon are real,
-// system-mutating commands that must never actually run against this
-// sandbox (or any host) as a side effect of `go test`.
+// timezone, root password and cache drop pages, the runners below are vars so tests never run passwd, drop_caches or swapoff for real
 type ServerUtils struct {
 	Sessions *auth.Manager
 }
@@ -65,9 +57,7 @@ func runCapturedWithStdin(stdin, name string, args ...string) (stdout, stderr st
 
 // --- timezone ---
 
-// AllTimezones is a var (not a function-local) so tests can substitute a
-// small fixture list instead of walking the real /usr/share/zoneinfo tree,
-// mirroring pytz.all_timezones.
+// var so tests use a small list instead of walking /usr/share/zoneinfo
 var AllTimezones = loadSystemTimezones
 
 const zoneinfoRoot = "/usr/share/zoneinfo"
@@ -134,8 +124,7 @@ func localTimeIn(zone string) string {
 	return now.Format("15:04") + " (UTC" + now.Format("-07:00") + ")"
 }
 
-// ServeTimezone handles GET/POST /server/timezone, mirroring
-// server_timezone_settings().
+// mirrors server_timezone_settings()
 func (s *ServerUtils) ServeTimezone(w http.ResponseWriter, r *http.Request) {
 	zones := AllTimezones()
 	current, err := currentTimezone()
@@ -202,9 +191,7 @@ type rootPasswordPageData struct {
 	Flashes   []auth.Flash
 }
 
-// ServeRootPassword handles GET/POST /server/root-password, mirroring
-// root_password(). Only the "admin" role (Super Administrator) may use
-// this, enforced in addition to the route's admin_required_route gate.
+// mirrors root_password(), admin role only on top of the route gate
 func (s *ServerUtils) ServeRootPassword(w http.ResponseWriter, r *http.Request) {
 	currentUser := auth.CurrentUser(r)
 	if currentUser.Role != "admin" {
@@ -249,8 +236,7 @@ func (s *ServerUtils) handleRootPasswordPost(w http.ResponseWriter, r *http.Requ
 
 // --- drop RAM / swap ---
 
-// HandleDropMemoryCache handles POST /server/memory_usage/drop, mirroring
-// drop_memory_cache().
+// mirrors drop_memory_cache()
 func (s *ServerUtils) HandleDropMemoryCache(w http.ResponseWriter, r *http.Request) {
 	if err := dropCacheRun(); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Failed to drop cache.")
@@ -260,8 +246,7 @@ func (s *ServerUtils) HandleDropMemoryCache(w http.ResponseWriter, r *http.Reque
 	w.Write([]byte(`{"status":"success","message":"Cache dropped successfully."}`))
 }
 
-// HandleDropSwapCache handles POST /server/memory_usage/drop-swap,
-// mirroring drop_swap_cache().
+// mirrors drop_swap_cache()
 func (s *ServerUtils) HandleDropSwapCache(w http.ResponseWriter, r *http.Request) {
 	if err := swapCycleRun(); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Failed to clear swap.")
@@ -285,8 +270,7 @@ type demoModePageData struct {
 	Flashes   []auth.Flash
 }
 
-// ServeDemoMode handles GET/POST /server/demo-mode, mirroring
-// enable_demo_mode().
+// mirrors enable_demo_mode()
 func (s *ServerUtils) ServeDemoMode(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		if err := demoModeRun(); err != nil {

@@ -44,10 +44,7 @@ var (
 	BackupsRunsPath   = "/var/log/openpanel/admin/system-backup-runs.jsonl"
 )
 
-// defaultBackupDestination mirrors the destination field's placeholder in
-// backups_system.html: if no destination has ever been configured, this is
-// what a backup run/settings save falls back to, instead of silently
-// running (or letting the admin "run" a backup) with no destination set.
+// same as the placeholder in backups_system.html, used when no destination was ever set
 const defaultBackupDestination = "/etc/openpanel/backups/system"
 
 type backupRun struct {
@@ -68,10 +65,7 @@ type backupArchiveRow struct {
 	sizeBytes int64
 }
 
-// backupsListRuns reads BackupsRunsPath (one JSON object per line, oldest
-// first as written) and returns them newest-first. A missing/unreadable
-// file yields an empty (not nil-panic) list -- no runs yet is a normal
-// state, not an error.
+// backupsListRuns reads the JSON lines from BackupsRunsPath newest first, no file just means no runs yet
 func backupsListRuns() []backupRun {
 	f, err := os.Open(BackupsRunsPath)
 	if err != nil {
@@ -100,9 +94,7 @@ func backupsListRuns() []backupRun {
 	return runs
 }
 
-// backupsListArchives lists the *.tar.gz files in destination (the same
-// directory `opencli backup` writes into), newest-first. A missing
-// destination (never configured, or not created yet) yields an empty list.
+// backupsListArchives lists *.tar.gz in destination newest first, empty if the dir isn't there yet
 func backupsListArchives(destination string) []backupArchiveRow {
 	if destination == "" {
 		return []backupArchiveRow{}
@@ -149,7 +141,7 @@ var (
 	DockerBackupLogPath = "/var/log/openpanel/admin/docker-backup.log"
 )
 
-// adminBackupsSkeletonMarker is the flip side of openpanel's own adminManagedMarkerPath (internal/modules/backups/admin.go): dropping an empty file here means opencli user-add's copy_skeleton_files step (see opencli/user/add.sh) carries it into every new account's core/users/<username>/ dir, so new accounts start out admin-managed whenever the schedule is Admin Configured. Existing accounts aren't touched -- they keep whatever admin.backups state they already have.
+// opencli user-add copies the skeleton into each new account, so this file makes new accounts admin-managed while the schedule is Admin Configured, existing ones keep their state
 const adminBackupsSkeletonMarker = "/etc/openpanel/skeleton/admin.backups"
 
 // setAdminBackupsSkeletonMarker creates or removes adminBackupsSkeletonMarker to match adminConfigured, so accounts created after this settings save inherit the right mode
@@ -169,14 +161,7 @@ func setAdminBackupsSkeletonMarker(adminConfigured bool) error {
 	return nil
 }
 
-// backupScheduleChoices maps the only four options the Settings tab's
-// dropdown offers to the actual 5-field cron schedule each one writes to
-// the `opencli docker-backup` crontab entry. "disabled" is the "never
-// fires" schedule (Feb 31st doesn't exist) install.sh ships by default --
-// syntactically valid, but a no-op -- which is also how this page decides
-// whether per-user backup.env settings are what's meant to govern each
-// user's own backup (nothing central scheduled) versus the central
-// `opencli docker-backup` cron run being active on one of the other three.
+// dropdown choice to cron schedule for opencli docker-backup, disabled is Feb 31st like install.sh ships, then per user backup.env settings apply instead of the central run
 var backupScheduleChoices = map[string]string{
 	"disabled": "59 23 31 2 *",
 	"daily":    "0 3 * * *",
@@ -191,9 +176,7 @@ var backupScheduleLabels = map[string]string{
 	"monthly":  "Monthly",
 }
 
-// backupScheduleChoiceKey maps a raw crontab schedule string back to one
-// of backupScheduleChoices' keys, or "" if it doesn't match any of the
-// four (e.g. hand-edited directly on /server/crons).
+// backupScheduleChoiceKey maps a crontab schedule back to a preset key, "" if hand edited
 func backupScheduleChoiceKey(schedule string) string {
 	for key, val := range backupScheduleChoices {
 		if val == schedule {
@@ -203,13 +186,10 @@ func backupScheduleChoiceKey(schedule string) string {
 	return ""
 }
 
-// backupScheduleCustom is the choice for a schedule that isn't one of the
-// four presets (e.g. 0 22 * * * set on /server/crons); saving it keeps the
-// cron entry as it is instead of falling back to Disabled.
+// a schedule that's no preset, like 0 22 * * * from /server/crons, saving keeps it instead of switching to Disabled
 const backupScheduleCustom = "custom"
 
-// backupsUserScheduleChoice is the dropdown value for schedule: a preset's
-// key, or backupScheduleCustom.
+// backupsUserScheduleChoice is the preset key or backupScheduleCustom
 func backupsUserScheduleChoice(schedule string) string {
 	if key := backupScheduleChoiceKey(schedule); key != "" {
 		return key
@@ -217,10 +197,7 @@ func backupsUserScheduleChoice(schedule string) string {
 	return backupScheduleCustom
 }
 
-// backupScheduleLabel renders schedule for the active-status badge: the
-// preset's name if it matches one of the four known values, or the raw
-// cron fields otherwise (a schedule set some other way, e.g. directly on
-// /server/crons).
+// backupScheduleLabel is the preset name, or the raw cron fields if it was set some other way
 func backupScheduleLabel(schedule string) string {
 	if key := backupScheduleChoiceKey(schedule); key != "" {
 		return backupScheduleLabels[key]
@@ -228,9 +205,7 @@ func backupScheduleLabel(schedule string) string {
 	return "Custom (" + schedule + ")"
 }
 
-// backupsUserCronJob finds the CronJob entry (from cronjobs.go's
-// readCronJobs) whose command references docker-backup, if the crontab
-// file exists and has one.
+// backupsUserCronJob is the crontab entry that runs docker-backup, if any
 func backupsUserCronJob() (job CronJob, found bool) {
 	jobs, fileMissing := readCronJobs()
 	if fileMissing {
@@ -244,9 +219,7 @@ func backupsUserCronJob() (job CronJob, found bool) {
 	return CronJob{}, false
 }
 
-// backupsUserSchedule returns the schedule currently in the crontab for
-// the docker-backup entry, or the disabled default if there's no matching
-// entry at all.
+// backupsUserSchedule is the docker-backup schedule, the disabled one if there's no entry
 func backupsUserSchedule() string {
 	if job, found := backupsUserCronJob(); found {
 		return job.Schedule
@@ -254,10 +227,7 @@ func backupsUserSchedule() string {
 	return backupScheduleChoices["disabled"]
 }
 
-// backupsReadLastLines reads at most the last n lines of path, oldest of
-// those first (i.e. it trims from the front, not the back) -- used for the
-// Runs tab's raw log view. A missing file returns "", not an error: no
-// runs yet is a normal state.
+// backupsReadLastLines keeps the last n lines of path for the Runs log, "" if the file isn't there yet
 func backupsReadLastLines(path string, n int) string {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -298,10 +268,7 @@ func (b *Backups) ServeUserBackups(w http.ResponseWriter, r *http.Request) {
 	}, r, "User backups"))
 }
 
-// ServeUserBackupsSettings handles POST /backups/user/settings: the
-// schedule dropdown alone (Disabled/Daily/Weekly/Monthly) -- writing it
-// updates the `opencli docker-backup` crontab entry via the same
-// addOrUpdateCron cronjobs.go's own /server/crons page uses.
+// only the schedule dropdown, it updates the opencli docker-backup cron entry with addOrUpdateCron like /server/crons does
 func (b *Backups) ServeUserBackupsSettings(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	choice := r.PostFormValue("schedule_choice")
@@ -348,8 +315,7 @@ func (b *Backups) ServeUserBackupsSettings(w http.ResponseWriter, r *http.Reques
 	http.Redirect(w, r, "/backups/user#settings", http.StatusSeeOther)
 }
 
-// ServeUserBackupsConfiguration handles POST /backups/user/configuration:
-// the backup.env textarea alone.
+// ServeUserBackupsConfiguration handles POST /backups/user/configuration: the backup.env textarea alone.
 func (b *Backups) ServeUserBackupsConfiguration(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	backupEnv := r.PostFormValue("backup_env")
@@ -506,24 +472,13 @@ func (b *Backups) ServeUserBackupsExclusions(w http.ResponseWriter, r *http.Requ
 	http.Redirect(w, r, "/backups/user#exclusions", http.StatusSeeOther)
 }
 
-// pendingUserBackupAction mirrors pendingBackupAction (the system backups
-// page's single-job-at-a-time pointer) but is kept separate so a running
-// user-backup "Run Now" and a running system-backup run/restore don't
-// stomp on each other's polled status.
+// separate from pendingBackupAction so a user backup Run Now and a system run/restore don't overwrite each other's status
 var (
 	pendingUserBackupActionMu sync.Mutex
 	pendingUserBackupAction   *backupActionResult
 )
 
-// ServeUserBackupsRun handles POST /backups/user/run: fires `opencli
-// docker-backup` in the background (it loops every active user, so this
-// can take a while) and lets the browser poll
-// ServeUserBackupsActionStatus, mirroring the system backups page's
-// run/restore. Only meaningful in Admin Configured mode -- in Disabled
-// (User Configured) mode there's no central config for `opencli
-// docker-backup` to act on, since each user's own settings apply instead
-// -- so this refuses to run there, even if called directly rather than
-// through the (also-disabled) button.
+// runs opencli docker-backup in the background for every active user, poll ServeUserBackupsActionStatus, refused in User Configured mode since there's no central config to use
 func (b *Backups) ServeUserBackupsRun(w http.ResponseWriter, r *http.Request) {
 	if backupsUserSchedule() == backupScheduleChoices["disabled"] {
 		writeJSONError(w, http.StatusBadRequest, "Backups are Disabled (User Configured mode) -- switch to Daily/Weekly/Monthly on the Settings tab to run a central backup.")
@@ -565,10 +520,7 @@ func (b *Backups) ServeUserBackupsActionStatus(w http.ResponseWriter, r *http.Re
 	writeJSON(w, *pendingUserBackupAction)
 }
 
-// ServeSystemBackups handles GET/POST /backups/system. POST here is only
-// the Settings tab's form (destination/retention_days) -- run/restore are
-// separate async endpoints (ServeSystemBackupsRun/Restore) since those can
-// take a while and shouldn't block/redirect the page.
+// POST here is only the settings form, run/restore are separate async endpoints since they take a while
 func (b *Backups) ServeSystemBackups(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		r.ParseForm()
@@ -619,10 +571,7 @@ func (b *Backups) ServeSystemBackups(w http.ResponseWriter, r *http.Request) {
 	}, r, "System backups"))
 }
 
-// backupActionResult / pendingBackupAction mirror
-// podmanImageActionResult/pendingPodmanImageActions in podman.go: a single
-// shared pointer (not a map) is enough here, since only one backup or
-// restore job makes sense running at a time for the whole page.
+// one shared pointer instead of a map like podman.go uses, only one backup or restore runs at a time
 type backupActionResult struct {
 	Done    bool   `json:"done"`
 	Success bool   `json:"success"`
@@ -634,19 +583,14 @@ var (
 	pendingBackupAction   *backupActionResult
 )
 
-// backupRunOpencli is injectable so tests never shell out to the real
-// opencli binary.
+// swapped in tests so opencli never runs
 var backupRunOpencli = func(args ...string) (string, error) {
 	cmd := exec.Command("opencli", append([]string{"backup"}, args...)...)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
 
-// ServeSystemBackupsRun handles POST /backups/system/run: fires `opencli
-// backup` in the background (it can take a while for a large config set,
-// though in practice this is usually seconds) and lets the browser poll
-// ServeSystemBackupsActionStatus, mirroring the images tab's async
-// pull/delete in podman.go.
+// runs opencli backup in the background, usually seconds, poll ServeSystemBackupsActionStatus like the image pull/delete
 func (b *Backups) ServeSystemBackupsRun(w http.ResponseWriter, r *http.Request) {
 	data := config.Load(BackupsConfigPath)
 	if data.Get("BACKUP", "destination", "") == "" {
@@ -680,8 +624,7 @@ func (b *Backups) ServeSystemBackupsRun(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, map[string]bool{"scheduled": true})
 }
 
-// ServeSystemBackupsRestore handles POST
-// /backups/system/restore/{filename...}.
+// ServeSystemBackupsRestore handles POST /backups/system/restore/{filename...}.
 func (b *Backups) ServeSystemBackupsRestore(w http.ResponseWriter, r *http.Request) {
 	filename := r.PathValue("filename")
 	if filename == "" {
@@ -712,10 +655,7 @@ func (b *Backups) ServeSystemBackupsRestore(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, map[string]bool{"scheduled": true})
 }
 
-// ServeSystemBackupsDelete handles POST /backups/system/delete/{filename...}.
-// Deletion is a plain file remove (not an opencli action), so unlike
-// run/restore this responds synchronously -- there's nothing worth polling
-// for.
+// delete is a plain file remove, no opencli, so it answers right away
 func (b *Backups) ServeSystemBackupsDelete(w http.ResponseWriter, r *http.Request) {
 	filename := filepath.Base(r.PathValue("filename"))
 	if filename == "" || filename == "." || filename == "/" {
@@ -744,10 +684,7 @@ func (b *Backups) ServeSystemBackupsDelete(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, map[string]interface{}{"success": true, "message": "Deleted " + filename + "."})
 }
 
-// backupsRecordRun appends one JSON-line run summary to BackupsRunsPath, in
-// the same shape `opencli backup`'s own record_run() writes -- so a delete
-// done from the GUI (which never shells out to opencli, unlike run/restore)
-// still shows up in the Runs tab alongside backup/restore entries.
+// backupsRecordRun writes a run line like opencli backup's record_run, so deletes from here show up in the Runs tab too
 func backupsRecordRun(action, status, archive string, sizeBytes int64, detail string) {
 	run := backupRun{
 		Timestamp: time.Now().Format("2006-01-02T15:04:05-0700"),
@@ -785,10 +722,7 @@ func (b *Backups) ServeSystemBackupsActionStatus(w http.ResponseWriter, r *http.
 	writeJSON(w, *pendingBackupAction)
 }
 
-// backupsLastLogLine returns the last non-empty line of opencli backup's
-// combined output -- typically its final "[✘] ..." error line -- so the
-// toast shows something more useful than a blank/huge dump. Falls back to
-// the raw output if it's short enough to just show as-is.
+// backupsLastLogLine is the last non-empty line of the output, usually the [✘] error, the whole output if it's short
 func backupsLastLogLine(out string) string {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {

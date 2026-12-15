@@ -16,15 +16,10 @@ import (
 	"openadmin/internal/podman"
 )
 
-// APIServices bundles the /api/services* and /api/service/{action}/{name}
-// handlers.
+// APIServices holds the /api/services and /api/service/{action}/{name} handlers
 type APIServices struct{}
 
-// ServeServicesFile handles GET/PUT /api/services: a thin passthrough onto
-// ServicesConfigPath (shared with the HTML /services/edit page in
-// services.go) -- GET returns the file's raw parsed JSON content verbatim
-// (whatever shape it happens to be), PUT overwrites it wholesale with the
-// request body.
+// plain passthrough to ServicesConfigPath, GET returns the raw JSON as is and PUT replaces it with the body
 func (s *APIServices) ServeServicesFile(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		raw, err := os.ReadFile(ServicesConfigPath)
@@ -62,10 +57,7 @@ func (s *APIServices) ServeServicesFile(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, map[string]string{"message": ServicesConfigPath + " updated successfully"})
 }
 
-// apiServicesDockerPSNamesRun lists the names of currently *running*
-// containers (no "-a"), used to answer the docker branch of
-// ServeServicesStatus. Injectable so tests never shell out to a real
-// podman binary.
+// names of running containers only, no -a, swapped in tests
 var apiServicesDockerPSNamesRun = func() ([]string, error) {
 	cmd, err := podman.Command("default", "ps", "--format", "{{.Names}}")
 	if err != nil {
@@ -84,9 +76,7 @@ var apiServicesDockerPSNamesRun = func() ([]string, error) {
 	return names, nil
 }
 
-// apiSystemctlIsActiveRun reports whether name.service is currently active.
-// A nonzero exit (the normal "not active" outcome) is not treated as an
-// error -- only a genuine invocation failure (e.g. systemctl missing) is.
+// a nonzero exit just means inactive, only a failed systemctl run is an error
 var apiSystemctlIsActiveRun = func(name string) (bool, error) {
 	unit := name
 	if !strings.Contains(unit, ".") {
@@ -103,16 +93,7 @@ var apiSystemctlIsActiveRun = func(name string) (bool, error) {
 	return false, err
 }
 
-// ServeServicesStatus handles GET /api/services/status: every monitored
-// service flagged on_dashboard, each returned as its full config entry plus
-// a "status" field ("Active"/"Inactive", or "Error: ..." if the underlying
-// check itself failed).
-//
-// The docker-container listing is fetched once up front and reused across
-// every docker-type entry (rather than re-running `podman ps` per service,
-// as a literal per-service check would) -- this produces the exact same
-// per-service result since container state can't plausibly change mid
-// request, just without the redundant process spawns.
+// every on_dashboard service with a status field, podman ps runs once and is shared by all docker entries instead of once per service
 func (s *APIServices) ServeServicesStatus(w http.ResponseWriter, r *http.Request) {
 	raw, err := os.ReadFile(ServicesConfigPath)
 	if err != nil {
@@ -173,11 +154,7 @@ func (s *APIServices) ServeServicesStatus(w http.ResponseWriter, r *http.Request
 	writeJSON(w, statusData)
 }
 
-// apiLoadAllowedServiceNames returns the real_name of every monitored
-// service flagged on_dashboard -- the set HandleManageService accepts.
-// This deliberately differs from services.go's loadAllowedServiceNames
-// (used by the HTML /service/{action}/{name} route), which allows every
-// configured service regardless of on_dashboard.
+// only on_dashboard services, unlike loadAllowedServiceNames for the HTML route which allows all of them
 func apiLoadAllowedServiceNames() map[string]bool {
 	allowed := map[string]bool{}
 	for _, svc := range loadMonitoredServices() {
@@ -192,8 +169,7 @@ func apiLoadAllowedServiceNames() map[string]bool {
 	return allowed
 }
 
-// apiManageServiceGenericRun runs `service <name> <action>` for anything
-// not in the docker-backed set below. Injectable so tests never shell out.
+// runs service <name> <action> for anything not docker backed, swapped in tests
 var apiManageServiceGenericRun = func(name, action string) (stdout, stderr string, err error) {
 	cmd := exec.Command("service", resolveUnitAlias(name, systemdUnitExists), action)
 	var outBuf, errBuf bytes.Buffer
@@ -203,12 +179,7 @@ var apiManageServiceGenericRun = func(name, action string) (stdout, stderr strin
 	return outBuf.String(), errBuf.String(), runErr
 }
 
-// apiManageServiceDockerNames maps the service_name a caller passes in to
-// the podman-compose service it actually runs as. This is a narrower,
-// independently-maintained set from services.go's own docker-services
-// table (used by the HTML /service/{action}/{name} route) -- a name absent
-// here falls through to the generic `service <name> <action>` path even if
-// it's a "docker" entry in services.json.
+// maps a caller's service_name to its compose service, kept separate from services.go's list, anything missing goes through service <name> <action> even if services.json says docker
 var apiManageServiceDockerNames = map[string]string{
 	"openpanel_mysql": "openpanel_mysql",
 	"caddy":           "caddy",
@@ -245,9 +216,7 @@ func (s *APIServices) HandleManageService(w http.ResponseWriter, r *http.Request
 		case "stop":
 			stdout, stderr, runErr = containerComposeCaptureRun("default", cwd, "down", svc)
 		case "restart":
-			// A failure on the first (down) step -- including a plain
-			// nonzero exit -- aborts the whole action immediately rather
-			// than falling through to the usual "nonzero exit" 400 below.
+			// a failed down, even a plain nonzero exit, stops here instead of the usual 400 below
 			if _, _, downErr := containerComposeCaptureRun("default", cwd, "down", svc); downErr != nil {
 				writeJSONError(w, http.StatusInternalServerError, "Exception: "+downErr.Error())
 				return

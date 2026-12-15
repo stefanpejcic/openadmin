@@ -19,8 +19,7 @@ type DomainTemplates struct {
 	Sessions *auth.Manager
 }
 
-// domainTemplateFilePaths maps each template field name to the file on disk
-// that holds its content.
+// template field to the file holding it
 var domainTemplateFilePaths = map[string]string{
 	"default_page":            "/etc/openpanel/nginx/default_page.html",
 	"suspended_user":          "/etc/openpanel/caddy/templates/suspended_user.html",

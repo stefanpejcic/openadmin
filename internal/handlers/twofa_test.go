@@ -80,9 +80,7 @@ func TestTwoFASettingsGeneratesAndReusesPendingSecret(t *testing.T) {
 		t.Fatalf("expected a QR secret in the page, got %s", truncate(string(body1)))
 	}
 
-	// a second GET before enabling must reuse the same pending secret, not
-	// mint a new one that would invalidate an in-progress authenticator-app
-	// scan
+	// a second GET reuses the pending secret, a new one would break a scan already in progress
 	resp, err = client.Get(srv.URL + "/security/2fa")
 	if err != nil {
 		t.Fatal(err)

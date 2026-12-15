@@ -20,10 +20,7 @@ import (
 	"openadmin/internal/auth"
 )
 
-// dashboardTestServer logs a real user in through a real admindb (same
-// pattern as login_test.go) and wraps the dashboard handler with the real
-// WithUserLoader middleware, so these tests exercise the actual
-// session -> CurrentUser(r) plumbing rather than a test-only backdoor.
+// logs in through a real admindb and WithUserLoader like login_test.go, so CurrentUser goes through the real session path
 func dashboardTestServer(t *testing.T, dash *Dashboard, role string) (*httptest.Server, *http.Client) {
 	t.Helper()
 	dir := t.TempDir()
@@ -182,10 +179,7 @@ func TestServeSystemInfo(t *testing.T) {
 	}
 }
 
-// TestCPUModelNameIgnoresHostLocale guards against a real bug: lscpu prints
-// localized field labels on a non-English locale (e.g. LANG=sr_RS.UTF-8
-// prints "Назив модела:" instead of "Model name:"), which would make this
-// always report "Unavailable" without the LC_ALL=C override.
+// lscpu translates its labels on non-English locales like sr_RS, without LC_ALL=C this always says Unavailable
 func TestCPUModelNameIgnoresHostLocale(t *testing.T) {
 	if _, err := exec.LookPath("lscpu"); err != nil {
 		t.Skip("lscpu not installed on this host")
@@ -437,9 +431,7 @@ func TestServeUserActivityStatusRedisErrorReturnsEmptyObject(t *testing.T) {
 	}
 }
 
-// TestHandleQuickStartDismissCreatesSkipFile mirrors
-// TestHandleTourCompleteCreatesSkipFile in login_test.go -- same
-// skip-file-on-first-POST pattern, different feature.
+// same skip-file-on-first-POST test as TestHandleTourCompleteCreatesSkipFile
 func TestHandleQuickStartDismissCreatesSkipFile(t *testing.T) {
 	dir := t.TempDir()
 	origPath := ChromeQuickStartSkipFilePath
@@ -487,10 +479,7 @@ func TestServeOnboardingPageRendersForAdmin(t *testing.T) {
 		t.Fatalf("expected 200, got %d", resp.StatusCode)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	// The intro screen plus all 3 steps are rendered server-side up front
-	// (Alpine just toggles which one is visible client-side), so every
-	// screen's heading should be present in the raw HTML regardless of JS
-	// execution.
+	// intro and all 3 steps are rendered server side and Alpine only toggles them, so every heading is in the raw HTML
 	for _, want := range []string{"Let's get your server ready", "Enable modules", "Server configuration", "Users and plans"} {
 		if !strings.Contains(string(body), want) {
 			t.Fatalf("expected onboarding page to contain %q, got %q", want, truncate(string(body)))

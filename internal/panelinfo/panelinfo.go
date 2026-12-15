@@ -14,8 +14,7 @@ import (
 	"sync"
 )
 
-// CaddyfilePath matches bootstrap.CaddyfilePath; kept separate (var, not a
-// shared reference) so tests can override it independently.
+// same as bootstrap.CaddyfilePath but its own var so tests can override it alone
 var CaddyfilePath = "/etc/openpanel/caddy/Caddyfile"
 
 var (
@@ -26,8 +25,7 @@ var (
 	domainValue string
 )
 
-// Port shells out to `opencli port`, defaulting to 2083 on any failure or
-// out-of-range value. Cached for the process lifetime.
+// opencli port, 2083 on any error or bad value, cached for the process
 func Port() string {
 	portOnce.Do(func() {
 		portValue = queryPort()
@@ -48,10 +46,7 @@ func queryPort() string {
 	return port
 }
 
-// Domain reads the "# START USERPANEL DOMAIN #" / "# END USERPANEL DOMAIN #"
-// block of the Caddyfile for a configured domain, falling back to `opencli
-// domain` (the admin's own domain command) when no such block/domain is
-// set.
+// domain from the USERPANEL DOMAIN block in the Caddyfile, else opencli domain
 func Domain() string {
 	domainOnce.Do(func() {
 		domainValue = readUserpanelDomain()

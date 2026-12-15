@@ -134,9 +134,7 @@ func TestServeSendEmailFallsBackToLocalMTAWhenNotConfigured(t *testing.T) {
 }
 
 func TestServeSendEmailUsesRootSenderWhenOnlyUsernameMissing(t *testing.T) {
-	// mail_server is configured (e.g. an open relay/local Postfix with no
-	// auth) but no mail_username -- should send unauthenticated with
-	// root@<hostname> as sender rather than refusing.
+	// mail_server set but no username, like a local Postfix without auth, so send unauthenticated as root@<hostname> instead of refusing
 	withScratchMailerConfig(t, "mail_server=relay.example.com", "mail_security_token=right")
 
 	var gotCfg mailerSMTPConfig

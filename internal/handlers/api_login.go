@@ -20,8 +20,7 @@ import (
 	"openadmin/internal/auth"
 )
 
-// ssoTokenTTL is deliberately short: the token only needs to survive the
-// round trip from POST /api/login to the admin clicking the resulting link.
+// short on purpose, the token only has to live until the admin clicks the link
 const ssoTokenTTL = 2 * time.Minute
 
 type ssoTokenEntry struct {
@@ -29,8 +28,7 @@ type ssoTokenEntry struct {
 	expires  time.Time
 }
 
-// APILogin bundles POST /api/login and GET /login/sso/{token}, which share
-// the in-memory one-time token store between them.
+// APILogin holds POST /api/login and GET /login/sso/{token}, they share the one-time token store
 type APILogin struct {
 	DB       *admindb.DB
 	Sessions *auth.Manager
@@ -48,10 +46,7 @@ func newSSOToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// HandleAPILogin handles POST /api/login. Same credential check as POST
-// /api/ (no TOTP check -- password auth is enough for API access here too,
-// same as the JWT login), but issues a single-use token good for a real
-// session at GET /login/sso/{token} instead of a JWT.
+// same password check as the JWT login, no TOTP, but hands out a one-time link to a real session instead of a JWT
 func (a *APILogin) HandleAPILogin(w http.ResponseWriter, r *http.Request) {
 	if !a.Limiter.Allow(clientIP(r)) {
 		writeJSONError(w, http.StatusTooManyRequests, "Too many login attempts. Please try again later.")
@@ -115,9 +110,7 @@ func (a *APILogin) writeSSOToken(w http.ResponseWriter, username string) {
 	})
 }
 
-// HandleSSOLogin handles GET /login/sso/{token}. The token is popped on
-// first use whether or not it turns out valid, so a link that leaked into
-// a proxy or browser history log can't be replayed.
+// the token is popped on first use even if invalid, so a link that leaked into some log can't be replayed
 func (a *APILogin) HandleSSOLogin(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 

@@ -168,11 +168,7 @@
 </div>
 
 <script>
-    // Swagger UI's own dark theme is keyed off a `dark-mode` class on
-    // <html>, seeded once from the OS color-scheme preference by its
-    // bundled (now-hidden) toggle button -- not from this panel's own
-    // dark/light setting. Mirror the panel's `dark` class onto it instead,
-    // so Swagger UI always matches what the user has chosen for the panel.
+    // Swagger UI's dark theme follows a dark-mode class it seeds from the OS, mirror our dark class onto it so it matches the panel
     function syncSwaggerDarkMode() {
         var isDark = document.documentElement.classList.contains('dark');
         document.documentElement.classList.toggle('dark-mode', isDark);
@@ -191,13 +187,9 @@
                 {{if .Token}}
                 window.ui.preauthorizeApiKey('bearerAuth', {{.Token}});
                 {{end}}
-                // Re-sync: Swagger UI's own toggle component may have just
-                // overridden dark-mode with its OS-preference guess during
-                // mount, above.
+                // sync again, Swagger's toggle may have set dark-mode from the OS during mount
                 syncSwaggerDarkMode();
-                // This page only ever serves this panel's own spec -- the
-                // topbar's URL field and "Explore" button would otherwise
-                // let a user point Swagger UI at an arbitrary spec/URL.
+                // only our own spec, the topbar URL field and Explore would let anyone load some other spec
                 var urlInput = document.getElementById('download-url-input');
                 if (urlInput) { urlInput.disabled = true; }
                 var exploreBtn = document.querySelector('.download-url-button');

@@ -165,10 +165,7 @@ func TestServeAPISettingsPostInvalidActionReturns400(t *testing.T) {
 	}
 }
 
-// TestServeAPISettingsPostFallsBackToFlashWhenOpenCLIMissing exercises the
-// real opencli exec path. There's no opencli binary in the test sandbox,
-// so this deterministically hits the "Error executing opencli" flash
-// branch and re-renders the page rather than redirecting.
+// no opencli in tests, so this hits the Error executing opencli flash and re-renders instead of redirecting
 func TestServeAPISettingsPostFallsBackToFlashWhenOpenCLIMissing(t *testing.T) {
 	withScratchAPISettingsConfig(t, "on", "no")
 	srv, client := newAPISettingsTestServer(t)
@@ -187,15 +184,7 @@ func TestServeAPISettingsPostFallsBackToFlashWhenOpenCLIMissing(t *testing.T) {
 	}
 }
 
-// TestServeAPISettingsPostSuccessRedirectsWithoutRestartingService covers
-// the incident where toggling API access shelled out to `service admin
-// reload` -- restarting the very systemd service handling this request,
-// killing the connection before the client got a response. Since
-// apiFeatureEnabled() reads openpanel.config fresh on every request (see
-// api_common.go), no restart is needed or should happen: a fake `opencli`
-// on PATH simulates success, and a PATH with no real `service` binary
-// proves the handler doesn't try to invoke one -- if it still did, that
-// call would fail and the handler would 500 instead of redirecting.
+// toggling the API used to run service admin reload and kill this very request, fake opencli on PATH and no service binary means a restart attempt would 500
 func TestServeAPISettingsPostSuccessRedirectsWithoutRestartingService(t *testing.T) {
 	withScratchAPISettingsConfig(t, "off", "no")
 	srv, client := newAPISettingsTestServer(t)

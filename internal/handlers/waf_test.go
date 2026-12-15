@@ -86,8 +86,7 @@ func newWAFTestServer(t *testing.T, wf *WAF) (*httptest.Server, *http.Client) {
 func TestWafResolveRuleFile(t *testing.T) {
 	rulesDir := "/etc/openpanel/caddy/coreruleset/rules/"
 
-	// Absolute filename already inside rulesDir (the real "View" link
-	// shape) must resolve to itself, not get double-prefixed.
+	// an absolute path inside rulesDir, like the View link sends, resolves to itself
 	got, ok := wafResolveRuleFile(rulesDir, rulesDir+"foo.conf")
 	if !ok || got != rulesDir+"foo.conf" {
 		t.Fatalf("expected the absolute in-dir path preserved, got %q ok=%v", got, ok)

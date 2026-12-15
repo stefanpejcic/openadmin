@@ -29,12 +29,10 @@ type Domains struct {
 	Sessions *auth.Manager
 }
 
-// CaddyDomainsConfDir is the directory holding each domain's per-domain
-// Caddy config snippet.
+// dir with each domain's Caddy conf
 var CaddyDomainsConfDir = "/etc/openpanel/caddy/domains"
 
-// readCaddyFileForDomain does a substring-sniffing read of a domain's
-// Caddy config, not a real parse.
+// readCaddyFileForDomain sniffs substrings in the domain's Caddy conf, it's not a real parse
 func readCaddyFileForDomain(domainURL string) (ssl, status, waf, hsts string, cloudflare bool) {
 	content, err := os.ReadFile(CaddyDomainsConfDir + "/" + domainURL + ".conf")
 	if err != nil {
@@ -156,11 +154,7 @@ func cloudflareBulk(action string, items []string) []BulkResult {
 // same check opencli domains-cloudflare status does
 var cloudflareOnlyRe = regexp.MustCompile(`(?m)^[ \t]*import[ \t]+cloudflare-only([ \t]|$)`)
 
-// annotateDomainsWithWebserverInfo sets "webserver" and "varnish" on each
-// domain row, reusing the same .env-based detection as the /users/<username>
-// page (readEnvFile, WEB_SERVER, PROXY_HTTP_PORT presence). The webserver
-// config is per user, not per domain, so this looks it up at most once per
-// owner username and reuses that for every domain the owner has.
+// sets webserver and varnish per domain from the owner's .env like /users/<username>, looked up once per owner since it's per user
 func annotateDomainsWithWebserverInfo(db *sql.DB, domains []paneldb.RowMap) {
 	type webserverInfo struct {
 		webserver string
@@ -335,8 +329,7 @@ var dnsAllowedActions = map[string]bool{
 	"check": true, "reload": true, "create": true, "delete": true, "default": true,
 }
 
-// HandleToggleFeature handles POST /domains/{feature}/toggle, mirroring
-// toggle_feature().
+// mirrors toggle_feature()
 func (d *Domains) HandleToggleFeature(w http.ResponseWriter, r *http.Request) {
 	feature := strings.ToLower(r.PathValue("feature"))
 	domainName := r.FormValue("domain_name")

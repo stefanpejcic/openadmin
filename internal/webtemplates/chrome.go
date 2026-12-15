@@ -2,10 +2,7 @@ package webtemplates
 
 import "html/template"
 
-// Chrome holds the data every authenticated page needs to render the shared
-// sidebar/header/footer chrome, plus per-request user/session context.
-// Page-specific data structs embed this so templates can access both the
-// page's own fields and the chrome fields through the same dot.
+// Chrome is the sidebar/header/footer data plus user and session, page structs embed it so templates see both
 type Chrome struct {
 	// SummaryTab shows the Daily summary tab, SummaryAttention its orange dot
 	SummaryTab       bool

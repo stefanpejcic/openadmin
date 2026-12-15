@@ -455,8 +455,7 @@ func (u *Users) ServeServiceTags(w http.ResponseWriter, r *http.Request) {
 
 var composePidsLineRe = regexp.MustCompile(`^(\s*)pids:\s*"?(\d+)"?\s*$`)
 
-// pidsFromEnv points a service's hardcoded pids at its .env variable, compose files from before the template read
-// it from .env kept the number, so a limit saved in .env came back as the old one after a recreate
+// compose files from before the template read pids from .env kept a hardcoded number, so a limit saved in .env came back as the old one after recreate
 func pidsFromEnv(compose, service, envVar string) (string, bool) {
 	lines := splitLines(compose)
 	start, end, _, ok := composeServiceBlock(lines, service)

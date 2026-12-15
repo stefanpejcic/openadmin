@@ -22,10 +22,7 @@
 </div>
 
 <script>
-// clearLoadingToasts removes any still-open "loading" toast. showToast only
-// auto-clears a stale loading toast when a NON-loading one replaces it, so
-// a caller that wants to update an in-progress toast's text (rather than
-// just stack a new one on top) has to do this itself first.
+// clearLoadingToasts removes open loading toasts, showToast only clears them when a non-loading one replaces them
 function clearLoadingToasts() {
     activeToasts.filter(function (t) { return t.type === 'loading'; }).forEach(function (t) { removeToast(t.element); });
 }
@@ -34,13 +31,7 @@ function podmanCSRFToken() {
     return document.querySelector('meta[name="csrf-token"]').content;
 }
 
-// podmanImageAction fires an async delete/pull for one image (marked with
-// X-Requested-With so the server schedules it via a goroutine instead of
-// blocking the response on the podman command) and polls
-// /services/podman/images/action-status until it completes -- mirroring
-// submitServiceAction in services_status.html. id is the image's full ID
-// for a delete, or the repository:tag ref to pull for a pull (which also
-// covers a not-yet-downloaded stack image, since that has no ID yet).
+// podmanImageAction starts a delete (full id) or pull (repo:tag, also for stack images not downloaded yet) in the background and polls action-status
 async function podmanImageAction(action, id, loadingMessage, confirmMessage) {
     if (confirmMessage && !(await opConfirm(confirmMessage))) return;
 
@@ -90,20 +81,7 @@ async function podmanImageAction(action, id, loadingMessage, confirmMessage) {
     }, 1000);
 }
 
-// podmanSortRows reorders tbodyId's direct <tr> children in place by their
-// data-sort-<col> attribute (e.g. col "size" reads data-sort-size, exposed
-// as el.dataset.sortSize per the browser's automatic dash-to-camelCase
-// mapping). Purely a DOM reorder -- moving a <tr> via appendChild doesn't
-// touch its Alpine bindings (x-show for search, etc.), so this composes
-// cleanly with the existing per-row search filtering. Numeric-looking
-// values sort numerically -- including plain-decimal ones AND Go's
-// scientific-notation float formatting (e.g. a raw byte count can render
-// as "5.38848552e+08"), which a plain digit-only regex would misdetect as
-// non-numeric and silently fall back to a wrong lexicographic order for
-// (e.g. "9.5e+07" sorting after "1.2e+08" as strings, backwards from the
-// actual 95000000 < 120000000). Everything else falls back to a
-// locale-aware, numeric-aware string compare so e.g. "7.10-fpm" still
-// orders after "7.9-fpm" instead of before it.
+// podmanSortRows sorts rows by data-sort-<col>, appendChild keeps Alpine bindings, numbers incl Go's 5.38e+08 style sort numerically, the rest by locale numeric compare so 7.10-fpm comes after 7.9-fpm
 function podmanSortRows(tbodyId, col, dir) {
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
@@ -120,10 +98,7 @@ function podmanSortRows(tbodyId, col, dir) {
     rows.forEach(function (r) { tbody.appendChild(r); });
 }
 
-// podmanCheckImageUpdate fires a single, synchronous digest check against
-// the registry for one image (fast -- no schedule-then-poll needed, unlike
-// pull/delete) and reloads the page once it's back so the row picks up the
-// Up to date / Update available badge.
+// podmanCheckImageUpdate does one quick digest check and reloads so the row shows Up to date or Update available
 function podmanCheckImageUpdate(ref) {
     showToast('Checking ' + ref + ' for updates…', 'loading', true);
 
@@ -142,10 +117,7 @@ function podmanCheckImageUpdate(ref) {
         });
 }
 
-// podmanBulkAction fires "pull every missing stack image", "delete every
-// unused image", or "check every image for updates", then polls
-// /services/podman/images/bulk-status, updating the loading toast's text
-// with live progress until it's done.
+// podmanBulkAction starts pull missing, delete unused or check updates and polls bulk-status, updating the toast with progress
 async function podmanBulkAction(action, loadingLabel, confirmMessage) {
     if (confirmMessage && !(await opConfirm(confirmMessage))) return;
 
@@ -235,19 +207,13 @@ function podmanPollBulkStatus(loadingLabel) {
             });
         },
 
-        // sortTable reorders tbodyId's <tr> elements by their
-        // data-sort-<col> attribute (frontend-only -- no server round
-        // trip) and records the active column/direction on stateVar (one
-        // of sortImages/sortVolumes/sortNetworks) so the header arrows'
-        // :class bindings can dim the active one, matching /users' style.
+        // sortTable sorts rows client side and stores column/direction on stateVar so the header arrows can show it, like /users
         sortTable(tbodyId, stateVar, col, dir) {
             podmanSortRows(tbodyId, col, dir);
             this[stateVar] = { col: col, dir: dir };
         },
 
-        // openVulnModal fetches the cached Trivy findings for one image
-        // ref (populated by the last 'Check all for vulnerabilities' run)
-        // and shows them in a modal -- read-only, never triggers a scan.
+        // openVulnModal shows the cached Trivy findings for one ref from the last scan, never starts one
         openVulnModal(ref) {
             this.vulnModalOpen = true;
             this.vulnModalRef = ref;

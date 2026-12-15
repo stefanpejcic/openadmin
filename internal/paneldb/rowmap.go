@@ -2,16 +2,10 @@ package paneldb
 
 import "database/sql"
 
-// RowMap is a generic column-name -> value row, used for "SELECT table.*"
-// queries without needing to hardcode the full column list of tables this
-// package doesn't own the schema for (plans, users, domains, ...).
-// json.Marshal of a []RowMap serializes each row as a plain JSON object
-// keyed by column name.
+// RowMap is a column name to value row for SELECT table.* on tables we don't own the schema of, marshals to a plain JSON object
 type RowMap map[string]interface{}
 
-// scanRowsToMaps converts *sql.Rows into []RowMap, decoding []byte values
-// (how database/sql returns most non-numeric MySQL column types by default)
-// to string so JSON encoding produces readable values instead of base64.
+// scanRowsToMaps turns []byte values into strings so JSON isn't base64
 func scanRowsToMaps(rows *sql.Rows) ([]RowMap, error) {
 	columns, err := rows.Columns()
 	if err != nil {

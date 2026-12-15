@@ -22,8 +22,7 @@ type CustomCode struct {
 	LicenseChecker *license.Checker // nil on Community
 }
 
-// customCodeFilePaths maps each custom-code field to the file it is
-// persisted to.
+// which file each custom code field is saved to
 var customCodeFilePaths = map[string]string{
 	"custom_css":          "/etc/openpanel/openpanel/custom_code/custom.css",
 	"custom_js":           "/etc/openpanel/openpanel/custom_code/custom.js",
@@ -41,16 +40,14 @@ var customCodeFilePaths = map[string]string{
 	"pagespeed_api_key":   "/etc/openpanel/openpanel/service/pagespeed.api",
 }
 
-// customCodeFieldOrder defines a stable field order, since Go maps don't
-// preserve one -- used for deterministic template/JSON output.
+// fixed field order since maps don't keep one
 var customCodeFieldOrder = []string{
 	"custom_css", "custom_js", "in_header", "in_footer", "post_update",
 	"pre_startup", "custom_section", "welcome_email", "forbidden_usernames", "restricted_domains",
 	"howto_guides", "wp_themes", "wp_plugins", "pagespeed_api_key",
 }
 
-// customCodeEnterpriseFields lists the fields that require an active
-// Enterprise license and a non-reseller role to edit.
+// fields that need an active Enterprise license and a non-reseller to edit
 var customCodeEnterpriseFields = map[string]bool{
 	"custom_css":     true,
 	"custom_js":      true,
@@ -94,16 +91,10 @@ func customCodeContent(key, value string) []byte {
 	return []byte(value)
 }
 
-// CustomCodeRestartFlagPath is the restart-flag file written
-// unconditionally on every POST, regardless of which (if any) fields were
-// actually submitted.
+// written on every POST no matter which fields were sent
 var CustomCodeRestartFlagPath = "/root/openpanel_restart_needed"
 
-// hasEnterpriseAccess reports whether the current request has an active
-// Enterprise license and the user is not a reseller. Shared by the
-// custom-code page and the openpanel-settings page, since a handful of
-// custom-code fields (currently just howto_guides) render as part of the
-// openpanel-settings form.
+// active Enterprise license and not a reseller, openpanel-settings uses it too since howto_guides is on that form
 func hasEnterpriseAccess(r *http.Request, checker *license.Checker) bool {
 	if checker == nil || !checker.Valid() {
 		return false
@@ -112,14 +103,7 @@ func hasEnterpriseAccess(r *http.Request, checker *license.Checker) bool {
 	return user != nil && user.Role != "reseller"
 }
 
-// ServeCustomCode handles GET/POST /settings/custom-code: it renders the
-// custom code editor and, on POST, persists any submitted fields to their
-// backing files.
-//
-// SECURITY NOTE: only the Enterprise-only fields (custom_css, custom_js,
-// in_header, in_footer, custom_section, welcome_email, howto_guides) require an active
-// Enterprise license and non-reseller role before being written; the
-// Community-tier fields are unrestricted.
+// only the Enterprise fields (custom_css, custom_js, in_header, in_footer, custom_section, welcome_email, howto_guides) need the license and a non-reseller, the rest are open
 func (c *CustomCode) ServeCustomCode(w http.ResponseWriter, r *http.Request) {
 	moveLegacyStartupScript()
 	if r.Method == http.MethodPost {

@@ -8,8 +8,7 @@ import (
 	"strings"
 )
 
-// sshd keeps the first value it reads and Ubuntu's sshd_config includes sshd_config.d/*.conf at the top,
-// so a cloud-init drop-in used to win over what OpenAdmin wrote, ours sorts first
+// sshd keeps the first value it reads and Ubuntu includes sshd_config.d/*.conf at the top, a cloud-init drop-in used to beat ours so ours sorts first
 var SSHDDropInPath = "/etc/ssh/sshd_config.d/00-openadmin.conf"
 
 // sshEffectiveRun is what sshd actually uses, from sshd -T

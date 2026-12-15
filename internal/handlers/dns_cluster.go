@@ -27,9 +27,7 @@ type DNSCluster struct {
 	PublicIP string
 }
 
-// DNSClusterConfigPath / DNSClusterRNDCKeyFile / DNSClusterRNDCPort are the
-// BIND config path, rndc key file, and rndc port used by the DNS cluster
-// handlers.
+// BIND config path, rndc key file and rndc port for the DNS cluster
 var (
 	DNSClusterConfigPath  = "/etc/bind/named.conf.options"
 	DNSClusterRNDCKeyFile = "/etc/bind/rndc.key"
@@ -45,10 +43,7 @@ type dnsClusterConfig struct {
 
 var dnsDirectiveBlockRe = regexp.MustCompile(`(allow-transfer|also-notify)\s*\{\s*([^}]+)\s*\};`)
 
-// dnsDirectiveUncommented reports whether the given directive appears, as
-// a whole word, on any line that isn't commented out (doesn't start with
-// "//" or "#" after leading whitespace). Go's RE2 engine has no lookahead
-// support, so this walks lines directly rather than using a single regex.
+// dnsDirectiveUncommented looks for directive as a word on any line not starting with // or #, RE2 has no lookahead so walk the lines
 func dnsDirectiveUncommented(content, directive string) bool {
 	wordRe := regexp.MustCompile(`\b` + regexp.QuoteMeta(directive) + `\b`)
 	for _, line := range strings.Split(content, "\n") {
@@ -69,11 +64,7 @@ var (
 	dnsHashCommentRe  = regexp.MustCompile(`(?m)#.*$`)
 )
 
-// dnsStripComments strips //, /* */, and # comments via three sequential
-// regex passes (Go's RE2 can express each comment style individually, but
-// not as cleanly combined into one alternation with mixed
-// dot-matches-newline scoping). Produces the same result for any
-// well-formed BIND config, which is the only realistic input here.
+// dnsStripComments removes //, /* */ and # comments in three regex passes, fine for any sane BIND config
 func dnsStripComments(content string) string {
 	content = dnsBlockCommentRe.ReplaceAllString(content, "")
 	content = dnsSlashCommentRe.ReplaceAllString(content, "")
@@ -94,8 +85,7 @@ func dnsParseIPs(blocks []string) []string {
 	return ips
 }
 
-// extractDNSClusterConfig reads path and extracts the allow-transfer/
-// also-notify IP lists and enabled state.
+// extractDNSClusterConfig reads the allow-transfer and also-notify IPs and whether they're enabled
 func extractDNSClusterConfig(path string) (dnsClusterConfig, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -128,10 +118,7 @@ func extractDNSClusterConfig(path string) (dnsClusterConfig, error) {
 
 var dnsInlineBlockRe = regexp.MustCompile(`(?m)^([ \t]*)(allow-transfer|also-notify)\s*\{([^}]*)\};`)
 
-// dnsRewriteInlineBlocks is the shared core of add_ip_to_config() and
-// remove_ip_from_config(): re-render each allow-transfer/also-notify
-// block's entries (deduplicated, in order) through transform, erroring if
-// either directive block is missing from the file entirely.
+// shared by add and remove IP, rewrites each allow-transfer/also-notify block through transform deduped in order, errors if a block is missing
 func dnsRewriteInlineBlocks(content string, transform func(entries []string) []string) (string, error) {
 	found := map[string]bool{}
 
@@ -171,8 +158,7 @@ func dnsRewriteInlineBlocks(content string, transform func(entries []string) []s
 	return newContent, nil
 }
 
-// addIPToConfig adds newIP to both the allow-transfer and also-notify
-// blocks in path, if not already present.
+// addIPToConfig adds newIP to allow-transfer and also-notify if it's not there
 func addIPToConfig(path, newIP string) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -192,8 +178,7 @@ func addIPToConfig(path, newIP string) error {
 	return os.WriteFile(path, []byte(newContent), 0644)
 }
 
-// removeIPFromConfig removes ipToRemove from both the allow-transfer and
-// also-notify blocks in path.
+// removeIPFromConfig removes ipToRemove from allow-transfer and also-notify
 func removeIPFromConfig(path, ipToRemove string) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -214,8 +199,7 @@ func removeIPFromConfig(path, ipToRemove string) error {
 	return os.WriteFile(path, []byte(newContent), 0644)
 }
 
-// updateDNSClusterConfigFile comments/uncomments the allow-transfer/
-// also-notify directive lines in place.
+// updateDNSClusterConfigFile comments or uncomments the allow-transfer and also-notify lines
 func updateDNSClusterConfigFile(path string, enable bool) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -250,8 +234,7 @@ func updateDNSClusterConfigFile(path string, enable bool) error {
 	return os.WriteFile(path, []byte(out), 0644)
 }
 
-// dnsRestartServiceRun issues a fire-and-forget podman restart: the caller
-// doesn't wait for it to finish.
+// fire and forget podman restart, nobody waits for it
 var dnsRestartServiceRun = func() {
 	cmd, err := podman.Command("default", "restart", "openpanel_dns")
 	if err != nil {
@@ -260,8 +243,7 @@ var dnsRestartServiceRun = func() {
 	_ = cmd.Start()
 }
 
-// dnsRNDCCommandRun runs an rndc command via podman exec into the DNS
-// container, with a 10s timeout.
+// runs rndc through podman exec in the DNS container, 10s timeout
 var dnsRNDCCommandRun = func(slaveIP string, args ...string) (bool, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -290,10 +272,7 @@ func dnsSlaveReachableViaRNDC(slaveIP string) bool {
 	return ok && strings.Contains(output, "number of zones")
 }
 
-// dnsSSHRun is injectable so tests never shell out to a real ssh binary.
-// timedOut is reported separately from err so callers can distinguish a
-// context-deadline timeout from any other failure -- ServeDNSClusterInfo
-// needs a three-way status (timeout / error / success).
+// swapped in tests, timedOut is separate from err because ServeDNSClusterInfo shows timeout, error or success
 var dnsSSHRun = func(host string, timeout time.Duration, remoteCmd string) (code int, stdout, stderr string, timedOut bool, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -318,10 +297,7 @@ var dnsSSHRun = func(host string, timeout time.Duration, remoteCmd string) (code
 	return 0, so.String(), se.String(), false, runErr
 }
 
-// dnsSlaveReachableViaSSH is not currently called anywhere in this
-// handler -- every real SSH reachability check here is a separate inline
-// dnsSSHRun call, not this helper. Kept for completeness rather than
-// removed.
+// nothing calls this right now, the checks use dnsSSHRun inline
 func dnsSlaveReachableViaSSH(slaveIP string) bool {
 	code, _, _, timedOut, err := dnsSSHRun(slaveIP, 5*time.Second, "uname -a")
 	return !timedOut && err == nil && code == 0
@@ -335,9 +311,7 @@ var dnsDomainsAllRun = func() (string, error) {
 	return string(out), err
 }
 
-// syncExistingZonesToSlave syncs existing zones to a newly added slave.
-// Called as a fire-and-forget background goroutine from the "create"
-// action.
+// syncExistingZonesToSlave pushes existing zones to a new slave, runs in the background from create
 func syncExistingZonesToSlave(slaveIP, masterIP string) {
 	out, err := dnsDomainsAllRun()
 	if err != nil {
@@ -362,8 +336,7 @@ func syncExistingZonesToSlave(slaveIP, masterIP string) {
 			)
 			ok, output := dnsRNDCCommandRun(slaveIP, "addzone", zoneDef)
 			if !ok && !strings.Contains(output, "already exists") {
-				// Best-effort background sync; failures are silently
-				// ignored here since nothing awaits this goroutine.
+				// background best effort, nobody waits so failures are dropped
 				continue
 			}
 		}
@@ -431,11 +404,7 @@ func (d *DNSCluster) ServeDNSCluster(w http.ResponseWriter, r *http.Request) {
 				auth.AddFlash(w, r, d.Sessions, "Invalid IP address format.", "error")
 			} else if parsed.To4() == nil {
 				auth.AddFlash(w, r, d.Sessions, "Only IPv4 addresses are currently supported.", "error")
-				// Falls through to the normal re-render below instead of
-				// returning early here, matching every other validation
-				// branch's flash+re-render behavior -- returning early
-				// with no response would be inconsistent with the rest
-				// of this handler.
+				// fall through to the re-render like the other validation branches instead of returning with no response
 			} else {
 				extracted, _ := extractDNSClusterConfig(DNSClusterConfigPath)
 				allIPs := map[string]bool{}

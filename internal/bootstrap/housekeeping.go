@@ -17,12 +17,10 @@ var executablePaths = []string{
 	"/etc/openpanel/litespeed/start.sh",        // overwrites lsws entrypoint
 }
 
-// cacheDir is a var (not a const) so tests can point it at a scratch
-// fixture.
+// var so tests can point it at a fixture
 var cacheDir = "/tmp/openadmin_cache"
 
-// RunStartupHousekeeping performs a set of fixed startup tasks: ensuring
-// known scripts are executable and clearing the on-disk cache directory.
+// RunStartupHousekeeping chmods known scripts and clears the cache dir
 func RunStartupHousekeeping(logger *log.Logger) {
 	for _, p := range executablePaths {
 		makeExecutableIfExists(logger, p)

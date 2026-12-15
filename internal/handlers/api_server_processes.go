@@ -9,8 +9,7 @@ import (
 	"strconv"
 )
 
-// APIServerProcesses bundles the /api/server/processes and
-// /api/server/processes/{pid}/{action} handlers.
+// APIServerProcesses holds the processes list and action handlers
 type APIServerProcesses struct{}
 
 // ServeProcesses handles GET /api/server/processes.
@@ -25,9 +24,7 @@ func (a *APIServerProcesses) ServeProcesses(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, processes)
 }
 
-// ServeProcessAction handles POST /api/server/processes/{pid}/{action}.
-// "kill" is the only permitted action -- there is no strace/streaming
-// branch here, unlike the HTML page's version of this route.
+// only kill is allowed, no strace stream like the HTML page
 func (a *APIServerProcesses) ServeProcessAction(w http.ResponseWriter, r *http.Request) {
 	pid, err := strconv.Atoi(r.PathValue("pid"))
 	if err != nil {

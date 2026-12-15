@@ -16,9 +16,7 @@ import (
 // APILicense bundles the /api/license handler.
 type APILicense struct{}
 
-// ServeLicense handles GET/POST/DELETE /api/license: GET reads the current
-// key, POST sets a new one (validating it against the licensing server
-// along the way), DELETE removes it.
+// GET reads the key, POST sets and validates it against the license server, DELETE removes it
 func (a *APILicense) ServeLicense(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:

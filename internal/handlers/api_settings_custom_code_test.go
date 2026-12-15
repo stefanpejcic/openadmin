@@ -62,10 +62,7 @@ func TestAPISettingsCustomCodePostRequiresJSON(t *testing.T) {
 	}
 }
 
-// TestAPISettingsCustomCodePostWritesEnterpriseFieldWithoutGating locks in
-// the deliberate divergence from the HTML admin page: this API endpoint
-// applies no Enterprise-license/role gating, so an Enterprise-only field
-// like custom_js gets written unconditionally.
+// unlike the HTML page this API has no Enterprise or role gating, so custom_js is written anyway
 func TestAPISettingsCustomCodePostWritesEnterpriseFieldWithoutGating(t *testing.T) {
 	withScratchCustomCodePaths(t)
 	srv, client := newAPISettingsCustomCodeTestServer(t)

@@ -74,9 +74,7 @@ jobs:
           echo "could not reach the test box over ssh"; exit 1
 
       - name: Acquire exclusive box lock
-        # admin (this repo) and the user-panel suite (OpenPanel repo) share one
-        # box; GitHub concurrency can't span repos, so serialize via a lock on it
-        # kept in /root since /tmp and /var/lock are wiped by the reboot spec
+        # admin and the user panel suite share one box and concurrency can't span repos, so lock on the box, in /root since the reboot spec wipes /tmp and /var/lock
         run: |
           ssh -i ~/.ssh/id "root@${{ secrets.TEST_SSH_HOST }}" '
             for i in $(seq 1 720); do

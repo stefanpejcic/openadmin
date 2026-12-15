@@ -35,11 +35,7 @@ type Defaults struct {
 	Sessions *auth.Manager
 }
 
-// DefaultsEnvPath / DefaultsComposeFilePath / DefaultsAutostartServicesPath /
-// DefaultsRemoteComposeURL / DefaultsRemoteEnvURL / DefaultsTmpDir are the
-// hardcoded paths for the defaults editor. The env/compose paths are
-// shared with getAvailableServices() below, so one set of vars covers
-// both.
+// paths for the defaults editor, env and compose are also used by getAvailableServices
 var (
 	DefaultsEnvPath               = "/etc/openpanel/docker/compose/2.0/.env"
 	DefaultsComposeFilePath       = "/etc/openpanel/docker/compose/2.0/docker-compose.yml"
@@ -68,10 +64,7 @@ func defaultsEnvKeyExcluded(key string) bool {
 
 var phpFPMKeyRe = regexp.MustCompile(`^PHP_FPM_(\d+)_(\d+)_(.+)$`)
 
-// readDefaultsEnvGroups parses DefaultsEnvPath into grouped key/value
-// data. The DEFAULTS group holds a mix of string values (WEB_SERVER,
-// PHP_VERSION, MYSQL_TYPE) and a bool (VARNISH), so it's represented as
-// map[string]interface{} throughout. Returns nil if the file is missing.
+// readDefaultsEnvGroups parses the env into groups, DEFAULTS mixes strings and the VARNISH bool so it's interface{}, nil if there's no file
 func readDefaultsEnvGroups() map[string]map[string]interface{} {
 	raw, err := os.ReadFile(DefaultsEnvPath)
 	if err != nil {
@@ -157,11 +150,7 @@ type phpVersionStatus struct {
 	EOLDate              string `json:"eolDate"`
 }
 
-// defaultsPHPWatchRun is injectable so tests never make a real HTTP call.
-// Only a *timeout* is treated as non-fatal here (falls back to an empty
-// map); any other transport error (DNS failure, connection refused, ...)
-// is returned uncaught, letting the caller surface a 500 -- that split is
-// intentional, not an oversight.
+// swapped in tests, only a timeout falls back to an empty map, other errors go up and become a 500 on purpose
 var defaultsPHPWatchRun = func() (map[string]phpVersionStatus, error) {
 	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get("https://api.openpanel.com/php-versions/")
@@ -292,8 +281,7 @@ func normalizeRAM(value string) string {
 
 var defaultsServiceLineRe = regexp.MustCompile(`^  ([a-zA-Z][a-zA-Z0-9_.-]*):`)
 
-// getAvailableServices returns an empty (non-nil) slice rather than nil so
-// JSON output is `[]`, not `null`.
+// empty slice not nil so JSON gives [] and not null
 func getAvailableServices() []string {
 	services := []string{}
 	raw, err := os.ReadFile(DefaultsComposeFilePath)
@@ -361,11 +349,7 @@ type phpVersionOption struct {
 	Selected bool
 }
 
-// buildDefaultsFields builds the field rows shared by the PHP_FPM and
-// "other groups" sections. Go maps don't preserve insertion order, and
-// that order isn't meaningful for display anyway, so subkeys are sorted
-// alphabetically for deterministic output -- the same approach already
-// used by buildLimitsView (services_limits.go).
+// buildDefaultsFields builds rows for PHP_FPM and the other groups, keys sorted for stable output like buildLimitsView
 func buildDefaultsFields(prefix string, items map[string]interface{}, isPHPFPM bool) []defaultsFieldView {
 	keys := make([]string, 0, len(items))
 	for k := range items {
@@ -414,10 +398,7 @@ func buildPHPFPMGroups(phpFPM map[string]interface{}, phpVersionsData map[string
 	return groups
 }
 
-// buildOtherDefaultsGroups builds the remaining groups, excluding
-// DEFAULTS/PHP_FPM. No meaningful order exists for these config-derived
-// groups, so group names are sorted alphabetically -- same approach as
-// buildLimitsView.
+// buildOtherDefaultsGroups is every group except DEFAULTS and PHP_FPM, sorted by name
 func buildOtherDefaultsGroups(defaults map[string]map[string]interface{}) []defaultsGroupView {
 	keys := make([]string, 0, len(defaults))
 	for k := range defaults {
@@ -437,12 +418,7 @@ func buildOtherDefaultsGroups(defaults map[string]map[string]interface{}) []defa
 	return groups
 }
 
-// buildPHPVersionOptions precomputes each <option>'s display label
-// (version + status label + "Current Default" suffix) so the template
-// doesn't need to do string composition. The version list itself is
-// discovered from phpIniDir (see php.go) rather than hardcoded, so a newly
-// added PHP version shows up here as soon as its ini file exists, newest
-// first -- same as the previous hardcoded list's order.
+// buildPHPVersionOptions builds the option labels up front, versions come from phpIniDir so a new PHP shows up once its ini exists, newest first
 func buildPHPVersionOptions(current string, phpVersionsData map[string]phpVersionStatus) []phpVersionOption {
 	versionList, err := discoverPHPVersions(phpIniDir)
 	if err != nil {
@@ -474,28 +450,13 @@ func latestPHPOption(options []phpVersionOption, phpVersionsData map[string]phpV
 	return ""
 }
 
-// composePortLineRe matches whichever form of the varnish port variable is
-// currently on a webserver's ports line in the compose template: either the
-// docker-compose-only nested fallback ("${PROXY_HTTP_PORT:-${HTTP_PORT}}",
-// used until an account is created) or the flattened single-var form that
-// opencli's account-creation script and OpenPanel's live varnish toggle
-// both use (podman-compose can't resolve a nested ${VAR}).
+// matches the varnish port var on a webserver's ports line, either the nested ${PROXY_HTTP_PORT:-${HTTP_PORT}} until an account exists or the flat form opencli and OpenPanel write since podman-compose can't do nested vars
 var composePortLineRe = regexp.MustCompile(`\$\{PROXY_HTTP_PORT(:-\$\{HTTP_PORT\})?\}|\$\{HTTP_PORT\}`)
 
-// defaultsComposeWebservers lists every webserver service in the compose
-// template whose ports line uses the varnish port variable -- the admin can
-// switch WEB_SERVER later without re-saving the Varnish toggle, so all of
-// them need to stay in sync, not just whichever one is selected today.
+// all webservers that use the varnish port var, WEB_SERVER can change later without saving Varnish again so they all stay in sync
 var defaultsComposeWebservers = []string{"openlitespeed", "litespeed", "openresty", "nginx", "apache"}
 
-// rewriteDefaultsComposeVarnishPort mirrors OpenPanel's
-// docker.SwapWebserverComposePort (internal/modules/docker/proxy_ports.go)
-// and opencli's account-creation sed (user/add.sh): for each webserver
-// block (scoped between its `container_name:` line and its `HTTPS_PORT`
-// line) it rewrites the port-mapping variable to PROXY_HTTP_PORT (varnish
-// enabled) or HTTP_PORT (disabled), so the defaults template's
-// docker-compose.yml stays in sync with the VARNISH toggle instead of only
-// the .env file.
+// same as OpenPanel's SwapWebserverComposePort and opencli user/add.sh, between container_name and HTTPS_PORT of each webserver swap to PROXY_HTTP_PORT or HTTP_PORT so compose follows the VARNISH toggle too
 func rewriteDefaultsComposeVarnishPort(content string, varnishEnabled bool) string {
 	replacement := "${HTTP_PORT}"
 	if varnishEnabled {
@@ -542,8 +503,7 @@ func dedupeSorted(items []string) []string {
 
 // --- /settings/defaults ---
 
-// ServeDefaults handles GET/POST /settings/defaults.
-// defaultsPerconaImage is the same image OpenPanel switches an account's mysql service to
+// defaultsPerconaImage is the image OpenPanel switches an account's mysql service to
 const defaultsPerconaImage = "percona/percona-server:8.0"
 
 // setDefaultsComposePercona points the template's mysql service at percona (with the root user and socket paths its image needs) or back at mysql
@@ -761,13 +721,7 @@ func (d *Defaults) ServeDefaults(w http.ResponseWriter, r *http.Request) {
 		"PHPVersionOptions":    phpOptions,
 		"LatestPHPVersion":     latestPHPOption(phpOptions, phpVersionsData),
 		"AvailableServices":    availableServices,
-		// template.JS tells html/template's contextual autoescaper this
-		// value is already valid JS/JSON, not a plain string to be
-		// re-encoded -- without it, the autoescaper wraps the array in an
-		// extra layer of JSON-string quoting inside the <script> block, so
-		// JSON.parse() on the page yields a string instead of an array and
-		// `new Set(...)` on that string ends up splitting it into
-		// individual characters instead of service names.
+		// template.JS or the escaper quotes the array again, JSON.parse gives a string and new Set splits it into characters
 		"ActiveServicesJSON": htmltemplate.JS(activeJSON),
 		"PHPFPMGroups":       applyPlanMinimums(buildPHPFPMGroups(phpFPM, phpVersionsData), planMins),
 		"OtherGroups":        applyPlanMinimums(buildOtherDefaultsGroups(defaults), planMins),
@@ -789,8 +743,7 @@ var defaultsSupportFiles = map[string]string{
 	"/etc/openpanel/php/ini":               "php.ini",
 }
 
-// defaultsComposeConfigRun is injectable so tests never shell out to a real
-// podman-compose binary.
+// swapped in tests so podman-compose never runs
 var defaultsComposeConfigRun = func(composePath, tmpDir string) (stdout, stderr string, exitCode int, err error) {
 	cmd, cmdErr := podman.ComposeCommand("default", "-f", composePath, "config")
 	if cmdErr != nil {
@@ -868,11 +821,7 @@ func (d *Defaults) ServeDefaultsFiles(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Defaults) handleDefaultsFilesPreview(w http.ResponseWriter, r *http.Request) {
-	// The browser's Validate button submits multipart/form-data (via
-	// FormData), which r.ParseForm() alone does not parse -- only
-	// ParseMultipartForm handles that, and it falls back to a plain
-	// ParseForm for non-multipart bodies (e.g. the urlencoded requests
-	// used in tests).
+	// Validate sends multipart FormData which ParseForm doesn't read, ParseMultipartForm falls back to ParseForm for urlencoded test requests
 	if err := r.ParseMultipartForm(32 << 20); err != nil && err != http.ErrNotMultipart {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
@@ -988,8 +937,7 @@ func (d *Defaults) ServeUserFiles(w http.ResponseWriter, r *http.Request) {
 	composePath := "/home/" + context + "/docker-compose.yml"
 
 	if r.Method == http.MethodPost {
-		// The browser submits this as multipart/form-data (via FormData),
-		// which r.ParseForm() alone does not parse.
+		// the browser sends multipart FormData which ParseForm alone doesn't read
 		if err := r.ParseMultipartForm(32 << 20); err != nil && err != http.ErrNotMultipart {
 			writeJSONError(w, http.StatusBadRequest, err.Error())
 			return

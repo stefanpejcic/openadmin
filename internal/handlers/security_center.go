@@ -921,8 +921,7 @@ func secSentences(s string) []string {
 	return out
 }
 
-// secStatus sorts a row into what the admin has to do about it
-// secRecOK replaces the advice once a row is OK, so it points to where the setting lives instead of telling the admin to fix it
+// secRecOK replaces the advice once a row is OK, so it points to where the setting lives instead of saying fix it
 var secRecOK = map[string]string{
 	"firewall":         "No action needed. Manage ports and rules in [Firewall](/security/firewall).",
 	"flood":            "No action needed. The connection limit is set in [Notifications](/settings/notifications).",
@@ -999,6 +998,7 @@ var secDocs = map[string]string{
 	"ftp":             "/docs/articles/user-experience/how-to-setup-tls-ftp-in-openpanel/",
 }
 
+// secStatus sorts a row into what the admin has to do about it
 func secStatus(r *SecRow) {
 	if p, ok := secDocs[r.ID]; ok && r.Docs == "" {
 		r.Docs = "https://openpanel.com" + p
@@ -1200,7 +1200,6 @@ func secWebsiteVulnRow(sites []string) (SecRow, bool) {
 	return r, true
 }
 
-// secEmailRateLimitRow checks that every domain with email accounts has a sending limit, there's no row without accounts
 // secPostfwdOff flags the rate limit row when postfwd is off, the limits are only words then
 func secPostfwdOff(r *SecRow) {
 	r.State = "warn"
@@ -1211,6 +1210,7 @@ func secPostfwdOff(r *SecRow) {
 	secStatus(r)
 }
 
+// secEmailRateLimitRow checks every domain with email accounts has a sending limit, no row without accounts
 func secEmailRateLimitRow(accounts []emailQuota, rules []postfwdRule) (SecRow, bool) {
 	var domains []string
 	for _, a := range accounts {
@@ -1921,8 +1921,7 @@ func malwareScanRow(by map[string]secLayer) (SecRow, bool) {
 	return r, true
 }
 
-// securityRows turns the layer report into the page rows, in page order
-// sites is how many websites the server hosts, 0 makes the website protections optional and -1 means unknown
+// securityRows turns the layer report into page rows in page order, sites 0 makes website protections optional and -1 means unknown
 func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 	by := map[string]secLayer{}
 	for _, l := range rep.Layers {

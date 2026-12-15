@@ -102,11 +102,9 @@
 </div>
 
 <script>
-// Polls the same data the initial render used, so the table stays live
-// without a full page reload while opencli commands start/finish.
+// polls the same data as the first render so the table stays live as opencli commands start and finish
 document.addEventListener('DOMContentLoaded', function () {
-    // Command lines can contain arbitrary bytes (e.g. a username passed as
-    // an argument), so escape before building HTML from them.
+    // command lines can contain anything like a username arg, so escape before building HTML
     function esc(s) {
         var div = document.createElement('div');
         div.textContent = String(s);

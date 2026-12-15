@@ -40,8 +40,7 @@ var cronLoggingSplitRe = regexp.MustCompile(`\s*(?:#)?&&\s*`)
 
 const legacySentinelCommand = "/bin/bash /usr/local/admin/service/notifications.sh"
 
-// splitCronLine parses a single crontab line. A valid line is
-// "<5 schedule fields> root <command> [#]&& echo cron executed >> ...".
+// splitCronLine parses "<5 fields> root <command> [#]&& echo cron executed >> ..."
 func splitCronLine(line string) (CronJob, bool) {
 	fields := strings.Fields(strings.TrimSpace(line))
 	if len(fields) < 6 {
@@ -70,9 +69,7 @@ func splitCronLine(line string) (CronJob, bool) {
 	return CronJob{Schedule: schedule, Command: command, Log: loggingEnabled}, true
 }
 
-// addOrUpdateCron rewrites a single numbered line of CronFilePath in
-// place, restoring the opencli command prefix that splitCronLine strips
-// for display.
+// addOrUpdateCron rewrites one numbered line of CronFilePath and puts back the opencli prefix splitCronLine strips
 func addOrUpdateCron(lineNumber int, schedule string, loggingEnabled bool) error {
 	raw, err := os.ReadFile(CronFilePath)
 	if err != nil {
@@ -83,9 +80,7 @@ func addOrUpdateCron(lineNumber int, schedule string, loggingEnabled bool) error
 	}
 
 	lines := strings.Split(string(raw), "\n")
-	// strings.Split on a trailing-newline file yields a final "" element;
-	// drop it so line numbering matches the file's actual line count,
-	// then restore it on write.
+	// drop the "" Split leaves after a trailing newline so numbering matches the file, it's put back on write
 	trailingNewline := len(lines) > 0 && lines[len(lines)-1] == ""
 	if trailingNewline {
 		lines = lines[:len(lines)-1]
@@ -269,8 +264,7 @@ func (c *Cronjobs) handlePost(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// deterministic order for tests/logs; nothing depends on any
-	// particular ordering here beyond that
+	// sorted only so tests and logs are stable
 	ids := make([]string, 0, len(edits))
 	for id := range edits {
 		ids = append(ids, id)

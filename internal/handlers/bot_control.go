@@ -200,8 +200,7 @@ func botSetModuleEnabled(ctx context.Context, enable bool) (restarted bool, err 
 	}
 	enabledModulesCache.mu.Unlock()
 
-	// Keep /root/openpanel_restart_needed present (truncated, never deleted) because
-	// it is bind-mounted into the openpanel container and conmon fails restart if missing.
+	// keep the restart flag as an empty file, it's bind-mounted into the openpanel container and conmon won't restart without it
 	_ = os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte(""), 0o644)
 	if botRestartOpenPanel(ctx) == nil {
 		return true, nil
@@ -912,7 +911,6 @@ func botAnalyzeDomains(domains []string, selectedDomain, window string, now time
 	return report, perDomainCounts
 }
 
-// ServeBotControl handles GET/POST /security/bot-control.
 // botActionResult is what a POST did, the page shows it as a flash and the API as JSON
 type botActionResult struct {
 	Status  int

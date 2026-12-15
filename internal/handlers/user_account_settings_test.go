@@ -13,11 +13,7 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 )
 
-// TestGetSetUserEnvValueRoundTrip exercises the same parse/rewrite
-// primitives getUserEnvValue/setUserEnvValue use (quickStartParseEnv +
-// splitFileLinesPreserving) directly against a temp file, since those two
-// functions hardcode the "/home/<context>/.env" path and so aren't
-// themselves parameterizable in a test.
+// getUserEnvValue/setUserEnvValue hardcode /home/<context>/.env, so test their helpers on a temp file
 func TestGetSetUserEnvValueRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".env")
@@ -98,10 +94,7 @@ func expectContextQuery(mock sqlmock.Sqlmock, username, context string) {
 		WillReturnRows(sqlmock.NewRows([]string{"server"}).AddRow(context))
 }
 
-// newAccountSettingTestServer stops at the first redirect (like the
-// resellers-toggle tests elsewhere in this package) so the assertions
-// below can inspect ServeUserAccountSetting's own 303 + flash instead of
-// whatever the followed /users/{username} page happens to render.
+// stops at the first redirect so we can check the handler's own 303 and flash
 func newAccountSettingTestServer(t *testing.T, u *Users, role string) (*httptest.Server, *http.Client) {
 	srv, client := newUsersTestServer(t, u, role)
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }

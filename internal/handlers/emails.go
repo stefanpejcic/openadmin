@@ -47,10 +47,7 @@ var emailsRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z
 // EmailsDovecotSecretKeyPath is the dovecot master-password secret file, shared with the user panel which sets the same master user
 var EmailsDovecotSecretKeyPath = "/etc/openpanel/openpanel/dovecot_master.key"
 
-// LoadDovecotMasterPass reads the dovecot master-password secret from disk.
-// Like auth.LoadSecretKey, this is unique-per-server secret material
-// normally provisioned by the installer, so a from-source/dev/fresh-order
-// build generates and persists one instead of refusing to start.
+// LoadDovecotMasterPass reads the dovecot master password, like LoadSecretKey a dev or fresh build generates and saves one instead of failing
 func LoadDovecotMasterPass() (string, error) {
 	raw, err := os.ReadFile(EmailsDovecotSecretKeyPath)
 	if err == nil {
@@ -80,9 +77,7 @@ func LoadDovecotMasterPass() (string, error) {
 	return secret, nil
 }
 
-// EmailsMailComposeFile / EmailsMailserverEnvFile / EmailsCaddyRedirectsPath
-// / EmailsCaddyConfigDir are the hardcoded paths used by the mail server
-// integration.
+// mail server paths
 var (
 	EmailsMailComposeFile    = "/usr/local/mail/openmail/compose.yml"
 	EmailsMailserverEnvFile  = "/usr/local/mail/openmail/mailserver.env"
@@ -92,26 +87,14 @@ var (
 	EmailsReportsIndexFile   = "/usr/local/admin/templates/emails/reports.html"
 )
 
-// mailReportJinjaExtendsRe/BlockRe/EndblockRe strip the Jinja2 wrapper lines
-// still emitted by the mail-report generator, a holdover from OpenAdmin's
-// pre-Go, Flask-based UI where these files used to extend that app's own
-// base.html layout. That layout no longer exists, so left alone these three
-// lines would render as literal text at the top/bottom of the report; the
-// content between them is already plain, fully-rendered HTML (Tailwind
-// classes + a small amount of Alpine.js) with no other Jinja directives, so
-// stripping just these three fixed lines is enough to make the file usable
-// as a standalone document.
+// strip the leftover Jinja extends/block/endblock lines from the mail report generator, the Flask base.html is gone and the rest is plain HTML already
 var (
 	mailReportJinjaExtendsRe  = regexp.MustCompile(`(?m)^\{%-?\s*extends\s+['"][^'"]*['"]\s*-?%\}\s*\n?`)
 	mailReportJinjaBlockRe    = regexp.MustCompile(`(?m)^\{%-?\s*block\s+content\s*-?%\}\s*\n?`)
 	mailReportJinjaEndblockRe = regexp.MustCompile(`(?m)^\{%-?\s*endblock\s*-?%\}\s*\n?`)
 )
 
-// mailReportDocTemplate wraps a stripped report fragment in a minimal
-// standalone document that pulls in the same Tailwind build and Alpine.js
-// bundle OpenAdmin's own chrome uses, plus the same dark-mode class toggle,
-// so the report (which was authored against those same classes) renders
-// correctly whether opened directly or embedded in an iframe.
+// minimal standalone page with our Tailwind, Alpine and dark mode toggle so the report renders the same alone or in an iframe
 const mailReportDocTemplate = `<!doctype html>
 <html lang="en" class="h-full">
 <head>
@@ -127,12 +110,7 @@ const mailReportDocTemplate = `<!doctype html>
 </html>
 `
 
-// prepareMailReportHTML strips the Jinja wrapper lines if present and, only
-// in that case, wraps the remaining content in a standalone document.
-// Report-data fragments that were never Jinja-wrapped (e.g. the per-month
-// day-index files fetched and parsed via innerHTML by reports.html's
-// calendar picker) are returned unchanged, since wrapping those in a full
-// document would break that innerHTML parsing.
+// prepareMailReportHTML wraps only reports that had the Jinja lines, fragments like the calendar's day index are parsed with innerHTML and must stay bare
 func prepareMailReportHTML(raw []byte) []byte {
 	if !mailReportJinjaExtendsRe.Match(raw) {
 		return raw
@@ -143,8 +121,7 @@ func prepareMailReportHTML(raw []byte) []byte {
 	return []byte(fmt.Sprintf(mailReportDocTemplate, content))
 }
 
-// emailsPodmanPsRun / emailsRestartMailserverRun are injectable so tests
-// never shell out to real podman/bash.
+// swapped in tests so no real podman or bash runs
 var emailsPodmanPsRun = func(filterArgs ...string) (string, error) {
 	args := append([]string{"ps"}, filterArgs...)
 	cmd, err := podman.Command("default", args...)
@@ -259,8 +236,7 @@ func checkWebmailStatus() (string, []string) {
 	return "stopped", nil
 }
 
-// parseMailserverEnvFile is shared by parse_env_file() (all keys) and
-// update_env_variable() (single-key rewrite).
+// parseMailserverEnvFile is used for reading all keys and for rewriting one
 func parseMailserverEnvFile(path string) (map[string]string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -282,8 +258,7 @@ func parseMailserverEnvFile(path string) (map[string]string, error) {
 	return data, scanner.Err()
 }
 
-// parseEnvFile returns every key from mailserver.env, plus a synthetic
-// ENABLE_POSTFWD derived from whether postfwd.cf exists.
+// parseEnvFile is every key in mailserver.env plus ENABLE_POSTFWD from whether postfwd.cf exists
 func parseEnvFile() (map[string]string, error) {
 	data, err := parseMailserverEnvFile(EmailsMailserverEnvFile)
 	if err != nil {
@@ -297,8 +272,7 @@ func parseEnvFile() (map[string]string, error) {
 	return data, nil
 }
 
-// updateEnvVariable rewrites a single existing key in mailserver.env,
-// erroring if the file or key is missing.
+// updateEnvVariable rewrites one existing key, errors if the file or key is missing
 func updateEnvVariable(key, newValue string) error {
 	data, err := parseMailserverEnvFile(EmailsMailserverEnvFile)
 	if err != nil {
@@ -375,9 +349,7 @@ func relaySettingsFromForm(r *http.Request) (map[string]string, string) {
 	return vals, ""
 }
 
-// updateWebmailRedirect is unused -- like dnsSlaveReachableViaSSH in
-// dns_cluster.go, it's defined but never called anywhere in this package.
-// Kept in place rather than removed.
+// updateWebmailRedirect isn't called anywhere, kept for now
 var webmailRedirectRe = regexp.MustCompile(`(redir @webmail\s+)https?://[^/\s]+(:\d+)?(/\S*?)?\s+301`)
 
 func updateWebmailRedirect(domain string) error {
@@ -393,9 +365,7 @@ func updateWebmailRedirect(domain string) error {
 	return os.WriteFile(EmailsCaddyRedirectsPath, []byte(updated), 0644)
 }
 
-// getEmailStorageLocation / isValidEmailStorageLocation / updateEmailStorageLocation
-// mirror the "added in 1.7.58" storage-path settings, added to admin.ini's
-// [EMAIL] section.
+// storage path settings from 1.7.58, saved in admin.ini [EMAIL]
 func getEmailStorageLocation() string {
 	return config.Load(config.AdminConfigPath).Get("EMAIL", "email_storage_location", "/var/mail/")
 }
@@ -427,8 +397,7 @@ type emailQuota struct {
 	Quota string `json:"quota"`
 }
 
-// emailsListAccountsRun tries opencli first, falling back to reading
-// postfix-accounts.cf directly if that fails.
+// tries opencli first, falls back to reading postfix-accounts.cf
 var emailsListAccountsRun = func() []emailQuota {
 	out, err := exec.Command("opencli", "email-setup", "email", "list").Output()
 	if err == nil {
@@ -772,8 +741,7 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 	}, r, "Email settings"))
 }
 
-// runEmailsCmd is a 30s-timeout subprocess wrapper shared by the
-// /emails/api/* endpoints.
+// runEmailsCmd runs a command with a 30s timeout for the /emails/api endpoints
 var runEmailsCmd = func(args []string) (bool, string) {
 	if changesEmailAccounts(args) {
 		defer resetEmailAccountsCache()
@@ -804,14 +772,7 @@ type emailsAPIRequest struct {
 	DeleteEmails bool `json:"delete_emails"`
 }
 
-// ServeUpdatePassword, ServeQuotaSet, ServeQuotaDel, ServeRestrict, and
-// ServeDeleteEmails handle POST /emails/api/*.
-//
-// SECURITY: these 5 routes require a logged-in session (auth.RequireLogin),
-// matching every sibling /emails/* route. Without that check they'd be
-// reachable completely unauthenticated, letting anyone who can reach the
-// admin panel change any mailbox's password, quota, or send/receive
-// restrictions, or delete accounts outright.
+// these POST /emails/api routes need a login like the other /emails routes, without it anyone could change passwords, quotas, restrictions or delete accounts
 func (e *Emails) ServeUpdatePassword(w http.ResponseWriter, r *http.Request) {
 	var body emailsAPIRequest
 	json.NewDecoder(r.Body).Decode(&body)
@@ -946,9 +907,7 @@ func (e *Emails) ServeDeleteEmails(w http.ResponseWriter, r *http.Request) {
 	writeJSONMessage(w, http.StatusInternalServerError, "Failed: "+out)
 }
 
-// ServeEmailsAccounts handles GET/POST /emails/accounts. Note that POST is
-// accepted but never actually branches on request method -- both verbs run
-// identical logic. Preserved as-is rather than trimmed to GET-only.
+// POST is accepted but runs the same as GET, kept that way
 func (e *Emails) ServeEmailsAccounts(w http.ResponseWriter, r *http.Request) {
 	outputJSON := r.URL.Query().Get("output") == "json"
 	mailserverStatus := checkMailserverStatus()
@@ -996,8 +955,7 @@ func (e *Emails) ServeEmailsAccounts(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"emails": accounts})
 		return
 	}
-	// the usage percent is worked out here once instead of a regex per row in the browser
-	// slots 3-7 are filled in by the multi-server merge, then filters and the send/receive restrictions
+	// usage percent is computed once here not by regex per row in the browser, slots 3-7 are for the multi-server merge, then filters and send/receive restrictions
 	filters := e.emailFilterCounts(accounts)
 	sendBlocked, receiveBlocked := emailRestricted(EmailsSendAccessFile), emailRestricted(EmailsReceiveAccessFile)
 	owners := emailDomainOwners(e.MySQL)
@@ -1079,8 +1037,7 @@ var getEmailQueue = func() []map[string]interface{} {
 	return queue
 }
 
-// ServeEmailsQueue handles GET/POST /emails/queue. Like ServeEmailsAccounts,
-// POST is accepted but never actually distinguished from GET.
+// POST is accepted but runs the same as GET
 func (e *Emails) ServeEmailsQueue(w http.ResponseWriter, r *http.Request) {
 	mailserverStatus := checkMailserverStatus()
 	if r.URL.Query().Get("output") == "json" {
@@ -1239,17 +1196,14 @@ func (e *Emails) ServeEmailsQueueAction(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, map[string]bool{"success": true})
 }
 
-// writeJSONError2 writes {"success": false, "error": ...} -- a distinct
-// shape from writeJSONError's {"error": ...}.
+// writeJSONError2 writes {"success": false, "error": ...}, not writeJSONError's {"error": ...}
 func writeJSONError2(w http.ResponseWriter, status int, errMsg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": errMsg})
 }
 
-// writeJSONMessage writes {"message": ...} -- the shape used by the
-// /emails/api/* endpoints (distinct from writeJSONError's {"error": ...}
-// shape used elsewhere in this package).
+// writeJSONMessage writes {"message": ...} for the /emails/api endpoints
 func writeJSONMessage(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -1279,12 +1233,7 @@ func (e *Emails) ServeEmailsReports(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ServeShowReport handles GET /emails/data/{filename}. No response caching
-// is applied, since these reports should always be served fresh. Reports
-// are dynamically generated HTML files (not part of this Go binary's
-// embedded template set), so they're served as raw bytes (after stripping
-// any leftover Jinja wrapper, see prepareMailReportHTML) rather than run
-// through html/template.
+// reports are generated HTML outside our templates, served raw and uncached after prepareMailReportHTML strips the Jinja lines
 func (e *Emails) ServeShowReport(w http.ResponseWriter, r *http.Request) {
 	filename := r.PathValue("filename")
 	safeName := filepath.Base(filename)
@@ -1302,9 +1251,7 @@ func (e *Emails) ServeShowReport(w http.ResponseWriter, r *http.Request) {
 	w.Write(prepareMailReportHTML(raw))
 }
 
-// ServeReportsIndex handles GET /emails/reports/view -- the iframe target
-// embedded by emails_reports.html (same pattern as the imunify/CSF iframes),
-// serving the report generator's own calendar-picker index page.
+// iframe target in emails_reports.html like the imunify and CSF ones, serves the generator's calendar index
 func (e *Emails) ServeReportsIndex(w http.ResponseWriter, r *http.Request) {
 	raw, err := os.ReadFile(EmailsReportsIndexFile)
 	if err != nil {
@@ -1383,9 +1330,7 @@ func mailserverExistsAndRunning() bool {
 	return strings.ToLower(strings.TrimSpace(string(out2))) == "true"
 }
 
-// EnsureMasterUser is called once at process startup. It returns false
-// (and logs) on any failure rather than propagating an error -- there is
-// nothing to propagate to at startup.
+// runs once at startup, logs and returns false on failure since there's no one to return an error to
 func EnsureMasterUser(masterPass string) bool {
 	if !mailserverExistsAndRunning() {
 		return false
@@ -1425,11 +1370,7 @@ func masterPassMatches(masterPass string) bool {
 	return cmd.Run() == nil
 }
 
-// webmailToken generates 32 cryptographically random bytes, base64url-
-// encoded with no padding. (autologin.go's generateRandomToken is
-// intentionally NOT reused here -- it's math/rand-based, which is fine for
-// its own non-cryptographic use case, but this token guards an actual IMAP
-// credential handoff and must stay CSPRNG-backed.)
+// 32 crypto random bytes base64url unpadded, not generateRandomToken since that's math/rand and this hands off an IMAP login
 func webmailToken() (string, error) {
 	b := make([]byte, 32)
 	if _, err := cryptorand.Read(b); err != nil {
@@ -1438,8 +1379,7 @@ func webmailToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// createWebmailToken writes a short-lived signed session payload into a
-// file inside the roundcube container for its autologin.php to consume.
+// writes a short-lived signed session file into the roundcube container for its autologin.php
 var createWebmailToken = func(email, masterPass string) (string, bool) {
 	token, err := webmailToken()
 	if err != nil {

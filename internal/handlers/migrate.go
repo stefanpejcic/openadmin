@@ -21,8 +21,7 @@ type Migrate struct {
 	Sessions *auth.Manager
 }
 
-// MigrateLogPath / MigrateProcessPIDFile are the paths used to track the
-// background migration process.
+// where the background migration logs and keeps its pid
 var (
 	MigrateLogPath        = "/tmp/server_migrate.log"
 	MigrateProcessPIDFile = "/tmp/server_migrate.pid"
@@ -30,11 +29,7 @@ var (
 	MigrateLogDir = "/var/log/openpanel/admin/migrations/"
 )
 
-// migrateStartRun is injectable so tests never spawn a real opencli
-// process, matching the ftpPsRun/rebootGracefulRun pattern used elsewhere.
-// It starts the migration non-blocking in its own systemd unit (so an admin
-// restart mid-migration doesn't kill it), with stdout/stderr redirected to
-// MigrateLogPath and the child's PID recorded to MigrateProcessPIDFile.
+// swapped in tests, starts the migration in its own systemd unit so an admin restart doesn't kill it, output to MigrateLogPath and pid to MigrateProcessPIDFile
 var migrateStartRun = func(host, root, password string) error {
 	pid, err := startDetached("openpanel-server-migrate", MigrateLogPath, []string{"opencli", "server-migrate", "-h", host, "--user", root, "--password", password})
 	if err != nil {
@@ -44,8 +39,7 @@ var migrateStartRun = func(host, root, password string) error {
 	return os.WriteFile(MigrateProcessPIDFile, []byte(strconv.Itoa(pid)), 0644)
 }
 
-// processAlive is true if the pid belongs to a live process, even one we
-// don't have permission to signal.
+// processAlive is true for a live pid even if we can't signal it
 func processAlive(pid int) bool {
 	if pid <= 0 {
 		return false
@@ -111,8 +105,7 @@ func (m *Migrate) ServeMigrateStatus(w http.ResponseWriter, r *http.Request) {
 	if raw, err := os.ReadFile(MigrateProcessPIDFile); err == nil {
 		pid, convErr := strconv.Atoi(strings.TrimSpace(string(raw)))
 		if convErr != nil {
-			// A corrupt pid file produces a generic 500 rather than being
-			// silently treated as some other status.
+			// a corrupt pid file is a plain 500, not some other status
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}

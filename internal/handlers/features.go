@@ -27,9 +27,7 @@ type Features struct {
 	Sessions *auth.Manager
 }
 
-// FeaturesDir / FeaturesJSONPath / FeaturesRedisSocketPath /
-// FeaturesOpenpanelRestartFlagPath are the well-known filesystem paths used
-// by feature-set management.
+// feature set paths
 var (
 	FeaturesDir                      = "/etc/openpanel/openpanel/features/"
 	FeaturesJSONPath                 = "/etc/openpanel/openadmin/config/features.json"
@@ -103,9 +101,7 @@ var invalidateOpenpanelUserFeaturesCacheRun = func() bool {
 	return true
 }
 
-// ServeFeatures handles both GET/POST /features/ (plan == "") and
-// GET/POST /features/{plan}: listing/creating feature sets, and viewing or
-// editing which features are enabled within one set.
+// /features/ with plan "" lists and creates sets, /features/{plan} shows and edits one set
 func (f *Features) ServeFeatures(w http.ResponseWriter, r *http.Request) {
 	plan := r.PathValue("plan")
 	if plan != "" && !featuresNameRe.MatchString(plan) {
@@ -165,10 +161,7 @@ func (f *Features) serveIndex(w http.ResponseWriter, r *http.Request, currentUse
 		return
 	}
 
-	// A naive suffix check on directory entries -- doesn't distinguish
-	// files from directories, so a directory literally named "*.txt" would
-	// also show up. Left as a plain suffix check rather than adding an
-	// IsDir() filter.
+	// plain suffix check, a dir named *.txt would show up too but whatever
 	var files []string
 	for _, dir := range dirsToRead {
 		entries, err := os.ReadDir(dir)
@@ -208,9 +201,7 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 		r.ParseForm()
 
 		if !formHasKey(r, "action") {
-			// The UI's buttons always submit an "action" field, so this is
-			// only reachable via a malformed direct request; treated as a
-			// server error rather than validated with a friendlier message.
+			// the buttons always send action, so only a broken hand-made request gets here
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
@@ -224,10 +215,7 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 
 		switch action {
 		case "update":
-			// Excludes both "csrf_token" and "action" (the update form
-			// submits a hidden action=update field alongside the feature
-			// checkboxes) so neither ends up written as a spurious line in
-			// the feature-set file.
+			// skip csrf_token and action, the update form sends action=update next to the checkboxes
 			keys := make([]string, 0, len(r.PostForm))
 			for k := range r.PostForm {
 				if k == "csrf_token" || k == "action" {
@@ -356,9 +344,7 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 	}, r, "Feature manager"))
 }
 
-// FeatureSetPathForPlan resolves the feature-set .txt file for a plan,
-// preferring a reseller-owned copy (FeaturesDir/<owner>/<set>.txt) over the
-// top-level one when the owning reseller has one.
+// FeatureSetPathForPlan prefers the owning reseller's copy FeaturesDir/<owner>/<set>.txt over the top one
 func FeatureSetPathForPlan(featureSet, owner string) string {
 	if owner != "" {
 		resellerPath := FeaturesDir + owner + "/" + featureSet + ".txt"
@@ -369,9 +355,7 @@ func FeatureSetPathForPlan(featureSet, owner string) string {
 	return FeaturesDir + featureSet + ".txt"
 }
 
-// FeaturesForSet returns every known feature (from FeaturesJSONPath) marked
-// with "status" (enabled in configFilePath) and "module_enabled". A missing
-// configFilePath is treated as "nothing enabled", not an error.
+// FeaturesForSet is every feature from FeaturesJSONPath with status and module_enabled, a missing config means none enabled
 func FeaturesForSet(configFilePath string) ([]map[string]interface{}, error) {
 	var enabled []string
 	if raw, err := os.ReadFile(configFilePath); err == nil {
@@ -408,8 +392,7 @@ func FeaturesForSet(configFilePath string) ([]map[string]interface{}, error) {
 	return allFeatures, nil
 }
 
-// checkIfFeatureInUse reports whether any plan currently references the
-// given feature set, so it can be blocked from deletion while in use.
+// checkIfFeatureInUse is true when a plan uses the set, so it can't be deleted then
 func (f *Features) checkIfFeatureInUse(featureName string) (bool, error) {
 	if f.MySQL == nil {
 		return false, nil

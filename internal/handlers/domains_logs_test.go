@@ -52,8 +52,7 @@ func newAccessLogsTestServer(t *testing.T, h *AccessLogs) (*httptest.Server, *ht
 	mux.HandleFunc("GET /domains/log", h.ServeAccessLog)
 	mux.HandleFunc("GET /domains/log/", h.ServeAccessLog)
 	mux.HandleFunc("GET /domains/log/{domain_name}", h.ServeAccessLog)
-	// Stub for the redirect target of the invalid-domain flash
-	// (url_for('domains')); not the real domains list page.
+	// stand-in for where the invalid domain flash redirects, not the real domains page
 	mux.HandleFunc("GET /domains", func(w http.ResponseWriter, r *http.Request) {
 		for _, f := range auth.PopFlashes(w, r, sessions) {
 			w.Write([]byte(f.Message))
@@ -211,8 +210,7 @@ func TestAccessLogsRendersEntriesMostRecentFirst(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
 	}
 	got := string(body)
-	// json_logs.reverse(): /second (ts=2.0) is written last in the file but
-	// should render first.
+	// logs are reversed, /second is last in the file so it renders first
 	secondIdx := strings.Index(got, "/second")
 	firstIdx := strings.Index(got, "/first")
 	if secondIdx == -1 || firstIdx == -1 {

@@ -13,9 +13,7 @@ import (
 	"time"
 )
 
-// Deleting an email account keeps its mailbox data unless "Also permanently delete all stored emails" is checked,
-// so the data stays in <storage>/<domain>/<mailbox> without an account. The accounts page lists these folders
-// next to the accounts, and only a full admin can delete them.
+// deleting an email account keeps its mailbox unless "Also permanently delete all stored emails" is checked, these leftover folders show on the accounts page and only full admins can delete them
 
 // emailOrphan is one mailbox folder that has no account in postfix-accounts.cf
 type emailOrphan struct {
@@ -52,8 +50,7 @@ func emailOrphanBases(store string) []string {
 	return homes
 }
 
-// rootAndRel splits base/<domain>/<mailbox> into the directory deletes are confined to and the path under it:
-// for ~/mail that's the owner's home, so a symlink the user puts anywhere under it can't point a delete outside it
+// rootAndRel splits the path into the dir deletes stay inside and the rest, for ~/mail that's the owner's home so a user's symlink can't point a delete outside it
 func rootAndRel(userDir bool, base, domain, mailbox string) (string, string) {
 	if userDir {
 		return filepath.Dir(base), filepath.Join("mail", domain, mailbox)
@@ -61,8 +58,7 @@ func rootAndRel(userDir bool, base, domain, mailbox string) (string, string) {
 	return base, filepath.Join(domain, mailbox)
 }
 
-// findEmailOrphans lists mailbox folders without an account. Nothing is listed when the account file can't be read
-// or has no account, an empty list there would make every mailbox look orphaned.
+// findEmailOrphans lists mailbox folders without an account, nothing when the account file is unreadable or empty or every mailbox would look orphaned
 func findEmailOrphans(store string, accounts []emailQuota, sizes bool) []emailOrphan {
 	if len(accounts) == 0 {
 		return nil
@@ -163,8 +159,7 @@ func fmtOrphanSize(b int64) string {
 	return n + " " + units[i]
 }
 
-// ServeDeleteEmailOrphans handles POST /emails/api/orphan-delete {"emails": [...]}: deletes the stored emails of mailboxes
-// that have no account, checked again against the account file right before each delete
+// deletes stored emails of mailboxes with no account, rechecked against the account file right before each delete
 func (e *Emails) ServeDeleteEmailOrphans(w http.ResponseWriter, r *http.Request) {
 	if scopeFor(r, e.MySQL) != nil {
 		writeJSONMessage(w, http.StatusForbidden, "Only an administrator can delete mailboxes without an account.")

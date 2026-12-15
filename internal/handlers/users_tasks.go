@@ -323,8 +323,7 @@ var userPlanApplyRun = func(planID int64, part, username string) (string, error)
 	return string(out), err
 }
 
-// ServeSliceLimit handles POST /users/{username}/slice-limit/{kind}, cpu in cores or ram in GB for the whole account outside its plan,
-// 0 or empty puts the plan's value back, the limits of the user's own services aren't touched
+// cpu in cores or ram in GB for the whole account outside its plan, 0 or empty goes back to the plan's value, the user's own service limits stay
 func (u *Users) ServeSliceLimit(w http.ResponseWriter, r *http.Request) {
 	username, kind := r.PathValue("username"), r.PathValue("kind")
 	back := "/users/" + username + "#stats"

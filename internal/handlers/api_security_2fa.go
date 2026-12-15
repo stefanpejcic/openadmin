@@ -18,16 +18,12 @@ import (
 	"openadmin/internal/auth"
 )
 
-// APISecurity2FA bundles the /api/security/2fa* and /api/security/passkeys
-// handlers.
+// APISecurity2FA holds the /api/security 2fa and passkeys handlers
 type APISecurity2FA struct {
 	Auth *APIAuth
 }
 
-// ServeStatus handles GET /api/security/2fa. Unlike the HTML enrollment
-// page (TwoFA.ServeSettings), this never caches the pending secret in a
-// session -- the JSON API is stateless, so every call while 2FA is
-// disabled mints and returns a brand new secret/QR code.
+// the API is stateless so while 2FA is off every call makes a new secret and QR, nothing kept in a session
 func (a *APISecurity2FA) ServeStatus(w http.ResponseWriter, r *http.Request) {
 	user, ok := a.Auth.ActingAPIUserOr404(w, r)
 	if !ok {
@@ -59,10 +55,7 @@ func (a *APISecurity2FA) ServeStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// HandleEnable handles POST /api/security/2fa/enable. The secret/code are
-// validated before the acting user's row is even looked up -- an invalid
-// code is reported as a 400 even for a token whose user has since been
-// deleted.
+// secret and code are checked before the user lookup, so a bad code is a 400 even for a deleted user
 func (a *APISecurity2FA) HandleEnable(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Secret string `json:"secret"`
@@ -133,11 +126,7 @@ func (a *APISecurity2FA) HandleDisable(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ServePasskeys handles GET/POST/DELETE /api/security/passkeys: listing,
-// renaming, or deleting the caller's own passkeys. Registration itself
-// isn't exposed here -- it requires a browser/authenticator round trip
-// (see passkeys.go's HandleRegisterBegin/Complete) that has no equivalent
-// over a bare JSON API.
+// list, rename or delete the caller's passkeys, registering needs a browser round trip so it's not here
 func (a *APISecurity2FA) ServePasskeys(w http.ResponseWriter, r *http.Request) {
 	user, ok := a.Auth.ActingAPIUserOr404(w, r)
 	if !ok {

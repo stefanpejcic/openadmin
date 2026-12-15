@@ -931,8 +931,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /domains/ratelimit", auth.RequireLogin(sessions, authOpts, rateLimit.ServeRateLimit))
 	mux.HandleFunc("POST /domains/ratelimit", auth.RequireLogin(sessions, authOpts, rateLimit.ServeRateLimit))
 	mux.HandleFunc("GET /domains/ratelimit/stats", auth.RequireLogin(sessions, authOpts, rateLimit.ServeRateLimitStats))
-	// these overlap at URLs like /domains/dns/toggle since dns/caddy/config/ssl are also valid {feature} values, so dispatch manually instead of five conflicting patterns
-	// resellers get toggle and dns for their own domains, the handlers check ownership, the raw config editors stay admin only
+	// dns/caddy/config/ssl are also valid {feature} values so five patterns would clash, dispatch by hand, resellers get toggle and dns for their own domains, raw config editors stay admin only
 	mux.HandleFunc("POST /domains/{seg2}/{seg3}", auth.RequireLogin(sessions, authOpts, func(w http.ResponseWriter, r *http.Request) {
 		seg2, seg3 := r.PathValue("seg2"), r.PathValue("seg3")
 		if seg3 != "toggle" && seg2 != "dns" && handlers.DenyReseller(w, r) {
@@ -1390,7 +1389,7 @@ func adminPortAtStartup() string {
 	return port
 }
 
-// clusterExec is "servers", "find user|domain NAME" or "run all|SERVER -- opencli args"
+// clusterExec is "servers", "find user|domain NAME" or "run all|SERVER, opencli args"
 func clusterExec(args []string) int {
 	fail := func(err error) int {
 		fmt.Fprintln(os.Stderr, err)

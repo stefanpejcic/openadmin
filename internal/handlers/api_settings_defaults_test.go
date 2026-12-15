@@ -173,11 +173,7 @@ func TestAPISettingsDefaultsFilesDeleteRemoteFailureReturns500(t *testing.T) {
 	}
 }
 
-// TestAPISettingsDefaultsFilesForUserFoundContextReturns200 only checks
-// that a resolved context reaches the (empty, since /home/<context> won't
-// exist in the test sandbox) file-content response rather than a 404 --
-// the handler builds its file paths from a hardcoded "/home/" prefix, so
-// exercising a real read/write round trip isn't safe to do from a test.
+// /home/<context> doesn't exist in tests and the path is hardcoded, so this only checks a found context gets 200 and not 404
 func TestAPISettingsDefaultsFilesForUserFoundContextReturns200(t *testing.T) {
 	mysqlDB, mock, err := sqlmock.New()
 	if err != nil {

@@ -117,11 +117,7 @@ func TestListAllProcessesCPUPercentRoundedToThreeDecimals(t *testing.T) {
 }
 
 func TestSortProcessesByNameAndDefault(t *testing.T) {
-	// Matches the original's own sort_criteria dict exactly: like cpu/
-	// memory/priority/owner/command, the plain "name" key sorts
-	// DESCENDING (consistent with "positive key = descending, '-'-prefixed
-	// = ascending" used throughout that dict for every field except pid,
-	// which is inverted). So plain "name" is Z-to-A, not A-to-Z.
+	// same as the original sort_criteria, plain name is descending, Z to A
 	list := []processInfo{
 		{PID: 1, Name: "a", CPUPercent: 5},
 		{PID: 2, Name: "b", CPUPercent: 10},
@@ -291,8 +287,7 @@ func TestServeProcessActionStraceNonStreamRendersPage(t *testing.T) {
 func TestServeProcessActionStraceStreamsRawLines(t *testing.T) {
 	origRun := straceRun
 	straceRun = func(pid int) (*exec.Cmd, error) {
-		// A stand-in for `strace -p PID` that just emits a couple of lines,
-		// avoiding a dependency on strace actually being installed/permitted.
+		// fake strace that prints two lines so strace isn't needed
 		return exec.Command("printf", "line one\nline two\n"), nil
 	}
 	t.Cleanup(func() { straceRun = origRun })
@@ -316,10 +311,7 @@ func TestServeProcessActionStraceStreamsRawLines(t *testing.T) {
 	}
 }
 
-// TestServeProcessActionStraceMissingBinary covers the case reported in
-// production: strace isn't installed on the host, so exec.Command's lookup
-// fails at cmd.Start() for every pid alike. The handler should say so
-// instead of a bare "Internal Server Error".
+// seen in production, no strace on the host fails at Start for every pid, say so instead of a bare Internal Server Error
 func TestServeProcessActionStraceMissingBinary(t *testing.T) {
 	origRun := straceRun
 	straceRun = func(pid int) (*exec.Cmd, error) {

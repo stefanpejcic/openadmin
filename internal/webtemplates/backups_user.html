@@ -36,9 +36,7 @@ function backupsUserCSRFToken() {
     return document.querySelector('meta[name="csrf-token"]').content;
 }
 
-// backupsUserRunNow fires `opencli docker-backup` in the background and
-// polls /backups/user/action-status until it completes, mirroring
-// backupsAction() in backups_system.html.
+// backupsUserRunNow runs opencli docker-backup in the background and polls /backups/user/action-status
 async function backupsUserRunNow() {
     if (!(await opConfirm('Run backups for all users now?'))) return;
 
@@ -371,11 +369,7 @@ async function backupsUserRunNow() {
 </div>
 
 <script>
-// restoreComponentFor fetches githubFile's raw content straight from the
-// browser and drops it into the #<id> textarea -- purely client-side, no
-// server round trip, matching the same helper already duplicated across
-// settings_defaults_templates.html / domains_templates.html / etc. Doesn't
-// save on its own; the form's own Save button still has to be clicked.
+// restoreComponentFor loads githubFile straight from the browser into the #<id> textarea, doesn't save, Save still has to be clicked
 function restoreComponentFor(id, githubFile) {
   return {
     loading: false,

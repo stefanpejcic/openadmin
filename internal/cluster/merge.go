@@ -32,8 +32,7 @@ const (
 )
 
 var (
-	// per server config lists would only repeat the same rows, the rest have no list worth merging
-	// mail reports are generated documents with their own chart tables, a Server column in those breaks the charts
+	// per server config lists would just repeat rows, mail reports have their own chart tables that a Server column breaks
 	noMergePrefixes = []string{"/server/cluster", "/dashboard", "/search", "/json/", "/api/", "/static/", "/emails/data/", "/emails/reports/view"}
 	// these are the server's own config or a live console, repeating them per server in one table says nothing
 	noTablePrefixes = []string{"/settings/", "/features/", "/terminal", "/domains/file-templates", "/domains/vhost-templates", "/domains/zone-templates", "/server/crons"}
@@ -1103,8 +1102,7 @@ func (m *Manager) createFormPicker(page []byte, path, activeID string, u *admind
 	}
 }
 
-// picking a server opens the form of that server since plans and options are per server, the picker goes first in the form's first field grid
-// section set means the picker gets its own Server section before that one instead of a spot in a field grid
+// plans and options are per server so the picker comes first, with section set it gets its own Server section before that one
 type pickerSpot struct{ fields, section, form string }
 
 var pickerSpots = map[string]pickerSpot{
@@ -1812,8 +1810,7 @@ func rightAnchor(page []byte) int {
 	return open + rel + tag + 1
 }
 
-// titleAnchor is right in front of the page title, the only spot where a float shares its line
-// helpAnchor is where the tab row's Documentation button starts, -1 when the page has none
+// helpAnchor is where the tab row's Documentation button starts, -1 if there's none
 func helpAnchor(page []byte) int {
 	at := bytes.Index(page, []byte(`id="page-help-button"`))
 	if at < 0 {
@@ -1822,6 +1819,7 @@ func helpAnchor(page []byte) int {
 	return bytes.LastIndex(page[:at], []byte("<button"))
 }
 
+// titleAnchor is right before the page title, the only spot where a float shares its line
 func titleAnchor(page []byte) int {
 	start := bytes.Index(page, []byte(mainMarker))
 	if start < 0 {
@@ -2094,10 +2092,10 @@ func cellInner(body []byte, c cellSpan) []byte {
 	return body[c.openEnd : c.openEnd+end]
 }
 
-// mergeServices shows each service once with a status and actions column per server, the same service runs everywhere so repeating its row says nothing
-// restartBadgeRe is the RESTART NEEDED tag next to openpanel and admin, it belongs to one server so it goes in that server's column
+// restartBadgeRe matches the RESTART NEEDED tag, it belongs to one server so it goes in that server's column
 var restartBadgeRe = regexp.MustCompile(`(?s)<span[^>]*>\s*RESTART NEEDED\s*</span>`)
 
+// mergeServices shows each service once with status and actions per server, the same service runs everywhere so repeating rows says nothing
 func mergeServices(page []byte, activeName string, remotes []remotePage, opts mergeOptions, open func(id, href string) string) []byte {
 	tables := parseTables(page)
 	if len(tables) == 0 || !tables[0].realRows() {

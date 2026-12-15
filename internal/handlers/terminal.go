@@ -29,16 +29,12 @@ type Terminal struct {
 	DemoMode bool
 }
 
-// terminalCommandTimeout is how long the websocket may sit idle (no input
-// and no output) before it's closed. A var so tests can shrink it.
+// idle time with no input or output before the websocket closes, var so tests can shrink it
 var terminalCommandTimeout = 300 * time.Second
 
 var TerminalDisableFlagPath = "/root/disable_openadmin_terminal_ui"
 
-// TerminalPTYCwd is the default working directory ("/root") used by
-// both the host and per-user-container sessions. A var so tests can
-// point it at a directory the test-running (non-root) user can actually
-// chdir into.
+// start dir for host and container sessions, var so tests can use a dir a non-root user can cd into
 var TerminalPTYCwd = "/root"
 
 // terminalDisableWatch is how often a live session rechecks the disable flag, a var so tests can speed it up
@@ -70,11 +66,7 @@ func watchTerminalDisabled(conn *websocket.Conn) func() {
 	}
 }
 
-// terminalCSP locks the terminal page down to same-origin assets: everything
-// (xterm included) is self-hosted, the websocket can only reach this origin,
-// and the page can't be framed. Alpine and the inline setup script still need
-// 'unsafe-inline'/'unsafe-eval', so this isn't a full XSS wall, but it keeps
-// an injected tag from pulling script off another host or opening a socket to one.
+// same-origin only, all self-hosted, no framing, Alpine still needs unsafe-inline/eval so it's not a full XSS wall but an injected tag can't load from or connect to another host
 const terminalCSP = "default-src 'self'; " +
 	"script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
 	"style-src 'self' 'unsafe-inline'; " +
@@ -105,13 +97,7 @@ func (t *Terminal) terminalDisabled(w http.ResponseWriter, r *http.Request) bool
 	return false
 }
 
-// ServeHostTerminalPage handles GET /terminal.
-//
-// Access control: auth.RequireAdmin (wired in main.go) already excludes
-// the "reseller" role. Every other admindb account ("admin" or "user") is
-// panel staff, not a hosting end-customer -- admindb's "user" role is a
-// lower-privilege staff account, not a customer login -- so no further
-// role/username restriction is applied here.
+// RequireAdmin in main.go already keeps resellers out, admin and user roles are panel staff, not customers, so nothing more to check
 func (t *Terminal) ServeHostTerminalPage(w http.ResponseWriter, r *http.Request) {
 	if t.terminalDisabled(w, r) {
 		return
@@ -127,9 +113,7 @@ func (t *Terminal) ServeHostTerminalPage(w http.ResponseWriter, r *http.Request)
 	}, r, "Web Terminal"))
 }
 
-// ServeUserTerminalPage handles GET /terminal/{username}/{container_name}.
-// Access control: see ServeHostTerminalPage above -- auth.RequireAdmin's
-// reseller exclusion is sufficient here too.
+// same access rule as ServeHostTerminalPage
 func (t *Terminal) ServeUserTerminalPage(w http.ResponseWriter, r *http.Request) {
 	if t.terminalDisabled(w, r) {
 		return
@@ -176,11 +160,7 @@ func sameOriginNavigation(r *http.Request) bool {
 var terminalUpgrader = websocket.Upgrader{
 	ReadBufferSize:  4096,
 	WriteBufferSize: 4096,
-	// CheckOrigin left at gorilla's default: Origin host must equal the
-	// request Host. The session cookie is SameSite=Lax, so a cross-site
-	// page can't ride it, but a same-site page on another port or a
-	// sibling subdomain still could without this check. A non-browser
-	// client (no Origin header) is still allowed.
+	// CheckOrigin stays gorilla's default, Origin must match Host, SameSite=Lax doesn't cover another port or a sibling subdomain, no Origin (non-browser) is allowed
 }
 
 type terminalInitMessage struct {
@@ -197,8 +177,7 @@ func terminalNormalizeShell(shell string) string {
 	return "sh"
 }
 
-// terminalReadInit reads the mandatory first message: the init JSON
-// {"type":"init","shell":"bash","rows":24,"cols":80}, with a 10s deadline.
+// terminalReadInit waits up to 10s for the init JSON {"type":"init","shell":"bash","rows":24,"cols":80}
 func terminalReadInit(conn *websocket.Conn) (terminalInitMessage, bool) {
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	_, data, err := conn.ReadMessage()
@@ -219,9 +198,7 @@ func terminalReadInit(conn *websocket.Conn) (terminalInitMessage, bool) {
 	return init, true
 }
 
-// runPTYSession starts argv attached to a PTY, pumps PTY output to the
-// websocket as text frames, and pumps websocket messages (resize
-// control JSON, or raw keystroke bytes) into the PTY.
+// runPTYSession runs argv on a PTY, PTY output goes out as text frames, incoming resize JSON or keystrokes go in
 func runPTYSession(conn *websocket.Conn, argv []string, rows, cols int, extraEnv []string, cwd string) {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = cwd
@@ -236,9 +213,7 @@ func runPTYSession(conn *websocket.Conn, argv []string, rows, cols int, extraEnv
 	// cap a single inbound frame so one giant message can't balloon memory
 	conn.SetReadLimit(1 << 20)
 
-	// extend the idle deadline on any activity, PTY output included, so a
-	// long-running command that keeps printing isn't killed just because
-	// nobody is typing
+	// any activity extends the idle deadline, output too, so a long command that keeps printing isn't killed
 	bump := func() { _ = conn.SetReadDeadline(time.Now().Add(terminalCommandTimeout)) }
 	bump()
 
@@ -250,9 +225,7 @@ func runPTYSession(conn *websocket.Conn, argv []string, rows, cols int, extraEnv
 			n, err := ptmx.Read(buf)
 			if n > 0 {
 				bump()
-				// Replaces invalid UTF-8 sequences with the standard
-				// replacement character rather than dropping or erroring
-				// on them.
+				// bad UTF-8 becomes the replacement char instead of being dropped
 				text := strings.ToValidUTF8(string(buf[:n]), "�")
 				if conn.WriteMessage(websocket.TextMessage, []byte(text)) != nil {
 					return
@@ -264,9 +237,7 @@ func runPTYSession(conn *websocket.Conn, argv []string, rows, cols int, extraEnv
 		}
 	}()
 
-	// close the websocket as soon as the shell exits, otherwise the session
-	// (and its "already open" banner entry) lingers until the idle timeout
-	// or the next keystroke
+	// close the websocket as soon as the shell exits, otherwise the session and its "already open" banner stay until the idle timeout
 	go func() {
 		<-readerDone
 		_ = conn.WriteMessage(websocket.CloseMessage,
@@ -300,12 +271,10 @@ func runPTYSession(conn *websocket.Conn, argv []string, rows, cols int, extraEnv
 	<-readerDone
 }
 
-// terminalRunPTYSessionRun is injectable so handler-level tests don't need
-// to actually allocate a PTY / spawn a shell.
+// swapped in handler tests so no PTY or shell is needed
 var terminalRunPTYSessionRun = runPTYSession
 
-// ServeHostTerminalWS handles the websocket at /ws/terminal. Access
-// control: see ServeHostTerminalPage above.
+// access rule is the same as ServeHostTerminalPage
 func (t *Terminal) ServeHostTerminalWS(w http.ResponseWriter, r *http.Request) {
 	if t.terminalDisabled(w, r) {
 		return
@@ -331,9 +300,7 @@ func (t *Terminal) ServeHostTerminalWS(w http.ResponseWriter, r *http.Request) {
 		[]string{"OPENPANEL_HIDE_WELCOME=true"}, TerminalPTYCwd)
 }
 
-// ServeUserTerminalWS handles the websocket at
-// /ws/terminal/{username}/{container_name}. Access control: see
-// ServeHostTerminalPage above.
+// access rule is the same as ServeHostTerminalPage
 func (t *Terminal) ServeUserTerminalWS(w http.ResponseWriter, r *http.Request) {
 	if t.terminalDisabled(w, r) {
 		return

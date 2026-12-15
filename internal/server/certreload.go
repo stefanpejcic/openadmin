@@ -11,14 +11,10 @@ import (
 // certRecheckInterval is how often a TLS handshake may look at the cert files again, a var so tests don't wait
 var certRecheckInterval = 30 * time.Second
 
-// CertSource returns the cert/key pair the server should use right now (custom
-// cert, Let's Encrypt, ...), ok is false when there is none
+// CertSource is the cert/key to use right now, ok false when there's none
 type CertSource func() (certFile, keyFile string, ok bool)
 
-// certReloader serves the panel certificate and picks up a renewed or replaced one
-// (Let's Encrypt renewal, custom cert set or removed from the SSL page) without a
-// restart. A pair that fails to load is logged and the previous one stays in use,
-// so a bad paste never takes https down.
+// serves the panel cert and picks up a renewed or replaced one without a restart, a pair that fails to load is logged and the old one stays so a bad paste can't break https
 type certReloader struct {
 	mu       sync.Mutex
 	source   CertSource

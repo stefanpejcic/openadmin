@@ -31,9 +31,7 @@ type Plans struct {
 	LicenseChecker *license.Checker // nil on Community
 }
 
-// mayAccessPlan: admins and the "user" role may see and change any plan. A reseller only sees the plans in
-// their allowed_plans, and can change one only when every account on it is theirs, since plan-edit
-// re-applies the limits to all accounts on the plan and plan-delete removes it for everyone.
+// mayAccessPlan lets admins and users do anything, resellers see only allowed_plans and change one only if every account on it is theirs since edit and delete hit all of them
 func mayAccessPlan(db *sql.DB, user *admindb.User, planID string, modify bool) bool {
 	if user == nil {
 		return false
@@ -56,8 +54,7 @@ func mayAccessPlan(db *sql.DB, user *admindb.User, planID string, modify bool) b
 	return err == nil && !foreign
 }
 
-// hasEnterpriseAccess reports whether the current request has an active
-// Enterprise license, required to set a plan's upsell target.
+// an active Enterprise license is needed to set a plan's upsell target
 func (p *Plans) hasEnterpriseAccess() bool {
 	return p.LicenseChecker != nil && p.LicenseChecker.Valid()
 }
@@ -141,8 +138,7 @@ func (p *Plans) renderList(w http.ResponseWriter, r *http.Request, plans []panel
 	})
 }
 
-// annotateUpsellPlanNames sets each row's "upsell_plan_name" by resolving
-// upsell_plan_id against the other plans in the same result set.
+// sets upsell_plan_name from upsell_plan_id within the same result
 func annotateUpsellPlanNames(plans []paneldb.RowMap) {
 	names := make(map[string]interface{}, len(plans))
 	for _, plan := range plans {
@@ -208,9 +204,7 @@ type newPlanPageData struct {
 	Flashes       []auth.Flash
 }
 
-// upsellCandidatePlans returns every plan the current user is allowed to
-// see, for populating the "Upsell plan" dropdown -- optionally excluding
-// excludeID (a plan can't upsell to itself).
+// plans the user may see for the Upsell dropdown, minus excludeID since a plan can't upsell to itself
 func upsellCandidatePlans(db *sql.DB, currentUser *admindb.User, excludeID string) []paneldb.RowMap {
 	if db == nil {
 		return nil
@@ -240,8 +234,7 @@ func upsellCandidatePlans(db *sql.DB, currentUser *admindb.User, excludeID strin
 	return filtered
 }
 
-// sqlIDMatches compares a RowMap "id" value (driver-returned, usually
-// int64 or []byte) against a string plan ID from a form/path value.
+// sqlIDMatches compares a driver id, int64 or []byte, with a string id from a form
 func sqlIDMatches(rowID interface{}, id string) bool {
 	switch v := rowID.(type) {
 	case int64:
@@ -444,9 +437,7 @@ func (p *Plans) ServeApplyLog(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, filepath.Join(os.TempDir(), filename))
 }
 
-// isPublicIP reports whether ip is a publicly routable address.
-// net.IP.IsPrivate() alone doesn't cover loopback/link-local addresses,
-// so those are checked explicitly too.
+// IsPrivate doesn't cover loopback and link-local so check those too
 func isPublicIP(ip net.IP) bool {
 	if ip == nil {
 		return false
@@ -454,16 +445,13 @@ func isPublicIP(ip net.IP) bool {
 	return !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast()
 }
 
-// planIPAddressesRun is injectable so tests never shell out to a real
-// `hostname -I`.
+// swapped in tests so hostname -I never runs
 var planIPAddressesRun = func() (string, error) {
 	out, err := exec.Command("hostname", "-I").Output()
 	return string(out), err
 }
 
-// ServeIPAddresses handles GET /system/ips/{username}. Access control:
-// non-resellers are always allowed, a reseller must own the target
-// account.
+// everyone but resellers is allowed, a reseller must own the account
 func (p *Plans) ServeIPAddresses(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 	currentUser := auth.CurrentUser(r)

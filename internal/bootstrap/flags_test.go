@@ -34,8 +34,6 @@ func TestExitIfDisabledNoopWhenAbsent(t *testing.T) {
 	DisabledFlagPath = filepath.Join(dir, "openadmin_is_disabled")
 	defer func() { DisabledFlagPath = orig }()
 
-	// Must return (not exit) when the flag file doesn't exist. The exit(1)
-	// path itself can't be safely exercised in-process (see manual
-	// verification notes) since os.Exit would kill the test binary.
+	// must return when there's no flag file, the exit path can't run in-process since os.Exit kills the test binary
 	ExitIfDisabled(log.New(io.Discard, "", 0))
 }

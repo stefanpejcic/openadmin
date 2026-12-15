@@ -96,9 +96,7 @@ func TestUpdateContainerLimitRejectsBadValues(t *testing.T) {
 }
 
 func TestUpdateContainerRAMOrCPUUnsupportedActionMessage(t *testing.T) {
-	// ServeManageContainer itself never lets an unsupported action reach
-	// updateContainerRAMOrCPU in the real app (it's pre-validated), but this
-	// re-checks anyway as a safety net for direct callers.
+	// the handler already validates actions, this checks the function still refuses one
 	result, err := updateContainerRAMOrCPU("whatever", "web", "bogus", "1")
 	if err != nil {
 		t.Fatalf("expected no unhandled error, got %v", err)
@@ -300,8 +298,7 @@ func TestServeManageContainerRestartFailurePropagatesAsUnhandled500(t *testing.T
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	// restartContainerCmd has no error recovery of its own, so a failure
-	// here is an unhandled exception, not a flash+redirect.
+	// restartContainerCmd doesn't recover, so it's a 500 not a flash
 	if resp.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", resp.StatusCode)
 	}
@@ -608,8 +605,7 @@ func TestComposeServicesForUserEmptyOnMissingComposeFile(t *testing.T) {
 	}
 }
 
-// --- HTML rendering with real service data (catches template errors that
-// only surface when the {{range .Services}} branch actually executes) ---
+// rendering with real services, template errors only show up when the range actually runs
 
 func TestUsersDetailRendersServicesTable(t *testing.T) {
 	mysqlDB, mock, err := sqlmock.New()

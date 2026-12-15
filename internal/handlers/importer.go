@@ -28,15 +28,13 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// Importer bundles the /user/import, /import/*, and /json/{backup-files,transfers}
-// handlers.
+// Importer holds /user/import, /import/* and the backup-files and transfers JSON
 type Importer struct {
 	Sessions *auth.Manager
 	MySQL    *sql.DB
 }
 
-// ImporterOpenPanelImportLogDir / ImporterTransferLogDir / ImporterRestoreTempDir
-// are the hardcoded paths used by the import/transfer tooling.
+// import and transfer paths
 var (
 	ImporterOpenPanelImportLogDir = "/var/log/openpanel/admin/imports/"
 	ImporterTransferLogDir        = "/var/log/openpanel/admin/transfers/"
@@ -45,8 +43,7 @@ var (
 	ImporterScriptsDir = "/var/lib/openpanel/import-scripts"
 )
 
-// isPidRunning is true only if `ps -p PID` exits zero. Any failure
-// (including ps itself being unavailable) is treated as "not running".
+// isPidRunning is true only when ps -p exits 0, any failure counts as not running
 func isPidRunning(pid int) bool {
 	return exec.Command("ps", "-p", strconv.Itoa(pid)).Run() == nil
 }
@@ -56,8 +53,7 @@ type importLogStatus struct {
 	Status   string `json:"status"`
 }
 
-// determineLogStatus is the log-status logic shared by
-// ServeImportFromBackup and ServeImportTransfer's GET branches.
+// determineLogStatus is shared by the GET of ServeImportFromBackup and ServeImportTransfer
 func determineLogStatus(path string) string {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -97,19 +93,13 @@ func determineLogStatus(path string) string {
 	}
 }
 
-// importerNewLogWaitTimeout / importerNewLogWaitInterval bound how long
-// ServeImportFromBackup polls for the openpanel restore's log file to show
-// up in ImporterOpenPanelImportLogDir before redirecting back to the log
-// list. opencli user-restore is started fire-and-forget, so without this
-// wait the admin lands on the list before their run's log file exists and
-// has to refresh the page to see it (github.com/stefanpejcic/openpanel#1030).
+// user-restore runs in the background so wait a bit for its log to show up before redirecting, otherwise the admin has to refresh (#1030)
 var (
 	importerNewLogWaitTimeout  = 3 * time.Second
 	importerNewLogWaitInterval = 100 * time.Millisecond
 )
 
-// snapshotLogFilenames returns the set of (non-directory) filenames
-// currently in dir, used as the "before" set for waitForNewImportLog.
+// snapshotLogFilenames is the files in dir now, the before set for waitForNewImportLog
 func snapshotLogFilenames(dir string) map[string]bool {
 	entries, err := os.ReadDir(dir)
 	seen := map[string]bool{}
@@ -124,8 +114,7 @@ func snapshotLogFilenames(dir string) map[string]bool {
 	return seen
 }
 
-// waitForNewImportLog polls dir until a filename absent from before
-// appears, or importerNewLogWaitTimeout elapses -- whichever comes first.
+// waitForNewImportLog polls until a new file shows up or the timeout passes
 func waitForNewImportLog(dir string, before map[string]bool) {
 	deadline := time.Now().Add(importerNewLogWaitTimeout)
 	for {
@@ -212,9 +201,7 @@ func importerDirectAdminArgs(username, phpVersions string) ([]string, error) {
 	return args, nil
 }
 
-// importerRestoreOpenPanelBackupRun starts a fire-and-forget background
-// restore for the openpanel backup type, in its own systemd unit so an
-// admin restart doesn't kill it halfway.
+// starts the openpanel restore in the background in its own systemd unit so an admin restart doesn't kill it
 var importerRestoreOpenPanelBackupRun = func(backupPath, reseller string) error {
 	args := []string{"opencli", "user-restore", "--file", backupPath, "--temp-dir=" + ImporterRestoreTempDir}
 	// opencli checks the reseller's limits and makes the restored account theirs
@@ -225,10 +212,7 @@ var importerRestoreOpenPanelBackupRun = func(backupPath, reseller string) error 
 	return err
 }
 
-// importerCloneAndRunImportScriptRun handles the cpanel/cyberpanel/directadmin case:
-// removes any stale clone dir, clones the panel-specific import repo (a
-// clone failure is reported distinctly, under a "warning" category with
-// the git stderr), then fires off the import script in the background.
+// cpanel, cyberpanel and directadmin, recreates the clone dir, clones the import repo, a failed clone is a warning with git's stderr, then runs the script in the background
 var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (cloneFailed bool, err error) {
 	// not /tmp, where any local account could plant the folder or a symlink before root deletes and runs it
 	if err := os.MkdirAll(ImporterScriptsDir, 0700); err != nil {
@@ -252,9 +236,7 @@ var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName 
 	if err := cloneCmd.Run(); err != nil {
 		msg := stderr.String()
 		if msg == "" {
-			// git itself never ran (e.g. not installed) so nothing landed
-			// on stderr -- fall back to the exec error rather than an
-			// empty message.
+			// git never ran, like when it's not installed, so stderr is empty and we use the exec error
 			msg = err.Error()
 		}
 		return true, errors.New(msg)
@@ -355,9 +337,7 @@ func (im *Importer) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 	}, r, "Account imports"))
 }
 
-// serveImportLog is shared by ServeViewTransferImportLog and
-// ServeViewAccountImportLog, which are otherwise identical aside from
-// which log directory they read from.
+// serveImportLog is shared by the transfer and account log views, only the dir differs
 func serveImportLog(w http.ResponseWriter, r *http.Request, logDir string) {
 	logFilename := r.PathValue("log_filename")
 	wantJSON := r.URL.Query().Get("output") == "json"
@@ -447,12 +427,7 @@ func (im *Importer) ServeImportUpload(w http.ResponseWriter, r *http.Request) {
 var importerBackupSearchDirs = []string{"/", "/home", "/root"}
 var importerBackupPatterns = []string{`^backup-.*\.tar(\.gz|\.zst)?$`, `^cpmove-.*\.tar\.gz$`, `^.*_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.tar\.gz$`, `^(user|reseller|admin)\.[A-Za-z0-9_-]+\.[a-z0-9_-]+\.tar(\.gz|\.zst)?$`}
 
-// ServeListBackupFiles handles GET /json/backup-files: a shallow
-// (non-recursive) scan of /, /home, and /root for cPanel/CyberPanel
-// (backup-*.tar.gz, or cpmove-*.tar.gz from WHM transfers and pkgacct),
-// DirectAdmin (<user|reseller|admin>.<creator>.<user>.tar[.gz|.zst], or
-// backup-*.tar[.gz|.zst] from its user-level Create Backup page) or
-// OpenPanel (<user>_<date>_<time>.tar.gz) backups.
+// shallow scan of /, /home and /root for cPanel/CyberPanel backup-*.tar.gz or cpmove-*.tar.gz, DirectAdmin <user|reseller|admin>.<creator>.<user>.tar[.gz|.zst] or backup-*.tar[.gz|.zst], and OpenPanel <user>_<date>_<time>.tar.gz
 func (im *Importer) ServeListBackupFiles(w http.ResponseWriter, r *http.Request) {
 	if reseller := actingReseller(r); reseller != "" {
 		writeJSON(w, listUploadedBackups(reseller, false))
@@ -498,8 +473,7 @@ func (im *Importer) ServeListBackupFiles(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, backups)
 }
 
-// ServeListTransfers handles GET /json/transfers: every *.log file
-// directly under the transfers dir.
+// every *.log directly in the transfers dir
 func (im *Importer) ServeListTransfers(w http.ResponseWriter, r *http.Request) {
 	matches, _ := filepath.Glob(filepath.Join(ImporterTransferLogDir, "*.log"))
 	if matches == nil {
@@ -516,20 +490,12 @@ type transferStatus struct {
 	Error    string `json:"error,omitempty"`
 }
 
-// importerPidAlive has a 3-way outcome: nil (alive, signalable), ESRCH
-// ("no such process"), or any other error (e.g. EPERM: the process exists
-// but belongs to another user). Only ESRCH is treated as "not running"
-// below; any other error falls through to t.Status = "error" instead.
-// Injectable for tests.
+// nil is alive, ESRCH is gone, anything else like EPERM means it exists but isn't ours and becomes status error, swapped in tests
 var importerPidAlive = func(pid int) error {
 	return syscall.Kill(pid, 0)
 }
 
-// scanTransfersForUsername scans the transfer log directory for logs
-// belonging to username and reports each one's current status. Shared by
-// the HTML transfers-for-user route and its JSON API counterpart -- the
-// two differ only in how they authorize the caller, not in how they read
-// the logs.
+// scanTransfersForUsername is username's transfer logs with status, the HTML and JSON routes only differ in auth
 func scanTransfersForUsername(username string) []transferStatus {
 	matches, _ := filepath.Glob(filepath.Join(ImporterTransferLogDir, username+"_*.log"))
 	transfers := make([]transferStatus, 0, len(matches))
@@ -618,15 +584,12 @@ func isDomain(server string) bool {
 	return importerDomainRe.MatchString(server)
 }
 
-// configureIptablesRun sets a temporary ConfigServer Firewall allow rule
-// for an IP-addressed (non-domain) transfer target.
+// temporary CSF allow rule for a transfer target given by IP
 var configureIptablesRun = func(server string) bool {
 	return exec.Command("csf", "-ta", server, "3600").Run() == nil
 }
 
-// importerStartTransferRun fires off `opencli user-transfer` in the
-// background without waiting for it to complete, in its own systemd unit so
-// an admin restart doesn't kill it (the script writes its own log file).
+// runs opencli user-transfer in the background in its own systemd unit so an admin restart doesn't kill it, it writes its own log
 var importerStartTransferRun = func(args []string) error {
 	_, err := startDetached("openpanel-user-transfer", "", args)
 	return err

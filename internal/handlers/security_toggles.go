@@ -14,8 +14,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// SecurityToggles bundles a handful of small self-contained config-toggle
-// pages: disabling OpenAdmin, basic auth, and the useragent blacklist.
+// SecurityToggles holds small toggle pages, disable OpenAdmin, basic auth and the useragent blacklist
 type SecurityToggles struct {
 	Sessions *auth.Manager
 }
@@ -28,9 +27,7 @@ type disableAdminPageData struct {
 	Flashes   []auth.Flash
 }
 
-// ServeDisableAdmin handles GET/POST /security/disable-admin. Only the
-// "admin" role may use this, enforced here in addition to the route's
-// own role gate.
+// admin role only, checked here on top of the route gate
 func (s *SecurityToggles) ServeDisableAdmin(w http.ResponseWriter, r *http.Request) {
 	currentUser := auth.CurrentUser(r)
 	if currentUser.Role != "admin" {
@@ -113,9 +110,7 @@ func (s *SecurityToggles) handleBasicAuthPost(w http.ResponseWriter, r *http.Req
 
 var BlacklistUseragentsFilePath = "/etc/openpanel/openpanel/conf/blacklist_useragents.txt"
 
-// OpenpanelRestartFlagPath is the flag file OpenPanel's own UI checks for
-// restart-needed state -- distinct from bootstrap.RestartFlagPath, which
-// is OpenAdmin's own restart flag.
+// OpenPanel's restart flag, bootstrap.RestartFlagPath is OpenAdmin's
 var OpenpanelRestartFlagPath = "/root/openpanel_restart_needed"
 
 type blacklistUseragentsPageData struct {
@@ -126,8 +121,7 @@ type blacklistUseragentsPageData struct {
 	Flashes                    []auth.Flash
 }
 
-// ServeBlacklistUseragents handles GET/POST /security/blacklist-useragents.
-// Admin and user roles may use this, resellers can't.
+// admin and user roles only, resellers can't
 func (s *SecurityToggles) ServeBlacklistUseragents(w http.ResponseWriter, r *http.Request) {
 	currentUser := auth.CurrentUser(r)
 	if currentUser.Role == "reseller" {
@@ -180,10 +174,7 @@ func (s *SecurityToggles) ServeBlacklistUseragents(w http.ResponseWriter, r *htt
 	})
 }
 
-// runOpenCLICaptured is like runOpenCLI but always reports success/failure
-// via the error return (runOpenCLI's bool return collapses stderr into the
-// message, which callers that just want "opencli config get" output don't
-// need).
+// runOpenCLICaptured returns stdout and stderr with a plain error, for callers that just want the output of something like opencli config get
 func runOpenCLICaptured(args ...string) (stdout, stderr string, err error) {
 	cmd := exec.Command(args[0], args[1:]...)
 	outBuf, errBuf := &strings.Builder{}, &strings.Builder{}

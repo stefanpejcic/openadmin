@@ -354,8 +354,7 @@ func accountsBulkRoute(path string) BulkRoute {
 	}
 }
 
-// PlansBulkActions: Update picks one limit of the edit form and sets it on every selected plan
-// cronNeverSchedule is Feb 31st, the same "never fires" schedule System backups uses for disabled
+// cronNeverSchedule is Feb 31st, the same never-fires schedule System backups uses for disabled
 const cronNeverSchedule = "59 23 31 2 *"
 
 func CronsBulkActions() []webtemplates.BulkAction {
@@ -456,6 +455,7 @@ func emailAccountsBulkRoute(action, value, email string) (*BulkCall, BulkResult)
 	return BulkSkip("Unknown bulk action.")
 }
 
+// PlansBulkActions: Update picks one limit of the edit form and sets it on every selected plan
 func PlansBulkActions(featureSets []string) []webtemplates.BulkAction {
 	count := func(key, label string) webtemplates.BulkField {
 		return webtemplates.BulkField{Key: key, Label: label, Input: webtemplates.BulkInput{Type: "number", Min: "0", Step: "1", Hint: "0 = unlimited"}}

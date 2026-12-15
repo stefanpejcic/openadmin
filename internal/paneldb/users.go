@@ -4,15 +4,7 @@ import (
 	"database/sql"
 )
 
-// CheckIfOwnerForUser checks whether actingUsername is allowed to manage
-// username, given actingRole.
-//
-// Preserved quirk: for any actingRole other than "reseller", this always
-// returns true unconditionally (even when the target user doesn't exist)
-// -- so non-reseller roles are never blocked by this check at all; they
-// rely on a later 404 if the username turns out not to exist. Call sites
-// already handle the not-found case separately, so this is left as-is
-// rather than "fixed".
+// non-resellers always get true even for a missing user, callers 404 on their own, left as is
 func CheckIfOwnerForUser(db *sql.DB, username, actingUsername, actingRole string) bool {
 	if actingRole != "reseller" {
 		return true
@@ -22,9 +14,7 @@ func CheckIfOwnerForUser(db *sql.DB, username, actingUsername, actingRole string
 	return err == nil
 }
 
-// GetAllUsers returns every user column plus their plan's
-// name/disk_limit/inodes_limit/cpu/ram, optionally restricted to a
-// reseller's own accounts (pass "" for an unrestricted/admin query).
+// every user column plus their plan's name and limits, "" owner for admins
 func GetAllUsers(db *sql.DB, resellerOwner string) ([]RowMap, error) {
 	query := `
 		SELECT users.*, plans.name, plans.disk_limit, plans.inodes_limit, plans.cpu, plans.ram

@@ -30,9 +30,7 @@ type Locales struct {
 	PublicIP string
 }
 
-// LocalesGithubURL / TranslationsDir / DefaultLocaleFilePath are the
-// GitHub repo tree, local translations directory, and default-locale
-// marker file used by the locale installer.
+// GitHub tree, local translations dir and default locale marker
 var (
 	LocalesGithubURL      = "https://api.github.com/repos/stefanpejcic/openpanel-translations/git/trees/main?recursive=1"
 	TranslationsDir       = "/etc/openpanel/openpanel/translations"
@@ -64,16 +62,12 @@ type localeRow struct {
 	Installed       bool   `json:"installed"`
 	IsDefault       bool   `json:"is_default"`
 	UpdateAvailable bool   `json:"update_available"`
-	// FlagCode is render-only (not part of the JSON API response): the
-	// last two characters of the locale name, used for the flag icon
-	// filename.
+	// only for rendering, the last two letters of the locale for the flag icon
 	FlagCode  string `json:"-"`
 	RemoteSha string `json:"-"`
 }
 
-// localesFetchFolders is injectable so tests never make a real GitHub API
-// call, matching the caddyFetchMetrics/getDockerLogRun pattern used
-// elsewhere.
+// swapped in tests so there's no real GitHub call
 var localesFetchFolders = func() ([]githubContentItem, int, error) {
 	resp, err := http.Get(LocalesGithubURL)
 	if err != nil {
@@ -110,8 +104,7 @@ var localesFetchFolders = func() ([]githubContentItem, int, error) {
 	return items, resp.StatusCode, nil
 }
 
-// localesInstallRun is injectable so tests never shell out to a real
-// opencli binary.
+// swapped in tests so opencli never runs
 var localesInstallRun = func(locale string) error {
 	return exec.Command("opencli", "locale", locale).Run()
 }
@@ -375,10 +368,7 @@ func (l *Locales) ServeLocales(w http.ResponseWriter, r *http.Request) {
 	l.handleGet(w, r)
 }
 
-// handlePost accepts either a form-encoded or a JSON body: r.ParseForm()
-// only populates r.PostForm for an urlencoded/multipart body, leaving a
-// JSON request's body untouched, so this checks PostForm first and falls
-// back to decoding a JSON body when the form is empty.
+// ParseForm leaves a JSON body alone, so use PostForm if it's there and decode JSON otherwise
 func (l *Locales) handlePost(w http.ResponseWriter, r *http.Request) {
 	isJSONRequest := strings.Contains(r.Header.Get("Content-Type"), "application/json")
 

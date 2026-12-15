@@ -126,10 +126,7 @@ func TestGetSwapStatusReadsThresholdFromNotificationsConfig(t *testing.T) {
 	}
 }
 
-// TestServeSwapGetRoundsTotalGBToTwoDecimalsTrimmed guards against a
-// regression where a non-round MB total (e.g. a real 1023 MB swapfile)
-// showed up in the GB-labeled field as a raw division result like
-// "0.9990234375" instead of a sensibly rounded "1".
+// a 1023 MB swapfile used to show 0.9990234375 in the GB field instead of 1
 func TestServeSwapGetRoundsTotalGBToTwoDecimalsTrimmed(t *testing.T) {
 	origFree, origShow := swapFreeRun, swapShowRun
 	t.Cleanup(func() { swapFreeRun, swapShowRun = origFree, origShow })
@@ -191,9 +188,7 @@ func TestServeSwapGetRendersHTML(t *testing.T) {
 		}
 	}
 
-	// The "Change allocation" field is labeled in GB -- its prefilled
-	// value must be the MB total converted to GB (1024 MB -> 1), not the
-	// raw MB number sitting next to a "GB" label.
+	// the GB field gets MB converted, 1024 MB is 1
 	if !strings.Contains(got, `step="0.125" value="1" data-max-mb=`) {
 		t.Fatalf("expected swap_size_gb prefilled with GB value \"1\" (converted from 1024 MB), got %s", truncate(got))
 	}

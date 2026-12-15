@@ -97,9 +97,7 @@ func TestTerminalNormalizeShell(t *testing.T) {
 }
 
 func TestServeHostTerminalPageAllowsNonResellerRoles(t *testing.T) {
-	// admindb's "user" role is a lower-privilege staff/admin account, not
-	// a hosting end-customer, so it must have full terminal access too --
-	// only "reseller" is excluded, and that's auth.RequireAdmin's job.
+	// the user role is staff, not a customer, so it gets the terminal too, keeping resellers out is RequireAdmin's job
 	for _, role := range []string{"admin", "user"} {
 		term := &Terminal{}
 		srv, client := newTerminalTestServer(t, term, role)
@@ -113,9 +111,7 @@ func TestServeHostTerminalPageAllowsNonResellerRoles(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("role %q: expected 200, got %d: %s", role, resp.StatusCode, truncate(string(body)))
 		}
-		// "Server" is the breadcrumb group label for /terminal's sidebar
-		// section (Server > Terminal) -- a past regression let this fall
-		// through to a bare "Web Terminal" crumb with no group prefix.
+		// Server is the breadcrumb group for /terminal, it once fell back to a bare Web Terminal crumb
 		for _, want := range []string{"Web Terminal", "id=\"terminal\"", "</html>", ">Server<"} {
 			if !strings.Contains(string(body), want) {
 				t.Fatalf("role %q: expected body to contain %q, got %s", role, want, truncate(string(body)))
@@ -322,8 +318,7 @@ func TestWSTerminalResizeMessageDoesNotReachShell(t *testing.T) {
 	if !strings.Contains(output, "after_resize") {
 		t.Fatalf("expected the shell to still process input after a resize message, got: %q", output)
 	}
-	// The resize JSON payload itself must not have been echoed back by the
-	// shell (i.e. it must not have been written to the pty as keystrokes).
+	// the resize JSON must not reach the pty as keystrokes and get echoed
 	if strings.Contains(output, `"type":"resize"`) {
 		t.Fatalf("expected the resize control message NOT to be forwarded into the pty, got: %q", output)
 	}

@@ -32,10 +32,7 @@ func (a *APIServerSwap) ServeSwap(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ServeSwapAction handles POST /api/server/swap/action/{action}: "resize"
-// (JSON body {"size_mb": <int>}) or "drop". Fires the same async
-// goroutine podman.go's own async actions use; poll ServeSwapActionStatus
-// for progress.
+// resize with {"size_mb": n} or drop, runs async like podman.go's actions, poll ServeSwapActionStatus
 func (a *APIServerSwap) ServeSwapAction(w http.ResponseWriter, r *http.Request) {
 	action := r.PathValue("action")
 	if action == "resize" {
@@ -46,12 +43,7 @@ func (a *APIServerSwap) ServeSwapAction(w http.ResponseWriter, r *http.Request) 
 			writeJSONError(w, http.StatusBadRequest, "Invalid JSON format")
 			return
 		}
-		// swap.go's ServeSwapAction reads size_mb from a POST form value
-		// (via r.ParseForm()), not a JSON body -- translate here so both
-		// the HTML page and this JSON endpoint can share the exact same
-		// handler/goroutine logic. Pre-populating BOTH r.Form and
-		// r.PostForm makes r.ParseForm() a no-op (it only (re)parses
-		// either when nil), so this value survives that call intact.
+		// swap.go reads size_mb from the form, filling both Form and PostForm makes ParseForm a no-op so the value survives
 		values := url.Values{"size_mb": {strconv.FormatInt(body.SizeMB, 10)}}
 		r.Form = values
 		r.PostForm = values

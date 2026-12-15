@@ -48,8 +48,7 @@ func newGoAccessStatsTestServer(t *testing.T, h *GoAccessStats) (*httptest.Serve
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /domains/stats/{current_username}/{domain_name}", h.ServeStats)
-	// Stub for the redirect target of the missing-stats-file flash
-	// (url_for('domains')); not the real domains list page.
+	// stand-in for where the missing stats flash redirects, not the real domains page
 	mux.HandleFunc("GET /domains", func(w http.ResponseWriter, r *http.Request) {
 		for _, f := range auth.PopFlashes(w, r, sessions) {
 			w.Write([]byte(f.Message))
@@ -108,10 +107,7 @@ func TestGoAccessStatsMissingFileFlashesAndRedirects(t *testing.T) {
 	}
 }
 
-// TestGoAccessStatsServesRawFileVerbatim locks in that this route is a raw
-// passthrough of the pre-generated GoAccess HTML report -- not wrapped in
-// the usual chrome layer -- matching goaccess_single.html's
-// `{{ html_content|safe }}` body with no {% extends %}.
+// this route serves the GoAccess HTML as is with no chrome, like goaccess_single.html did
 func TestGoAccessStatsServesRawFileVerbatim(t *testing.T) {
 	dir := withScratchGoAccessStatsDir(t)
 	os.MkdirAll(filepath.Join(dir, "alice"), 0755)

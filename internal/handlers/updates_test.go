@@ -480,12 +480,7 @@ func TestServeUpdatesGetRendersHTML(t *testing.T) {
 	os.MkdirAll(UpdatesLogDir, 0755)
 	os.WriteFile(filepath.Join(UpdatesLogDir, "2024-01-01.log"), []byte("x"), 0644)
 
-	// mergeChrome's chrome-level "PanelVersion" (chromeSite, set once at
-	// startup in main.go from the same underlying value) is merged into the
-	// render map after this handler's own "PanelVersion" key, so it must
-	// match here too or it silently overwrites the page's displayed
-	// installed-version with an empty string -- exercising the same
-	// production wiring as main.go, which feeds both from one source.
+	// mergeChrome puts chromeSite's PanelVersion over the page's, so set it too or the installed version renders empty
 	origChromeSite := chromeSite
 	InitChromeSiteInfo("", "", "", "10.0", "", false, "")
 	t.Cleanup(func() { chromeSite = origChromeSite })
@@ -530,10 +525,7 @@ func TestServeUpdatesGetShowUpdateNowUsesNumericComparison(t *testing.T) {
 	updatesDockerHubTagsRun = func() ([]string, error) { return []string{"9.0"}, nil }
 	t.Cleanup(func() { updatesDockerHubTagsRun = origHub })
 
-	// PanelVersion "10.0" is numerically greater than latest "9.0" (even
-	// though lexicographically "9.0" > "10.0" as strings) -- fixed from
-	// the original's naive string comparison, the button must NOT show
-	// since no real update is available.
+	// 10.0 is newer than 9.0 numerically, the button must not show, the old string compare got this wrong
 	u := &Updates{PanelVersion: "10.0"}
 	srv, client := newUpdatesTestServer(t, u)
 

@@ -15,15 +15,10 @@ import (
 	"github.com/go-sql-driver/mysql"
 )
 
-// OptionFilePath is a var (not const) so tests can point it at a scratch
-// fixture instead of the real /etc file (which normally contains
-// credentials and is root-only).
+// var so tests can use a fixture, the real file has root-only credentials
 var OptionFilePath = "/etc/my.cnf"
 
-// parseOptionFile reads the requested groups of a MySQL option file:
-// "[section]" headers, "key=value" pairs (optionally quoted), and '#'/';'
-// comments. This covers the subset of my.cnf syntax needed for the
-// [client] group, including its nonstandard-but-supported "database" key.
+// parseOptionFile reads [section], key=value with optional quotes and #/; comments, enough for [client] incl its database key
 func parseOptionFile(path string, groups ...string) (map[string]string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -61,12 +56,7 @@ func parseOptionFile(path string, groups ...string) (map[string]string, error) {
 	return values, scanner.Err()
 }
 
-// Open reads OptionFilePath's [client] group and returns a ready *sql.DB.
-//
-// The returned *sql.DB is never nil, even when the option file can't be
-// read: callers (see main.go) treat a non-nil error here as non-fatal and
-// keep using the returned handle, relying on every subsequent query to fail
-// gracefully instead of panicking on a nil *sql.DB.
+// Open reads [client] and returns a *sql.DB that's never nil, main.go keeps going on error and queries just fail
 func Open() (*sql.DB, error) {
 	values, parseErr := parseOptionFile(OptionFilePath, "client")
 	if parseErr != nil {
@@ -98,8 +88,7 @@ func Open() (*sql.DB, error) {
 		cfg.Addr = host + ":" + port
 	}
 
-	// sql.Open doesn't actually connect -- connections are made lazily per
-	// query, so a MySQL outage at startup doesn't fail process startup.
+	// sql.Open doesn't connect, so MySQL being down at startup doesn't stop us
 	db, err := sql.Open("mysql", cfg.FormatDSN())
 	if err != nil {
 		return nil, err

@@ -198,8 +198,7 @@ func TestServeSSHPOSTBasicSettingsUpdatesOnlySubmittedFields(t *testing.T) {
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error { return nil }
 	os.WriteFile(SSHDConfigPath, []byte(testSSHDConfig), 0644)
 
-	// Only "port" submitted -- must NOT corrupt the other 3 directives
-	// with a literal "None"/empty value (the fixed Python bug).
+	// only port sent, the other 3 must not become None or empty like the old Python bug
 	resp, err := client.PostForm(srv.URL+"/server/ssh", url.Values{"port": {"2222"}})
 	if err != nil {
 		t.Fatal(err)

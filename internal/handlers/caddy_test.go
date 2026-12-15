@@ -72,8 +72,7 @@ func TestServeSettingsGetRenders(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
 	}
-	// The real templates/settings/caddy.html has no {% extends %} at all --
-	// it's a single blank line, so the rendered page is intentionally empty.
+	// the real caddy.html is just a blank line, so the page is empty on purpose
 }
 
 func TestServeSettingsPostIsNoOpAndRenders(t *testing.T) {

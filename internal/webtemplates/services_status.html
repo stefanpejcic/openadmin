@@ -82,12 +82,7 @@ function restartAdminService(form) {
     }, 3000);
 }
 
-// submitServiceAction fires a start/stop/restart action in the background
-// (marked with X-Requested-With so the server schedules it via a
-// goroutine instead of blocking the response on the systemctl/podman
-// command) and polls /services/action-status until it completes, instead
-// of doing a blocking full-page form submit that used to freeze the tab
-// for the life of the command.
+// submitServiceAction runs start/stop/restart in the background and polls /services/action-status, the old full page submit froze the tab while the command ran
 function submitServiceAction(form, loadingMessage, onSettled) {
     onSettled = onSettled || function () {};
     const realName = form.querySelector('input[name="real_name"]').value;

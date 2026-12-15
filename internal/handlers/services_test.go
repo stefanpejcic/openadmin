@@ -127,9 +127,7 @@ func TestGetServiceStatusFromCacheSystemd(t *testing.T) {
 
 func TestGetServiceStatusFromCachePodmanUsesSocketUnit(t *testing.T) {
 	svc := map[string]interface{}{"real_name": "podman", "type": "system"}
-	// podman.service is transient/socket-activated: it's "inactive" almost
-	// always even when Podman is fully up, so the cache must be keyed off
-	// podman.socket rather than the bare real_name.
+	// podman.service is socket activated and nearly always inactive, the cache has to use podman.socket
 	status := getServiceStatusFromCache(svc, nil, map[string]bool{
 		"podman":        false,
 		"podman.socket": true,

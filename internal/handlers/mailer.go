@@ -38,8 +38,7 @@ type Mailer struct {
 	// panel DB, for the counts and the daily summary in the Daily Usage Report
 	MySQL *sql.DB
 
-	// Logger receives diagnostics for failed send attempts (dev-mode app
-	// log; see bootstrap.SetupLogging). Nil is safe -- logging is skipped.
+	// diagnostics for failed sends go to the dev mode app log, nil skips logging
 	Logger *log.Logger
 }
 
@@ -49,8 +48,7 @@ func (m *Mailer) logf(format string, args ...interface{}) {
 	}
 }
 
-// MailerEmailLogDir / MailerCronLogPath / MailerAPILogPath are the
-// hardcoded paths used by the mailer's debug logging and usage stats.
+// mailer debug log and usage stats paths
 var (
 	MailerEmailLogDir = "/var/log/openpanel/admin/emails/"
 	MailerCronLogPath = "/var/log/openpanel/admin/cron.log"
@@ -70,8 +68,7 @@ type mailerSMTPConfig struct {
 	TLSName string
 }
 
-// localMailserverSMTP is how to send through this server's own mailserver without a login: localhost:25 is trusted by
-// it (the public hostname isn't, the connection comes from the public IP), with STARTTLS on the panel hostname's cert when it has one
+// localMailserverSMTP sends through our own mailserver without login, it trusts localhost:25 but not the public hostname since that connects from the public IP, STARTTLS with the hostname cert if there is one
 func localMailserverSMTP() (mailerSMTPConfig, bool) {
 	if _, err := os.Stat(EmailsMailComposeFile); err != nil {
 		return mailerSMTPConfig{}, false
@@ -130,8 +127,7 @@ func safeMailLogName(s string) string {
 	return s
 }
 
-// validateOneTimeCode is a constant-time comparison against
-// openpanel.config's [SMTP] mail_security_token.
+// constant time compare with [SMTP] mail_security_token
 func validateOneTimeCode(oneTimeCode string) bool {
 	token := config.Load(config.OpenpanelConfigPath).Get("SMTP", "mail_security_token", "")
 	if token == "" || oneTimeCode == "" {
@@ -164,12 +160,7 @@ func countAPIRequestsReceivedToday() int {
 	return countLinesContainingToday(MailerAPILogPath, today, "")
 }
 
-// getCPUUsage/getRAMUsage/getDiskUsage are Linux-specific (/proc-based)
-// stand-ins for psutil's cross-platform equivalents -- this app only ever
-// runs on Linux. getDiskUsage simplifies psutil.disk_partitions()'s
-// multi-partition aggregation down to just "/", which is the deliberate
-// scope reduction here: exactly replicating psutil's virtual-filesystem
-// filtering isn't worth the complexity for an email stats footer.
+// /proc based stand-ins for psutil, we only run on Linux, disk is just / since the footer doesn't need psutil's partition filtering
 var mailerCPUUsageRun = func() (float64, error) {
 	read := func() (idle, total uint64, err error) {
 		raw, err := os.ReadFile("/proc/stat")
@@ -247,8 +238,7 @@ var mailerDiskUsageRun = func() string {
 
 // --- SMTP sending ---
 
-// mailerSendRun is injectable so tests never open a real network
-// connection.
+// swapped in tests so there's no real connection
 var mailerSendRun = func(cfg mailerSMTPConfig, to, subject, htmlBody string) error {
 	from := cfg.DefaultSender
 	if from == "" {
@@ -382,14 +372,7 @@ func buildMIMEMessage(from, to, subject, htmlBody string) string {
 	return b.String()
 }
 
-// ServeSendEmail handles POST /send_email. Rather than refusing outright
-// when [SMTP] has no configured username/password, this falls back to
-// sending unauthenticated through the box's local MTA (localhost:25, e.g.
-// postfix/sendmail, which is what most hosts already run for local mail
-// delivery) using root@<hostname> as the sender. This lets notification
-// emails go out even on installs that never configured an external SMTP
-// relay, instead of every send failing with 503.
-// emailNotificationItem is one entry of the "notifications" field sentinel sends, one per alert in the email
+// emailNotificationItem is one alert in the notifications field sentinel sends
 type emailNotificationItem struct {
 	Severity string `json:"severity"`
 	Title    string `json:"title"`
@@ -481,12 +464,12 @@ func parseEmailUsageItems(raw string) []emailUsageItem {
 	return items
 }
 
+// with no SMTP login set this sends unauthenticated through the local MTA as root@<hostname> instead of failing with 503
 func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
 	cfg := loadMailerSMTPConfig()
 	serverHostname := generalHostname()
 
-	// no relay configured: this server's mailserver when it has one, otherwise plain SMTP to the local MTA,
-	// the ssl/tls/login defaults of the empty form don't apply to either
+	// no relay set: our mailserver if there is one, else plain SMTP to the local MTA, the form's ssl/tls/login defaults apply to neither
 	if cfg.Server == "" {
 		local, ok := localMailserverSMTP()
 		if !ok {
@@ -504,12 +487,7 @@ func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
 		cfg.DefaultSender = "root@" + serverHostname
 	}
 
-	// ParseMultipartForm (not ParseForm) since callers send
-	// multipart/form-data (see sentinel.sh's curl --form-string calls). ParseForm
-	// leaves r.PostForm as a non-nil empty map for multipart bodies, which
-	// then blocks PostFormValue's own lazy multipart fallback and makes
-	// every field silently read back "". ParseMultipartForm handles both
-	// multipart and urlencoded bodies correctly.
+	// ParseMultipartForm since sentinel.sh sends --form-string multipart, ParseForm leaves an empty PostForm that makes every PostFormValue ""
 	r.ParseMultipartForm(32 << 20)
 	recipient := strings.TrimSpace(r.PostFormValue("recipient"))
 	subject := r.PostFormValue("subject")
@@ -610,9 +588,7 @@ func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
 			recipient, subject, cfg.Server, cfg.Port, cfg.UseSSL, cfg.UseTLS, cfg.Username, cfg.DefaultSender, err)
 		devMode := strings.EqualFold(config.Load(config.OpenpanelConfigPath).Get("PANEL", "dev_mode", "off"), "on")
 		if devMode {
-			// In dev mode, include extra SMTP config fields for debugging,
-			// deliberately excluding mail_password -- that one should
-			// never be shown, even here.
+			// dev mode adds SMTP fields for debugging, never mail_password
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
 			json.NewEncoder(w).Encode(map[string]interface{}{

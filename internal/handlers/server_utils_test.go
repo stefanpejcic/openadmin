@@ -15,10 +15,7 @@ import (
 	"openadmin/internal/auth"
 )
 
-// stubTimedatectl/stubPasswd/stubDropCache/stubSwapCycle below all replace
-// the package-level command-runner vars in server_utils.go for the duration
-// of a test, so no test here ever actually invokes timedatectl, passwd,
-// drop_caches, or swapoff/swapon against the real host.
+// the stubs below replace the runner vars so no test runs timedatectl, passwd, drop_caches or swapoff on the host
 
 func withStubbedTimedatectl(t *testing.T, fn func(args ...string) (string, string, error)) {
 	t.Helper()

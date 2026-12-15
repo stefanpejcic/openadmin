@@ -262,8 +262,7 @@ func themeReadableOn(c, bg string, min float64) string {
 	return on
 }
 
-// themeSettingsResolve returns the colour every field ends up with: the saved value, else the default,
-// with automatic fields made readable on the field they follow
+// themeSettingsResolve is each field's final colour, saved or default, auto fields made readable on the field they follow
 func themeSettingsResolve(s *ThemeSettingsSchema, values map[string]string) map[string]string {
 	all := map[string]string{}
 	for _, g := range s.Groups {
@@ -423,8 +422,7 @@ func (o *OpenpanelSettings) ServeThemeSettings(w http.ResponseWriter, r *http.Re
 				}
 				v = strings.ToLower(v)
 				f.Value = v
-				// a colour typed into an automatic field is kept even when it equals the default,
-				// otherwise it would be adjusted again
+				// a colour typed into an auto field is kept even if it equals the default, or it'd get adjusted again
 				if v != f.Default || f.ReadableOn != "" {
 					next[f.Key] = v
 				}
@@ -475,8 +473,7 @@ func (o *OpenpanelSettings) ServeThemeSettings(w http.ResponseWriter, r *http.Re
 	o.renderThemeSettings(w, data, http.StatusOK)
 }
 
-// fillThemeSettingsForm sets each field's Value from the saved values. An automatic field without a
-// saved value stays empty and shows the colour it gets in Auto.
+// fillThemeSettingsForm fills saved values, an auto field without one stays empty and shows its Auto colour
 func fillThemeSettingsForm(s *ThemeSettingsSchema, values map[string]string) []ThemeSettingsGroup {
 	all := themeSettingsResolve(s, values)
 	for gi := range s.Groups {

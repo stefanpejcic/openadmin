@@ -147,12 +147,7 @@ func TestRequireAPITokenAllowsValidTokenAndSetsContext(t *testing.T) {
 	}
 }
 
-// TestRequireAPITokenAllowsTokenForDeletedUser locks in the loosened
-// RequireAPIToken behavior: a bare @jwt_required() route in the original
-// (e.g. /api/whoami) never looks up the acting user's DB row at all, so a
-// still-valid token for a since-deleted user must still reach the
-// handler -- APIUserFromContext is simply nil, and callers that need the
-// identity use APIUsernameFromContext instead.
+// a valid token for a deleted user still reaches a bare token route, APIUserFromContext is just nil there
 func TestRequireAPITokenAllowsTokenForDeletedUser(t *testing.T) {
 	a := &APIAuth{DB: newAPITestDB(t), SecretKey: "test-secret"}
 	token, err := createAPIToken("ghost", "test-secret")
@@ -332,10 +327,7 @@ func TestRequireAPIOwnerOrAdminChecksResellerOwnership(t *testing.T) {
 	}
 }
 
-// withScratchOpenpanelConfigForAPI points config.OpenpanelConfigPath at a
-// scratch file with both the [PANEL] api toggle and [LICENSE] key that
-// apiFeatureEnabled reads -- both fresh (not through config.Openpanel()'s
-// cache), so this is safe to vary test-to-test.
+// withScratchOpenpanelConfigForAPI writes [PANEL] api and [LICENSE] key to a fixture, both are read uncached so tests can vary them
 func withScratchOpenpanelConfigForAPI(t *testing.T, panelAPI, licenseKey string) {
 	t.Helper()
 	dir := t.TempDir()

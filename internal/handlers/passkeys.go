@@ -18,9 +18,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// Passkeys bundles the /security/passkeys handlers, mirroring
-// modules/security/passkeys.py. Assertion (login-time) verification lives
-// in login.go; this file is the registration/management flow.
+// Passkeys is registration and management like passkeys.py, login verification is in login.go
 type Passkeys struct {
 	DB       *admindb.DB
 	Sessions *auth.Manager
@@ -69,11 +67,7 @@ func (p *Passkeys) ServeSettings(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// registrationUser adapts admindb's User + all of their existing
-// credentials to go-webauthn's User interface, used to build the
-// exclude-credentials list during registration (so a security key already
-// registered can't be re-registered) and for FinishRegistration's internal
-// checks.
+// all the user's credentials for go-webauthn, so an already registered key can't be added twice
 type registrationUser struct {
 	user  *admindb.User
 	creds []admindb.WebauthnCredential
@@ -94,8 +88,7 @@ func (u *registrationUser) WebAuthnCredentials() []webauthn.Credential {
 	return out
 }
 
-// HandleRegisterBegin handles POST /security/passkeys/register/begin,
-// mirroring passkeys_register_begin().
+// mirrors passkeys_register_begin()
 func (p *Passkeys) HandleRegisterBegin(w http.ResponseWriter, r *http.Request) {
 	rpID := webauthnRPID(r)
 	if !isWebauthnCapableHost(rpID) {
@@ -145,8 +138,7 @@ type registerCompleteBody struct {
 	Name       string          `json:"name"`
 }
 
-// HandleRegisterComplete handles POST /security/passkeys/register/complete,
-// mirroring passkeys_register_complete().
+// mirrors passkeys_register_complete()
 func (p *Passkeys) HandleRegisterComplete(w http.ResponseWriter, r *http.Request) {
 	sess, _ := p.Sessions.Get(r)
 	sd, ok := sess.Values[passkeyRegisterChallengeKey].(webauthn.SessionData)

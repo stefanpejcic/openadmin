@@ -113,10 +113,7 @@ func withScratchAutologinTokenDir(t *testing.T) string {
 	return dir
 }
 
-// newUserExistsMock returns a *sql.DB whose only expectation is the
-// userExists lookup ServeLoginToken now runs before writing a token file,
-// answering with WillReturnRows(one row) if exists is true, or
-// sql.ErrNoRows otherwise.
+// newUserExistsMock answers the userExists lookup ServeLoginToken does first, one row if exists else ErrNoRows
 func newUserExistsMock(t *testing.T, username string, exists bool) *sql.DB {
 	t.Helper()
 	db, mock, err := sqlmock.New()

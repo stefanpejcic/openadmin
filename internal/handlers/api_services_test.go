@@ -21,9 +21,7 @@ func newAPIServicesMux(s *APIServices) *http.ServeMux {
 	return mux
 }
 
-// aRealExitError returns a genuine *exec.ExitError from a command that
-// always exits nonzero, for tests that need to exercise the
-// "nonzero exit vs hard invocation failure" branch precisely.
+// aRealExitError is a real *exec.ExitError, for the nonzero exit vs failed to run branch
 func aRealExitError(t *testing.T) error {
 	t.Helper()
 	err := exec.Command("false").Run()
@@ -193,9 +191,7 @@ func TestAPIServeServicesStatusPodmanChecksSocketUnit(t *testing.T) {
 	t.Cleanup(func() { apiServicesDockerPSNamesRun = origDocker })
 
 	origSystemctl := apiSystemctlIsActiveRun
-	// podman.service is transient/socket-activated and is "inactive" almost
-	// always even when Podman is fully up -- only podman.socket reflects
-	// real liveness, so that's the only unit this stub reports active.
+	// podman.service is socket activated and nearly always inactive, podman.socket is the real health signal
 	apiSystemctlIsActiveRun = func(name string) (bool, error) { return name == "podman.socket", nil }
 	t.Cleanup(func() { apiSystemctlIsActiveRun = origSystemctl })
 

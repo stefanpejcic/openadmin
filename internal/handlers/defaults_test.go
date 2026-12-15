@@ -120,10 +120,7 @@ PHP_FPM_8_2_RAM="512M"
 	if groups["DEFAULTS"]["PHP_VERSION"] != "8.2" {
 		t.Fatalf("expected PHP_VERSION=8.2, got %+v", groups["DEFAULTS"])
 	}
-	// A commented-out PROXY_HTTP_PORT line is filtered out by the earlier
-	// "skip comments" gate before the VARNISH-detection code ever runs --
-	// that "even if commented" branch is unreachable dead code, so no
-	// VARNISH key is set at all here.
+	// commented PROXY_HTTP_PORT lines are skipped before the VARNISH check, so the "even if commented" branch never runs and no VARNISH is set
 	if _, ok := groups["DEFAULTS"]["VARNISH"]; ok {
 		t.Fatalf("expected no VARNISH key for a fully commented-out line, got %+v", groups["DEFAULTS"]["VARNISH"])
 	}
@@ -363,15 +360,7 @@ NGINX_ENABLED="true"
 	}
 }
 
-// TestServeDefaultsGetHTMLAutostartDataIsRawJSONArray guards against a
-// regression where html/template's contextual autoescaper, seeing a plain
-// Go string interpolated inside <script type="application/json">, wrapped
-// it in an extra layer of JSON-string quoting (["a","b"] became
-// "[\"a\",\"b\"]"). The page's JS does JSON.parse() on this element's
-// textContent and feeds the result into `new Set(...)` -- a double-encoded
-// value parses back into a plain string, and Set() on a string splits it
-// into individual characters instead of service names, so every
-// "is this service active" checkbox silently comes out unchecked.
+// the escaper used to double-encode this JSON inside the script tag, JSON.parse gave a string, Set split it into chars and every autostart checkbox came out unchecked
 func TestServeDefaultsGetHTMLAutostartDataIsRawJSONArray(t *testing.T) {
 	withScratchDefaultsPaths(t)
 	os.WriteFile(DefaultsEnvPath, []byte(`WEB_SERVER="nginx"

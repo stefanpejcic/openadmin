@@ -13,9 +13,7 @@ import (
 // APISettingsCaddy bundles the /api/settings/caddy/metrics handler.
 type APISettingsCaddy struct{}
 
-// ServeMetrics handles GET /api/settings/caddy/metrics: any fetch failure or
-// non-2xx status is reported as a 500 plaintext body (connection errors and
-// bad status codes are treated the same way).
+// any fetch error or non-2xx comes back as a plaintext 500
 func (a *APISettingsCaddy) ServeMetrics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain")
 

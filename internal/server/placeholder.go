@@ -5,8 +5,7 @@ import (
 	"net/http"
 )
 
-// PlaceholderStatus is reported by the temporary root handler until real
-// application routes are ported module-by-module.
+// what the temporary root handler reports until real routes are ported
 type PlaceholderStatus struct {
 	DevMode bool   `json:"dev_mode"`
 	Domain  string `json:"domain,omitempty"`
@@ -15,9 +14,7 @@ type PlaceholderStatus struct {
 	TLS     bool   `json:"tls"`
 }
 
-// NewPlaceholderMux returns a mux serving a single "/" handler that reports
-// the resolved bootstrap state -- enough to manually verify config read,
-// cert discovery, and bind mode without any ported application routes.
+// one / handler showing bootstrap state, enough to check config, cert discovery and bind mode
 func NewPlaceholderMux(status PlaceholderStatus) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

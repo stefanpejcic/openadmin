@@ -44,10 +44,7 @@ func userExportFormatSize(numBytes float64) string {
 
 var userExportInProgressLogNameRE = regexp.MustCompile(`_backup_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.log$`)
 
-// userExportInProgressInfo mirrors OpenPanel's backupwizard.inProgressInfo:
-// (started, currentSize, inProgressFilename) for the currently-running
-// backup, best-effort from the newest matching log file and the newest
-// .tar.gz on disk.
+// started, current size and file of the running backup like OpenPanel's backupwizard.inProgressInfo, guessed from the newest log and .tar.gz
 func userExportInProgressInfo(username, context string) (started, currentSize, inProgressFile string) {
 	logDir := "/var/log/openpanel/admin/backups"
 	if entries, err := os.ReadDir(logDir); err == nil {
@@ -192,9 +189,7 @@ var userExportBackupCmdRun = func(username string) error {
 	return err
 }
 
-// ServeUserExportCreate handles POST /user/export/create/{username}: fires
-// `opencli user-backup --account <username>` in the background, matching
-// OpenPanel's own self-service Backup Wizard.
+// runs opencli user-backup --account <username> in the background like OpenPanel's Backup Wizard
 func (u *Users) ServeUserExportCreate(w http.ResponseWriter, r *http.Request) {
 	username := stripSuspendedPrefix(r.PathValue("username"))
 	currentUser := auth.CurrentUser(r)
@@ -227,8 +222,7 @@ func (u *Users) ServeUserExportCreate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]interface{}{"scheduled": true})
 }
 
-// ServeUserExportDownload handles GET
-// /user/export/download/{username}/{filename...}.
+// ServeUserExportDownload handles GET /user/export/download/{username}/{filename...}.
 func (u *Users) ServeUserExportDownload(w http.ResponseWriter, r *http.Request) {
 	username := stripSuspendedPrefix(r.PathValue("username"))
 	currentUser := auth.CurrentUser(r)
@@ -286,9 +280,7 @@ func (u *Users) ServeUserExportDownload(w http.ResponseWriter, r *http.Request) 
 	http.ServeContent(w, r, safeName, info.ModTime(), f)
 }
 
-// ServeUserExportDelete handles POST /user/export/delete/{username} (form
-// value "filename"). OpenPanel's own self-service wizard has no delete
-// option; this is Administrator-only cleanup.
+// filename is a form value, OpenPanel's wizard can't delete so this is admin-only cleanup
 func (u *Users) ServeUserExportDelete(w http.ResponseWriter, r *http.Request) {
 	username := stripSuspendedPrefix(r.PathValue("username"))
 	currentUser := auth.CurrentUser(r)

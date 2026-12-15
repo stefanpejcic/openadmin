@@ -23,34 +23,23 @@ type CaddyFileEditor struct {
 	Sessions *auth.Manager
 }
 
-// CaddyFileBackupDir is the /tmp prefix used for the Caddyfile's
-// timestamped backups and their glob pattern. CaddyDomainsConfDir
-// (domains.go) already holds the per-domain conf directory this editor
-// reads and writes.
+// where Caddyfile backups go, CaddyDomainsConfDir in domains.go is the per-domain conf dir
 var CaddyFileBackupDir = "/tmp"
 
-// caddyValidateRun is injectable so tests never shell out to a real
-// podman/caddy binary. Note this intentionally validates the container's
-// *whole* Caddyfile (/etc/openpanel/caddy/Caddyfile), not just the
-// per-domain conf snippet that was just written -- that's the intended
-// behavior, not a bug to "fix" here.
+// swapped in tests, validates the container's whole Caddyfile and not just the snippet we wrote, on purpose
 var caddyValidateRun = func() (stdout, stderr string, exitCode int, err error) {
 	return podmanExecCapture("default", "exec", "caddy", "caddy", "validate", "--config", "/etc/openpanel/caddy/Caddyfile", "--adapter", "caddyfile")
 }
 
-// caddyReloadRun is injectable; issues a fire-and-forget podman exec into
-// the caddy container to reload it. Its return value is intentionally not
-// checked by callers.
+// fire and forget reload in the caddy container, callers ignore the result, swapped in tests
 var caddyReloadRun = func() error {
 	return podmanFireAndForgetRun("default", "exec", "caddy", "caddy", "reload")
 }
 
-// caddyBackupTimestampRun is injectable so tests can assert on a fixed
-// backup filename.
+// swapped in tests for a fixed backup name
 var caddyBackupTimestampRun = defaultBackupTimestamp
 
-// ServeEditCaddyFile handles GET /domains/caddy, GET
-// /domains/caddy/{domain_name} and POST /domains/caddy/{domain_name}.
+// ServeEditCaddyFile handles GET /domains/caddy, GET /domains/caddy/{domain_name} and POST /domains/caddy/{domain_name}.
 func (h *CaddyFileEditor) ServeEditCaddyFile(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain_name")
 
@@ -132,10 +121,7 @@ func (h *CaddyFileEditor) ServeEditCaddyFile(w http.ResponseWriter, r *http.Requ
 		}()
 
 		if procErr != nil {
-			// Unlike the DNS zone editor, this failure path is a single
-			// flash with no backup-restore attempt -- kept deliberately
-			// simple here rather than matching the DNS editor's richer
-			// recovery.
+			// just one flash, no backup restore like the DNS editor does, kept simple on purpose
 			auth.AddFlash(w, r, h.Sessions, "Error saving Caddyfile for "+domainName+".", "error")
 		}
 	}

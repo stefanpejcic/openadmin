@@ -19,8 +19,7 @@ import (
 	"openadmin/internal/auth"
 )
 
-// GoAccessStatsDir is the directory holding per-domain GoAccess stats
-// reports (/var/log/caddy/stats).
+// per domain GoAccess reports
 var GoAccessStatsDir = "/var/log/caddy/stats"
 
 // GoAccessStats bundles the /domains/stats handler.

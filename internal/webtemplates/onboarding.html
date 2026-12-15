@@ -154,9 +154,7 @@ function onboardingWizard() {
             this.csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
         },
 
-        // "Skip for now" just leaves -- no dismiss flag is set, so this
-        // page shows again on the next login. Different from finish(),
-        // which permanently dismisses it.
+        // Skip for now sets no dismiss flag so this shows again next login, finish() dismisses it for good
         skipForNow() {
             window.location.href = this.finishHref;
         },

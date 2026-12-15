@@ -22,14 +22,12 @@ type APIPlans struct {
 	LicenseChecker *license.Checker // nil on Community
 }
 
-// hasEnterpriseAccess reports whether the current request has an active
-// Enterprise license, required to set a plan's upsell target.
+// an active Enterprise license is needed to set a plan's upsell target
 func (p *APIPlans) hasEnterpriseAccess() bool {
 	return p.LicenseChecker != nil && p.LicenseChecker.Valid()
 }
 
-// jsonStringOr returns data[key] formatted as a string, or fallback if the
-// key is absent or null.
+// jsonStringOr is data[key] as a string, fallback if missing or null
 func jsonStringOr(data map[string]interface{}, key, fallback string) string {
 	v, ok := data[key]
 	if !ok || v == nil {
@@ -41,9 +39,7 @@ func jsonStringOr(data map[string]interface{}, key, fallback string) string {
 	return jsonScalarToString(v)
 }
 
-// jsonTruthyStringOr is like jsonStringOr, but also falls back for a key
-// that's present but holds a falsy JSON value (empty string, zero, or
-// false), not just a missing/null one.
+// like jsonStringOr but empty string, zero and false also get the fallback
 func jsonTruthyStringOr(data map[string]interface{}, key, fallback string) string {
 	v, ok := data[key]
 	if !ok || v == nil {
@@ -70,10 +66,7 @@ func jsonTruthyStringOr(data map[string]interface{}, key, fallback string) strin
 	}
 }
 
-// jsonStringOrNone mirrors an f-string interpolation of a possibly-missing
-// dict key with no default: a present value renders as its string form, but
-// an absent or null key renders as the literal text "None" rather than an
-// empty string.
+// jsonStringOrNone renders a missing or null key as "None" like the Python f-string did
 func jsonStringOrNone(data map[string]interface{}, key string) string {
 	v, ok := data[key]
 	if !ok || v == nil {
@@ -199,13 +192,10 @@ func (p *APIPlans) handleCreate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ServeDetail handles GET/PUT/PATCH/DELETE /api/plans/{plan_id}. Wrap with
-// (*APIAuth).RequireAPIAdminOrReseller.
+// ServeDetail handles GET/PUT/PATCH/DELETE /api/plans/{plan_id}. Wrap with (*APIAuth).RequireAPIAdminOrReseller.
 func (p *APIPlans) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	planIDStr := r.PathValue("plan_id")
-	// The source route only matches a purely numeric segment; anything
-	// else was never routed to this action at all, so it's reported as a
-	// plain 404 rather than reaching the handler with a non-numeric ID.
+	// the original only routed numeric ids, anything else is a plain 404
 	if _, err := strconv.Atoi(planIDStr); err != nil {
 		http.NotFound(w, r)
 		return
@@ -313,9 +303,7 @@ func (p *APIPlans) handleEdit(w http.ResponseWriter, r *http.Request, planIDStr 
 	output, runErr := apiCheckOutputRun(args...)
 	if runErr == nil {
 		if hasUpsellID || hasUpsellURL {
-			// A PATCH may send only one of the two upsell fields; the other
-			// must be preserved rather than wiped by SetPlanUpsell (which
-			// always writes both columns).
+			// SetPlanUpsell writes both columns, so keep the one a PATCH didn't send
 			current, _ := paneldb.GetPlanByID(p.MySQL, planIDStr)
 			upsellID := jsonStringOr(data, "upsell_plan_id", jsonStringOr(current, "upsell_plan_id", ""))
 			upsellURL := jsonStringOr(data, "upsell_url", jsonStringOr(current, "upsell_url", ""))

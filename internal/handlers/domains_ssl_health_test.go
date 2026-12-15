@@ -14,8 +14,7 @@ import (
 	"time"
 )
 
-// writeTestCert writes a self-signed cert (leaf only, PEM-encoded) expiring
-// at notAfter to path, creating parent directories as needed.
+// writeTestCert writes a self-signed leaf cert expiring at notAfter, creating dirs
 func writeTestCert(t *testing.T, path string, notAfter time.Time) {
 	t.Helper()
 
@@ -140,8 +139,7 @@ func TestCheckDomainSSLHealthCustomUsesConventionPathWhenIndexUnavailable(t *tes
 
 func TestCheckDomainSSLHealthCustomUsesLiveIndexPathWhenAvailable(t *testing.T) {
 	dir := withScratchSSLBaseDir(t)
-	// Deliberately not the naming-convention path, to prove the live index
-	// path is what actually gets read.
+	// not the on-disk name on purpose, so we know the live index path is what's read
 	livePath := filepath.Join(dir, "custom", "example.com", "other-name.pem")
 	writeTestCert(t, livePath, time.Now().Add(90*24*time.Hour))
 
@@ -167,8 +165,7 @@ func TestTranslateCaddyCertPath(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 
-	// A path that doesn't have the expected prefix is returned unchanged
-	// rather than mangled.
+	// a path without the prefix comes back unchanged
 	if got := translateCaddyCertPath("/some/other/path.pem"); got != "/some/other/path.pem" {
 		t.Fatalf("expected unchanged path, got %q", got)
 	}

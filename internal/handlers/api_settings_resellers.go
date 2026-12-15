@@ -40,10 +40,7 @@ type apiResellerActionBody struct {
 	WithUsers     bool   `json:"with_users"`
 }
 
-// ServeSettingsResellers handles GET/POST /api/settings/resellers. Wrap
-// with (*APIAuth).RequireAPIToken -- this handler resolves the acting user
-// itself (a reseller is allowed to call this endpoint to manage their own
-// password, unlike most admin-only settings routes).
+// RequireAPIToken since this resolves the user itself, resellers may call it to change their own password
 func (a *APISettingsResellers) ServeSettingsResellers(w http.ResponseWriter, r *http.Request) {
 	actingUser, ok := a.Auth.ActingAPIUserOr404(w, r)
 	if !ok {
@@ -119,9 +116,7 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 	action := body.Action
 	username := body.Username
 
-	// A reseller caller can only ever reset their own password or set
-	// their own branding through this endpoint -- any other action/
-	// username submitted is overridden before anything else runs.
+	// resellers can only reset their own password or set their own branding, anything else they send is overridden
 	if actingUser.Role == "reseller" {
 		if action == "update_branding" {
 			username = actingUser.Username
@@ -248,11 +243,7 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 	writeJSONFailure(w, http.StatusBadRequest, message)
 }
 
-// ServeSettingsResellersEnabled handles GET/POST
-// /api/settings/resellers/enabled: the master on/off switch gating whether
-// reseller accounts can be created at all. Turning it off is refused
-// while any reseller account still exists -- they have to be deleted
-// first. JSON counterpart to resellers.go's handleToggleResellers.
+// the switch for allowing reseller accounts, turning it off is refused while any reseller exists, JSON side of handleToggleResellers
 func (a *APISettingsResellers) ServeSettingsResellersEnabled(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, map[string]interface{}{"enabled": resellersEnabled()})

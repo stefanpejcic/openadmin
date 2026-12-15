@@ -22,10 +22,7 @@ type APISettingsFeatures struct {
 	Auth  *APIAuth
 }
 
-// ServeSettingsFeatures handles GET/POST /api/settings/features and
-// /api/settings/features/{plan} (the {plan} path value is "" for the
-// no-segment route). Wrap with (*APIAuth).RequireAPIToken -- this handler
-// resolves the acting user itself.
+// {plan} is "" on the route without it, wrap with RequireAPIToken since this resolves the user itself
 func (f *APISettingsFeatures) ServeSettingsFeatures(w http.ResponseWriter, r *http.Request) {
 	plan := r.PathValue("plan")
 	if plan != "" && !featuresNameRe.MatchString(plan) {

@@ -120,7 +120,7 @@ func TestLoginSuccessWithoutTwoFA(t *testing.T) {
 	}
 	defer resp.Body.Close()
 
-	// followed the redirect chain -- should have ended up authenticated
+	// after the redirects we should be logged in
 	who, _ := client.Get(srv.URL + "/whoami")
 	body, _ := io.ReadAll(who.Body)
 	who.Body.Close()
@@ -129,9 +129,7 @@ func TestLoginSuccessWithoutTwoFA(t *testing.T) {
 	}
 }
 
-// TestLoginRedirectsToOnboardingUntilDismissed guards the new default
-// post-login landing page: a plain login (no "next") should land on
-// /onboarding until it's been dismissed, then fall back to /dashboard.
+// a plain login lands on /onboarding until it's dismissed, then /dashboard
 func TestLoginRedirectsToOnboardingUntilDismissed(t *testing.T) {
 	login, db := newTestLogin(t)
 	hash, err := auth.GeneratePasswordHash("s3cret-password")

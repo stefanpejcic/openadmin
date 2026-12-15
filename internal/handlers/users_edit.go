@@ -19,21 +19,12 @@ import (
 	"openadmin/internal/paneldb"
 )
 
-// opencliChangeSucceeded treats an opencli invocation as successful only
-// when it both exits zero and its (first line of) output mentions
-// "success" -- every user-* mutation script used below prints some form of
-// "successfully"/"Success:" on its happy path, so this catches scripts that
-// exit 0 but bailed out early with an error message too.
+// opencli counts as success only with exit 0 and "success" in the first line, some user-* scripts exit 0 after printing an error
 func opencliChangeSucceeded(success bool, output string) bool {
 	return success && strings.Contains(strings.ToLower(output), "success")
 }
 
-// handleEditUser handles the "edit" action of HandleManage: the Edit tab's
-// username/email/password/IP/plan/reseller form. Fields are applied in an
-// order that matches the underlying opencli scripts' assumptions -- IP,
-// reseller, email, password, and plan changes all address the account by
-// its *current* username, so the rename (which changes that address) is
-// applied last.
+// the Edit tab form, IP, reseller, email, password and plan all address the account by its current name so the rename goes last
 func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username string, currentUser *admindb.User) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
@@ -155,12 +146,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 	http.Redirect(w, r, "/users/"+username+"#stats", http.StatusSeeOther)
 }
 
-// updateUserReseller reassigns username's owner directly in MySQL (there is
-// no opencli command for this -- reseller ownership is an OpenAdmin-only
-// concept, not something opencli's user scripts know about). newReseller
-// "" or "root" clears ownership. Enforces the same reseller-must-exist and
-// account-limit checks as the target reseller's plan-assignment limits
-// file, and keeps that file's cached current_accounts in sync.
+// sets the owner in MySQL since opencli doesn't know about resellers, "" or root clears it, checks the reseller exists and its account limit and keeps current_accounts in sync
 func (u *Users) updateUserReseller(username, newReseller string) (ok bool, errMsg string) {
 	hasReseller := newReseller != "" && newReseller != "root"
 
@@ -274,9 +260,7 @@ func writeResellerLimits(path string, limits map[string]interface{}) {
 	}
 }
 
-// resellerMaxAccounts reads a limits file's "max_accounts" value, which may
-// be the string "unlimited"/"0" (meaning uncapped) or a number in either
-// JSON or string form.
+// max_accounts can be "unlimited", 0 for no cap, or a number as JSON or string
 func resellerMaxAccounts(limits map[string]interface{}) (max int, capped bool) {
 	switch v := limits["max_accounts"].(type) {
 	case string:

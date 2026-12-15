@@ -30,19 +30,12 @@ type WAF struct {
 // WAFRulesDir is the hardcoded directory holding the CorazaWAF rule files.
 var WAFRulesDir = "/etc/openpanel/caddy/coreruleset/rules/"
 
-// wafRunOpenCLIRun is injectable so tests never shell out to a real
-// opencli binary. A nonzero exit is reported as an error.
+// nonzero exit is an error, swapped in tests
 var wafRunOpenCLIRun = func(args ...string) error {
 	return exec.Command("opencli", args...).Run()
 }
 
-// wafResolveRuleFile resolves filename against rulesDir and confirms the
-// result stays inside rulesDir. filename is sometimes already an absolute
-// path -- the "View" link passes the rule's already-absolute file path as
-// "edit" -- and in that case it's used as-is instead of being joined under
-// rulesDir. Go's filepath.Join has no such override -- it always
-// concatenates -- so that case is handled explicitly here to avoid
-// mangling every legitimate "View" link into a nonexistent nested path.
+// wafResolveRuleFile keeps filename inside rulesDir, the View link already passes an absolute path and filepath.Join would nest it, so that case is handled
 func wafResolveRuleFile(rulesDir, filename string) (string, bool) {
 	if filename == "" {
 		return "", false
@@ -172,10 +165,7 @@ func (wf *WAF) ServeWAFRules(w http.ResponseWriter, r *http.Request) {
 					auth.AddFlash(w, r, wf.Sessions, "Rules set disabled. Restart Caddy to apply changes.", "success")
 				}
 			case action == "on" && strings.HasSuffix(matchedFile, ".conf.disabled"):
-				// TrimSuffix strips the literal ".disabled" suffix. This
-				// only needs to handle filenames that always end in the
-				// fixed "...conf.disabled" pattern, so a plain literal
-				// suffix strip is sufficient here.
+				// these always end in .conf.disabled so a plain suffix strip is enough
 				newPath := strings.TrimSuffix(rulePath, ".disabled")
 				if err := os.Rename(rulePath, newPath); err == nil {
 					wafRulesReloadRun()
@@ -235,11 +225,7 @@ func (wf *WAF) ServeWAFRules(w http.ResponseWriter, r *http.Request) {
 	}, r, "Web firewall rules"))
 }
 
-// wafModuleEnabled does a plain, unstructured substring search for "waf"
-// (case-insensitive) anywhere in openpanel.config, not scoped to any
-// particular key -- any line mentioning "waf" at all (e.g. in an unrelated
-// value) flips this on. This broad/fragile detection is preserved as-is
-// rather than tightened, since it's not security-relevant.
+// wafModuleEnabled just looks for waf anywhere in openpanel.config, fragile but not security relevant
 func wafModuleEnabled() bool {
 	f, err := os.Open(config.OpenpanelConfigPath)
 	if err != nil {

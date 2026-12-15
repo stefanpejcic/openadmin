@@ -9,8 +9,7 @@ import (
 	"strings"
 )
 
-// ResellerConfigDir is a var (not const) so tests can point it at a scratch
-// fixture instead of the real /etc path.
+// var so tests can point it at a fixture
 var ResellerConfigDir = "/etc/openpanel/openadmin/resellers"
 
 // ResellerTemplatePath is copied for new resellers
@@ -39,10 +38,7 @@ func (p *PlanIDs) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// AllowedPlansForReseller reads <ResellerConfigDir>/<reseller>.json's
-// "allowed_plans" list. Returns (nil, false) if the reseller has no
-// allowed_plans set, which callers should treat as "refuse to display any
-// plans".
+// allowed_plans from <ResellerConfigDir>/<reseller>.json, (nil, false) when unset which means show no plans
 func AllowedPlansForReseller(reseller string) ([]int, bool) {
 	path := fmt.Sprintf("%s/%s.json", ResellerConfigDir, reseller)
 	raw, err := os.ReadFile(path)
@@ -58,12 +54,7 @@ func AllowedPlansForReseller(reseller string) ([]int, bool) {
 	return []int(parsed.AllowedPlans), true
 }
 
-// EnsurePlansSchema adds the plans.upsell_plan_id / plans.upsell_url
-// columns if they don't already exist. The plans table itself is owned
-// and created elsewhere (the opencli installer, outside this repo), so
-// this is a best-effort ALTER TABLE guard -- called once at startup,
-// non-fatal on failure -- rather than a full migration owner.
-// https://github.com/stefanpejcic/OpenPanel/discussions/1079
+// adds upsell_plan_id and upsell_url to plans, the installer owns that table so this is a best effort ALTER at startup (discussion #1079)
 func EnsurePlansSchema(db *sql.DB) error {
 	existing, err := plansColumns(db)
 	if err != nil {
@@ -103,9 +94,7 @@ func plansColumns(db *sql.DB) (map[string]bool, error) {
 	return columns, rows.Err()
 }
 
-// GetAllPlansAndUserCount returns every plan column plus a
-// COUNT(users.id) user_count, optionally restricted to allowedPlanIDs
-// (pass nil for an unrestricted/admin query).
+// every plan column plus user_count, limited to allowedPlanIDs, nil for admins
 func GetAllPlansAndUserCount(db *sql.DB, allowedPlanIDs []int) ([]RowMap, error) {
 	if allowedPlanIDs != nil && len(allowedPlanIDs) == 0 {
 		return []RowMap{}, nil
@@ -138,8 +127,7 @@ func GetAllPlansAndUserCount(db *sql.DB, allowedPlanIDs []int) ([]RowMap, error)
 	return scanRowsToMaps(rows)
 }
 
-// GetAllPlans returns plain plan rows (no user_count join), optionally
-// restricted to allowedPlanIDs.
+// plain plan rows without user_count, limited to allowedPlanIDs
 func GetAllPlans(db *sql.DB, allowedPlanIDs []int) ([]RowMap, error) {
 	if allowedPlanIDs != nil && len(allowedPlanIDs) == 0 {
 		return []RowMap{}, nil
@@ -163,8 +151,7 @@ func GetAllPlans(db *sql.DB, allowedPlanIDs []int) ([]RowMap, error) {
 	return scanRowsToMaps(rows)
 }
 
-// GetPlanIDByName looks up a plan's numeric ID by its (unique) name.
-// PlanHasUsersNotOwnedBy reports whether any account on planID belongs to someone other than owner (admin-owned accounts have no owner)
+// PlanHasUsersNotOwnedBy is true when an account on planID belongs to someone other than owner, admin-owned accounts have no owner
 func PlanHasUsersNotOwnedBy(db *sql.DB, planID, owner string) (bool, error) {
 	var one int
 	err := db.QueryRow(`SELECT 1 FROM users WHERE plan_id = ? AND (owner IS NULL OR owner <> ?) LIMIT 1`, planID, owner).Scan(&one)
@@ -174,17 +161,14 @@ func PlanHasUsersNotOwnedBy(db *sql.DB, planID, owner string) (bool, error) {
 	return err == nil, err
 }
 
+// GetPlanIDByName looks up a plan id by its unique name
 func GetPlanIDByName(db *sql.DB, name string) (string, error) {
 	var id string
 	err := db.QueryRow(`SELECT id FROM plans WHERE name = ?`, name).Scan(&id)
 	return id, err
 }
 
-// SetPlanUpsell writes plans.upsell_plan_id/upsell_url for planID.
-// upsellPlanID == "" clears the reference (NULL); upsellURL == "" clears
-// the URL. These two columns are set outside of opencli's fixed
-// insert/update column list (see EnsurePlansSchema), so callers apply
-// this right after a successful opencli plan-create/plan-edit.
+// sets or clears upsell_plan_id and upsell_url, opencli doesn't know these columns so call it right after plan-create or plan-edit
 func SetPlanUpsell(db *sql.DB, planID, upsellPlanID, upsellURL string) error {
 	var upsellIDArg interface{}
 	if upsellPlanID != "" {

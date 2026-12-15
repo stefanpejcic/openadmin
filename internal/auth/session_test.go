@@ -94,12 +94,7 @@ func TestLoginLogoutRoundTripOverHTTP(t *testing.T) {
 	}
 }
 
-// TestLoginUserSucceedsWithUndecodableExistingCookie covers a browser
-// arriving with a stale/corrupted OPENADMIN cookie (e.g. left over from
-// before a secret rotation, or tampered with). gorilla/sessions' Get()
-// still hands back a fresh, usable session in that case alongside a
-// decode error; LoginUser must not treat that error as fatal, or every
-// such login would 500 instead of just overwriting the bad cookie.
+// a stale or tampered OPENADMIN cookie still gives a usable session plus a decode error, login must not 500 on it
 func TestLoginUserSucceedsWithUndecodableExistingCookie(t *testing.T) {
 	db := withScratchAdminDB(t)
 	if err := db.CreateUser("admin", "hash", "admin"); err != nil {
@@ -177,7 +172,7 @@ func TestFlashRoundTripAcrossRequests(t *testing.T) {
 		t.Fatalf("expected flash to render, got %q", body)
 	}
 
-	// flashes are consumed on read -- a second render should be empty
+	// flashes are consumed on read, a second render is empty
 	resp, _ = client.Get(srv.URL + "/render")
 	body, _ = io.ReadAll(resp.Body)
 	resp.Body.Close()
@@ -253,9 +248,7 @@ func TestValidateSessionIPMiddlewareLogsOutOnMismatch(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login-as-admin", func(w http.ResponseWriter, r *http.Request) {
-		// login from a different IP than the test client's loopback
-		// RemoteAddr so the very next request already mismatches, mirroring
-		// a session hijacking / IP-change scenario.
+		// login from a different IP than the loopback client so the next request already mismatches, like a hijacked session
 		LoginUser(w, r, mgr, u, "198.51.100.9")
 	})
 	mux.Handle("/protected", protected)
@@ -270,9 +263,7 @@ func TestValidateSessionIPMiddlewareLogsOutOnMismatch(t *testing.T) {
 	resp, _ := client.Get(srv.URL + "/protected")
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	// the loopback test client's real IP never matches the 198.51.100.9
-	// the session was pinned to, so this request should have been logged
-	// out before reaching the protected handler
+	// loopback never matches the pinned 198.51.100.9 so we should've been logged out before the protected handler
 	if resp.Request.URL.Path != "/login" {
 		t.Fatalf("expected redirect chain to end at /login, ended at %q (body %q)", resp.Request.URL.Path, body)
 	}

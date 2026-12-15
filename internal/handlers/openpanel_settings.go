@@ -29,12 +29,7 @@ type OpenpanelSettings struct {
 	MySQL *sql.DB
 }
 
-// openpanelFileFields lists the custom-code-backed fields (raw files, not
-// openpanel.config ini keys) that also render on this page: How-to
-// Articles, Forbidden Usernames, Restricted Domains, the PageSpeed API
-// key and the default WordPress plugin/theme sets. They share their file paths and Enterprise gating (howto_guides
-// only) with the /settings/custom-code page -- see customCodeFilePaths in
-// custom_code.go.
+// raw file fields on this page, How-to Articles, Forbidden Usernames, Restricted Domains, PageSpeed key and default WP plugins/themes, same files and gating as customCodeFilePaths
 var openpanelFileFields = []string{"howto_guides", "forbidden_usernames", "restricted_domains", "pagespeed_api_key", "wp_plugins", "wp_themes"}
 
 var (
@@ -42,12 +37,7 @@ var (
 	OpenpanelSettingsRestartFlagPath = "/root/openpanel_restart_needed"
 )
 
-// openpanelIntFields lists the ~20 keys that must parse as a non-negative
-// integer before being stored. A missing or non-numeric value for any of
-// these is reported as a graceful validation error rather than being
-// silently accepted. Only reachable via a malformed direct POST (the
-// real HTML form always submits every field with a default), but
-// handled deliberately rather than left to fail unpredictably.
+// keys that must be non-negative ints, the real form always sends them so only a hand-made POST hits the error
 var openpanelIntFields = []string{
 	"autopurge_trash",
 	"mysql_startup_time", "mysql_import_max_size_gb",
@@ -61,8 +51,7 @@ var openpanelIntFields = []string{
 	"resource_usage_items_per_page",
 }
 
-// openpanelStringFields lists the plain-string fields (those not in
-// openpanelIntFields above, and not the "weakpass" checkbox).
+// plain string fields, everything not in openpanelIntFields and not the weakpass checkbox
 var openpanelStringFields = []string{
 	"brand_name", "logo", "logo_dark", "favicon", "ns1", "ns2", "ns3", "ns4",
 	"menu_style", "template", "allow_user_theme", "avatar_type", "resource_usage_charts_mode", "password_reset", "password_strength",
@@ -171,10 +160,7 @@ var openpanelValidValues = map[string]openpanelRule{
 
 var openpanelSpaceSeparatedListRe = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
 
-// validateOpenpanelValue validates value against the rule registered for
-// key. Returns the (possibly normalized) value to store and whether it
-// passed; on failure the caller should append errMsg to the error list
-// and leave the existing config value untouched.
+// validateOpenpanelValue returns the value to store and ok, on failure the caller adds errMsg and keeps the old value
 func validateOpenpanelValue(key, value string) (normalized string, ok bool, errMsg string) {
 	rule, hasRule := openpanelValidValues[key]
 	if !hasRule {
@@ -258,8 +244,7 @@ func validateOpenpanelValue(key, value string) (normalized string, ok bool, errM
 	}
 }
 
-// openpanelSectionForKey determines which ini section a given key
-// belongs to.
+// ini section a key belongs to
 func openpanelSectionForKey(key string) string {
 	switch key {
 	case "brand_name", "logo", "logo_dark", "favicon", "ns1", "ns2", "ns3", "ns4", "logout_url":
@@ -289,10 +274,7 @@ func openpanelSectionForKey(key string) string {
 	return "USERS"
 }
 
-// loadOpenpanelConfigStripped is a separate ini parser used only for the
-// final render, distinct from config.Load() (used for the POST-merge
-// base above) -- config.Load() does NOT strip quotes from values, while
-// this one does; the two parsing paths are intentionally different.
+// only for the final render, unlike config.Load this strips quotes from values, on purpose
 func loadOpenpanelConfigStripped(path string) config.Data {
 	data := config.Data{}
 	raw, err := os.ReadFile(path)
@@ -332,10 +314,7 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 		var successMessages, errorMessages []string
 		restartNeeded := false
 
-		// The ~20 numeric fields. A missing or non-numeric value is
-		// reported as a graceful validation error (existing config value
-		// left untouched) rather than aborting the request; a
-		// numeric-but-negative value is rejected the same way.
+		// numeric fields, missing, non-numeric or negative is a validation error and the old value stays
 		for _, key := range openpanelIntFields {
 			raw := r.PostFormValue(key)
 			n, err := strconv.Atoi(raw)
@@ -367,10 +346,7 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 				errorMessages = append(errorMessages, errMsg)
 				continue
 			}
-			// "none" is a UI-only choice for captcha_provider -- selecting it
-			// stores an empty value rather than the literal string "none", so
-			// downstream code that only checks "is this set" behaves as if no
-			// provider were configured.
+			// none is UI only, it's stored empty so anything checking "is it set" sees no provider
 			if key == "captcha_provider" && value == "none" {
 				value = ""
 			}
@@ -389,10 +365,7 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 			}
 		}
 
-		// Custom-code-backed fields shown on this page (see
-		// openpanelFileFields): written to their own files rather than
-		// openpanel.config. howto_guides additionally requires Enterprise
-		// access, matching /settings/custom-code's gating.
+		// these go to their own files not openpanel.config, howto_guides needs Enterprise like on /settings/custom-code
 		enterpriseOK := hasEnterpriseAccess(r, o.LicenseChecker)
 		for _, key := range openpanelFileFields {
 			if !formHasKey(r, key) {
@@ -408,11 +381,7 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 			restartNeeded = true
 		}
 
-		// config.Save() fully regenerates the file from the parsed config
-		// data (unquoted `key=value` lines, comments lost) rather than
-		// patching individual lines in place. It adds a blank line between
-		// sections; this is cosmetic and doesn't affect re-parsing, since
-		// blank lines are skipped by every reader of this file.
+		// Save rewrites the whole file, comments are lost and blank lines between sections don't matter to any reader
 		if err := config.Save(OpenpanelSettingsConfigPath, configData); err != nil {
 			errorMessages = append(errorMessages, "Error saving configuration file.")
 		} else {
@@ -448,8 +417,7 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 		}
 	}
 
-	// Always a fresh disk re-read for the final render, ignoring whatever
-	// was just computed above during POST.
+	// always reread from disk for the render, ignore what POST computed
 	configData := loadOpenpanelConfigStripped(OpenpanelSettingsConfigPath)
 
 	fileContents := make(map[string]string, len(openpanelFileFields))

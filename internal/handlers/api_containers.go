@@ -26,9 +26,7 @@ type APIContainers struct {
 	MySQL *sql.DB
 }
 
-// apiIsJSONContentType reports whether the Content-Type header's media
-// type is exactly "application/json" or ends in "+json", ignoring
-// parameters like charset.
+// apiIsJSONContentType is true for application/json or any +json type, params ignored
 func apiIsJSONContentType(r *http.Request) bool {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil {
@@ -37,11 +35,7 @@ func apiIsJSONContentType(r *http.Request) bool {
 	return mediaType == "application/json" || strings.HasSuffix(mediaType, "+json")
 }
 
-// apiJSONGetSilent looks up key in a JSON object body without ever
-// returning a parse error to the caller as such: a body that isn't valid
-// JSON, or that doesn't decode to a JSON object, reports crashed=true so
-// the handler can reproduce the same unhandled-crash response the route
-// gives for that case, instead of quietly treating the field as absent.
+// apiJSONGetSilent reports crashed for a body that isn't a JSON object so the handler can return the same 500 the route always did
 func apiJSONGetSilent(body []byte, key string) (value interface{}, crashed bool) {
 	var v interface{}
 	if err := json.Unmarshal(body, &v); err != nil {
@@ -54,9 +48,7 @@ func apiJSONGetSilent(body []byte, key string) (value interface{}, crashed bool)
 	return obj[key], false
 }
 
-// apiJSONValueToString renders a decoded JSON value as plain text for
-// interpolation into a command argument or message: strings pass through
-// unquoted, numbers/bools use their natural text form.
+// apiJSONValueToString gives strings unquoted and numbers/bools as plain text
 func apiJSONValueToString(v interface{}) string {
 	if s, ok := v.(string); ok {
 		return s
@@ -64,9 +56,7 @@ func apiJSONValueToString(v interface{}) string {
 	return fmt.Sprintf("%v", v)
 }
 
-// apiJSONTruthy reports whether a decoded JSON value should be treated as
-// present/on: only nil, false, zero, an empty string, or an empty
-// array/object count as falsy.
+// apiJSONTruthy treats nil, false, zero, "" and empty arrays/objects as off
 func apiJSONTruthy(v interface{}) bool {
 	switch val := v.(type) {
 	case nil:
@@ -86,10 +76,7 @@ func apiJSONTruthy(v interface{}) bool {
 	}
 }
 
-// apiContainersDisplayUsername mirrors get_containers()'s "SUSPENDED_"
-// handling: when present, only the text after the last underscore is used
-// in the error message below (a suspended account's username is stored as
-// "SUSPENDED_<timestamp>_<original>", so this recovers the original name).
+// suspended users are stored as SUSPENDED_<timestamp>_<original>, the error shows only the original name
 func apiContainersDisplayUsername(username string) string {
 	if !strings.Contains(username, "SUSPENDED_") {
 		return username
@@ -100,15 +87,7 @@ func apiContainersDisplayUsername(username string) string {
 	return username
 }
 
-// apiContainersData renders the podman-compose config for a user's
-// containers, in the same shape get_containers() returns: a plain error
-// dict (still meant to be serialized with a 200 status -- the caller here
-// never inspects it) for a missing context, a failed podman-compose call,
-// or a config that doesn't contain a "services" key. unhandled is non-nil
-// only for the failure modes get_containers() itself doesn't catch (a
-// podman-compose invocation that couldn't even run, or output that isn't
-// valid JSON) -- those crash out to a plain 500 in the caller, same as an
-// uncaught exception would.
+// apiContainersData returns get_containers()'s shape, error dicts still go out as 200, unhandled is set only for what Python didn't catch and becomes a 500
 func apiContainersData(mysqlDB *sql.DB, username string) (data map[string]interface{}, unhandled error) {
 	context, ctxErr := queryContextByUsername(mysqlDB, username)
 	if ctxErr != nil {
@@ -143,10 +122,7 @@ func apiContainersData(mysqlDB *sql.DB, username string) (data map[string]interf
 	return dockerData, nil
 }
 
-// ServeUserContainers handles GET /api/users/{username}/containers. With a
-// non-empty ?stats= query value (including "0" or "false" -- any non-empty
-// string takes this branch) it returns a live `podman stats` snapshot
-// instead of the podman-compose config.
+// any non-empty ?stats=, even 0 or false, returns a live podman stats snapshot instead of the compose config
 func (c *APIContainers) ServeUserContainers(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 
@@ -173,8 +149,7 @@ func (c *APIContainers) ServeUserContainers(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, data)
 }
 
-// ServeManageContainer handles POST
-// /api/users/{username}/containers/{action}/{container_name}.
+// ServeManageContainer handles POST /api/users/{username}/containers/{action}/{container_name}.
 func (c *APIContainers) ServeManageContainer(w http.ResponseWriter, r *http.Request) {
 	action := r.PathValue("action")
 	containerName := r.PathValue("container_name")
@@ -221,9 +196,7 @@ func (c *APIContainers) ServeManageContainer(w http.ResponseWriter, r *http.Requ
 
 		result, err := updateContainerRAMOrCPU(context, containerName, action, value)
 		if err != nil {
-			// The one case update_container_ram_or_cpu doesn't catch itself
-			// (a restart failure while resetting the limit to 0/unlimited)
-			// -- unhandled here too, same as the HTML page's version.
+			// a failed restart while resetting the limit to unlimited isn't caught in the original either
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}

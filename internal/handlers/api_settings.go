@@ -27,9 +27,7 @@ type APISettings struct {
 // APILogPath is where API requests/responses get logged.
 var APILogPath = "/var/log/openpanel/admin/api.log"
 
-// ServeAPIEndpointsList handles GET /settings/api/endpoints: the plain-text
-// endpoint catalogue built from the embedded api_endpoints.json, with the
-// curl examples pointed at the scheme/host the request actually came in on.
+// plain text endpoint list from api_endpoints.json, curl examples use the scheme and host of this request
 func (a *APISettings) ServeAPIEndpointsList(w http.ResponseWriter, r *http.Request) {
 	scheme := r.Header.Get("X-Forwarded-Proto")
 	if scheme == "" {
@@ -80,13 +78,7 @@ func (a *APISettings) ServeAPISettings(w http.ResponseWriter, r *http.Request) {
 		} else if strings.Contains(string(out), "Updated api to") {
 			notifySentinel("admin_api", "OpenAdmin API is "+action, "API access for the administrator-level panel is now: "+action+".")
 
-			// No service restart/reload needed: apiFeatureEnabled() (and
-			// every other openpanel.config read in this codebase) loads
-			// fresh on every request rather than caching at process
-			// startup, so the new value takes effect on the very next
-			// request. Restarting the admin service here used to kill the
-			// connection handling this very POST mid-response, since it's
-			// the same process -- see the incident this comment replaced.
+			// no restart needed since openpanel.config is read fresh, restarting admin here used to kill this very POST mid response
 			http.Redirect(w, r, "/settings/api", http.StatusSeeOther)
 			return
 		} else {
@@ -113,9 +105,7 @@ func (a *APISettings) ServeAPISettings(w http.ResponseWriter, r *http.Request) {
 	}
 	apiStatus := cfg.Get("PANEL", "api", "on")
 
-	// Pre-authorize the embedded Swagger UI with a freshly minted token for
-	// the logged-in admin, so "Try it out" works immediately against this
-	// same origin without a separate POST /api/ login step.
+	// mint a token for the logged-in admin so Swagger's Try it out works without a separate login
 	var token string
 	if basicAuthEnabled == "off" && apiStatus == "on" {
 		if u := auth.CurrentUser(r); u != nil {

@@ -18,13 +18,10 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// AccessLogsDir is the directory containing each domain's webserver access
-// log (/var/log/caddy/domlogs/<domain>/access.log).
+// per domain access logs live in <dir>/<domain>/access.log
 var AccessLogsDir = "/var/log/caddy/domlogs"
 
-// AccessLogTotalAllowedForShowAll is only ever used to decide whether the
-// "Show all N rows" checkbox is displayed at all; it does NOT cap how many
-// rows show_all=true actually returns.
+// only decides if the Show all N rows checkbox shows, doesn't cap what show_all returns
 const AccessLogTotalAllowedForShowAll = 10000
 
 // AccessLogPageSize is the page size used when not showing all rows.
@@ -36,10 +33,7 @@ type AccessLogs struct {
 	Sessions *auth.Manager
 }
 
-// clampSlice returns logs[start:end] with start/end clamped into range and
-// negative values treated as counting back from the end (Python-style
-// slicing semantics), since page/query params can otherwise produce a
-// negative start index (e.g. page=0 or a negative page query param).
+// clampSlice slices like Python, negatives count from the end, since page=0 or a negative page gives a negative start
 func clampSlice(logs []map[string]interface{}, start, end int) []map[string]interface{} {
 	n := len(logs)
 	norm := func(i int) int {
@@ -61,8 +55,7 @@ func clampSlice(logs []map[string]interface{}, start, end int) []map[string]inte
 	return logs[s:e]
 }
 
-// ServeAccessLog handles GET /domains/log, GET /domains/log/ and
-// GET /domains/log/{domain_name}.
+// ServeAccessLog handles GET /domains/log, GET /domains/log/ and GET /domains/log/{domain_name}.
 func (h *AccessLogs) ServeAccessLog(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain_name")
 
@@ -111,8 +104,7 @@ func (h *AccessLogs) ServeAccessLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A malformed line flashes an error and redirects rather than crashing
-	// the request.
+	// a broken line flashes an error and redirects instead of crashing
 	lines := strings.Split(strings.TrimRight(string(content), "\n"), "\n")
 	jsonLogs := make([]map[string]interface{}, 0, len(lines))
 	for _, line := range lines {

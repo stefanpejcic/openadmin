@@ -15,8 +15,7 @@ var properNouns = map[string]bool{
 	"Linux": true, "Git": true, "Composer": true, "Cron": true, "Roundcubemail": true, "Snappymail": true,
 }
 
-// sentenceCase turns "Settings (Email & Password Change)" into "Settings (email & password change)",
-// keeping acronyms, words with inner capitals (MySQL, ClamAV) and known product names
+// sentenceCase turns "Settings (Email & Password Change)" into "Settings (email & password change)", keeps acronyms, inner capitals like MySQL and known product names
 func sentenceCase(s string) string {
 	words := strings.Split(s, " ")
 	first := true

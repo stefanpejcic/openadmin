@@ -6,11 +6,7 @@ import (
 	"strings"
 )
 
-// GetClientIP trusts CF-Connecting-IP first, then the first value of
-// X-Forwarded-For, then falls back to the raw TCP peer address. There is
-// no source-IP allowlist validation here -- that trust boundary is
-// established at the network layer (only Caddy/Cloudflare should be able to
-// reach this process directly), not in application code.
+// CF-Connecting-IP, then the first X-Forwarded-For, then the peer, no allowlist since only Caddy or Cloudflare can reach us at the network level
 func GetClientIP(r *http.Request) string {
 	if cf := r.Header.Get("CF-Connecting-IP"); cf != "" {
 		return cf

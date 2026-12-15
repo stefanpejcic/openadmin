@@ -35,16 +35,12 @@ func userEnvPath(context string) string {
 	return "/home/" + context + "/.env"
 }
 
-// getUserEnvValue reads one KEY="value" entry from a user's .env, "" if
-// missing/unreadable.
+// getUserEnvValue is one KEY="value" from the user's .env, "" if missing
 func getUserEnvValue(context, key string) string {
 	return quickStartParseEnv(userEnvPath(context))[key]
 }
 
-// setUserEnvValue rewrites one existing KEY="value" line in a user's .env
-// in place. Like updateContainerRAMOrCPU's env edit, this only replaces an
-// already-present key -- WEB_SERVER/MYSQL_TYPE are always set by account
-// creation, so there's nothing to append for the fields this file edits.
+// setUserEnvValue replaces an existing key only, WEB_SERVER and MYSQL_TYPE are always set at account creation
 func setUserEnvValue(context, key, value string) error {
 	path := userEnvPath(context)
 	raw, err := os.ReadFile(path)
@@ -60,8 +56,7 @@ func setUserEnvValue(context, key, value string) error {
 	return os.WriteFile(path, []byte(strings.Join(lines, "")), 0644)
 }
 
-// userDomainCount returns how many domains the given (already-owner-
-// checked) username has.
+// userDomainCount is how many domains username has, ownership already checked
 func userDomainCount(mysqlDB *sql.DB, username string) (int, error) {
 	var count int
 	err := mysqlDB.QueryRow(`
@@ -72,11 +67,7 @@ func userDomainCount(mysqlDB *sql.DB, username string) (int, error) {
 	return count, err
 }
 
-// containerIsRunningRun is injectable so tests never shell out to a real
-// podman binary. Unlike containerExistsRun (podman.go's plain "inspect
-// succeeds"), this specifically checks the container's running state --
-// an existing-but-stopped container must not block a database-type
-// switch.
+// checks the container is running not just exists, a stopped one shouldn't block a database switch, swapped in tests
 var containerIsRunningRun = func(context, containerName string) bool {
 	cmd, err := podman.Command(context, "inspect", "--format", "{{.State.Running}}", containerName)
 	if err != nil {
@@ -86,10 +77,7 @@ var containerIsRunningRun = func(context, containerName string) bool {
 	return runErr == nil && strings.TrimSpace(string(out)) == "true"
 }
 
-// deletePodmanVolumeRun is injectable so tests never shell out to a real
-// podman binary. Errors are deliberately ignored by callers -- a volume
-// that's already gone (or was never created) isn't a failure, matching
-// OpenPanel's own deleteDockerVolume which also swallows this.
+// callers ignore errors, a volume that's gone or never existed is fine like OpenPanel's deleteDockerVolume, swapped in tests
 var deletePodmanVolumeRun = func(context, volumeName string) error {
 	cmd, err := podman.Command(context, "volume", "rm", "-f", volumeName)
 	if err != nil {
@@ -98,14 +86,7 @@ var deletePodmanVolumeRun = func(context, volumeName string) error {
 	return cmd.Run()
 }
 
-// ServeUserAccountSetting handles POST
-// /users/{username}/account-setting/{field}: locale, webserver,
-// database_type, varnish, or twofa. Ownership-checked the same way every
-// other per-user action in this package is. A plain form POST + full-page
-// redirect + flash, matching the CPU/RAM/PIDs inline editors already on
-// this page (user_detail.html's #services tab) rather than a JSON/fetch
-// round trip -- webserver/database-type switches can block for as long as
-// a podman-compose pull takes, same as those editors' podman update call.
+// locale, webserver, database_type, varnish or twofa, form post and redirect like the CPU/RAM editors since a switch can wait on a compose pull
 func (u *Users) ServeUserAccountSetting(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 	field := r.PathValue("field")
@@ -157,10 +138,7 @@ func (u *Users) ServeUserAccountSetting(w http.ResponseWriter, r *http.Request) 
 	http.Redirect(w, r, "/users/"+username+"#overview", http.StatusSeeOther)
 }
 
-// installedLocaleCodes lists the 2-letter locale codes with a translation
-// directory actually present on this server -- the same set userLocale()
-// itself would recognize (see its 2-lowercase-letter validation), so a
-// value picked here always reads back correctly afterward.
+// 2-letter locale codes with a translation dir here, same set userLocale accepts so the choice reads back right
 func installedLocaleCodes() []string {
 	entries, err := os.ReadDir(TranslationsDir)
 	if err != nil {

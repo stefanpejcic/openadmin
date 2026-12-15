@@ -270,8 +270,7 @@ func TestServeFeaturesPlanPostUpdateWritesSelectedFeatures(t *testing.T) {
 		t.Fatalf("expected success flash, got %s", truncate(string(body)))
 	}
 
-	// Fixed from the original: "action" is now excluded too, alongside
-	// "csrf_token" (see the comment on the "update" case in features.go).
+	// action is skipped now too, next to csrf_token
 	saved, _ := os.ReadFile(filepath.Join(FeaturesDir, "default.txt"))
 	if string(saved) != "dns\nwaf\n" {
 		t.Fatalf("expected only the sorted feature names written (no spurious 'action' line), got %q", saved)

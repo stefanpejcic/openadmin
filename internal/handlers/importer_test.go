@@ -140,11 +140,7 @@ func TestDetermineLogStatusRunningWhenPidAlive(t *testing.T) {
 	}
 }
 
-// newImporterPlansStubDB returns a sqlmock *sql.DB that answers
-// ServeImportUser's paneldb.GetAllPlans query with zero rows -- used instead
-// of a nil MySQL field since a real (even if empty) *sql.DB is what
-// production always has (sql.Open never returns nil), and a literal nil
-// panics inside database/sql rather than surfacing as a handled query error.
+// sqlmock that answers GetAllPlans with no rows, a nil *sql.DB panics inside database/sql and production never has one
 func newImporterPlansStubDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, mock, err := sqlmock.New()
@@ -206,11 +202,7 @@ func TestServeImportUserFormPostsToSelectedType(t *testing.T) {
 	}
 }
 
-// TestServeImportUserRendersPlanCards exercises the plan-card branch (not
-// covered by TestServeImportUserRendersPlans's zero-row stub), including a
-// plan whose cpu/ram/disk_limit/inodes_limit/etc. are all at their
-// "unlimited" sentinel values, to guard against the template panicking or
-// silently truncating mid-render on the infinity-symbol branches.
+// plan cards with every limit at the unlimited sentinel, the ∞ branches used to panic or cut the render off
 func TestServeImportUserRendersPlanCards(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
@@ -363,11 +355,7 @@ func TestServeImportFromBackupOpenPanelPOSTSuccess(t *testing.T) {
 	}
 }
 
-// TestServeImportFromBackupOpenPanelPOSTWaitsForNewLog reproduces issue
-// #1030: opencli user-restore is started in the background and needs a
-// moment to write its log file, so the redirect back to the log list must
-// wait for that file to appear -- otherwise the admin lands on a list
-// without their new run and has to refresh to see it.
+// #1030 user-restore writes its log a moment later, the redirect has to wait for it or the list doesn't show the new run
 func TestServeImportFromBackupOpenPanelPOSTWaitsForNewLog(t *testing.T) {
 	im := &Importer{}
 	srv, client := newImporterTestServer(t, im, "admin")
@@ -378,8 +366,7 @@ func TestServeImportFromBackupOpenPanelPOSTWaitsForNewLog(t *testing.T) {
 
 	origRun := importerRestoreOpenPanelBackupRun
 	importerRestoreOpenPanelBackupRun = func(backupPath, reseller string) error {
-		// Simulate opencli taking a moment to write its log file after
-		// being started, rather than it existing the instant Start() returns.
+		// opencli writes the log a bit after Start returns
 		go func() {
 			time.Sleep(100 * time.Millisecond)
 			os.WriteFile(filepath.Join(ImporterOpenPanelImportLogDir, "restore-new.log"),
@@ -441,10 +428,7 @@ func TestServeImportFromBackupCpanelPOSTCloneFailureIsWarning(t *testing.T) {
 	}
 }
 
-// TestImporterCloneAndRunImportScriptRunGitMissingReportsError exercises the
-// real (unmocked) implementation with PATH emptied out, simulating a server
-// where git isn't installed. cloneCmd.Run() then fails before git ever
-// writes anything to stderr, so the returned error must not come back empty.
+// PATH emptied like a box without git, the run fails before git writes stderr so the error can't be empty
 func TestImporterCloneAndRunImportScriptRunGitMissingReportsError(t *testing.T) {
 	origPath := os.Getenv("PATH")
 	os.Setenv("PATH", "")
@@ -772,8 +756,7 @@ func TestServeListTransfersForStatuses(t *testing.T) {
 }
 
 func TestServeListTransfersForForbiddenWhenNotOwner(t *testing.T) {
-	// reseller role queries the DB via paneldb.CheckIfOwnerForUser; a query
-	// that finds no matching row denies ownership.
+	// resellers go through CheckIfOwnerForUser, no row means not the owner
 	db, mock, err := sqlmock.New()
 	if err != nil {
 		t.Fatal(err)

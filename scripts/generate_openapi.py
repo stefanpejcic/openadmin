@@ -36,8 +36,7 @@ with open(APIDOCS) as f:
 WILDCARD_PARAM_RE = re.compile(r'\{(\w+)\.\.\.\}')
 PARAM_RE = re.compile(r'\{(\w+)\}')
 
-# auth classification (from cmd/openadmin/main.go's RequireAPI* wrapper
-# around each route) -> (requires bearer token?, human-readable requirement)
+# auth class from main.go's RequireAPI* wrapper -> (needs bearer token, readable requirement)
 AUTH_DESCRIPTIONS = {
     "none": (False, "No authentication (this is the login/health-check endpoint itself)."),
     "RequireAPIToken": (True, "Any authenticated user."),
@@ -49,10 +48,7 @@ AUTH_DESCRIPTIONS = {
 
 
 def to_openapi_path(path):
-    # {log_filename...} (a Go 1.22+ ServeMux wildcard segment, can contain
-    # slashes) isn't valid OpenAPI path-param syntax -- represent it as a
-    # normal {log_filename} param; the per-param description below notes
-    # that it may contain slashes.
+    # {log_filename...} can contain slashes and isn't valid OpenAPI, use {log_filename} and say so in its description
     return WILDCARD_PARAM_RE.sub(lambda m: '{' + m.group(1) + '}', path)
 
 

@@ -385,11 +385,7 @@ func TestServeImunifyPHPAutostartsAndProxiesOnceRunning(t *testing.T) {
 }
 
 func TestServeImunifyPHPForbidsEscapingRoot(t *testing.T) {
-	// net/http's ServeMux already 301-redirects/cleans ".." out of any
-	// incoming URL path before a handler is ever reached, so a real HTTP
-	// client can't actually exercise this branch end-to-end. It's called
-	// directly here (bypassing the mux) to confirm the defense-in-depth
-	// check in ServeImunifyPHP itself is still correct on its own terms.
+	// ServeMux already cleans .. from paths so this can't be hit over HTTP, called directly to check the handler's own guard
 	withStubbedImunifyRunners(t, true, true, "", false)
 	called := false
 	origProxy := imunifyProxyRun

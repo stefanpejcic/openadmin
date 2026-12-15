@@ -28,8 +28,7 @@ func (d Data) Get(section, key, fallback string) string {
 	return v
 }
 
-// Set assigns config[section][key] = value, creating the section if it
-// doesn't already exist.
+// Set creates the section if it's missing
 func (d Data) Set(section, key, value string) {
 	if d[section] == nil {
 		d[section] = map[string]string{}
@@ -37,8 +36,7 @@ func (d Data) Set(section, key, value string) {
 	d[section][key] = value
 }
 
-// Load parses path into Data. A missing file returns an empty Data (not an
-// error), since config files here are optional.
+// Load returns empty Data for a missing file since these configs are optional
 func Load(path string) Data {
 	data := Data{}
 
@@ -75,10 +73,7 @@ func Load(path string) Data {
 	return data
 }
 
-// Save writes data back to path in the same "[section]\nkey=value\n\n"
-// format Load reads (no spaces around "="). Section and key order is
-// sorted for deterministic output; nothing reads this file in a way
-// that's sensitive to key ordering, only to section/key presence.
+// Save writes the same [section] key=value format Load reads, keys sorted so the output is stable
 func Save(path string, data Data) error {
 	var b strings.Builder
 
@@ -104,8 +99,7 @@ func Save(path string, data Data) error {
 	return os.WriteFile(path, []byte(b.String()), 0644)
 }
 
-// OpenpanelConfigPath and AdminConfigPath are vars (not consts) so tests can
-// point them at scratch fixtures instead of the real /etc paths.
+// vars so tests can point them at fixtures
 var (
 	OpenpanelConfigPath = "/etc/openpanel/openpanel/conf/openpanel.config"
 	AdminConfigPath     = "/etc/openpanel/openadmin/config/admin.ini"
@@ -118,9 +112,7 @@ var (
 	adminData     Data
 )
 
-// Openpanel returns the parsed /etc/openpanel/openpanel/conf/openpanel.config,
-// cached for the life of the process: this config rarely changes without a
-// restart already being required.
+// Openpanel is the parsed openpanel.config, cached for the process since changing it needs a restart anyway
 func Openpanel() Data {
 	openpanelOnce.Do(func() { openpanelData = Load(OpenpanelConfigPath) })
 	return openpanelData

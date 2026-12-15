@@ -176,8 +176,7 @@ func TestAPISettingsResellersPostResetPasswordAsResellerOverridesTargetToSelf(t 
 	h, createUser := newAPISettingsResellersHandler(t)
 	resellerToken := createUser("reseller1", "reseller")
 
-	// Even though a different username/action is submitted, a reseller
-	// caller can only ever reset their own password through this route.
+	// a reseller always resets their own password here no matter what username or action is sent
 	req := httptest.NewRequest(http.MethodPost, "/api/settings/resellers",
 		strings.NewReader(`{"action":"delete","username":"someoneelse","new_password":"newsecretpw"}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -203,10 +202,7 @@ func TestAPISettingsResellersPostResetPasswordAsResellerOverridesTargetToSelf(t 
 	}
 }
 
-// TestAPISettingsResellersPostSuspendFailsWithoutOpenCLI locks in the
-// deterministic failure path for actions that shell out to opencli --
-// there's no opencli binary in the test sandbox, so this always 400s with
-// the standard command-error message.
+// there's no opencli in tests so suspend always gives the standard 400 command error
 func TestAPISettingsResellersPostSuspendFailsWithoutOpenCLI(t *testing.T) {
 	h, createUser := newAPISettingsResellersHandler(t)
 	adminToken := createUser("admin1", "admin")
@@ -224,14 +220,7 @@ func TestAPISettingsResellersPostSuspendFailsWithoutOpenCLI(t *testing.T) {
 	}
 }
 
-// TestAPISettingsResellersPostUpdateBrandingAsResellerOverridesTargetToSelf
-// mirrors TestAPISettingsResellersPostResetPasswordAsResellerOverridesTargetToSelf:
-// unlike every other reseller-submitted action (forced to reset_password),
-// update_branding is allowed through as-is, just with username forced to
-// self. There's no opencli binary in the test sandbox, so this still 400s --
-// what's being locked in here is that it reaches the update_branding branch
-// (with username=self) instead of being silently downgraded to
-// reset_password.
+// update_branding goes through for a reseller with username forced to self instead of becoming reset_password, still 400 since there's no opencli
 func TestAPISettingsResellersPostUpdateBrandingAsResellerOverridesTargetToSelf(t *testing.T) {
 	h, createUser := newAPISettingsResellersHandler(t)
 	resellerToken := createUser("reseller1", "reseller")
@@ -269,9 +258,7 @@ func TestAPISettingsResellersPostUpdateBrandingIsAValidAction(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeSettingsResellers(rec, req)
 
-	// 400 (no opencli binary in the sandbox) rather than the generic
-	// "Missing required fields." 400 an unrecognized action would give --
-	// distinguished by the error message.
+	// the 400 from missing opencli, not the Missing required fields one an unknown action gives, told apart by the message
 	var body map[string]interface{}
 	json.NewDecoder(rec.Body).Decode(&body)
 	if strings.Contains(body["error"].(string), "Missing required fields") {

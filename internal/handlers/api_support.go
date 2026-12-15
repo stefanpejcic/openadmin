@@ -10,12 +10,7 @@ import (
 // APISupport bundles the /api/support/report handler.
 type APISupport struct{}
 
-// ServeSupportReport handles GET /api/support/report: runs the same
-// `opencli report --public --non-interactive` command the /support/report
-// admin action uses (see license_page.go's ServeSupportReport), through
-// the shared licenseRunOpenCLI hook. Unlike that admin action, a failure
-// here is reported as a JSON body instead of a flash message plus
-// redirect, since there's no browser session to redirect.
+// runs opencli report --public --non-interactive like /support/report but returns errors as JSON since there's no session to redirect
 func (a *APISupport) ServeSupportReport(w http.ResponseWriter, r *http.Request) {
 	stdout, _, err := licenseRunOpenCLI("opencli", "report", "--public", "--non-interactive")
 	if err != nil {

@@ -22,8 +22,7 @@ type Limits struct {
 	MySQL *sql.DB
 }
 
-// GlobalEnvPath is the global environment file holding CPU/RAM/service
-// limits.
+// global env with CPU, RAM and service limits
 var GlobalEnvPath = "/root/.env"
 
 func envKeyExcluded(key string) bool {
@@ -36,8 +35,7 @@ func envKeyExcluded(key string) bool {
 	return strings.HasSuffix(key, "_PW") || strings.HasSuffix(key, "_PASSWORD") || strings.HasSuffix(key, "_USER")
 }
 
-// readEnvGroups groups /root/.env entries by the portion of the key before
-// the first underscore. Returns nil if the file is missing.
+// readEnvGroups groups /root/.env by the part of the key before the first underscore, nil if there's no file
 func readEnvGroups() map[string]map[string]string {
 	raw, err := os.ReadFile(GlobalEnvPath)
 	if err != nil {
@@ -73,15 +71,7 @@ func readEnvGroups() map[string]map[string]string {
 }
 
 type limitsRow struct {
-	// FieldName is built as `{{group_key}}_{{subkey}}` literal
-	// concatenation -- including its trailing-underscore quirk for any key
-	// that has no underscore in it at all (suffix == ""), e.g. a raw
-	// "VARNISH" key renders as field name "VARNISH_", which then can never
-	// match on POST since the save loop below looks up the exact original
-	// key ("VARNISH", no trailing underscore) in the submitted form.
-	// That's a pre-existing UI bug, preserved here rather than silently
-	// fixed, since fixing it would change which form field name the
-	// (unmodified) HTML template needs to submit.
+	// group_key + "_" + subkey, a key without underscore like VARNISH becomes VARNISH_ and never saves, old UI bug kept since fixing it changes the form names
 	FieldName string
 	Label     string
 	Value     string
@@ -99,10 +89,7 @@ type limitsGroup struct {
 	Container string
 }
 
-// buildLimitsView renders groups into a deterministically ordered slice for
-// the template, excluding "DEFAULTS" and "PHP_FPM". Only the HTML view is
-// filtered/sorted this way -- the JSON endpoint returns the raw,
-// unfiltered groups.
+// buildLimitsView sorts groups for the template and drops DEFAULTS and PHP_FPM, the JSON endpoint returns them raw
 func buildLimitsView(groups map[string]map[string]string) []limitsGroup {
 	keys := make([]string, 0, len(groups))
 	for k := range groups {
@@ -155,9 +142,7 @@ func (l *Limits) ServeLimits(w http.ResponseWriter, r *http.Request) {
 		}
 		r.ParseForm()
 
-		// SplitAfter keeps each line's own "\n" attached, and we drop the
-		// trailing "" piece left behind when the file ends in a newline,
-		// so unmodified lines are written back byte-for-byte.
+		// SplitAfter keeps each \n, drop the trailing "" so untouched lines are written back byte for byte
 		rawLines := strings.SplitAfter(string(raw), "\n")
 		if n := len(rawLines); n > 0 && rawLines[n-1] == "" {
 			rawLines = rawLines[:n-1]

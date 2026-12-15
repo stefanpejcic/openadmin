@@ -13,8 +13,7 @@ import (
 	"strings"
 )
 
-// APIServerOps bundles the /api/server/timezone,
-// /api/server/root-password, and /api/server/reboot handlers.
+// APIServerOps holds the timezone, root-password and reboot handlers
 type APIServerOps struct{}
 
 // --- timezone ---
@@ -53,10 +52,7 @@ func (a *APIServerOps) ServeTimezone(w http.ResponseWriter, r *http.Request) {
 
 // --- root SSH password ---
 
-// ServeRootPassword handles POST /api/server/root-password. Wrapped with
-// (*APIAuth).RequireAPISuperAdmin, so the role check root_password.py does
-// inline (current_user.role != "admin") is already enforced before this
-// runs.
+// RequireAPISuperAdmin already does root_password.py's admin role check
 func (a *APIServerOps) ServeRootPassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Password string `json:"password"`
@@ -88,14 +84,7 @@ func (a *APIServerOps) ServeRootPassword(w http.ResponseWriter, r *http.Request)
 
 // --- reboot ---
 
-// apiRebootGracefulRun/apiRebootHardRun are injectable so tests never
-// actually reboot the machine. Unlike the HTML /server/reboot page's
-// rebootGracefulRun/rebootHardRun (reboot.go), which use Start() so the
-// "reboot in progress" page can be flushed to the browser first, this route
-// runs the command with Run() and blocks until it returns (i.e. until the
-// 15s/10s sleep elapses and the reboot/sysrq write happens) before
-// responding -- there's no HTML page to render first here, so there's
-// nothing gained by returning early.
+// swapped in tests so nothing reboots, Run waits for the sleep and the reboot since there's no page to flush first like reboot.go has
 var (
 	apiRebootGracefulRun = func() error {
 		return exec.Command("sh", "-c", "sleep 15 && reboot").Run()

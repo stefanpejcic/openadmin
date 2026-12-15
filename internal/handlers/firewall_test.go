@@ -170,8 +170,7 @@ func TestServeCSFIframePostEncodesMultilineFormdata(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	// csf.pl reads only the first line and splits on & and =, so all of it
-	// has to arrive on one line with the value's own & and = encoded.
+	// csf.pl reads one line and splits on & and =, so it must all be one line with the value's & and = encoded
 	if strings.ContainsAny(gotTmpFileContent, "\r\n") {
 		t.Fatalf("expected a single line in the temp file, got %q", gotTmpFileContent)
 	}

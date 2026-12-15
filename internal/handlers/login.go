@@ -38,25 +38,20 @@ var (
 	ErrorLogPath       = "/var/log/openpanel/admin/error.log"
 )
 
-// Login bundles the login/logout/2FA/passkey handlers and their shared
-// dependencies.
+// Login holds the login, logout, 2FA and passkey handlers
 type Login struct {
 	DB       *admindb.DB
 	Sessions *auth.Manager
 	Limiter  *auth.PerIPLimiter
 
-	// Display data injected once at startup: public IP, server hostname,
-	// force-domain value, panel version, and license type, all of which
-	// every rendered template needs.
+	// set once at startup, every template needs these
 	PublicIP         string
 	ServerHostname   string
 	ForceDomainValue string
 	PanelVersion     string
 	LicenseType      string
 
-	// BlockLimit mirrors admin.ini's [PANEL] login_blocklimit: the number
-	// of rate-limit violations from one IP before it's temporarily
-	// CSF-blocked.
+	// from admin.ini [PANEL] login_blocklimit, violations from one IP before CSF blocks it for a while
 	BlockLimit int
 
 	mu             sync.Mutex
@@ -166,17 +161,10 @@ func (l *Login) finalizeLogin(w http.ResponseWriter, r *http.Request, user *admi
 		return
 	}
 
-	// next is always a same-origin relative path here (see auth.RequireLogin's
-	// doc comment: it can't point off-domain by construction), so it's safe
-	// to redirect to directly without an extra origin check.
+	// RequireLogin only ever sets a same-origin relative next, so redirect straight to it
 	nextValid := next != "" && strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//")
 
-	// The onboarding wizard takes priority over "next" -- almost every real
-	// login carries a next (RequireLogin sets it to "/dashboard" whenever
-	// an unauthenticated request hits any protected page, which is how
-	// browsers/bookmarks normally land here), so deferring to it would
-	// mean this practically never shows. The intended destination isn't
-	// lost though -- it's carried through as /onboarding's own "next".
+	// onboarding wins over next since nearly every login has one from RequireLogin, next is passed on to /onboarding so it's not lost
 	if !quickStartDismissed() {
 		target := "/onboarding"
 		if nextValid {
@@ -208,8 +196,7 @@ func (l *Login) handleRateLimitExceeded(w http.ResponseWriter, r *http.Request, 
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-// blockIPTemporarily shells out to CSF. Best-effort -- errors are logged,
-// never fatal to the request.
+// blockIPTemporarily asks CSF, errors are only logged
 func blockIPTemporarily(ip string, blockLimit int) {
 	if err := exec.Command("csf", "-v").Run(); err != nil {
 		appendLogLine(ErrorLogPath, fmt.Sprintf("%s - Failed to block IP %s on Firewall: csf not available: %v", time.Now(), ip, err))
@@ -308,13 +295,7 @@ func (l *Login) pending2FAUser(r *http.Request) *admindb.User {
 	return user
 }
 
-// --- Passkeys (WebAuthn) ---
-//
-// NOTE: this passkey implementation uses the go-webauthn library. It has
-// not been exercised against a real browser/authenticator ceremony (this
-// environment has no way to drive navigator.credentials.get()) -- treat it
-// as needing manual verification with a real passkey before relying on it.
-// Password + TOTP login (above) is the fully tested path.
+// passkeys use go-webauthn and were never tried with a real browser and authenticator here, password plus TOTP is the tested path
 
 const webauthnSessionKey = "passkey_login_session"
 
@@ -513,10 +494,7 @@ func (l *Login) HandlePasskeyComplete(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"redirect": redirect})
 }
 
-// webauthnUser adapts admindb's User/WebauthnCredential to go-webauthn's
-// User interface. Only the single credential involved in this login
-// ceremony is exposed: it's looked up by the asserted credential ID, so
-// there's only ever one to expose.
+// webauthnUser wraps our user for go-webauthn, only the credential being asserted is exposed
 type webauthnUser struct {
 	user       *admindb.User
 	credential *admindb.WebauthnCredential
@@ -617,9 +595,7 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 	json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
-// HandleTourComplete handles POST /api/tour/complete: creates
-// ChromeTourSkipFilePath (chrome.go) if it doesn't already exist, so
-// buildChrome's TourShow never fires again.
+// creates ChromeTourSkipFilePath so the tour never shows again
 func (l *Login) HandleTourComplete(w http.ResponseWriter, r *http.Request) {
 	if _, err := os.Stat(ChromeTourSkipFilePath); os.IsNotExist(err) {
 		if err := os.MkdirAll(filepath.Dir(ChromeTourSkipFilePath), 0755); err != nil {

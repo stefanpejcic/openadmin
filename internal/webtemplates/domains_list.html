@@ -888,8 +888,7 @@ function userSearch() {
 </div>
 
 <script>
-// row filter, names come from data attributes so quotes in them can't break the expression
-// "problems" is anything the SSL column flags: expired, expiring, no cert file or one that can't be read
+// names come from data attributes so quotes can't break the expression, problems is anything the SSL column flags: expired, expiring, no cert or unreadable
 function sslRowMatches(row, filter) {
     const problem = row.dataset.sslProblem || '';
     switch (filter) {

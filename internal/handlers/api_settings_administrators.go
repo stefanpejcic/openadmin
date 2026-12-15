@@ -14,8 +14,7 @@ import (
 	"openadmin/internal/license"
 )
 
-// APISettingsAdministrators bundles the /api/settings/administrators
-// handler.
+// APISettingsAdministrators holds the /api/settings/administrators handler
 type APISettingsAdministrators struct {
 	DB             *admindb.DB
 	LicenseChecker *license.Checker // nil on Community
@@ -44,12 +43,7 @@ type apiAdminActionBody struct {
 	NewUsername string `json:"new_username"`
 }
 
-// opencliResultMessage picks the message shown for an opencli-backed
-// action: the command's own first output line when it produced one,
-// otherwise a generic "OK"/"Failed" fallback. A command that exits
-// successfully with no stdout at all is treated as "OK" rather than
-// surfaced as an error -- most admin commands do print a confirmation
-// line, so this only matters for the rare command that doesn't.
+// opencliResultMessage is the command's first output line, else OK or Failed, success with no output counts as OK
 func opencliResultMessage(ok bool, message string) string {
 	if message != "" {
 		return message
@@ -60,8 +54,7 @@ func opencliResultMessage(ok bool, message string) string {
 	return "Failed"
 }
 
-// ServeSettingsAdministrators handles GET/POST /api/settings/administrators.
-// Wrap with (*APIAuth).RequireAPIAdmin.
+// ServeSettingsAdministrators handles GET/POST /api/settings/administrators. Wrap with (*APIAuth).RequireAPIAdmin.
 func (a *APISettingsAdministrators) ServeSettingsAdministrators(w http.ResponseWriter, r *http.Request) {
 	actingUser := APIUserFromContext(r)
 

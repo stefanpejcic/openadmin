@@ -243,11 +243,7 @@ func TestVHostEditorPostWritesFileAndRestartsWebserver(t *testing.T) {
 	if !strings.Contains(string(written), "ServerName example.com") {
 		t.Fatalf("expected written content, got %q", string(written))
 	}
-	// Either the success flash (webserver restart attempted, which will
-	// fail in this sandboxed test since there's no real podman/nginx) or
-	// the generic error flash should be present -- both are legitimate
-	// outcomes of the same code path depending on whether `podman` is on
-	// PATH in the test environment; what matters is the file got written.
+	// the success flash or the error flash both happen depending on podman being on PATH, what matters is the file got written
 	got := string(body)
 	if !strings.Contains(got, "example.com") {
 		t.Fatalf("expected page to mention the domain, got %s", truncate(got))

@@ -5,8 +5,7 @@ package handlers
 
 import "net/http"
 
-// APIServerSSH bundles the /api/server/ssh and /api/server/ssh/config
-// handlers.
+// APIServerSSH holds the ssh and ssh/config handlers
 type APIServerSSH struct{}
 
 type apiServerSSHRequest struct {
@@ -20,12 +19,7 @@ type apiServerSSHRequest struct {
 	PermitRootLogin string `json:"permit_root_login"`
 }
 
-// ServeSSH handles GET/POST /api/server/ssh. Reuses the same status/config/
-// authorized_keys primitives as the HTML /server/ssh page (ssh.go), but with
-// its own request shape: unlike the HTML form, at most one of
-// action/config/new_key/key_to_remove/basic-settings is acted on per
-// request, in that priority order, and the response reports exactly which
-// one ran instead of always redirecting back to the same page.
+// same helpers as /server/ssh but only one of action/config/new_key/key_to_remove/basic settings runs per request, in that order, and the response says which
 func (s *APIServerSSH) ServeSSH(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var body apiServerSSHRequest

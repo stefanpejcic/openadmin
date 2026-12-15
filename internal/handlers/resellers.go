@@ -35,17 +35,12 @@ var resellerValidActions = map[string]bool{
 	"update_branding": true, "change_plan": true, "delete_with_users": true,
 }
 
-// resellersEnabled reports whether reseller functionality is turned on
-// (admin.ini's [RESELLERS] enabled=yes). Off by default -- an admin has to
-// explicitly turn it on (from this page) before any reseller account can
-// be created; see handleToggleResellers for the reverse direction, which
-// refuses to turn it back off while any reseller account still exists.
+// admin.ini [RESELLERS] enabled=yes, off by default, can't be turned off while resellers exist
 func resellersEnabled() bool {
 	return config.Load(config.AdminConfigPath).Get("RESELLERS", "enabled", "no") == "yes"
 }
 
-// countResellers returns how many admindb accounts currently have the
-// "reseller" role.
+// how many admindb accounts have the reseller role
 func countResellers(db *admindb.DB) (int, error) {
 	users, err := db.AllUsers()
 	if err != nil {
@@ -93,8 +88,7 @@ func defaultResellerData() resellerData {
 	return resellerData{AllowedPlans: paneldb.PlanIDs{}}
 }
 
-// readResellerData reads a reseller's JSON data file, falling back to
-// defaults if it's missing or invalid.
+// readResellerData reads the reseller's JSON, defaults if missing or broken
 func readResellerData(username string) resellerData {
 	raw, err := os.ReadFile(filepath.Join(paneldb.ResellerConfigDir, username+".json"))
 	if err != nil {
@@ -123,13 +117,7 @@ func (rs *Resellers) ServeResellers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Unlike administrators.go (which always redirects after a POST),
-	// this handler does NOT redirect after processing a POST for a
-	// non-reseller actor -- it just falls through and re-renders the
-	// same page in this same request/response, flash included. A
-	// reseller actor (self-service password reset) DOES get redirected
-	// to /account, but that redirect is unconditional on role, not on
-	// the HTTP method.
+	// non-resellers get the page re-rendered in this request, no redirect like administrators.go, resellers always go to /account
 	if currentUser.Role == "reseller" {
 		http.Redirect(w, r, "/account", http.StatusSeeOther)
 		return
@@ -146,10 +134,7 @@ func (rs *Resellers) handlePost(w http.ResponseWriter, r *http.Request, currentU
 
 	if currentUser.Role == "reseller" {
 		if action == "update_branding" {
-			// The one other self-service action a reseller can take
-			// besides resetting their own password: setting their own
-			// logo URL. Still forced to their own username, same as the
-			// reset_password override below.
+			// besides their own password a reseller can only set their own logo URL, username forced to theirs
 			username = currentUser.Username
 		} else {
 			action = "reset_password"
@@ -157,9 +142,7 @@ func (rs *Resellers) handlePost(w http.ResponseWriter, r *http.Request, currentU
 		}
 	}
 
-	// The master on/off toggle has no username -- handled separately,
-	// before the "username required" check below applies to everything
-	// else.
+	// the on/off switch has no username, so handle it before the username check
 	if action == "enable_resellers" || action == "disable_resellers" {
 		rs.handleToggleResellers(w, r, action)
 		return
@@ -178,19 +161,14 @@ func (rs *Resellers) handlePost(w http.ResponseWriter, r *http.Request, currentU
 		activity.SetActor(r.Context(), r.FormValue("new_username"))
 	}
 	if success {
-		// Note: unlike administrators.go (which prefixes both outcomes
-		// with "Success: "/"Error: "), only the failure case is prefixed
-		// here -- the success message is flashed as-is.
+		// only failures get the Error: prefix here, success flashes as is
 		auth.AddFlash(w, r, rs.Sessions, message, "success")
 	} else {
 		auth.AddFlash(w, r, rs.Sessions, "Error: "+message, "error")
 	}
 }
 
-// handleToggleResellers handles the "enable_resellers"/"disable_resellers"
-// actions: the master switch gating whether reseller accounts can be
-// created at all. Turning it off is refused while any reseller account
-// still exists -- they have to be deleted first.
+// the on/off switch for reseller accounts, turning it off is refused while any reseller exists
 func (rs *Resellers) handleToggleResellers(w http.ResponseWriter, r *http.Request, action string) {
 	if action == "disable_resellers" {
 		count, err := countResellers(rs.DB)
@@ -220,8 +198,7 @@ func (rs *Resellers) handleToggleResellers(w http.ResponseWriter, r *http.Reques
 }
 
 func (rs *Resellers) runAction(action, username, password string, r *http.Request, currentUser *admindb.User) (success bool, message string) {
-	// Reuses Administrators' role-gated helpers directly rather than
-	// redefining them.
+	// reuse Administrators' role checked helpers
 	admins := &Administrators{DB: rs.DB}
 
 	switch action {
@@ -245,11 +222,7 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 		return false, "Failed disabling passkeys for reseller: " + username + ". Only the Super Administrator can do this."
 
 	case "create":
-		// Unlike administrators.go's own "create" case, there's no
-		// Enterprise-license gate here -- reseller account creation isn't
-		// restricted by license tier. There IS the master on/off switch
-		// though -- checked here too (not just hiding the form) since a
-		// direct POST could otherwise bypass it.
+		// no Enterprise gate like admin create, but the on/off switch is checked here too since a direct POST skips the hidden form
 		if !resellersEnabled() {
 			return false, "Resellers are disabled. Enable them on this page first."
 		}
@@ -282,10 +255,7 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 		return runOpenCLI(adminCommandError, args...)
 
 	case "update_branding":
-		// Reseller self-service (or admin, from the Resellers list page):
-		// sets only the logo URL, leaving plans/limits untouched -- see
-		// update_reseller_account in opencli's admin.sh, which only
-		// touches fields whose flag is actually passed.
+		// only sets the logo URL, admin.sh update_reseller_account only touches fields whose flag is passed
 		logoURL := strings.TrimSpace(r.FormValue("logo_url"))
 		if !validResellerLogoURL(logoURL) {
 			return false, invalidLogoURLMessage
@@ -321,9 +291,7 @@ func (rs *Resellers) render(w http.ResponseWriter, r *http.Request) {
 
 	var rows []resellerRow
 	for _, u := range users {
-		// Case-insensitive here -- a looser check than ServeEditForm's
-		// exact-match one below. This inconsistency between the two
-		// checks is left as-is rather than unified.
+		// case insensitive here unlike ServeEditForm's exact check, left as is
 		if !strings.EqualFold(u.Role, "reseller") {
 			continue
 		}
@@ -383,8 +351,7 @@ func (rs *Resellers) ServeEditForm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := rs.DB.UserByUsername(username)
-	// Exact-match here (not EqualFold) -- distinct from render()'s looser
-	// case-insensitive filter above.
+	// exact match here, render() above is case insensitive
 	if err != nil || user.Role != "reseller" {
 		message := "Error: Administrator users cannot be edited!"
 		if err != nil {
@@ -444,8 +411,7 @@ func (rs *Resellers) ServeAccount(w http.ResponseWriter, r *http.Request) {
 // invalidLogoURLMessage is shown for a logo URL validResellerLogoURL rejects
 const invalidLogoURLMessage = "Invalid logo URL, use a plain http:// or https:// URL without quotes, spaces or shell characters."
 
-// resellerLogoURLRe matches the same URLs as reseller_logo_url_valid in opencli's lib/reseller.sh,
-// the value is written into every owned account's .env so nothing that could break out of it
+// same URLs as reseller_logo_url_valid in opencli lib/reseller.sh, it goes into every owned account's .env so nothing that can break out
 var resellerLogoURLRe = regexp.MustCompile(`^https?://[A-Za-z0-9._~:/?#@!&()*+,;=%\[\]-]+$`)
 
 // validResellerLogoURL allows an empty value (no logo) or a plain http(s) URL up to 2048 characters

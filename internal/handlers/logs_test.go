@@ -175,8 +175,7 @@ func TestSafeJoinOr400(t *testing.T) {
 	if _, ok := safeJoinOr400(dir, "../../../etc/passwd"); ok {
 		t.Fatal("expected path traversal to be rejected")
 	}
-	// Non-existent file within the dir is still accepted -- existence is
-	// checked separately by callers.
+	// a missing file inside the dir is fine, callers check existence
 	if got, ok := safeJoinOr400(dir, "missing.log"); !ok || got != filepath.Join(dir, "missing.log") {
 		t.Fatalf("expected missing.log to still resolve inside dir, got %q ok=%v", got, ok)
 	}

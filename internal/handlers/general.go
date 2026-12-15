@@ -19,22 +19,13 @@ import (
 // General bundles the /settings/general handler.
 type General struct {
 	Sessions *auth.Manager
-	// DevMode is read from openpanel.config once at process startup (see
-	// bootstrap.IsDevMode() in main.go) and never re-read afterwards. This
-	// preserves a real (and, per the template's own on-page note,
-	// *intentional*) quirk: after this page's dev-mode toggle writes the
-	// new value via `opencli config update dev_mode ...`, both the page
-	// and the POST-comparison logic keep using the OLD value until
-	// OpenAdmin actually restarts (which the restart-flag mechanism
-	// requests but doesn't perform inline).
+	// read once at startup on purpose, after toggling dev mode the page keeps the old value until OpenAdmin restarts, the restart flag only asks for it
 	DevMode bool
 }
 
 var generalPortRe = regexp.MustCompile(`^[0-9]{1,5}$`)
 
-// generalOpenpanelPortRun/generalOpenadminPortRun/generalAdminDomainRun/
-// generalOpenpanelProxyRun are always queried fresh (no caching).
-// Injectable so tests never shell out to a real opencli binary.
+// always read fresh, swapped in tests so opencli never runs
 var (
 	generalOpenpanelPortRun = func() (string, error) {
 		out, err := exec.Command("opencli", "port").Output()
@@ -66,8 +57,7 @@ var (
 	generalSetProxyRun     = func(proxy string) { _ = exec.Command("opencli", "proxy", "set", proxy, "--no-restart").Run() }
 )
 
-// GeneralOpenpanelRestartFlagPath / GeneralOpenadminRestartFlagPath are
-// test seams for the two hardcoded restart-flag paths.
+// restart flag paths, vars for tests
 var (
 	GeneralOpenpanelRestartFlagPath = "/root/openpanel_restart_needed"
 	GeneralOpenadminRestartFlagPath = "/root/openadmin_restart_needed"
@@ -118,13 +108,7 @@ func generalHostname() string {
 	return h
 }
 
-// generalSSLStatus reports the current SSL setting ("autossl"/"custom
-// ssl"/"") for the panel's own domain, for the new SSL section on this
-// page. Mirrors ServeSSL's own status resolution (domains_ssl.go/
-// domains_ssl_caddyfile.go): opencli for a domain it manages, the main
-// Caddyfile's own `tls` directive for one it doesn't (e.g. this domain,
-// which is configured directly in the Caddyfile rather than as a
-// per-user domain).
+// generalSSLStatus is autossl, custom ssl or "" for the panel domain, opencli if it manages the domain, else the main Caddyfile's tls line like ServeSSL does
 func generalSSLStatus(domain string) string {
 	if domain == "" || !isDomain(domain) {
 		return ""
@@ -205,10 +189,7 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 			openadminRestartNeeded = true
 		}
 
-		// Only acts (and only reports/restarts) when the value actually
-		// changed, rather than unconditionally re-running "opencli proxy
-		// set" and forcing a restart on every POST even when nothing
-		// changed.
+		// only run opencli proxy set and restart when the value changed, not on every POST
 		newProxy := openpanelProxy
 		if newProxy == "" {
 			newProxy = "openpanel"
@@ -233,9 +214,7 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// The template gets the raw "on"/"off" string (not a JSON/template
-	// boolean) -- it does its own conversion to a 'true'/'false' string
-	// for the Alpine.js toggle.
+	// the template gets raw on/off and converts it for the Alpine toggle itself
 	devModeStr := "off"
 	if g.savedDevMode() {
 		devModeStr = "on"
@@ -265,8 +244,7 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 
 	data["Flashes"] = auth.PopFlashes(w, r, g.Sessions)
 	merged := mergeChrome(data, r, "General Settings")
-	// mergeChrome's own DevMode (the site-wide dev-mode bool) would
-	// otherwise clobber this page's "on"/"off" setting value above.
+	// mergeChrome's site-wide DevMode bool would overwrite this page's on/off value
 	merged["DevMode"] = devModeStr
 	webtemplates.Render(w, "settings_general.html", merged)
 }

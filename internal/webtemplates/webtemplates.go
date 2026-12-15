@@ -45,13 +45,7 @@ var funcMap = template.FuncMap{
 	"asset":    assetURL,
 	"contains": strings.Contains,
 	"join":     strings.Join,
-	// jsStr escapes a value for embedding inside a single-quoted JS string
-	// literal within an HTML attribute (e.g. Alpine's x-show="'...'"). Go's
-	// html/template only applies JS escaping in contexts it recognizes as
-	// script (inline <script>, on* handlers) -- custom attributes like
-	// x-show are just plain HTML attribute text to it, so a value containing
-	// a literal quote (e.g. a notification title like "User account
-	// 'bob' created") breaks the embedded JS expression unless escaped here.
+	// html/template doesn't JS-escape custom attributes like x-show, so a title with a quote like "User account 'bob' created" would break the expression
 	"jsStr":      template.JSEscapeString,
 	// jsStr for any type, so a non-string value interpolated into a JS string (an id, a path) is escaped too
 	"jsq":        func(v interface{}) string { return template.JSEscapeString(fmt.Sprint(v)) },
@@ -59,8 +53,7 @@ var funcMap = template.FuncMap{
 	"sub":        func(a, b int) int { return a - b },
 	"mul":        func(a, b int) int { return a * b },
 	"splitSpace": strings.Fields,
-	// seq builds an inclusive [start, end] integer range for a pagination
-	// window, empty if start > end.
+	// inclusive start..end for pagination, empty if start > end
 	"seq": func(start, end int) []int {
 		if start > end {
 			return nil
@@ -72,10 +65,7 @@ var funcMap = template.FuncMap{
 		return out
 	},
 
-	// formatDate renders a registered_date value as "dd.mm.yyyy hh:mm".
-	// registered_date decodes as time.Time (mysqldb sets ParseTime=true),
-	// but a defensive string fallback is kept since not every caller of
-	// this filter is guaranteed a driver-parsed value.
+	// registered_date as dd.mm.yyyy hh:mm, usually a time.Time since ParseTime is on but strings still work
 	"formatDate": func(v interface{}) string {
 		switch t := v.(type) {
 		case time.Time:
@@ -107,13 +97,11 @@ var funcMap = template.FuncMap{
 			return fmt.Sprintf("%dy ago", days/365)
 		}
 	},
-	// formatDateTime is like formatDate but keeps seconds, and also parses
-	// a raw MySQL "2006-01-02 15:04:05" string (sql.NullString columns come
-	// back as the driver's raw text, not a parsed time.Time).
 	// spaceUnit puts a space between a size and its unit, 5GB -> 5 GB
 	"spaceUnit": func(s string) string {
 		return spaceUnitRe.ReplaceAllString(s, "$1 $2")
 	},
+	// formatDateTime is formatDate with seconds, also parses raw MySQL datetime strings from NullString columns
 	"formatDateTime": func(v interface{}) string {
 		switch t := v.(type) {
 		case time.Time:
@@ -142,9 +130,7 @@ var funcMap = template.FuncMap{
 	"hasSuffix": strings.HasSuffix,
 	"lower":     strings.ToLower,
 	"upper":     strings.ToUpper,
-	// localeFlag maps a language code to the country-flag icon that
-	// represents it, for languages that aren't already named after a
-	// country (e.g. "en" has no country of its own -- shown as GB).
+	// flag for a language code, for languages that aren't named after a country like en shown as GB
 	"localeFlag": func(locale string) string {
 		if strings.ToLower(locale) == "en" {
 			return "gb"
@@ -168,8 +154,7 @@ var funcMap = template.FuncMap{
 			return 0
 		}
 	},
-	// dotThousands / millionsAbbrev are number-formatting helpers for the
-	// plans templates.
+	// number formatting for the plans templates
 	"dotThousands": func(n int) string {
 		s := strconv.Itoa(n)
 		neg := strings.HasPrefix(s, "-")
@@ -195,11 +180,7 @@ var funcMap = template.FuncMap{
 		}
 		return strconv.FormatFloat(m, 'f', 1, 64) + "M"
 	},
-	// serviceColumns is the #services tab's column-visibility list, in
-	// display order -- a plain map/dict would work too, but html/template
-	// sorts map ranges by key, which would reorder the dropdown away from
-	// the Name/Image/Ports/Env/CPU/Memory/PIDs/Actions order the JS column
-	// state (userDetailPageData's settingsEditor) also uses.
+	// an ordered list since templates sort map ranges by key, which would break the column order the JS uses
 	"serviceColumns": func() []struct{ Key, Label string } {
 		return []struct{ Key, Label string }{
 			{"name", "Name"},
@@ -212,9 +193,7 @@ var funcMap = template.FuncMap{
 			{"actions", "Actions"},
 		}
 	},
-	// dict supports macros.html-style helper templates that take several
-	// named arguments: {{template "x" (dict
-	// "ID" .Foo "Label" "Bar")}} builds the map inline at the call site.
+	// dict builds a map inline so helper templates can take named args, {{template "x" (dict "ID" .Foo "Label" "Bar")}}
 	"dict": func(pairs ...interface{}) (map[string]interface{}, error) {
 		if len(pairs)%2 != 0 {
 			return nil, fmt.Errorf("dict: odd number of arguments")
@@ -261,16 +240,11 @@ var funcMap = template.FuncMap{
 		parts := strings.Split(s, sep)
 		return parts[len(parts)-1]
 	},
-	// stripSuspendedPrefix mirrors handlers.stripSuspendedPrefix (duplicated
-	// here rather than shared, since handlers imports webtemplates and a
-	// back-import would cycle). Unlike lastSegment, this only strips the
-	// "SUSPENDED_<timestamp>_" prefix when it's actually present, so it's
-	// safe to use on any username -- including ones containing "_" that
-	// aren't suspended.
-	// isSuspended is whether a username carries the SUSPENDED_<timestamp>_ prefix
+	// isSuspended is whether a username has the SUSPENDED_<timestamp>_ prefix
 	"isSuspended": func(username string) bool {
 		return strings.HasPrefix(username, "SUSPENDED_")
 	},
+	// same as handlers.stripSuspendedPrefix, copied since importing handlers would cycle, only strips when the prefix is there
 	"stripSuspendedPrefix": func(username string) string {
 		if idx := strings.LastIndex(username, "_"); strings.Contains(username, "SUSPENDED_") && idx != -1 {
 			return username[idx+1:]
@@ -285,8 +259,7 @@ var funcMap = template.FuncMap{
 		}
 		return false
 	},
-	// extractUsersList does an ad-hoc extraction of the users list from a
-	// MySQL FK-constraint error string, for the plan-delete flash message.
+	// pulls the users list out of a MySQL FK error for the plan-delete flash
 	"extractUsersList": func(msg string) string {
 		const marker = `users": [`
 		idx := strings.Index(msg, marker)
@@ -300,8 +273,7 @@ var funcMap = template.FuncMap{
 		}
 		return msg[start : start+end]
 	},
-	// toJSON embeds a Go value as a JS literal inside an inline x-data
-	// attribute.
+	// toJSON puts a Go value into an x-data attribute as a JS literal
 	"toJSON": func(v interface{}) template.JS {
 		b, err := json.Marshal(v)
 		if err != nil {
@@ -309,9 +281,7 @@ var funcMap = template.FuncMap{
 		}
 		return template.JS(b)
 	},
-	// suspendedLabel extracts the timestamp embedded in a
-	// "SUSPENDED_<datetime>_<user>" username and formats it as
-	// "on: dd.mm.yyyy hh:mm". Returns "" for a non-suspended username.
+	// "on: dd.mm.yyyy hh:mm" from a SUSPENDED_<datetime>_<user> name, "" otherwise
 	"suspendedLabel": func(username string) string {
 		if !strings.Contains(username, "SUSPENDED_") {
 			return ""
@@ -324,11 +294,7 @@ var funcMap = template.FuncMap{
 		year, month, day, hour, minute := dt[0:4], dt[4:6], dt[6:8], dt[8:10], dt[10:12]
 		return "on: " + day + "." + month + "." + year + " " + hour + ":" + minute
 	},
-	// inodesMillions formats an inode count in millions, rounded to 2
-	// decimals, with 0 rendered as the infinity symbol -- note this is a
-	// different formula/precision than the dotThousands/millionsAbbrev pair
-	// (2 decimals, always kept even when trailing zero, e.g. "2.0M" not
-	// "2M"), so it's intentionally not reusing those.
+	// millions with 2 decimals kept like 2.0M, 0 is ∞, not the same as dotThousands/millionsAbbrev so not reused
 	"inodesMillions": func(v interface{}) string {
 		var n float64
 		switch t := v.(type) {
@@ -367,10 +333,7 @@ var funcMap = template.FuncMap{
 		}
 		return strconv.FormatFloat(n, 'f', -1, 64)
 	},
-	// unixDateTimeUTC formats a raw unix timestamp as "yyyy-MM-dd HH:mm" in
-	// UTC, used by the emails queue template for each message's
-	// arrival_time. Distinct format/precision from formatDate/formatDateTime
-	// (which take MySQL datetimes, not raw unix timestamps).
+	// unix time as yyyy-MM-dd HH:mm UTC for the email queue's arrival_time
 	"unixDateTimeUTC": func(v interface{}) string {
 		var secs int64
 		switch t := v.(type) {
@@ -386,8 +349,7 @@ var funcMap = template.FuncMap{
 		}
 		return time.Unix(secs, 0).UTC().Format("2006-01-02 15:04")
 	},
-	// kbRound1 converts bytes to KB, rounded to 1 decimal (half away from
-	// zero), for the emails queue template's message size column.
+	// bytes to KB with 1 decimal, half away from zero, for the queue's size column
 	"kbRound1": func(v interface{}) string {
 		var n float64
 		switch t := v.(type) {
@@ -404,11 +366,7 @@ var funcMap = template.FuncMap{
 		rounded := math.Round(kb*10) / 10
 		return strconv.FormatFloat(rounded, 'f', 1, 64)
 	},
-	// jinjaTruncate truncates a string to roughly `length` characters
-	// (with a leeway of 5, no word-splitting): used by the emails queue
-	// template's truncated failure-reason column. If within length+leeway
-	// characters, the string is returned unchanged; otherwise it's cut at
-	// the last space before length-len(end) and "..." appended.
+	// like Jinja truncate, leeway 5, cuts at the last space before length and adds ...
 	"jinjaTruncate": func(s string, length int) string {
 		const end = "..."
 		const leeway = 5
@@ -428,19 +386,14 @@ var funcMap = template.FuncMap{
 		}
 		return head + end
 	},
-	// intOrNull renders an *int as its numeric value or the literal `null`,
-	// emitted unquoted inside a JS object literal (x-data="ruleRow({...
-	// current: <this> ...})"). postfwdRule.Current is a *int (nil when
-	// postfwd reports no counter for that user yet).
+	// an *int as a number or null inside an x-data object, nil when postfwd has no counter yet
 	"intOrNull": func(v *int) template.JS {
 		if v == nil {
 			return "null"
 		}
 		return template.JS(strconv.Itoa(*v))
 	},
-	// nl2br escapes s and turns literal `\n` (sentinel.sh's flattened
-	// newline marker, see unescapeNewlines) into <br> so multi-line
-	// notification text wraps onto new lines instead of running on.
+	// escapes s and turns sentinel.sh's literal \n into <br> so multi-line notifications wrap
 	"nl2br": func(s string) template.HTML {
 		escaped := template.HTMLEscapeString(s)
 		return template.HTML(strings.ReplaceAll(escaped, `\n`, "<br>"))
@@ -467,17 +420,13 @@ func assetURL(p string) string {
 
 var templates = template.Must(template.New("").Funcs(funcMap).ParseFS(files, "*.html"))
 
-// Render executes the named template (e.g. "login.html") with data,
-// writing directly to w. Errors are logged by the caller via the returned
-// error rather than partially written here.
+// Render writes the named template to w, the caller logs errors
 func Render(w http.ResponseWriter, name string, data interface{}) error {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	return templates.ExecuteTemplate(w, name, data)
 }
 
-// RenderToString executes the named template into a string rather than an
-// http.ResponseWriter -- used for non-HTTP-response output like email
-// bodies.
+// RenderToString is Render into a string, for things like email bodies
 func RenderToString(name string, data interface{}) (string, error) {
 	var b strings.Builder
 	if err := templates.ExecuteTemplate(&b, name, data); err != nil {

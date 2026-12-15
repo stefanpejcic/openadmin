@@ -18,15 +18,12 @@ import (
 	"path/filepath"
 )
 
-// APIDomainFiles bundles the /api/domains/{domain}/caddy,
-// /api/domains/{domain}/vhost/{username}, /api/domains/file-templates and /api/domains/vhost-templates
-// handlers.
+// APIDomainFiles holds the /api/domains caddy, vhost and template handlers
 type APIDomainFiles struct {
 	MySQL *sql.DB
 }
 
-// apiVHostRestartRun is injectable so tests never shell out to a real
-// podman binary.
+// swapped in tests so nothing runs real podman
 var apiVHostRestartRun = func(context, webserver string) error {
 	return podmanFireAndForgetRun(context, "restart", webserver)
 }
@@ -56,11 +53,7 @@ func (a *APIDomainFiles) ServeDomainCaddyConfig(w http.ResponseWriter, r *http.R
 		timestamp := caddyBackupTimestampRun()
 		backupFilePath := filepath.Join(CaddyFileBackupDir, domainName+".conf.backup_"+timestamp)
 
-		// Any failure in the backup/write/validate sequence below, including
-		// a failed revert after a failed validation, is reported the same
-		// way: a 500 with the failure text, never a bare crash. crashErr/
-		// validationFailed/stderrOut model that block's three possible
-		// outcomes.
+		// any failure in backup/write/validate below, revert included, is a 500 with the error text, these three track which one happened
 		var stderrOut string
 		var crashErr error
 		validationFailed := false
@@ -87,8 +80,7 @@ func (a *APIDomainFiles) ServeDomainCaddyConfig(w http.ResponseWriter, r *http.R
 				return
 			}
 			if exitCode == 0 {
-				// Reload result is intentionally not checked -- a failed
-				// reload still counts as a successful save here.
+				// a failed reload still counts as a saved file
 				_ = caddyReloadRun()
 				if fileExists(backupFilePath) {
 					_ = os.Remove(backupFilePath)
@@ -135,8 +127,7 @@ func (a *APIDomainFiles) ServeDomainCaddyConfig(w http.ResponseWriter, r *http.R
 	writeJSON(w, map[string]interface{}{"domain": domainName, "content": string(content)})
 }
 
-// ServeDomainVHostConfig handles GET/POST
-// /api/domains/{domain_name}/vhost/{username}.
+// ServeDomainVHostConfig handles GET/POST /api/domains/{domain_name}/vhost/{username}.
 func (a *APIDomainFiles) ServeDomainVHostConfig(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain_name")
 	username := r.PathValue("username")
@@ -146,9 +137,7 @@ func (a *APIDomainFiles) ServeDomainVHostConfig(w http.ResponseWriter, r *http.R
 		writeJSONError(w, http.StatusNotFound, "No context found for user")
 		return
 	}
-	// Any other lookup failure (e.g. MySQL unreachable) falls through with
-	// an empty context: the resulting path just doesn't exist on disk,
-	// producing the same "file not found" outcome below.
+	// any other lookup error leaves context empty, the path then doesn't exist and we get the same file not found
 
 	bindFilePath := filepath.Join(VHostHomeDir, context, "docker-data", "volumes", context+"_webserver_data", "_data", domainName+".conf")
 
@@ -177,8 +166,7 @@ func (a *APIDomainFiles) ServeDomainVHostConfig(w http.ResponseWriter, r *http.R
 				return
 			}
 			webserver = getWebserverFor(context)
-			// The restart result is intentionally not checked -- a failed
-			// restart still counts as a successful save here.
+			// a failed restart still counts as a saved file
 			_ = apiVHostRestartRun(context, webserver)
 		}()
 

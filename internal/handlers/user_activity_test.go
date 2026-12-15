@@ -9,12 +9,7 @@ import (
 	"testing"
 )
 
-// fakeRedisServer emulates just enough of Redis's SCAN/HGET protocol (RESP2
-// requests decoded with the package's own respRead, since a command is
-// wire-identical to any other RESP array-of-bulk-strings reply) to exercise
-// activeSessionUsernamesRun's cursor-following loop end to end, without a
-// real redis socket -- see features_test.go for the same "never touch a
-// real redis socket" rule applied to invalidateOpenpanelUserFeaturesCacheRun.
+// fakeRedisServer speaks just enough SCAN/HGET to test the cursor loop without real redis
 func fakeRedisServer(t *testing.T, ln net.Listener) {
 	t.Helper()
 	conn, err := ln.Accept()

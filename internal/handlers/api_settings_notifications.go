@@ -50,10 +50,7 @@ func (a *APISettingsNotifications) handleGet(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// apiNotifSMTPFields lists each SMTP field this endpoint accepts along with
-// the validator (nil means no validation) used to decide whether a
-// submitted value gets applied -- mirrors the smtp_fields table in the
-// underlying route exactly, including which fields go unvalidated.
+// SMTP fields this accepts and their validator, nil means none, same table as the original smtp_fields
 var apiNotifSMTPFields = []struct {
 	Key       string
 	Validator func(string) bool
@@ -201,10 +198,7 @@ func (a *APISettingsNotifications) handlePost(w http.ResponseWriter, r *http.Req
 	writeJSON(w, map[string]interface{}{"success": true, "message": "Notification settings updated."})
 }
 
-// apiSSHWhitelistLines returns the currently-saved whitelist as individual
-// trimmed, non-comment lines -- unlike readSSHWhitelist (which joins them
-// with "\n" for display), this is used for an exact line-by-line comparison
-// against the submitted list.
+// apiSSHWhitelistLines is the saved whitelist as trimmed non-comment lines, for comparing line by line with what was sent
 func apiSSHWhitelistLines() []string {
 	raw, err := os.ReadFile(SSHWhitelistPath)
 	if err != nil {
@@ -220,8 +214,7 @@ func apiSSHWhitelistLines() []string {
 	return lines
 }
 
-// apiNotifFieldValue reports whether key is present in data with a non-null
-// value, returning its text form -- mirrors `data.get(field) is not None`.
+// apiNotifFieldValue is data.get(field) is not None, plus the value as text
 func apiNotifFieldValue(data map[string]interface{}, key string) (string, bool) {
 	v, ok := data[key]
 	if !ok || v == nil {
@@ -251,17 +244,12 @@ func apiWebhookValue(data map[string]interface{}) (*string, error) {
 	return &joined, nil
 }
 
-// apiNotifChanged mirrors the underlying route's changed() helper: both
-// sides are compared as trimmed strings.
+// apiNotifChanged compares both as trimmed strings like the original changed()
 func apiNotifChanged(current, newVal string) bool {
 	return strings.TrimSpace(current) != strings.TrimSpace(newVal)
 }
 
-// apiNotifToggleTruthy reports whether a decoded JSON value should turn a
-// toggle on -- only the boolean true or the strings "on"/"yes" count,
-// mirroring `data.get(toggle) in ('on', True, 'yes')` exactly (a JSON
-// number or any other value is not truthy here even though it might be for
-// other endpoints).
+// only true, "on" or "yes" turn a toggle on, numbers don't, same as the original
 func apiNotifToggleTruthy(v interface{}) bool {
 	switch val := v.(type) {
 	case bool:
@@ -273,9 +261,7 @@ func apiNotifToggleTruthy(v interface{}) bool {
 	}
 }
 
-// apiNotifToInt converts a decoded JSON value to an int: a JSON number
-// truncates toward zero, a numeric string parses, anything else fails
-// silently -- the caller then leaves that field unchanged.
+// apiNotifToInt truncates numbers and parses numeric strings, anything else fails and the field stays as is
 func apiNotifToInt(v interface{}) (int, bool) {
 	switch val := v.(type) {
 	case float64:

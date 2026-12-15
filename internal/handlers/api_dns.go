@@ -19,17 +19,13 @@ import (
 	"time"
 )
 
-// APIDNS bundles the /api/domains/{domain}/dns, /api/dns/cluster* and
-// /api/dns/zone-templates handlers.
+// APIDNS bundles the /api/domains/{domain}/dns, /api/dns/cluster* and /api/dns/zone-templates handlers.
 type APIDNS struct {
 	PublicIP string
 	MySQL    *sql.DB
 }
 
-// apiDecodeJSONBody checks the Content-Type and decodes the body in one
-// step: a non-JSON Content-Type is rejected the same way as a JSON
-// Content-Type whose body fails to parse -- both report ok=false, which
-// every caller turns into the same 400 "Invalid JSON format".
+// apiDecodeJSONBody treats a non-JSON Content-Type like a body that doesn't parse, callers turn both into 400 Invalid JSON format
 func apiDecodeJSONBody(r *http.Request, v interface{}) bool {
 	if !apiIsJSONContentType(r) {
 		return false
@@ -66,11 +62,7 @@ func (a *APIDNS) ServeDomainDNSZone(w http.ResponseWriter, r *http.Request) {
 		timestamp := dnsZoneBackupTimestamp()
 		backupFilePath := filepath.Join(DNSZoneBackupDir, domainName+".zone.backup_"+timestamp)
 
-		// Any failure in the backup/write/validate sequence below, including
-		// a failed revert after a failed validation, is reported the same
-		// way: a 500 with the failure text, never a bare crash. crashErr/
-		// validationFailed/stderrOut model that block's three possible
-		// outcomes.
+		// any failure in backup/write/validate below, revert included, is a 500 with the error text, these three track which one happened
 		var stderrOut string
 		var crashErr error
 		validationFailed := false
@@ -137,9 +129,7 @@ func (a *APIDNS) ServeDomainDNSZone(w http.ResponseWriter, r *http.Request) {
 	}
 	content, err := os.ReadFile(bindFilePath)
 	if err != nil {
-		// Not caught by any try/except in the route this mirrors -- an
-		// unhandled read failure here (e.g. a race with the file being
-		// removed) falls through to a plain 500, not a JSON error body.
+		// the original doesn't catch a failed read here either, so it's a plain 500
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -259,9 +249,7 @@ func (a *APIDNS) ServeDNSCluster(w http.ResponseWriter, r *http.Request) {
 
 	extracted, err := extractDNSClusterConfig(DNSClusterConfigPath)
 	if err != nil {
-		// Still a 200: the route this mirrors only ever wraps the read in a
-		// try/except that swaps in an {"error": ...} dict, it never changes
-		// the response status.
+		// still 200, the original only swaps in an error dict and never changes the status
 		writeJSON(w, map[string]interface{}{"error": err.Error()})
 		return
 	}
@@ -338,9 +326,7 @@ func (a *APIDNS) ServeDNSZoneTemplates(w http.ResponseWriter, r *http.Request) {
 			}
 			s, isString := v.(string)
 			if !isString {
-				// write_file()'s f.write(value) requires a str; a non-string
-				// value would raise a TypeError here that nothing in this
-				// route catches, so this crashes out the same way.
+				// a non-string value made f.write raise a TypeError nothing caught, so this stays a 500
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}

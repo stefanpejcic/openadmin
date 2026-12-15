@@ -37,19 +37,10 @@ type Services struct {
 
 var ServicesConfigPath = "/etc/openpanel/openadmin/config/services.json"
 
-// controlServiceRun/manageServiceComposeRun/manageServiceSystemRun are vars
-// (not direct calls) so tests can stub out the actual service-mutating
-// commands -- consistent with the pattern used for other real,
-// system-mutating actions elsewhere in this package (dropCacheRun,
-// timedatectlRun, ...). Read-only status checks (podman ps, systemctl
-// is-active) are left as real calls since they're harmless even when they
-// hit whatever podman/systemd state actually exists on the host running
-// the tests.
+// vars so tests can stub the commands that change things, read-only status checks stay real since they're harmless
 var controlServiceRun = realControlService
 
-// recreateRootServiceRun recreates a container of /root's compose file together with whatever depends on it, a plain
-// restart kept the old container (rm fails while openpanel requires redis or mysql) and never read the .env again.
-// handled is false for containers that file doesn't have, or whose dependents live in another compose file.
+// recreates a container from /root's compose with its dependents, a plain restart kept the old container and never reread .env, handled is false when the container or its dependents aren't in that file
 var recreateRootServiceRun = func(container string) (ok bool, msg string, handled bool) {
 	raw, err := os.ReadFile(LimitsComposePath)
 	if err != nil {
@@ -76,12 +67,7 @@ var recreateRootServiceRun = func(container string) (ok bool, msg string, handle
 	return true, msg, true
 }
 
-// podmanForceRemoveContainer kills and force-removes a container stuck in
-// an improper/transitional state (e.g. wedged mid-"Stopping" after a
-// crashed conmon/OCI process) that a plain `podman-compose down` can't get
-// out of -- podman refuses to stop/restart a container from that state.
-// kill is best-effort (the container may already be dead); rm -f's result
-// is what actually tells the caller whether the container is gone.
+// kills and rm -f's a container stuck mid Stopping after a crashed conmon, compose down can't get it out, kill may fail, rm's result is what counts
 func podmanForceRemoveContainer(name string) error {
 	if cmd, err := podman.Command("default", "kill", name); err == nil {
 		cmd.Dir = "/root"
@@ -155,10 +141,7 @@ func realControlService(serviceName, serviceType, action string) (bool, string) 
 
 	switch action {
 	case "start":
-		// Force-remove any leftover container by this name first -- it
-		// may be wedged in a transitional state (e.g. stuck "Stopping"
-		// after a crashed conmon/OCI process) that `compose up -d` can't
-		// recover from on its own. Best-effort: no-op if none exists.
+		// remove a leftover container first, it may be stuck Stopping and compose up -d can't recover that, no-op if there's none
 		_ = podmanForceRemoveContainer(svc)
 		out, err := runCompose("up", "-d", svc)
 		return err == nil, string(out)
@@ -184,9 +167,7 @@ func realControlService(serviceName, serviceType, action string) (bool, string) 
 			out, err = runCompose("up", "-d", svc)
 		}
 		if err == nil && serviceName == "openpanel" {
-			// Emptied, not removed: the chrome banner checks for
-			// non-empty content (os.ReadFile), unlike the openadmin
-			// flag which is checked with os.Stat for mere existence.
+			// emptied not removed, the banner checks the content while the openadmin flag only needs to exist
 			os.WriteFile(OpenpanelRestartFlagPath, []byte(""), 0644)
 		}
 		return err == nil, string(out)
@@ -232,15 +213,7 @@ func fetchAllDockerStatuses() map[string]bool {
 	return statuses
 }
 
-// systemdUnitFor resolves the systemd unit to query for a monitored
-// service's real_name. Podman's daemon is socket-activated (installer only
-// ever runs `systemctl enable --now podman.socket`; see PODMAN_INSTALL.sh
-// and sentinel.sh's identical podman.socket check) -- podman.service itself
-// sits idle except while actively handling an API request, so checking it
-// directly reports "inactive" almost continuously even though Podman is
-// fully up. The socket unit is what's actually enabled/running and reflects
-// real liveness.
-// https://github.com/stefanpejcic/OpenPanel/issues/1055
+// podman is socket activated so podman.service is idle most of the time, podman.socket is what really shows it's up (#1055)
 func systemdUnitFor(realName string) string {
 	if realName == "podman" {
 		return "podman.socket"
@@ -325,8 +298,7 @@ type serviceStatusEntry struct {
 	Status   *bool  `json:"status"`
 }
 
-// ServeStatus handles GET/POST /services -- scoped to status + control,
-// without the version/port enrichment (see the package doc comment).
+// status and control only, no version/port details
 func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		s.handleStatusPost(w, r)
@@ -363,10 +335,7 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// html/template can't cleanly branch on a *bool's pointed-to value (an
-	// `if` on a non-nil pointer is always "truthy" regardless of what it
-	// points to), so resolve the tri-state to a plain string label before
-	// handing data to the template.
+	// templates can't branch on a *bool's value, so turn the tri-state into a string first
 	views := make([]serviceStatusRow, 0, len(statuses))
 	for name, entry := range statuses {
 		label := "unknown"
@@ -394,15 +363,7 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 	}, r, "Service status"))
 }
 
-// serviceActionMessage builds the human-readable outcome of a start/stop/
-// restart action, including the terminal fallback hint the UI has always
-// shown on failure. Shared by the synchronous (form-post) and async
-// (fetch-polled) paths through handleStatusPost so both report identical
-// wording.
-//
-// The message is a short sentence for the toast, details is the raw command
-// output (container IDs, IPAM errors) that the toast keeps under "Show
-// details" with a Copy button.
+// serviceActionMessage is the toast sentence plus details, the raw output shown under Show details, same wording for form posts and polled fetches
 func serviceActionMessage(realName, container, action string, success bool, rawMessage string) (message, details, category string) {
 	if success {
 		return "Successfully " + action + "ed service '" + realName + "'.", "", "success"
@@ -445,8 +406,7 @@ var containerNameByID = func(id string) string {
 	return strings.TrimSpace(out)
 }
 
-// podmanFailureHint turns the podman errors that come up most into a sentence that says what is wrong,
-// or "" when the output isn't one of them
+// podmanFailureHint turns common podman errors into a sentence that says what's wrong, "" otherwise
 func podmanFailureHint(realName, out string) string {
 	low := strings.ToLower(out)
 	// the command on its own line, the toast keeps line breaks
@@ -485,12 +445,7 @@ func composeDirFor(realName string) string {
 	return "/root"
 }
 
-// pendingServiceActions tracks in-flight async start/stop/restart actions
-// fired from the services table via fetch(), keyed by real_name, so
-// ServeActionStatus can report completion to the polling tab without the
-// triggering request having to block on the systemctl/podman command --
-// which is what used to freeze the tab (and any other tab sharing the
-// connection) for the life of the command.
+// in flight start/stop/restart by real_name so ServeActionStatus can answer polls, blocking on the command used to freeze the tab
 var (
 	pendingServiceActionsMu sync.Mutex
 	pendingServiceActions   = map[string]*serviceActionResult{}
@@ -512,12 +467,7 @@ func (s *Services) handleStatusPost(w http.ResponseWriter, r *http.Request) {
 	validAction := action == "start" || action == "stop" || action == "restart"
 	validContainer := container == "system" || container == "docker"
 
-	// The services table drives this endpoint via fetch() (marked with
-	// this header) so it can show a toast and poll ServeActionStatus
-	// instead of blocking page navigation on the command. Other,
-	// non-JS callers (e.g. the mail server controls on /emails/settings)
-	// still post here as a plain form and keep the original
-	// blocking-then-redirect behavior.
+	// the services table sends this header and polls, plain form posts like the mail controls on /emails/settings still block and redirect
 	if r.Header.Get("X-Requested-With") == "XMLHttpRequest" {
 		if !validAction || !validContainer {
 			writeJSON(w, serviceActionResult{Done: true, Message: "Invalid action or service type."})
@@ -570,10 +520,7 @@ func (s *Services) handleStatusPost(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/services", http.StatusSeeOther)
 }
 
-// ServeActionStatus handles GET /services/action-status: the services
-// table polls this after firing an async start/stop/restart so it knows
-// when to swap the "please wait" toast for the real success/error message,
-// without ever blocking on the systemctl/podman command itself.
+// the services table polls this after an async start/stop/restart to swap the wait toast for the result
 func (s *Services) ServeActionStatus(w http.ResponseWriter, r *http.Request) {
 	realName := r.URL.Query().Get("real_name")
 
@@ -583,10 +530,7 @@ func (s *Services) ServeActionStatus(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		resp = *result
 	} else {
-		// No pending action was ever recorded for this service -- the
-		// triggering POST never reached handleStatusPost (e.g. it 404'd).
-		// Reporting success here would be a lie, so surface it as a
-		// failure instead of silently pretending the action ran.
+		// nothing was recorded, the POST never got to handleStatusPost, so report a failure instead of pretending it ran
 		resp = serviceActionResult{Done: true, Success: false, Message: "No action was recorded for this service. Please refresh and try again."}
 	}
 	pendingServiceActionsMu.Unlock()
@@ -594,14 +538,12 @@ func (s *Services) ServeActionStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, resp)
 }
 
-// isSameOrigin decides whether to honor a caller-supplied redirect
-// target.
+// isSameOrigin decides if a caller supplied redirect is ok
 func isSameOrigin(r *http.Request, target *url.URL) bool {
 	return target.Host == "" || target.Host == r.Host
 }
 
-// ServeAdminStatus handles GET /services/admin/status: reaching this at
-// all means the admin service is up.
+// if this answers the admin service is up
 func (s *Services) ServeAdminStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"status": "up"})
 }
@@ -681,9 +623,7 @@ func loadAllowedServiceNames() map[string]bool {
 
 var manageServiceRun = realManageService
 
-// realManageService dispatches a service action against a narrower
-// docker-services set than realControlService's, plus a generic
-// `service <name> <action>` fallback for anything not in that set.
+// realManageService handles a smaller docker set than realControlService and falls back to service <name> <action>
 func realManageService(serviceName, action string) (bool, string) {
 	if action == "restart" {
 		if ok, msg, handled := recreateRootServiceRun(serviceName); handled {
@@ -729,10 +669,7 @@ func realManageService(serviceName, action string) (bool, string) {
 
 	switch action {
 	case "start":
-		// Force-remove any leftover container by this name first -- it
-		// may be wedged in a transitional state (e.g. stuck "Stopping"
-		// after a crashed conmon/OCI process) that `compose up -d` can't
-		// recover from on its own. Best-effort: no-op if none exists.
+		// remove a leftover container first, it may be stuck Stopping and compose up -d can't recover that, no-op if there's none
 		_ = podmanForceRemoveContainer(svc)
 		out, err := runCompose("up", "-d", svc)
 		return err == nil, string(out)
@@ -758,9 +695,7 @@ func realManageService(serviceName, action string) (bool, string) {
 			out, err = runCompose("up", "-d", svc)
 		}
 		if err == nil && serviceName == "openpanel" {
-			// Emptied, not removed: the chrome banner checks for
-			// non-empty content (os.ReadFile), unlike the openadmin
-			// flag which is checked with os.Stat for mere existence.
+			// emptied not removed, the banner checks the content while the openadmin flag only needs to exist
 			os.WriteFile(OpenpanelRestartFlagPath, []byte(""), 0644)
 		}
 		return err == nil, string(out)

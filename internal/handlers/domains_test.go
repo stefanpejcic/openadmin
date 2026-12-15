@@ -331,9 +331,7 @@ func TestDomainsToggleFeatureSuspendGracefulWithoutOpenCLI(t *testing.T) {
 	d := &Domains{MySQL: mysqlDB}
 	srv, client := newDomainsTestServer(t, d, "admin")
 
-	// opencli isn't installed in this test environment -- this exercises
-	// the graceful-failure path, matching the pattern used for other
-	// opencli-backed handlers in this package
+	// no opencli in tests, so this checks the graceful failure path
 	resp, err := client.PostForm(srv.URL+"/domains/suspend/toggle", url.Values{"domain_name": {"example.com"}})
 	if err != nil {
 		t.Fatal(err)

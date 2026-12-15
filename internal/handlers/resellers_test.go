@@ -23,11 +23,7 @@ func withScratchResellersConfigDir(t *testing.T) {
 	paneldb.ResellerConfigDir = t.TempDir()
 	t.Cleanup(func() { paneldb.ResellerConfigDir = orig })
 
-	// Resellers are off by default (resellersEnabled() in resellers.go);
-	// point admin.ini at a scratch file with them already turned on so
-	// existing tests exercising create/update/etc. don't all need to know
-	// about the master switch -- TestServeResellersToggle* below cover that
-	// switch itself directly.
+	// resellers are off by default, turn them on in a scratch admin.ini so tests don't care, the Toggle tests cover the switch
 	origAdminConfig := config.AdminConfigPath
 	config.AdminConfigPath = filepath.Join(t.TempDir(), "admin.ini")
 	data := config.Data{}
@@ -166,10 +162,7 @@ func withFakeResellerOpenCLI(t *testing.T) string {
 	return argsLog
 }
 
-// TestServeResellersCreateBlockedWhenDisabled deliberately does NOT call
-// withScratchResellersConfigDir (which enables resellers) -- it points
-// AdminConfigPath at an empty scratch file instead, so resellersEnabled()
-// falls back to its "no" default.
+// doesn't use withScratchResellersConfigDir on purpose, an empty admin.ini leaves resellers off
 func TestServeResellersCreateBlockedWhenDisabled(t *testing.T) {
 	origAdminConfig := config.AdminConfigPath
 	config.AdminConfigPath = filepath.Join(t.TempDir(), "admin.ini")
@@ -199,10 +192,7 @@ func TestServeResellersToggleEnableThenDisable(t *testing.T) {
 	config.AdminConfigPath = filepath.Join(t.TempDir(), "admin.ini")
 	t.Cleanup(func() { config.AdminConfigPath = origAdminConfig })
 
-	// paneldb.ResellerConfigDir also needs a scratch dir for the reseller
-	// account files created/deleted below, but we do NOT want
-	// withScratchResellersConfigDir's AdminConfigPath override (it defaults
-	// resellers to enabled) -- so replicate just the ResellerConfigDir half.
+	// scratch ResellerConfigDir only, without the AdminConfigPath override that turns resellers on
 	origResellerDir := paneldb.ResellerConfigDir
 	paneldb.ResellerConfigDir = t.TempDir()
 	t.Cleanup(func() { paneldb.ResellerConfigDir = origResellerDir })
@@ -245,9 +235,7 @@ func TestServeResellersToggleEnableThenDisable(t *testing.T) {
 		t.Fatal("expected resellersEnabled() to still be true after a blocked disable")
 	}
 
-	// Remove the reseller directly (the "delete" action shells out to
-	// opencli, which isn't available in this sandbox), then disabling
-	// should succeed.
+	// delete the reseller directly since delete needs opencli, then disabling works
 	if err := db.DeleteUser("blocker"); err != nil {
 		t.Fatal(err)
 	}
@@ -271,8 +259,7 @@ func TestServeResellersPostUnknownActionFlashPrefixed(t *testing.T) {
 	rs := &Resellers{}
 	srv, client := newResellersTestServer2(t, rs, "admin")
 
-	// "bogus" isn't in resellerValidActions -> "Missing required fields"
-	// since the action-validity check happens before runAction.
+	// bogus isn't a valid action so it's Missing required fields before runAction
 	resp, err := client.PostForm(srv.URL+"/resellers", url.Values{
 		"action": {"bogus"}, "username": {"x"},
 	})
@@ -287,10 +274,7 @@ func TestServeResellersPostUnknownActionFlashPrefixed(t *testing.T) {
 }
 
 func TestServeResellersPostAsResellerForcesSelfResetAndNowSucceeds(t *testing.T) {
-	// Whatever action a reseller submitted, the POST handler forces
-	// action="reset_password" and username=self. Administrators.
-	// updatePasswordForUser allows a reseller to change only their own
-	// password, so this self-service reset succeeds.
+	// a reseller's POST is forced to reset_password for self, which updatePasswordForUser allows
 	withScratchResellersConfigDir(t)
 	rs := &Resellers{}
 	srv, client, db := newResellersTestServer(t, rs, "reseller")
@@ -487,12 +471,7 @@ func TestServeResellersEditFormUpdatePageIncludesBrandingSection(t *testing.T) {
 }
 
 func TestServeResellersUpdateBrandingIsAValidAction(t *testing.T) {
-	// "update_branding" must pass the resellerValidActions gate -- confirmed
-	// by NOT getting the "Missing required fields" flash that unknown or
-	// disallowed actions get. It'll still fail past that point since no real
-	// opencli binary is on PATH in tests, but that's a separate concern
-	// (exercised by admin-only actions like "update"/"rename_user" too,
-	// which have no dedicated success test for the same reason).
+	// update_branding passes the action check, no Missing required fields, it fails later only because there's no opencli
 	withScratchResellersConfigDir(t)
 	rs := &Resellers{}
 	srv, client, db := newResellersTestServer(t, rs, "admin")
@@ -513,12 +492,7 @@ func TestServeResellersUpdateBrandingIsAValidAction(t *testing.T) {
 }
 
 func TestServeResellersPostAsResellerUpdateBrandingForcesSelfUsername(t *testing.T) {
-	// A reseller submitting update_branding with no username at all (or
-	// someone else's) still passes the "username required" check below,
-	// because handlePost forces username = self for this action before that
-	// check runs -- if it hadn't, this would flash "Missing required fields"
-	// instead of falling through to runAction (and failing there only
-	// because no real opencli binary is on PATH in tests).
+	// username is forced to self for update_branding before the required check, so no Missing required fields even without one
 	withScratchResellersConfigDir(t)
 	rs := &Resellers{}
 	srv, client, _ := newResellersTestServer(t, rs, "reseller")

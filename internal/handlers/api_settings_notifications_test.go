@@ -10,16 +10,7 @@ import (
 	"testing"
 )
 
-// Note: unlike caddyFetchMetrics/localesInstallRun-style dependencies, the
-// opencli invocations this handler makes (via runOpenCLI/
-// runOpenCLINotificationUpdate) are not behind an injectable var anywhere
-// in this package -- notification_settings.go's own HTML-page handler
-// shells out the same way and its tests don't mock it either. Since every
-// caller ignores runOpenCLI's return value, a missing "opencli" binary in
-// the test environment fails fast without affecting the HTTP response, so
-// these tests exercise the field-selection/validation logic (which is the
-// actual behavior under test) plus the real on-disk SSH-whitelist side
-// effect, rather than asserting on the exact opencli argv.
+// opencli isn't stubbed here, the HTML handler's tests don't either, without the binary it fails fast and the response doesn't care, so these test field picking and the SSH whitelist file
 
 func newAPISettingsNotificationsTestServer(t *testing.T) (*httptest.Server, *http.Client) {
 	t.Helper()

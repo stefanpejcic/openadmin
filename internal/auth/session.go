@@ -16,21 +16,17 @@ import (
 const SessionCookieName = "OPENADMIN"
 
 func init() {
-	// gorilla/sessions' default gob-based serializer needs every concrete
-	// type stored in the Values map (map[interface{}]interface{}) to be
-	// registered, including named struct types like Flash.
+	// gob needs every concrete type stored in session Values registered, Flash included
 	gob.Register(Flash{})
 	gob.Register(int64(0))
 }
 
-// Manager wraps the cookie session store, configured with HttpOnly and
-// SameSite=Lax cookies.
+// Manager is the cookie session store, HttpOnly and SameSite=Lax
 type Manager struct {
 	store *sessions.CookieStore
 }
 
-// NewManager derives a session signing key from the on-disk secret (see
-// deriveKey). useTLS controls the cookie's Secure flag.
+// NewManager derives the signing key from the on-disk secret, useTLS sets the cookie's Secure flag
 func NewManager(secret string, useTLS bool) *Manager {
 	store := sessions.NewCookieStore(deriveKey(secret, "session"))
 	store.Options = &sessions.Options{
@@ -54,8 +50,7 @@ const (
 	flashContextKey
 )
 
-// WithUserLoader loads the logged-in user (if any) from the session into
-// the request context on every request.
+// WithUserLoader puts the logged-in user from the session on the request context
 func WithUserLoader(mgr *Manager, db *admindb.DB) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -72,9 +67,7 @@ func WithUserLoader(mgr *Manager, db *admindb.DB) func(http.Handler) http.Handle
 	}
 }
 
-// sessionInt64 handles both int64 (set within this process) and float64
-// (what gob round-trips a plain "int" through on some platforms) so a
-// session value survives a process restart cleanly either way.
+// sessionInt64 takes int64 or float64 since gob can hand back a plain int as float64 after a restart
 func sessionInt64(v interface{}) (int64, bool) {
 	switch n := v.(type) {
 	case int64:
@@ -88,18 +81,13 @@ func sessionInt64(v interface{}) (int64, bool) {
 	}
 }
 
-// CurrentUser returns the logged-in user for an authenticated request;
-// returns nil if the request is anonymous.
+// CurrentUser is the logged-in user, nil for anonymous requests
 func CurrentUser(r *http.Request) *admindb.User {
 	u, _ := r.Context().Value(userContextKey).(*admindb.User)
 	return u
 }
 
-// WithCurrentUser stashes user on r's context in the same shape
-// WithUserLoader does from a session cookie, so a JSON REST API handler
-// (authenticated via a JWT bearer token instead, with no session cookie
-// at all) can delegate to an HTML page's handler that reads its acting
-// user via CurrentUser, without that call seeing a nil user and panicking.
+// WithCurrentUser sets the user like WithUserLoader does, so a JWT API handler can reuse a page handler that calls CurrentUser
 func WithCurrentUser(r *http.Request, u *admindb.User) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), userContextKey, u))
 }
@@ -108,13 +96,7 @@ func IsAuthenticated(r *http.Request) bool {
 	return CurrentUser(r) != nil
 }
 
-// LoginUser stores the user id and the IP the session was established from
-// (see ValidateSessionIP). mgr.Get's error is deliberately ignored: per
-// gorilla/sessions, Get() still returns a usable new session (just with
-// IsNew=true) when the browser's existing cookie fails to decode -- e.g. a
-// stale cookie from before a secret rotation, or one a client tampered
-// with. That's the expected path for anyone logging back in with a bad
-// cookie, not a fatal error; the fresh session's Save below overwrites it.
+// LoginUser saves the user id and login IP, Get's error is ignored on purpose since a stale or tampered cookie still gives a fresh session that Save overwrites
 func LoginUser(w http.ResponseWriter, r *http.Request, mgr *Manager, u *admindb.User, clientIP string) error {
 	sess, _ := mgr.Get(r)
 	sess.Values["user_id"] = u.ID
@@ -135,8 +117,7 @@ func LogoutUser(w http.ResponseWriter, r *http.Request, mgr *Manager) error {
 	return sess.Save(r, w)
 }
 
-// SessionUserIP returns the IP the current session was established from
-// (session['user_ip']), for the IP-pinning check in ValidateSessionIP.
+// SessionUserIP is the IP the session was created from, for ValidateSessionIP
 func SessionUserIP(mgr *Manager, r *http.Request) (string, bool) {
 	sess, err := mgr.Get(r)
 	if err != nil {
@@ -152,18 +133,17 @@ type Flash struct {
 	Message  string
 }
 
-// maxFlashLen keeps a flash well inside the 4096-byte session cookie: a longer one (a command's whole
-// stderr) made Save fail, so the message and the redirect's cookie were silently dropped
+// maxFlashLen keeps a flash well under the 4096 byte cookie, a whole stderr made Save fail and the flash got lost silently
 const maxFlashLen = 1000
 
-// AddFlash queues a flash message under the given category.
-// WithFlashCapture makes AddFlash collect into dst instead of the session, API requests have no session to show them on
+// WithFlashCapture makes AddFlash collect into dst instead of the session, API requests have no session to show them
 func WithFlashCapture(r *http.Request, dst *[]Flash) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), flashCaptureKey{}, dst))
 }
 
 type flashCaptureKey struct{}
 
+// AddFlash queues a flash message under category
 func AddFlash(w http.ResponseWriter, r *http.Request, mgr *Manager, message, category string) error {
 	if dst, ok := r.Context().Value(flashCaptureKey{}).(*[]Flash); ok {
 		*dst = append(*dst, Flash{Category: category, Message: message})
@@ -184,8 +164,7 @@ func AddFlash(w http.ResponseWriter, r *http.Request, mgr *Manager, message, cat
 	return sess.Save(r, w)
 }
 
-// PopFlashes reads and clears pending flashes. Call once per request that
-// renders a template (typically the handler that follows a redirect).
+// PopFlashes reads and clears pending flashes, call once per request that renders a template
 func PopFlashes(w http.ResponseWriter, r *http.Request, mgr *Manager) []Flash {
 	sess, err := mgr.Get(r)
 	if err != nil {

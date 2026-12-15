@@ -36,9 +36,7 @@ func withScratchBindZonesDir(t *testing.T) (zonesDir, backupDir string) {
 	return zonesDir, backupDir
 }
 
-// stubDNSZoneValidate installs a dnsZoneValidateRun/dnsZoneReloadRun pair
-// that never shells out to a real podman/named-checkzone/rndc binary, and
-// restores the originals on test cleanup.
+// stubDNSZoneValidate stubs validate and reload so nothing real runs, restored on cleanup
 func stubDNSZoneValidate(t *testing.T, exitCode int, stderr string, reloadErr error) {
 	t.Helper()
 	origValidate, origReload := dnsZoneValidateRun, dnsZoneReloadRun

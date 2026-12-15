@@ -31,17 +31,10 @@ type DNSZoneEditor struct {
 // BindZonesDir is the BIND zone files directory (/etc/bind/zones).
 var BindZonesDir = "/etc/bind/zones"
 
-// DNSZoneBackupDir is the /tmp prefix used for the zone file's timestamped
-// backups and their glob pattern.
+// where zone backups go
 var DNSZoneBackupDir = "/tmp"
 
-// podmanExecCapture runs a podman-exec-style command against context and
-// captures its stdout/stderr and exit code: a nonzero exit code is
-// reported via exitCode, with err staying nil, since a nonzero exit is an
-// expected outcome the caller inspects -- not a failure to run the
-// command. A genuine failure to run the command at all (e.g. the binary
-// isn't installed) is reported via err instead. Shared by the DNS zone
-// editor and the Caddy file editor below.
+// podmanExecCapture returns stdout, stderr and exit code, nonzero exit isn't an error, err is only for failing to run at all, used by the DNS and Caddy editors
 func podmanExecCapture(context string, args ...string) (stdout, stderr string, exitCode int, err error) {
 	cmd, cmdErr := podman.Command(context, args...)
 	if cmdErr != nil {
@@ -60,11 +53,7 @@ func podmanExecCapture(context string, args ...string) (stdout, stderr string, e
 	return outBuf.String(), errBuf.String(), 0, nil
 }
 
-// podmanFireAndForgetRun runs a podman-exec command and reports only
-// whether the command could actually be started/run at all -- a nonzero
-// exit code is deliberately ignored (err stays nil), since callers never
-// inspect it. A real failure to execute (e.g. missing binary) does
-// propagate.
+// podmanFireAndForgetRun only errors when the command can't run, exit code is ignored since nobody checks it
 func podmanFireAndForgetRun(context string, args ...string) error {
 	cmd, err := podman.Command(context, args...)
 	if err != nil {
@@ -79,15 +68,13 @@ func podmanFireAndForgetRun(context string, args ...string) error {
 	return nil
 }
 
-// fileExists reports whether path exists (an unreadable parent directory
-// reads the same as "not present" for this file's purposes).
+// an unreadable parent dir counts as not there
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
 
-// copyFileWithMode copies file content and permission bits from src to
-// dst.
+// copyFileWithMode copies content and permission bits
 func copyFileWithMode(src, dst string) error {
 	data, err := os.ReadFile(src)
 	if err != nil {
@@ -124,9 +111,7 @@ func addZoneSummary(row paneldb.RowMap, domain string) {
 	}
 }
 
-// latestBackupFile returns the lexicographically-last match for pattern,
-// which is the newest backup since the filename suffix is a
-// YYYYMMDDHHMMSS timestamp.
+// latestBackupFile is the last match by name, the newest since names end in YYYYMMDDHHMMSS
 func latestBackupFile(pattern string) (string, bool) {
 	matches, err := filepath.Glob(pattern)
 	if err != nil || len(matches) == 0 {
@@ -136,21 +121,17 @@ func latestBackupFile(pattern string) (string, bool) {
 	return matches[0], true
 }
 
-// dnsZoneValidateRun is injectable so tests never shell out to a real
-// podman/named-checkzone binary.
+// swapped in tests so podman and named-checkzone never run
 var dnsZoneValidateRun = func(domainName, zonePath string) (stdout, stderr string, exitCode int, err error) {
 	return podmanExecCapture("default", "exec", "openpanel_dns", "named-checkzone", domainName, zonePath)
 }
 
-// dnsZoneReloadRun is injectable; issues a fire-and-forget podman exec to
-// reload the DNS service via rndc. Its return value is intentionally not
-// checked by callers.
+// fire and forget rndc reload through podman exec, callers ignore the result, swapped in tests
 var dnsZoneReloadRun = func() error {
 	return podmanFireAndForgetRun("default", "exec", "openpanel_dns", "rndc", "reload")
 }
 
-// ServeEditDNSZone handles GET /domains/dns, GET /domains/dns/{domain_name}
-// and POST /domains/dns/{domain_name}.
+// ServeEditDNSZone handles GET /domains/dns, GET /domains/dns/{domain_name} and POST /domains/dns/{domain_name}.
 func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain_name")
 
@@ -248,10 +229,7 @@ func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request)
 		}()
 
 		if procErr != nil {
-			// The "restored" flash below fires whether or not a backup
-			// actually existed to restore from (the restore attempt is
-			// itself gated on existence, but the flash isn't) -- a real
-			// quirk, kept as-is rather than tightened.
+			// the restored flash shows even when there was no backup to restore, known quirk left as is
 			var copyErr error
 			if fileExists(backupFilePath) {
 				copyErr = copyFileWithMode(backupFilePath, bindFilePath)
@@ -286,14 +264,12 @@ func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request)
 	}, r, "DNS zone editor"))
 }
 
-// defaultBackupTimestamp formats the current time as YYYYMMDDHHMMSS;
-// shared by the DNS zone editor and the Caddy file editor.
+// defaultBackupTimestamp is now as YYYYMMDDHHMMSS, used by the DNS and Caddy editors
 func defaultBackupTimestamp() string {
 	return time.Now().Format("20060102150405")
 }
 
-// dnsZoneBackupTimestampRun is injectable so tests can assert on a fixed
-// backup filename.
+// swapped in tests for a fixed backup name
 var dnsZoneBackupTimestampRun = defaultBackupTimestamp
 
 func dnsZoneBackupTimestamp() string { return dnsZoneBackupTimestampRun() }

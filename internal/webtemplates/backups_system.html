@@ -26,10 +26,7 @@ function backupsCSRFToken() {
     return document.querySelector('meta[name="csrf-token"]').content;
 }
 
-// backupsAction fires an async backup/restore (marked with X-Requested-With
-// so the server schedules it via a goroutine instead of blocking the
-// response on the opencli command) and polls /backups/system/action-status
-// until it completes -- mirroring podmanImageAction in server_podman.html.
+// backupsAction starts a backup/restore in the background and polls /backups/system/action-status, like podmanImageAction
 async function backupsAction(url, loadingMessage, confirmMessage) {
     if (confirmMessage && !(await opConfirm(confirmMessage))) return;
 
@@ -79,10 +76,7 @@ async function backupsAction(url, loadingMessage, confirmMessage) {
     }, 1000);
 }
 
-// backupsDelete removes one backup archive. A plain file delete completes
-// immediately (no opencli command involved), so this responds
-// synchronously -- no schedule-then-poll dance needed, unlike
-// run/restore above.
+// backupsDelete is a plain file delete, no opencli, so it answers right away without polling
 async function backupsDelete(url, confirmMessage) {
     if (!(await opConfirm(confirmMessage))) return;
 

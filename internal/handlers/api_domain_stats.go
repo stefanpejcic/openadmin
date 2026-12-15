@@ -17,9 +17,7 @@ import (
 	"strings"
 )
 
-// APIDomainStats bundles the /api/domains/{domain}/ssl,
-// /api/domains/{domain}/log and /api/domains/{domain}/stats/{username}
-// handlers.
+// APIDomainStats holds the /api/domains ssl, log and stats handlers
 type APIDomainStats struct{}
 
 // ServeDomainSSL handles GET/POST /api/domains/{domain_name}/ssl.
@@ -129,8 +127,7 @@ func (a *APIDomainStats) ServeDomainAccessLog(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// A malformed line reports a 500 with the parse error rather than
-	// silently skipping it, matching a plain json.loads() failure.
+	// a bad line is a 500 with the parse error like json.loads was, not skipped
 	lines := strings.Split(strings.TrimRight(string(content), "\n"), "\n")
 	jsonLogs := make([]map[string]interface{}, 0, len(lines))
 	for _, line := range lines {

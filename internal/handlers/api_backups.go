@@ -28,8 +28,7 @@ func (a *APIBackups) ServeSystemBackups(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// ServeSystemBackupsSettings handles POST /api/backups/system/settings:
-// destination/retention_days.
+// ServeSystemBackupsSettings handles POST /api/backups/system/settings: destination/retention_days.
 func (a *APIBackups) ServeSystemBackupsSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Destination   string `json:"destination"`
@@ -64,22 +63,19 @@ func (a *APIBackups) ServeSystemBackupsRun(w http.ResponseWriter, r *http.Reques
 	b.ServeSystemBackupsRun(w, r)
 }
 
-// ServeSystemBackupsRestore handles POST
-// /api/backups/system/restore/{filename...}.
+// ServeSystemBackupsRestore handles POST /api/backups/system/restore/{filename...}.
 func (a *APIBackups) ServeSystemBackupsRestore(w http.ResponseWriter, r *http.Request) {
 	b := &Backups{}
 	b.ServeSystemBackupsRestore(w, r)
 }
 
-// ServeSystemBackupsDelete handles POST
-// /api/backups/system/delete/{filename...}.
+// ServeSystemBackupsDelete handles POST /api/backups/system/delete/{filename...}.
 func (a *APIBackups) ServeSystemBackupsDelete(w http.ResponseWriter, r *http.Request) {
 	b := &Backups{}
 	b.ServeSystemBackupsDelete(w, r)
 }
 
-// ServeSystemBackupsActionStatus handles GET
-// /api/backups/system/action-status.
+// ServeSystemBackupsActionStatus handles GET /api/backups/system/action-status.
 func (a *APIBackups) ServeSystemBackupsActionStatus(w http.ResponseWriter, r *http.Request) {
 	b := &Backups{}
 	b.ServeSystemBackupsActionStatus(w, r)
@@ -95,9 +91,7 @@ func (a *APIBackups) ServeUserBackups(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ServeUserBackupsSettings handles POST /api/backups/user/settings:
-// {"schedule_choice": "disabled"|"daily"|"weekly"|"monthly"|"custom"},
-// "custom" only while the schedule already is one and leaves it unchanged.
+// ServeUserBackupsSettings takes schedule_choice disabled/daily/weekly/monthly/custom, custom only when the schedule already is custom and then leaves it alone
 func (a *APIBackups) ServeUserBackupsSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ScheduleChoice string `json:"schedule_choice"`
@@ -133,8 +127,7 @@ func (a *APIBackups) ServeUserBackupsSettings(w http.ResponseWriter, r *http.Req
 	writeJSON(w, map[string]interface{}{"success": true, "schedule_choice": body.ScheduleChoice})
 }
 
-// ServeUserBackupsConfiguration handles GET/POST
-// /api/backups/user/configuration: the backup.env contents.
+// ServeUserBackupsConfiguration reads or saves backup.env
 func (a *APIBackups) ServeUserBackupsConfiguration(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var body struct {

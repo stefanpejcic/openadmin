@@ -149,8 +149,7 @@ func TestServeGeneralGetRendersCurrentValues(t *testing.T) {
 	}
 }
 
-// TestServeGeneralGetRendersSSLSectionViaOpencli covers the new SSL
-// section's status for a domain opencli manages.
+// SSL section status for a domain opencli manages
 func TestServeGeneralGetRendersSSLSectionViaOpencli(t *testing.T) {
 	withScratchGeneralGetters(t, "2083", "2087", "srv.example.net", "openpanel")
 
@@ -186,9 +185,7 @@ func TestServeGeneralGetRendersSSLSectionViaOpencli(t *testing.T) {
 	}
 }
 
-// TestServeGeneralGetRendersSSLSectionViaCaddyfileFallback covers the SSL
-// section for a domain with no per-user conf file (the panel's own
-// hostname), which is read straight from the main Caddyfile instead.
+// SSL section for a domain without a user conf, the panel hostname, read from the main Caddyfile
 func TestServeGeneralGetRendersSSLSectionViaCaddyfileFallback(t *testing.T) {
 	withScratchGeneralGetters(t, "2083", "2087", "panel.example.net", "openpanel")
 	withScratchCaddyDomainsDir(t) // left empty -> domainConfMissingOrEmpty is true
@@ -283,17 +280,14 @@ func TestServeGeneralPostNoChanges(t *testing.T) {
 	if len(calls.port) != 0 || len(calls.domain) != 0 || len(calls.devMode) != 0 || len(calls.adminPort) != 0 {
 		t.Fatalf("expected no mutating opencli calls, got %+v", calls)
 	}
-	// Fixed from the original: the proxy branch now only runs when the
-	// value actually changed, so submitting the already-current "openpanel"
-	// value makes no call at all.
+	// the proxy only runs when the value changed, so sending the current openpanel calls nothing
 	if len(calls.proxy) != 0 {
 		t.Fatalf("expected no proxy-set call when the value didn't change, got %+v", calls.proxy)
 	}
 	if _, err := os.Stat(openpanelFlag); !os.IsNotExist(err) {
 		t.Fatalf("expected no openpanel restart flag when nothing panel-related changed, err=%v", err)
 	}
-	// Fixed from the original (which unconditionally forced this flag on
-	// every POST): with nothing actually changed, no restart is needed.
+	// nothing changed so no restart, the original set this flag on every POST
 	if _, err := os.Stat(openadminFlag); !os.IsNotExist(err) {
 		t.Fatalf("expected no openadmin restart flag when nothing changed, err=%v", err)
 	}
@@ -349,10 +343,7 @@ func TestServeGeneralPostChangesEverything(t *testing.T) {
 }
 
 func TestServeGeneralPostProxyResetToDefaultIsDetectedAndReported(t *testing.T) {
-	// Fixed from the original: resetting a custom proxy back to the
-	// default is a real change and must now both run the command AND be
-	// reported in the changes summary (previously it ran the command
-	// unconditionally but never mentioned it).
+	// resetting a custom proxy to default is a real change, it must run and be listed in the summary, before it ran silently
 	withScratchGeneralGetters(t, "2083", "2087", "srv.example.net", "custom-proxy")
 	calls := withScratchGeneralSetters(t)
 	openpanelFlag, openadminFlag := withScratchGeneralRestartFlags(t)

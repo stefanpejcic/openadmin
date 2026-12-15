@@ -25,13 +25,11 @@ import (
 // Updates bundles the /settings/updates*, /api/docker-tags handlers.
 type Updates struct {
 	Sessions *auth.Manager
-	// PanelVersion is computed once at process startup (see
-	// openpanelVersion() in main.go) -- not re-read per request.
+	// computed once at startup in main.go
 	PanelVersion string
 }
 
-// UpdatesConfigFilePath / UpdatesEnvPath / UpdatesLogDir are the hardcoded
-// paths used by the updates settings feature.
+// updates settings paths
 var (
 	UpdatesConfigFilePath = "/etc/openpanel/openpanel/conf/openpanel.config"
 	UpdatesEnvPath        = "/root/.env"
@@ -52,10 +50,7 @@ var updatesPreferenceMap = map[string]map[string]string{
 
 var dockerTagVersionRe = regexp.MustCompile(`^(\d{1,3}|\d{1,2}(\.\d{1,2}){1,2})$`)
 
-// updatesFetchTagsRun / updatesDockerHubTagsRun / updatesFallbackVersionRun /
-// updatesPullImageRun / updatesComposeUpRun / updatesUpdateNowRun are
-// injectable so tests never make real network calls or shell out to real
-// binaries, matching the caddyFetchMetrics/localesFetchFolders pattern.
+// swapped in tests so there's no network or real binaries
 var updatesFetchTagsRun = func() ([]string, error) {
 	return fetchTagNames("https://hub.docker.com/v2/repositories/openpanel/openpanel/tags?page_size=100")
 }
@@ -127,8 +122,7 @@ var updatesComposeUpRun = func() error {
 }
 
 var updatesUpdateNowRun = func() error {
-	// --no-restart leaves both services running and just sets the restart-needed flags
-	// a fresh file means the stale holders don't block this run
+	// --no-restart leaves both services up and only sets the restart flags, a fresh lock file means stale holders don't block this run
 	if err := os.Remove(UpdateLockPath); err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -149,11 +143,7 @@ func updateNowRunning() bool {
 	return err == nil && processAlive(pid)
 }
 
-// fetchDockerTags does a plain lexicographic string sort descending (not
-// numeric) -- distinct from getLatestVersion's numeric comparison below.
-// The two functions are intentionally inconsistent: this one just lists
-// tags for a dropdown, while getLatestVersion needs an actual version
-// ordering.
+// plain string sort descending, only for the dropdown, getLatestVersion sorts numerically on purpose
 func fetchDockerTags() ([]string, error) {
 	names, err := updatesFetchTagsRun()
 	if err != nil {
@@ -247,9 +237,7 @@ func updateVersionNotice(installed, latest string) versionNotice {
 // ClusterLatestVersion lets the servers table offer an update when one exists
 func ClusterLatestVersion() string { return getLatestVersion() }
 
-// getLatestVersion checks Docker Hub first (numeric version-tag sort,
-// distinct from fetchDockerTags' string sort above), falling back to the
-// usage API, then finally "0.0.0".
+// Docker Hub first with numeric tag sort, then the usage API, then 0.0.0
 func getLatestVersion() string {
 	if tags, err := updatesDockerHubTagsRun(); err == nil {
 		versions := make([]string, 0, len(tags))
@@ -277,9 +265,7 @@ type updateLogEntry struct {
 	HumanReadableTimestamp string `json:"human_readable_timestamp"`
 }
 
-// getOpUpdateLogs lists the update log files. Timestamps are truncated to
-// whole seconds (time.Time.Unix()) -- not behaviorally significant for a
-// sort/display feature.
+// update log files, times cut to whole seconds which is fine for sorting and display
 func getOpUpdateLogs() []updateLogEntry {
 	entries, err := os.ReadDir(UpdatesLogDir)
 	if err != nil {
@@ -403,9 +389,7 @@ func (u *Updates) currentPanelVersion() string {
 	return u.PanelVersion
 }
 
-// writeEnvVersion rewrites the VERSION= line in the .env file: replace
-// the existing line if present, append one if not, create the file fresh
-// if it doesn't exist at all.
+// writeEnvVersion replaces VERSION=, appends it, or creates the file
 func writeEnvVersion(version string) error {
 	raw, err := os.ReadFile(UpdatesEnvPath)
 	if err != nil {
@@ -476,9 +460,7 @@ func (u *Updates) ServeUpdates(w http.ResponseWriter, r *http.Request) {
 		r.ParseForm()
 		preference := r.PostFormValue("preference")
 
-		// An unrecognized/missing preference value has no entry in
-		// updatesPreferenceMap, so it's reported gracefully instead of
-		// panicking on a nil map lookup downstream.
+		// unknown or missing preference isn't in the map, report it instead of panicking later
 		updates, ok := updatesPreferenceMap[preference]
 		if !ok {
 			auth.AddFlash(w, r, u.Sessions, "Invalid update preference selected.", "error")
@@ -502,8 +484,7 @@ func (u *Updates) ServeUpdates(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Read fresh (not through config.Openpanel()'s process-lifetime cache)
-	// so a just-saved preference change is reflected immediately.
+	// read fresh so a just saved preference shows right away
 	configData := config.Load(UpdatesConfigFilePath)
 	latestVersion := getLatestVersion()
 	panelVersion := u.currentPanelVersion()
@@ -521,11 +502,7 @@ func (u *Updates) ServeUpdates(w http.ResponseWriter, r *http.Request) {
 		"UpdatePreference": updatePreferenceFor(autoupdate, autopatch),
 		"LastUpdateDays":   daysSinceLastUpdate(updateLogs, time.Now()),
 		"UpdateLogs":       updateLogs,
-		// A naive lexicographic STRING comparison here, instead of a
-		// semantic version comparison (e.g. "9.0" > "10.0" as strings), could
-		// hide or show the "Update Now" button incorrectly around version 10+,
-		// so this uses the same numeric per-component comparison as
-		// getLatestVersion.
+		// numeric compare like getLatestVersion, as strings 9.0 > 10.0 and the Update Now button would be wrong
 		"ShowUpdateNow": compareVersionTags(latestVersion, panelVersion) > 0,
 		"VersionNotice": updateVersionNotice(panelVersion, latestVersion),
 		"CSRFToken":     csrf.Token(r),

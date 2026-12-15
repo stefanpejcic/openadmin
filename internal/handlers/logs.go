@@ -28,12 +28,10 @@ type Logs struct {
 	Sessions *auth.Manager
 }
 
-// LogPathsFile is the admin-configurable JSON file mapping log names to
-// paths.
+// admin editable JSON of log name to path
 var LogPathsFile = "/etc/openpanel/openadmin/config/log_paths.json"
 
-// UpdateLogsDir / CrashLogsDir are the fixed directories the update-logs
-// and crash-logs viewer pages glob over.
+// dirs the update-logs and crash-logs pages list
 var (
 	UpdateLogsDir = "/var/log/openpanel/updates"
 	CrashLogsDir  = "/var/log/openpanel/admin/crashlog"
@@ -61,8 +59,7 @@ var fallbackLogFiles = map[string]string{
 	"Syslog":                  "/var/log/syslog",
 }
 
-// protectedContainerLogs mirrors the DELETE branch's hardcoded name list --
-// these are backed by auto-rotated podman container logs, not plain files.
+// same names as the DELETE branch, these are rotated podman container logs, not files
 var protectedContainerLogs = map[string]bool{
 	"MySQL Logs":          true,
 	"Caddy Logs":          true,
@@ -70,9 +67,7 @@ var protectedContainerLogs = map[string]bool{
 	"FTP Logs":            true,
 }
 
-// loadLogPaths always reads fresh from LogPathsFile rather than caching --
-// caching would be a performance detail, not a behavioral contract, and
-// this file is small and infrequently read.
+// loadLogPaths reads the file every time, it's small and rarely read
 func loadLogPaths() map[string]string {
 	raw, err := os.ReadFile(LogPathsFile)
 	if err != nil {
@@ -98,8 +93,7 @@ func isDigitsOnly(s string) bool {
 	return true
 }
 
-// tailLogLines keeps only the last n lines, each with its own original
-// line ending preserved, rather than a whole-file re-join.
+// tailLogLines keeps the last n lines with their own line endings
 func tailLogLines(raw string, n int) string {
 	lines := strings.SplitAfter(raw, "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
@@ -138,8 +132,7 @@ func tailFileLines(path string, n int) (string, error) {
 	}
 }
 
-// getDockerLogRun is injectable so tests never shell out to a real podman
-// binary, matching the ftpPsRun/ftpRefreshRun pattern used elsewhere.
+// swapped in tests so podman never runs
 var getDockerLogRun = func(container, lines string) (string, error) {
 	args := []string{"logs"}
 	if isDigitsOnly(lines) {
@@ -154,9 +147,7 @@ var getDockerLogRun = func(container, lines string) (string, error) {
 	return string(out), err
 }
 
-// getDockerLog captures errors into the returned string rather than
-// propagating them, so the caller always gets HTTP 200 with a "content"
-// field, even on failure.
+// getDockerLog puts errors in the returned text so the caller always sends 200 with content
 func getDockerLog(container, lines string) string {
 	out, err := getDockerLogRun(container, lines)
 	if err != nil {
@@ -219,8 +210,7 @@ func (l *Logs) ServeEditLogs(w http.ResponseWriter, r *http.Request) {
 		var parsed interface{}
 		if err := json.Unmarshal([]byte(newData), &parsed); err != nil {
 			auth.AddFlash(w, r, l.Sessions, "Invalid JSON data: "+err.Error(), "error")
-			// Redirects back to this page rather than to the unrelated
-			// /services/edit config editor.
+			// back to this page, not the /services/edit config editor
 			http.Redirect(w, r, "/services/logs/edit", http.StatusSeeOther)
 			return
 		}
@@ -319,10 +309,7 @@ func (l *Logs) ServeViewLog(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusForbidden, "Cannot delete logs from Podman container - they are auto-rotated.")
 			return
 		}
-		// Container-backed entries are rejected outright here (there's no
-		// real file to truncate), and O_CREATE is deliberately not passed
-		// to os.OpenFile below, so a missing plain-file entry reports 404
-		// instead of being silently created as an empty file.
+		// containers have no file to truncate, and no O_CREATE below so a missing file is a 404 instead of a new empty one
 		if isContainer {
 			writeJSONError(w, http.StatusForbidden, "Cannot delete logs from Podman container - they are auto-rotated.")
 			return
@@ -361,11 +348,7 @@ func serveLogDownload(w http.ResponseWriter, r *http.Request, path string) {
 	http.ServeContent(w, r, filepath.Base(path), info.ModTime(), f)
 }
 
-// safeJoinOr400 joins baseDir and filename while blocking ".." traversal
-// out of baseDir. Go's filepath.EvalSymlinks errors on missing paths, so
-// this only resolves symlinks on the (expected-to-exist) base directory
-// and filepath.Clean-joins the filename on top, without requiring the
-// target log file to already exist.
+// safeJoinOr400 blocks .. out of baseDir, EvalSymlinks fails on missing paths so only the base is resolved and the log file doesn't need to exist
 func safeJoinOr400(baseDir, filename string) (string, bool) {
 	if filename == "" {
 		return "", false
@@ -412,9 +395,7 @@ func (l *Logs) ServeCrashlogsSettings(w http.ResponseWriter, r *http.Request) {
 	}, r, "Crash logs viewer"))
 }
 
-// serveRawInDir is the shared GET/POST/DELETE implementation behind
-// ServeViewUpdateLog and ServeViewCrashlogsLog, which are identical except
-// for the directory they're jailed to.
+// serveRawInDir is the GET/POST/DELETE for update and crash logs, only the dir differs
 func serveRawInDir(w http.ResponseWriter, r *http.Request, baseDir string) {
 	logName := r.URL.Query().Get("log_name")
 	logPath, ok := safeJoinOr400(baseDir, logName)
@@ -440,10 +421,7 @@ func serveRawInDir(w http.ResponseWriter, r *http.Request, baseDir string) {
 		serveLogDownload(w, r, logPath)
 
 	case http.MethodDelete:
-		// This genuinely deletes the file, unlike ServeViewLog's DELETE
-		// (which truncates to 0 bytes). The "emptied" wording in the
-		// success message below is inherited from that other handler and
-		// describes the wrong operation, but is left as-is.
+		// this really deletes the file unlike ServeViewLog which truncates, the "emptied" message is copied from there and wrong but left
 		if _, err := os.Stat(logPath); err != nil {
 			writeJSONError(w, http.StatusNotFound, "Log file not found")
 			return

@@ -27,29 +27,19 @@ type Autologin struct {
 	MySQL    *sql.DB
 	Sessions *auth.Manager
 	PublicIP string
-	// AdminPort is evaluated ONCE at process startup, unlike force_domain/
-	// port below, which are re-queried fresh on every request -- not
-	// re-read per request.
+	// read once at startup, force_domain and port below are read on every request
 	AdminPort string
 }
 
-// autologinCaddyfilePath is the path this handler's own domain lookup uses --
-// kept separate from internal/panelinfo and internal/bootstrap's own copies,
-// which serve different, differently-cached call sites.
+// own copy of the Caddyfile path, panelinfo and bootstrap cache theirs differently
 var autologinCaddyfilePath = "/etc/openpanel/caddy/Caddyfile"
 
-// AutologinTokenBaseDir is the /etc/openpanel/openpanel/core/users/ prefix
-// -- a var so tests can point it at a scratch directory instead of the
-// real system path.
+// var so tests can point it at a scratch dir
 var AutologinTokenBaseDir = "/etc/openpanel/openpanel/core/users"
 
 var autologinUserpanelDomainLineRe = regexp.MustCompile(`^([\w.-]+)\s*\{`)
 
-// autologinOpenpanelDomainRun / autologinOpenpanelPortRun / autologinCheckSSLExistsRun
-// are injectable so tests never touch a real Caddyfile/opencli/filesystem.
-// Always queried fresh (no caching), since the domain/port/SSL state here
-// can change between requests and staleness would produce a broken
-// autologin link.
+// swapped in tests, read fresh each time since a stale domain, port or SSL state gives a broken autologin link
 var autologinOpenpanelDomainRun = func() string {
 	if d := readUserpanelDomainFresh(); d != "" {
 		return d
@@ -104,9 +94,7 @@ var autologinOpenpanelPortRun = func() string {
 	return port
 }
 
-// autologinCheckSSLExistsRun reports whether the OpenPanel domain has a
-// cert/key pair, the same lookup OpenPanel itself uses to decide whether it
-// serves https.
+// same cert/key lookup OpenPanel uses to decide on https
 var autologinCheckSSLExistsRun = func(domain string) bool {
 	_, ok := bootstrap.CheckSSLExists(domain)
 	return ok
@@ -114,10 +102,7 @@ var autologinCheckSSLExistsRun = func(domain string) bool {
 
 const autologinTokenCharset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-// generateRandomToken uses math/rand, which is not cryptographically
-// secure. That's flagged here rather than silently upgraded to a CSPRNG,
-// since hardening this token generation's security properties is out of
-// scope for this change.
+// generateRandomToken uses math/rand which isn't crypto safe, left as is for now
 func generateRandomToken(length int) string {
 	b := make([]byte, length)
 	for i := range b {
@@ -126,9 +111,7 @@ func generateRandomToken(length int) string {
 	return string(b)
 }
 
-// checkIfOwnerForUser: an admin/user caller always "owns" any account;
-// only a reseller caller is actually checked against the users table's
-// owner column.
+// admin and user roles own every account, only resellers are checked against the owner column
 func checkIfOwnerForUser(db *sql.DB, username string, actingUser *admindb.User) bool {
 	if actingUser.Role != "reseller" {
 		return true
@@ -141,11 +124,7 @@ func checkIfOwnerForUser(db *sql.DB, username string, actingUser *admindb.User) 
 	return err == nil
 }
 
-// userExists reports whether username has a row in the panel's users
-// table. checkIfOwnerForUser returns true unconditionally for admin/self
-// callers without ever touching the DB, so without this check a mangled
-// or stale username (e.g. from a template bug) would still get a login
-// token written and handed out via a valid-looking link.
+// checkIfOwnerForUser skips the DB for admins, without this a stale or mangled username would still get a token and a working looking link
 func userExists(db *sql.DB, username string) bool {
 	if db == nil {
 		return false

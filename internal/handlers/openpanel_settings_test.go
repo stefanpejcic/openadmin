@@ -77,9 +77,7 @@ func newOpenpanelSettingsTestServer(t *testing.T, o *OpenpanelSettings) (*httpte
 	return srv, client
 }
 
-// validOpenpanelForm returns a complete, valid submission for every one of
-// the ~20 eagerly-int-converted fields plus the enum/other string fields,
-// so tests can override just the field(s) they care about.
+// a full valid form so tests only override what they care about
 func validOpenpanelForm() url.Values {
 	v := url.Values{}
 	for _, key := range openpanelIntFields {
@@ -650,9 +648,7 @@ func TestOpenpanelSettingsFormFieldsMatchHandler(t *testing.T) {
 	}
 	var posted []string
 	for _, m := range regexp.MustCompile(`\bname="([^"]+)"`).FindAllStringSubmatch(string(raw), -1) {
-		// install_theme and theme (update, uninstall) and db_client go to their own endpoints through formaction
-		// wp profile rows are saved by saveWPProfilesForm
-		// logo_file and logo_dark_file are uploads, saveBrandUpload turns them into the logo urls
+		// install_theme, theme and db_client post to their own endpoints, wp profile rows go through saveWPProfilesForm, logo uploads become logo urls in saveBrandUpload
 		if m[1] != "csrf_token" && m[1] != "install_theme" && m[1] != "theme" && m[1] != "db_client" && !strings.Contains(m[1], "wp_profile_") && !strings.HasSuffix(m[1], "_file") {
 			posted = append(posted, m[1])
 		}

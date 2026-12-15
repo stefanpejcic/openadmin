@@ -28,8 +28,7 @@ type FTP struct {
 	Sessions *auth.Manager
 }
 
-// FTPUsersFilePath is the FTP accounts file used as a fallback source for
-// getAllFTPAccounts.
+// FTP accounts file, fallback for getAllFTPAccounts
 var FTPUsersFilePath = "/etc/openpanel/ftp/all.users"
 
 // FTPConfPath is the vsftpd configuration file edited by the settings page.
@@ -38,9 +37,7 @@ var FTPConfPath = "/etc/openpanel/ftp/vsftpd.conf"
 // FTPUsersDir holds a users.list and quota.usage per OpenPanel account.
 var FTPUsersDir = "/etc/openpanel/ftp/users"
 
-// ftpPsRun/ftpRefreshRun/ftpReloadRun are injectable so tests never shell
-// out to a real podman/opencli binary, matching the pattern used throughout
-// this package (controlServiceRun, dropCacheRun, ...).
+// swapped in tests so podman and opencli never run
 var (
 	ftpPsRun = func() (string, error) {
 		cmd, err := podman.Command("default", "ps", "--filter", "name=openadmin_ftp", "--filter", "status=running", "--format", "{{.Names}}")
@@ -249,8 +246,7 @@ func (a ftpAccount) UsedPercent() int {
 	return pct
 }
 
-// getAllFTPAccounts prefers the USERS environment variable, falling back
-// to the all.users file.
+// getAllFTPAccounts uses the USERS env var first, then the all.users file
 func getAllFTPAccounts() []ftpAccount {
 	if usersEnv := os.Getenv("USERS"); usersEnv != "" {
 		return parseFTPAccounts(usersEnv)
@@ -262,8 +258,7 @@ func getAllFTPAccounts() []ftpAccount {
 	return parseFTPAccounts(strings.TrimSpace(string(raw)))
 }
 
-// ServeRefresh handles GET/POST /services/ftp/refresh: runs opencli
-// ftp-users and echoes its output as plain text.
+// runs opencli ftp-users and returns its output as text
 func (f *FTP) ServeRefresh(w http.ResponseWriter, r *http.Request) {
 	out, err := ftpRefreshRun()
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -437,9 +432,7 @@ func (f *FTP) renderSettings(w http.ResponseWriter, r *http.Request, status, con
 	}, r, "FTP Configuration"))
 }
 
-// formHasKey reports whether the parsed form actually contains key, so a
-// present-but-empty textarea (a deliberate "clear the config" submission)
-// is distinguished from the field being entirely absent.
+// formHasKey tells an empty textarea, meaning clear the config, apart from the field not being sent
 func formHasKey(r *http.Request, key string) bool {
 	if r.Form == nil {
 		r.ParseForm()

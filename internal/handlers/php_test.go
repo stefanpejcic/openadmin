@@ -23,10 +23,7 @@ import (
 
 var errPHPTestSetFailed = errors.New("simulated opencli failure")
 
-// withScratchPHPPaths points phpOptionsPath/phpIniDir at a fresh temp dir.
-// Since version discovery scans phpIniDir for "<major>.<minor>.ini" files,
-// a version only shows up in tests that actually create its ini file --
-// there's no more hardcoded list of "known" versions to fall back on.
+// withScratchPHPPaths uses a temp dir, a version only exists in a test that creates its ini
 func withScratchPHPPaths(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
@@ -46,8 +43,7 @@ func withScratchPHPPaths(t *testing.T) {
 	})
 }
 
-// phpIniTestPath returns the scratch-dir path for a version label (e.g.
-// "8.4"), for use after withScratchPHPPaths.
+// phpIniTestPath is the scratch ini path for a version like 8.4
 func phpIniTestPath(label string) string {
 	return filepath.Join(phpIniDir, label+".ini")
 }
@@ -140,10 +136,7 @@ func TestServePHPGetRendersAllVersions(t *testing.T) {
 	}
 }
 
-// TestServePHPGetDiscoversNewlyAddedVersion is a regression test for
-// https://github.com/stefanpejcic/OpenPanel/issues/1110: a PHP version
-// (e.g. 8.5) must show up on the page as soon as its ini file exists on
-// disk, without any code change.
+// #1110 a new PHP like 8.5 shows up as soon as its ini exists
 func TestServePHPGetDiscoversNewlyAddedVersion(t *testing.T) {
 	withScratchPHPPaths(t)
 	os.WriteFile(phpIniTestPath("8.5"), []byte("opcache.enable=1"), 0644)
@@ -370,8 +363,7 @@ func TestServePHPDefaultVersionGETUnexpectedOutput(t *testing.T) {
 }
 
 func TestServePHPDefaultVersionGETNonzeroExitIsNotAnError(t *testing.T) {
-	// A nonzero exit code alone must not be treated as a failure on the
-	// GET path.
+	// a nonzero exit alone isn't a failure on GET
 	origGet := phpDefaultVersionGetRun
 	phpDefaultVersionGetRun = func(username string) (string, error) {
 		return "Default PHP version for user '" + username + "' is: 7.4\n", nil

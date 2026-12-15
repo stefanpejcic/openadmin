@@ -7,17 +7,13 @@ import (
 	"path/filepath"
 )
 
-// ErrorLogPath and AccessLogPath are vars (not consts) so tests can point
-// them at a scratch fixture instead of the real /var/log path.
+// vars so tests can point them at fixtures
 var (
 	ErrorLogPath  = "/var/log/openpanel/admin/error.log"
 	AccessLogPath = "/var/log/openpanel/admin/access.log"
 )
 
-// SetupLogging configures the process-wide app logger: in dev mode every
-// log line is timestamped and appended to ErrorLogPath; otherwise app-level
-// logging is discarded entirely. Access logging is separate (see
-// server.NewAccessLogger) and is not gated by dev mode.
+// SetupLogging appends timestamped app logs to ErrorLogPath in dev mode and drops them otherwise, the access log doesn't depend on dev mode
 func SetupLogging(devMode bool) (*log.Logger, error) {
 	if err := EnsureLogDirs(); err != nil {
 		return nil, err
@@ -34,8 +30,7 @@ func SetupLogging(devMode bool) (*log.Logger, error) {
 	return log.New(f, "", log.Ldate|log.Ltime), nil
 }
 
-// EnsureLogDirs ensures the parent directories of ErrorLogPath and
-// AccessLogPath exist.
+// EnsureLogDirs creates the parent dirs of both log files
 func EnsureLogDirs() error {
 	for _, p := range []string{ErrorLogPath, AccessLogPath} {
 		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {

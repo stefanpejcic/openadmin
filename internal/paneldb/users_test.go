@@ -13,8 +13,7 @@ func TestCheckIfOwnerForUserNonResellerAlwaysTrue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	// no ExpectQuery registered -- a non-reseller role must not even query
-	// the database, since CheckIfOwnerForUser returns true unconditionally
+	// no ExpectQuery, non-resellers must not query at all since they always get true
 
 	if !CheckIfOwnerForUser(db, "someuser", "admin", "admin") {
 		t.Fatal("expected admin role to always be treated as owner")

@@ -9,11 +9,7 @@ import (
 	"path/filepath"
 )
 
-// GeneralStaticFiles are served from GeneralOverrideDir if the admin has
-// dropped a replacement there, falling back to the bundled default in
-// StaticDir otherwise. GeneralConfigFiles are served from GeneralConfigDir.
-// GeneralAdminOnlyFiles have no bundled default -- they're served only when
-// present in GeneralOverrideDir.
+// static files come from GeneralOverrideDir if the admin put one there, else the bundled StaticDir, config files from GeneralConfigDir, admin-only ones only exist in the override dir
 var (
 	GeneralStaticFiles    = map[string]bool{"robots.txt": true, "security.txt": true}
 	GeneralConfigFiles    = map[string]bool{"shortcuts.json": true}
@@ -23,11 +19,9 @@ var (
 	GeneralOverrideDir = "/usr/local/admin"
 )
 
-// GeneralStatic bundles the top-level "/{filename}" handler. No auth
-// wrapper: these files are meant to be publicly readable.
+// GeneralStatic serves /{filename}, no auth since these are public
 type GeneralStatic struct {
-	// Static holds the bundled defaults for GeneralStaticFiles (the
-	// embedded staticassets.Files in production; an fstest.MapFS in tests).
+	// bundled defaults, embedded staticassets in production and a MapFS in tests
 	Static fs.FS
 }
 
@@ -56,8 +50,7 @@ func (g *GeneralStatic) ServeFile(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// isRegularFile reports whether path exists and is a regular file, not a
-// directory.
+// isRegularFile is true for an existing regular file, not a dir
 func isRegularFile(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && !info.IsDir()

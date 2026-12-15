@@ -30,8 +30,7 @@ type Swap struct {
 	Sessions *auth.Manager
 }
 
-// SwapFilePath is where the managed swap file lives. Sentinel and most
-// OpenPanel installs default to this path, matching /etc/fstab.
+// managed swap file, same path Sentinel and most installs put in /etc/fstab
 var SwapFilePath = "/swapfile"
 
 type swapDeviceInfo struct {
@@ -186,8 +185,7 @@ func parseSwapFree() (int64, int64) {
 	return 0, 0
 }
 
-// parseSwapDevices returns every active swap device/file, as reported by
-// `swapon --show`. Sizes are converted from bytes to MB.
+// parseSwapDevices lists active swap from swapon --show, sizes in MB
 func parseSwapDevices() []swapDeviceInfo {
 	devices := []swapDeviceInfo{}
 	out, err := swapShowRun()
@@ -268,10 +266,7 @@ func swapResizeCheck(st swapStatus, sizeMB int64) string {
 func (s *Swap) ServeSwap(w http.ResponseWriter, r *http.Request) {
 	status := getSwapStatus()
 
-	// The "Change allocation" field is labeled in GB, so its prefilled
-	// value must be converted from status.TotalMB (which is in MB) --
-	// pre-filling the raw MB number there previously showed e.g. "1024"
-	// next to a "GB" label instead of "1".
+	// the field is labeled GB so convert TotalMB, it used to show 1024 next to GB
 	totalGB := "1"
 	if status.TotalMB > 0 {
 		totalGB = strings.TrimRight(strings.TrimRight(strconv.FormatFloat(float64(status.TotalMB)/1024, 'f', 2, 64), "0"), ".")
@@ -288,9 +283,7 @@ func (s *Swap) ServeSwap(w http.ResponseWriter, r *http.Request) {
 	}, r, "Swap"))
 }
 
-// swapActionResult tracks progress for the resize/drop actions, matching
-// the mutex-guarded single-pointer + goroutine + polling pattern used
-// throughout this package (see podman.go).
+// resize/drop progress, single pointer plus goroutine plus polling like podman.go
 type swapActionResult struct {
 	Done    bool   `json:"done"`
 	Success bool   `json:"success"`
@@ -302,8 +295,7 @@ var (
 	pendingSwapAction   *swapActionResult
 )
 
-// swapResizeRun recreates the managed swap file at sizeMB and activates it, updating /etc/fstab so it persists across reboots.
-// Injectable for tests.
+// recreates the swap file at sizeMB, turns it on and adds it to fstab, swapped in tests
 var swapResizeRun = func(sizeMB int64) error {
 	_ = exec.Command("swapoff", SwapFilePath).Run() // no-op if not active
 	// fallocate never shrinks an existing file, so start from scratch
@@ -330,8 +322,7 @@ var swapResizeRun = func(sizeMB int64) error {
 	return nil
 }
 
-// ensureSwapFstabEntry adds the managed swap file to /etc/fstab if it isn't
-// already there, so the swap survives a reboot.
+// ensureSwapFstabEntry adds the swap file to fstab if it's not there
 func ensureSwapFstabEntry() {
 	raw, err := os.ReadFile("/etc/fstab")
 	if err != nil {
@@ -350,9 +341,7 @@ func ensureSwapFstabEntry() {
 	_ = os.WriteFile("/etc/fstab", []byte(content+entry), 0644)
 }
 
-// swapDropRun mirrors sentinel.sh's cleanup: swapoff -a; swapon -a, which
-// flushes swapped-out pages back to RAM and re-enables every fstab swap
-// entry. Injectable for tests.
+// swapoff -a then swapon -a like sentinel.sh, pulls swapped pages back into RAM, swapped in tests
 var swapDropRun = func() error {
 	if err := exec.Command("swapoff", "-a").Run(); err != nil {
 		return fmt.Errorf("swapoff -a failed: %w", err)
@@ -363,9 +352,7 @@ var swapDropRun = func() error {
 	return nil
 }
 
-// ServeSwapAction handles POST /server/swap/action/{action}: "resize"
-// (form value size_mb) creates/resizes the managed swap file; "drop"
-// clears swap the same way sentinel.sh does.
+// resize takes size_mb and creates or resizes the swap file, drop clears swap like sentinel.sh
 func (s *Swap) ServeSwapAction(w http.ResponseWriter, r *http.Request) {
 	action := r.PathValue("action")
 	r.ParseForm()

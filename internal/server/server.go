@@ -13,9 +13,7 @@ import (
 	"time"
 )
 
-// Disable2087PortFlagPath, when present, means the panel's direct port
-// should never terminate TLS itself (another proxy handles it instead).
-// Var (not const) so tests can point it at a scratch fixture.
+// if this exists the direct port doesn't do TLS, another proxy does, var for tests
 var Disable2087PortFlagPath = "/root/disable_2087_port"
 
 // Disable2087PortPresent reports whether Disable2087PortFlagPath exists.
@@ -40,11 +38,7 @@ type Options struct {
 	Logger     *log.Logger
 }
 
-// Run starts the HTTP(S) server and blocks until SIGINT/SIGTERM triggers a
-// graceful shutdown (10s grace period). Timeouts: 30s (read/write), 2s
-// (idle keepalive). There is no worker/pidfile/fork-hook equivalent here:
-// net/http serves concurrent requests via goroutines in this single process,
-// and systemd tracks its PID directly.
+// Run serves until SIGINT/SIGTERM with 10s to shut down, 30s read/write and 2s idle timeouts
 func Run(opts Options) error {
 	srv := &http.Server{
 		Addr:         fmt.Sprintf("0.0.0.0:%d", opts.Port),
@@ -57,8 +51,7 @@ func Run(opts Options) error {
 	useTLS := UseTLS(opts.CertFile, opts.KeyFile, false)
 	if useTLS {
 		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-		// HTTP/2 loads a page's scripts and styles over one connection, websockets still work since Go only offers
-		// websockets over HTTP/2 (RFC 8441) with GODEBUG=http2xconnect=1, so browsers open their own HTTP/1.1 connection for /ws/*
+		// HTTP/2 for page assets on one connection, Go only offers websockets over h2 with GODEBUG=http2xconnect=1 so browsers still use HTTP/1.1 for /ws/*
 		srv.Protocols = new(http.Protocols)
 		srv.Protocols.SetHTTP1(true)
 		srv.Protocols.SetHTTP2(true)

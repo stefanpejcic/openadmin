@@ -60,9 +60,7 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 	syncImunifyPanelGUI(enabledModulesValue)
 	setNotificationServiceMonitored(dbClient, phpmyadminEnabled)
 
-	// A raw substring check against the whole comma-joined value, same as
-	// the HTML admin page's handler -- would also trigger for any
-	// hypothetical module whose name merely contains "dns".
+	// plain substring check on the joined value like the HTML page, any module with dns in its name would match too
 	dnsEnabled := strings.Contains(enabledModulesValue, "dns")
 	if dnsEnabled {
 		if _, err := os.Stat(ModulesRndcKeyPath); os.IsNotExist(err) {

@@ -148,8 +148,7 @@ func TestServeUserContainersStatsSuccess(t *testing.T) {
 	c := &APIContainers{MySQL: mysqlDB}
 	srv, client := newAPIContainersTestServer(t, c)
 
-	// A non-empty but "falsy-looking" value like stats=0 still triggers the
-	// stats branch -- any non-empty string does.
+	// stats=0 still takes the stats branch, any non-empty value does
 	resp, err := client.Get(srv.URL + "/users/alice/containers?stats=0")
 	if err != nil {
 		t.Fatal(err)
@@ -213,9 +212,7 @@ func TestServeUserContainersNoStatsMissingContextReturns200WithErrorBody(t *test
 	c := &APIContainers{MySQL: mysqlDB}
 	srv, client := newAPIContainersTestServer(t, c)
 
-	// Unlike the ?stats= branch, a missing context here is reported inside
-	// the JSON body with a 200 status -- get_containers() returns a plain
-	// error dict rather than the route setting a status code.
+	// a missing context here comes back as a JSON error with 200, unlike the ?stats= branch
 	resp, err := client.Get(srv.URL + "/users/SUSPENDED_20240101_bob/containers")
 	if err != nil {
 		t.Fatal(err)
@@ -358,9 +355,7 @@ func TestServeUserContainersNoStatsUnparsableOutputCrashesTo500(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	// json.loads() failure isn't caught by get_containers()'s
-	// except-CalledProcessError, so this is an unhandled crash, not a JSON
-	// error body.
+	// get_containers() doesn't catch the json.loads failure so it's a plain 500, not a JSON error
 	if resp.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", resp.StatusCode)
 	}

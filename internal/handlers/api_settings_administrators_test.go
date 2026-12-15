@@ -195,10 +195,7 @@ func TestAPISettingsAdministratorsResetPassword(t *testing.T) {
 }
 
 func TestAPISettingsAdministratorsDisable2FAFailureMessageHasNoUsername(t *testing.T) {
-	// Only the Super Administrator can disable another account's 2FA, and
-	// not even for their own account -- both rejections share the same
-	// generic message (no username interpolated), unlike the HTML page's
-	// equivalent flash.
+	// only the Super Administrator can disable someone else's 2FA, never their own, both errors use one generic message without the username
 	srv, db, token, _ := newAPISettingsAdministratorsTestServer(t, "user")
 	hash, _ := auth.GeneratePasswordHash("pw123456")
 	db.CreateUser("bob", hash, "user")
@@ -221,10 +218,7 @@ func TestAPISettingsAdministratorsDisable2FAFailureMessageHasNoUsername(t *testi
 }
 
 func TestAPISettingsAdministratorsSuspendFallsBackWhenOpenCLIMissing(t *testing.T) {
-	// No real opencli binary is available in the test environment, so this
-	// exercises runOpenCLI's own "command not found" fallback path end to
-	// end: a failed action still reports success:false with the shared
-	// fallback error message, at 400.
+	// there's no opencli in tests, so this checks runOpenCLI's command not found path still gives success:false and a 400
 	srv, db, token, _ := newAPISettingsAdministratorsTestServer(t, "admin")
 	hash, _ := auth.GeneratePasswordHash("pw123456")
 	db.CreateUser("bob", hash, "user")

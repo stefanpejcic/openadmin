@@ -28,20 +28,17 @@ type APIEmails struct {
 	MySQL    *sql.DB
 }
 
-// emailsAPIOpencliRun invokes opencli for the webmail domain/software
-// updates below; injectable so tests never shell out for real.
+// swapped in tests so opencli never runs for real
 var emailsAPIOpencliRun = func(args ...string) error {
 	return exec.Command(args[0], args[1:]...).Run()
 }
 
-// emailsAPIPostfwdToggleRun fires the postfwd enable/disable command in the
-// background, mirroring the fire-and-forget subprocess call it's based on.
+// postfwd enable/disable runs in the background, fire and forget like the original
 var emailsAPIPostfwdToggleRun = func(action string) {
 	_ = exec.Command("opencli", "email-server", "postfwd", action).Start()
 }
 
-// emailsAPIQueuePodmanRun runs a single podman command against the
-// mailserver container; injectable so tests never shell out for real.
+// runs one podman command in the mailserver container, swapped in tests
 var emailsAPIQueuePodmanRun = func(args ...string) error {
 	cmd, err := podman.Command("default", args...)
 	if err != nil {
@@ -50,8 +47,7 @@ var emailsAPIQueuePodmanRun = func(args ...string) error {
 	return cmd.Run()
 }
 
-// apiEmailsStringField reads a string field out of a decoded JSON object,
-// returning "" for a missing key or a value that isn't a JSON string.
+// apiEmailsStringField is "" for a missing key or non-string value
 func apiEmailsStringField(data map[string]interface{}, key string) string {
 	if v, ok := data[key]; ok {
 		if s, ok := v.(string); ok {
@@ -61,12 +57,7 @@ func apiEmailsStringField(data map[string]interface{}, key string) string {
 	return ""
 }
 
-// webmailDomainAlreadyConfigured walks the Caddy config tree looking for
-// any file that already uses domain as a hostname, the same check the admin
-// page performs before calling opencli to register a new webmail domain.
-// The webmail block in the Caddyfile and the /webmail redirect are skipped:
-// the installer already writes webmail.<hostname> there, so setting it again
-// must not be rejected as a duplicate (#1391).
+// webmailDomainAlreadyConfigured checks if any Caddy file already uses domain, skipping the installer's webmail block and /webmail redirect so re-setting it isn't a duplicate (#1391)
 func webmailDomainAlreadyConfigured(domain string) bool {
 	re := regexp.MustCompile(`(^|[^A-Za-z0-9.-])` + regexp.QuoteMeta(domain) + `($|[^A-Za-z0-9.-])`)
 	found := false
@@ -83,8 +74,7 @@ func webmailDomainAlreadyConfigured(domain string) bool {
 	return found
 }
 
-// stripWebmailConfig drops the # START/END WEBMAIL DOMAIN # block and the
-// redir @webmail line, the places that hold the current webmail domain.
+// stripWebmailConfig drops the WEBMAIL DOMAIN block and the redir @webmail line, where the current webmail domain lives
 func stripWebmailConfig(content string) string {
 	var b strings.Builder
 	in := false
@@ -112,9 +102,7 @@ func (a *APIEmails) ServeSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var data map[string]interface{}
-		// A malformed body despite a JSON content type is treated the same
-		// as a missing/wrong content type -- both end up as the same 400
-		// below once none of the recognized fields are found in a nil map.
+		// a broken JSON body ends up as a nil map and gets the same 400 as a wrong content type
 		json.NewDecoder(r.Body).Decode(&data)
 
 		storageType := apiEmailsStringField(data, "storage_type")

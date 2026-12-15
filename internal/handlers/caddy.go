@@ -21,8 +21,7 @@ type Caddy struct {
 // CaddyMetricsURL is Caddy's local admin API metrics endpoint.
 var CaddyMetricsURL = "http://localhost:2019/metrics"
 
-// caddyFetchMetrics is injectable so tests never make a real HTTP call,
-// matching the ftpPsRun/getDockerLogRun pattern used elsewhere.
+// swapped in tests so there's no real HTTP call
 var caddyFetchMetrics = func() (body string, status int, err error) {
 	resp, err := http.Get(CaddyMetricsURL)
 	if err != nil {
@@ -36,8 +35,7 @@ var caddyFetchMetrics = func() (body string, status int, err error) {
 	return string(b), resp.StatusCode, nil
 }
 
-// ServeSettings handles GET/POST /settings/caddy. The POST branch is a
-// no-op, so both methods just render the same near-empty page.
+// POST does nothing, both methods render the same near empty page
 func (c *Caddy) ServeSettings(w http.ResponseWriter, r *http.Request) {
 	webtemplates.Render(w, "settings_caddy.html", map[string]interface{}{
 		"CSRFToken": csrf.Token(r),
@@ -45,10 +43,7 @@ func (c *Caddy) ServeSettings(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ServeMetrics handles GET /settings/caddy/metrics: proxies Caddy's local
-// admin API metrics endpoint, returning any fetch failure or non-2xx
-// status as a 500 plaintext body (connection errors and bad status codes
-// are treated the same way).
+// proxies Caddy's local admin metrics, any fetch error or non-2xx is a plaintext 500
 func (c *Caddy) ServeMetrics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain")
 

@@ -115,10 +115,7 @@ func TestPodmanEnsureTrivyRunInstallsWhenMissing(t *testing.T) {
 	}
 }
 
-// newPodmanVulnTestServer wires just the bulk-action routes -- unlike most
-// of this package's test servers, no session/login setup is needed since
-// these handlers aren't wrapped in auth middleware at this layer (that's
-// applied in main.go, not the handler itself).
+// only the bulk routes and no login, auth is added in main.go not in the handler
 func newPodmanVulnTestServer(t *testing.T, p *Podman) (*httptest.Server, *http.Client) {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -276,13 +273,7 @@ func TestServePodmanImageVulnerabilitiesReturnsCachedDetails(t *testing.T) {
 	}
 }
 
-// TestPodmanListImagesDedupesAdditionalImageStoreDuplicate guards against a
-// regression where an image present via storage.conf's
-// additionalimagestores (the shared-storage setup every hosting user's
-// rootless podman shares with root) showed up twice in `podman images`
-// output -- once as root's own writable copy, once again as a read-only
-// view differing only by a "ReadOnly": true field -- and rendered as two
-// identical rows on the Images tab.
+// additionalimagestores listed the same image twice, once ReadOnly, and the Images tab showed two rows
 func TestPodmanListImagesDedupesAdditionalImageStoreDuplicate(t *testing.T) {
 	orig := podmanRunRun
 	t.Cleanup(func() { podmanRunRun = orig })
@@ -303,13 +294,7 @@ func TestPodmanListImagesDedupesAdditionalImageStoreDuplicate(t *testing.T) {
 	}
 }
 
-// TestPodmanDeleteImageRunFallsBackToPlainRmiWhenNotInSharedStore guards
-// against a regression found live: an image pulled before the
-// shared-storage migration (or otherwise only present in root's own
-// default context) makes `podman --root <sharedstore> rmi <id>` fail with
-// "... : image not known" even though a plain `podman rmi <id>` against
-// the default context deletes it just fine. Delete must fall back to the
-// plain rmi in that specific case rather than reporting failure.
+// an image only in root's store fails --root <shared> rmi with "image not known", delete must fall back to plain rmi
 func TestPodmanDeleteImageRunFallsBackToPlainRmiWhenNotInSharedStore(t *testing.T) {
 	orig := podmanRunRun
 	origFixPerms := podmanFixSharedStorePermissionsRun
@@ -338,9 +323,7 @@ func TestPodmanDeleteImageRunFallsBackToPlainRmiWhenNotInSharedStore(t *testing.
 		t.Fatalf("expected fallback rmi's success output, got %s", out)
 	}
 
-	// Confirm both the --root attempt and the plain-rmi fallback actually
-	// ran, in that order, rather than the fallback being skipped or the
-	// first attempt never happening.
+	// both the --root try and the plain rmi ran, in that order
 	sawRootAttempt, sawFallback := false, false
 	for _, c := range calls {
 		if len(c) > 0 && c[0] == "--root" {

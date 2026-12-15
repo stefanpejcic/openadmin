@@ -16,30 +16,22 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// ErrorLogDirs lists the log directories to ensure exist. ErrorLogPath
-// itself (and the appendLogLine helper used to write to it) already exist
-// in login.go, reused here rather than redeclared.
+// log dirs to create, ErrorLogPath and appendLogLine live in login.go
 var ErrorLogDirs = []string{"/var/log/openpanel/admin", "/var/log/openpanel/user"}
 
-// EnsureErrorLogDirs creates ErrorLogDirs if they don't already exist.
-// Safe to call multiple times.
+// EnsureErrorLogDirs creates the dirs, safe to call again
 func EnsureErrorLogDirs() {
 	for _, dir := range ErrorLogDirs {
 		os.MkdirAll(dir, 0755)
 	}
 }
 
-// logError appends to ErrorLogPath (login.go) with no size/backup-count
-// based log rotation -- Go's stdlib has no built-in log rotation, and
-// nothing else here depends on the file staying under a particular size,
-// so this is a deliberate simplification.
+// logError appends to ErrorLogPath, no rotation since nothing needs it small
 func logError(format string, args ...interface{}) {
 	appendLogLine(ErrorLogPath, fmt.Sprintf("%s - "+format, append([]interface{}{time.Now()}, args...)...))
 }
 
-// apiEnabled checks whether [PANEL] api is "on" in openpanel.config. Reads
-// fresh (not through config.Openpanel()'s process-lifetime cache),
-// consistent with every other config read in this file.
+// apiEnabled is [PANEL] api=on in openpanel.config, read fresh not cached
 func apiEnabled() bool {
 	return strings.EqualFold(config.Load(config.OpenpanelConfigPath).Get("PANEL", "api", "off"), "on")
 }
@@ -61,10 +53,7 @@ func renderErrorPage(w http.ResponseWriter, r *http.Request, errorMessage string
 	}, r, "Error"))
 }
 
-// NotFoundHandler wraps a ServeMux so unmatched routes get this instead of
-// Go's plain-text default, with /api/ requests branching to a JSON error
-// body and everything else to an HTML page, based on whether the API is
-// enabled in openpanel.config.
+// NotFoundHandler replaces Go's plain text 404, JSON for /api/ when the API is on and an HTML page for the rest
 func NotFoundHandler(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, pattern := mux.Handler(r); pattern != "" {
@@ -91,9 +80,7 @@ func NotFoundHandler(mux *http.ServeMux) http.Handler {
 	})
 }
 
-// RecoverMiddleware recovers from a panic in a handler, logs it, and
-// renders the HTML error page rather than a JSON body -- the JSON body is
-// reserved for a deliberate error response, not a genuine crash.
+// RecoverMiddleware logs a panic and renders the HTML error page, JSON bodies are only for errors we return on purpose
 func RecoverMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -114,8 +101,7 @@ func RecoverMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// CSRFErrorHandler returns a JSON 400 body instead of gorilla/csrf's
-// default plain-text 403 response.
+// JSON 400 instead of gorilla/csrf's plain text 403
 func CSRFErrorHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

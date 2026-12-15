@@ -15,12 +15,7 @@ type APIUserExport struct {
 	Users *Users
 }
 
-// withActingUser stashes the request's already-resolved acting API user
-// (see api_common.go's APIUserFromContext, set by RequireAPIOwnerOrAdmin)
-// onto r in the shape auth.CurrentUser expects -- user_export.go's
-// handlers call auth.CurrentUser(r) internally, which only ever sees a
-// session-cookie-loaded user, never a JWT bearer token. Without this, that
-// call returns nil and the handler panics on currentUser.Username.
+// user_export.go calls auth.CurrentUser which only sees session users, so put the JWT user there or it panics on nil
 func withActingUser(r *http.Request) *http.Request {
 	return auth.WithCurrentUser(r, APIUserFromContext(r))
 }
@@ -30,21 +25,17 @@ func (a *APIUserExport) ServeStatus(w http.ResponseWriter, r *http.Request) {
 	a.Users.ServeUserExportStatus(w, withActingUser(r))
 }
 
-// ServeCreate handles POST /api/users/{username}/export/create: fires
-// `opencli user-backup --account <username>` in the background; poll
-// ServeStatus for progress and the resulting archive.
+// runs opencli user-backup --account <username> in the background, poll ServeStatus for progress and the archive
 func (a *APIUserExport) ServeCreate(w http.ResponseWriter, r *http.Request) {
 	a.Users.ServeUserExportCreate(w, withActingUser(r))
 }
 
-// ServeDownload handles GET
-// /api/users/{username}/export/download/{filename...}.
+// ServeDownload handles GET /api/users/{username}/export/download/{filename...}.
 func (a *APIUserExport) ServeDownload(w http.ResponseWriter, r *http.Request) {
 	a.Users.ServeUserExportDownload(w, withActingUser(r))
 }
 
-// ServeDelete handles POST /api/users/{username}/export/delete (JSON body
-// {"filename": "..."}).
+// ServeDelete handles POST /api/users/{username}/export/delete (JSON body {"filename": "..."}).
 func (a *APIUserExport) ServeDelete(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Filename string `json:"filename"`
@@ -53,10 +44,7 @@ func (a *APIUserExport) ServeDelete(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "Invalid JSON format")
 		return
 	}
-	// user_export.go's ServeUserExportDelete reads "filename" from a POST
-	// form value; pre-populating both r.Form and r.PostForm makes its
-	// r.ParseForm() call a no-op, so this value survives it intact --
-	// same technique as api_server_swap.go's ServeSwapAction.
+	// ServeUserExportDelete reads filename from the form, filling Form and PostForm makes its ParseForm a no-op, same trick as ServeSwapAction
 	values := map[string][]string{"filename": {body.Filename}}
 	r.Form = values
 	r.PostForm = values

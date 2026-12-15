@@ -8,16 +8,10 @@ import (
 	"openadmin/internal/config"
 )
 
-// OpenpanelConfigPath is a var (not const) so tests can point it at a
-// scratch fixture instead of the real /etc path. Defaults to the same path
-// config.Openpanel() reads, kept as a separate var here (rather than an
-// import-time reference) since this line-scan runs before config's cached
-// loader is ever touched.
+// own var instead of reading config's cached loader since this runs before it, tests point it at a fixture
 var OpenpanelConfigPath = config.OpenpanelConfigPath
 
-// IsDevMode reports true only if OpenpanelConfigPath contains a line that
-// is exactly "dev_mode=on" (case-insensitive, surrounding whitespace
-// trimmed). Any read error, including a missing file, is treated as false.
+// IsDevMode is true only for an exact dev_mode=on line, any read error counts as off
 func IsDevMode() bool {
 	f, err := os.Open(OpenpanelConfigPath)
 	if err != nil {

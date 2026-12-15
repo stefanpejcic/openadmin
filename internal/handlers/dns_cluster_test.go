@@ -277,9 +277,7 @@ func TestServeDNSClusterPOSTCreateInvalidFormat(t *testing.T) {
 }
 
 func TestServeDNSClusterPOSTCreateIPv6FallsThroughInsteadOfCrashing(t *testing.T) {
-	// Regression test: a bare `return` here would abandon the request with
-	// no response (a 500). The handler must fall through and still render
-	// the page normally.
+	// a bare return here left the request with no response, it has to fall through and render
 	d := &DNSCluster{}
 	srv, client := newDNSClusterTestServer(t, d)
 	os.WriteFile(DNSClusterConfigPath, []byte(testNamedConfOptionsEnabled), 0644)
@@ -298,8 +296,7 @@ func TestServeDNSClusterPOSTCreateIPv6FallsThroughInsteadOfCrashing(t *testing.T
 	if !strings.Contains(string(body), "Only IPv4 addresses are currently supported") {
 		t.Fatalf("expected the IPv4-only flash, got %s", truncate(string(body)))
 	}
-	// And the page must still show the normal form content, proving it
-	// fell through to the real render rather than returning early.
+	// the normal form is there, so it really rendered instead of returning early
 	if !strings.Contains(string(body), `name="ip"`) {
 		t.Fatalf("expected the page to render normally after the flash, got %s", truncate(string(body)))
 	}

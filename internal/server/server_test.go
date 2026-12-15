@@ -124,9 +124,7 @@ func TestRunTLS(t *testing.T) {
 	}
 }
 
-// TestRunTLSHTTP2WithoutWebsocketsOverIt keeps HTTP/2 for page loads but makes sure the server never advertises
-// websockets over HTTP/2 (RFC 8441 SETTINGS_ENABLE_CONNECT_PROTOCOL). Browsers only send wss:// over h2 when the
-// server offers that, and gorilla/websocket can't hijack an h2 stream, so offering it would 500 every /ws/* route.
+// keep HTTP/2 but never advertise websockets over it, gorilla can't hijack an h2 stream and every /ws/* would 500
 func TestRunTLSHTTP2WithoutWebsocketsOverIt(t *testing.T) {
 	dir := t.TempDir()
 	certFile, keyFile := generateSelfSignedCert(t, dir)

@@ -27,9 +27,7 @@ func GetCounts(db *sql.DB) (Counts, error) {
 	return c, err
 }
 
-// GetUserAndPlanCount returns the pre-0.3.8 dashboard's simpler 2-tuple,
-// still used to decide whether a not-yet-running core container is "not
-// initialized yet" vs. "actually down".
+// user and plan counts, decides if a core container that isn't running is not initialized yet or really down
 func GetUserAndPlanCount(db *sql.DB) (userCount, planCount int, err error) {
 	err = db.QueryRow(`SELECT (SELECT COUNT(*) FROM users) AS user_count, (SELECT COUNT(*) FROM plans) AS plan_count`).
 		Scan(&userCount, &planCount)

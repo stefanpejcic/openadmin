@@ -15,9 +15,7 @@ import (
 	"openadmin/internal/auth"
 )
 
-// stubDomainWhoOwnsContext installs a domainWhoOwnsContextRun stub, so
-// tests never shell out to a real opencli binary to resolve a domain's
-// owner/context.
+// stubDomainWhoOwnsContext so opencli never runs for owner lookups
 func stubDomainWhoOwnsContext(t *testing.T, out string, err error) {
 	t.Helper()
 	orig := domainWhoOwnsContextRun
@@ -25,8 +23,7 @@ func stubDomainWhoOwnsContext(t *testing.T, out string, err error) {
 	t.Cleanup(func() { domainWhoOwnsContextRun = orig })
 }
 
-// withScratchSSLDataHomeRoot redirects installCustomSSL's "/home" base to
-// a scratch directory, so tests never touch a real /home/<user>/... path.
+// withScratchSSLDataHomeRoot moves the /home base to a scratch dir
 func withScratchSSLDataHomeRoot(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -36,8 +33,7 @@ func withScratchSSLDataHomeRoot(t *testing.T) string {
 	return dir
 }
 
-// stubOpencliSSL installs an opencliSSLRun stub keyed by the joined args
-// string, so tests never shell out to a real opencli binary.
+// stubOpencliSSL answers by the joined args so opencli never runs
 func stubOpencliSSL(t *testing.T, responses map[string]struct {
 	stdout, stderr string
 	exitCode       int
@@ -81,8 +77,7 @@ func newSSLPageTestServer(t *testing.T, h *SSLPage) (*httptest.Server, *http.Cli
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /domains/ssl/{domain_name}", h.ServeSSL)
 	mux.HandleFunc("POST /domains/ssl/{domain_name}", h.ServeSSL)
-	// Stub for the redirect target of the invalid-domain flash
-	// (url_for('domains')); not the real domains list page.
+	// stand-in for where the invalid domain flash redirects, not the real domains page
 	mux.HandleFunc("GET /domains", func(w http.ResponseWriter, r *http.Request) {
 		for _, f := range auth.PopFlashes(w, r, sessions) {
 			w.Write([]byte(f.Message))
@@ -92,9 +87,7 @@ func newSSLPageTestServer(t *testing.T, h *SSLPage) (*httptest.Server, *http.Cli
 		auth.LoginUser(w, r, sessions, caller, "203.0.113.1")
 	})
 
-	// RecoverMiddleware is what turns the deliberate panic() calls in
-	// domains_ssl.go into the same 500 response production would return --
-	// exercised below.
+	// RecoverMiddleware turns the panics in domains_ssl.go into the same 500 production gives
 	handler := auth.WithUserLoader(sessions, db)(RecoverMiddleware(mux))
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
@@ -244,8 +237,7 @@ func TestSSLPagePostAutosslRedirectsForOwnedDomain(t *testing.T) {
 	}
 }
 
-// For the panel hostname (a block in the main Caddyfile) AutoSSL drops the custom tls
-// line and the pasted cert, without opencli, which can't resolve an owner for it.
+// AutoSSL for the panel hostname drops the custom tls line and pasted cert without opencli, which can't find an owner for it
 func TestSSLPagePostAutosslRemovesCaddyfileCustomSSL(t *testing.T) {
 	withScratchCaddyDomainsDir(t)
 
@@ -311,8 +303,7 @@ func TestSSLPagePostAutosslRemovesCaddyfileCustomSSL(t *testing.T) {
 	}
 }
 
-// TestSSLPagePostCustomRejectsMissingFields covers the new pasted-cert
-// validation, replacing the old public_path/private_path form.
+// the pasted cert form rejects missing fields, the old path form is gone
 func TestSSLPagePostCustomRejectsMissingFields(t *testing.T) {
 	withScratchCaddyDomainsDir(t) // domain conf missing -> would try the Caddyfile fallback, but validation fails before that
 	stubOpencliSSL(t, map[string]struct {
@@ -399,11 +390,7 @@ func TestSSLPagePostCustomRejectsInvalidPrivateKey(t *testing.T) {
 	}
 }
 
-// TestSSLPagePostCustomInstallsViaOpencliForOwnedDomain covers the
-// opencli-managed path: a domain with a real (non-empty) per-domain conf
-// file stages the pasted cert/key under the owner's html data volume and
-// calls `opencli domains-ssl <domain> custom <cert> <key>`, exactly like
-// before but with content instead of paths.
+// a domain with a real conf file stages the pasted cert under the owner's volume and runs opencli domains-ssl custom
 func TestSSLPagePostCustomInstallsViaOpencliForOwnedDomain(t *testing.T) {
 	confDir := withScratchCaddyDomainsDir(t)
 	if err := os.WriteFile(filepath.Join(confDir, "example.com.conf"), []byte("example.com {\n  reverse_proxy 127.0.0.1:1\n}\n"), 0644); err != nil {
@@ -470,10 +457,7 @@ func TestSSLPagePostCustomInstallsViaOpencliForOwnedDomain(t *testing.T) {
 	}
 }
 
-// TestSSLPagePostCustomEditsCaddyfileForUnownedDomain covers the new
-// fallback: a domain with no per-domain conf file (e.g. the panel's own
-// hostname) never calls opencli at all -- it's staged straight into the
-// main Caddyfile's own site block.
+// a domain with no conf file, like the panel hostname, goes straight into the main Caddyfile and opencli never runs
 func TestSSLPagePostCustomEditsCaddyfileForUnownedDomain(t *testing.T) {
 	withScratchCaddyDomainsDir(t) // left empty -> domainConfMissingOrEmpty("panel.example") is true
 
@@ -551,9 +535,7 @@ func TestSSLPagePostCustomEditsCaddyfileForUnownedDomain(t *testing.T) {
 		t.Fatalf("expected tls directive pointing at the new cert, got:\n%s", newCaddyfile)
 	}
 
-	// A follow-up GET (what the redirect above actually triggers) should
-	// now report "Custom SSL" straight from the Caddyfile, still without
-	// ever touching opencli.
+	// the GET after the redirect shows Custom SSL from the Caddyfile, still no opencli
 	getResp, err := client.Get(srv.URL + "/domains/ssl/panel.example")
 	if err != nil {
 		t.Fatal(err)

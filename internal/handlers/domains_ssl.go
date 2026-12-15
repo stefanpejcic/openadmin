@@ -30,13 +30,10 @@ type SSLPage struct {
 	Sessions *auth.Manager
 }
 
-// sslCustomKeysHomeDir is the required containment directory for
-// custom-SSL key/cert paths.
+// custom SSL key and cert paths must be inside this dir
 const sslCustomKeysHomeDir = "/var/www/html/"
 
-// opencliSSLRun runs `opencli domains-ssl <args...>` and captures its
-// stdout/stderr/exit code. Injectable so tests never shell out to a real
-// opencli binary.
+// runs opencli domains-ssl and captures output and exit code, swapped in tests
 var opencliSSLRun = func(args ...string) (stdout, stderr string, exitCode int, err error) {
 	cmdArgs := append([]string{"domains-ssl"}, args...)
 	cmd := exec.Command("opencli", cmdArgs...)
@@ -53,17 +50,13 @@ var opencliSSLRun = func(args ...string) (stdout, stderr string, exitCode int, e
 	return outBuf.String(), errBuf.String(), 0, nil
 }
 
-// domainWhoOwnsContextRun runs `opencli domains-whoowns <domain> --context`,
-// which prints "<username> <context>" for the domain's owner. Injectable so
-// tests never shell out to a real opencli binary.
+// opencli domains-whoowns <domain> --context prints "<username> <context>", swapped in tests
 var domainWhoOwnsContextRun = func(domain string) (string, error) {
 	out, err := exec.Command("opencli", "domains-whoowns", domain, "--context").Output()
 	return string(out), err
 }
 
-// domainOwnerContext resolves the docker-context (Linux username under
-// /home/) that owns domainName, by shelling out to the same
-// domains-whoowns lookup the ssl.sh script itself uses internally.
+// domainOwnerContext is the context that owns domainName, same whoowns lookup ssl.sh uses
 func domainOwnerContext(domainName string) (context string, err error) {
 	out, runErr := domainWhoOwnsContextRun(domainName)
 	if runErr != nil {
@@ -76,16 +69,10 @@ func domainOwnerContext(domainName string) (context string, err error) {
 	return fields[1], nil
 }
 
-// sslCustomDataHomeRoot is the base directory under which every user's
-// docker-data volumes live ("/home" in production); overridden in tests so
-// they never touch a real /home directory.
+// "/home" in production, tests point it elsewhere
 var sslCustomDataHomeRoot = "/home"
 
-// installCustomSSL writes the pasted certificate/key content to the
-// domain owner's html data volume (the same place opencli's `domains-ssl
-// <domain> custom <cert> <key>` expects them, mirroring how the OpenPanel
-// user panel stages a pasted cert before calling the same command) and
-// invokes it. The temp files are removed again once opencli has read them.
+// installCustomSSL writes the pasted cert and key into the owner's html volume where opencli domains-ssl custom expects them, like the user panel does, and removes them after
 func installCustomSSL(domainName, certificate, privateKey string) (stdout, stderr string, exitCode int, err error) {
 	context, ownerErr := domainOwnerContext(domainName)
 	if ownerErr != nil {
@@ -114,11 +101,7 @@ func installCustomSSL(domainName, certificate, privateKey string) (stdout, stder
 	return opencliSSLRun(domainName, "custom", sslCustomKeysHomeDir+certFile, sslCustomKeysHomeDir+keyFile)
 }
 
-// resolveSSLKeyPath makes the path absolute (relative to the process's
-// cwd) and normalizes "." / ".." segments. It does not additionally resolve
-// symlinks for existing path components -- a minor simplification that
-// doesn't weaken the traversal check below, since ".." normalization is
-// what actually matters for the containment test.
+// resolveSSLKeyPath makes the path absolute and cleans . and .., no symlink resolving but .. is what matters for the check below
 func resolveSSLKeyPath(raw string) string {
 	abs, err := filepath.Abs(raw)
 	if err != nil {
@@ -127,9 +110,7 @@ func resolveSSLKeyPath(raw string) string {
 	return filepath.Clean(abs)
 }
 
-// isRelativeToSSLHomeDir does a component-wise prefix check, not a naive
-// string prefix (so "/var/www/html-evil/x" does not count as relative to
-// "/var/www/html/").
+// component-wise prefix so /var/www/html-evil/x doesn't count as inside /var/www/html/
 func isRelativeToSSLHomeDir(resolved string) bool {
 	return resolved == strings.TrimSuffix(sslCustomKeysHomeDir, "/") ||
 		strings.HasPrefix(resolved+"/", sslCustomKeysHomeDir)
@@ -151,12 +132,7 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 
 		switch action {
 		case "custom":
-			// Pasted directly by the user now (matching the OpenPanel user
-			// panel), rather than a path to a file already sitting on
-			// disk -- so this no longer goes through
-			// resolveSSLKeyPath/isRelativeToSSLHomeDir at all. Those stay
-			// in place below only because the JSON API
-			// (api_domain_stats.go) still accepts path-based custom SSL.
+			// pasted now like the user panel does instead of a path on disk, the path helpers stay only for the JSON API's path-based custom SSL
 			certificate := strings.TrimSpace(r.PostFormValue("certificate"))
 			privateKey := strings.TrimSpace(r.PostFormValue("private_key"))
 
@@ -169,10 +145,7 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 				auth.AddFlash(w, r, h.Sessions, "Invalid private key.", "error")
 			default:
 				if domainConfMissingOrEmpty(domainName) {
-					// Not an opencli-managed (per-user) domain -- most
-					// notably the panel's own hostname, which lives
-					// directly in the main Caddyfile. Edit that file's
-					// `tls` directive instead of shelling out to opencli.
+					// not a per-user opencli domain, usually the panel hostname in the main Caddyfile, so edit its tls directive directly
 					message, installErr := applyCaddyfileCustomSSL(domainName, certificate, privateKey)
 					if installErr != nil {
 						auth.AddFlash(w, r, h.Sessions, "An error occurred: "+installErr.Error(), "error")
@@ -238,8 +211,7 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 
 		default:
 			auth.AddFlash(w, r, h.Sessions, "Invalid action! Only AutoSSL or Custom are available.", "error")
-			// No return here: Python's else branch has no return either,
-			// so control falls through to the status/info render below.
+			// no return, the Python else didn't return either so it falls through to the render
 		}
 	}
 

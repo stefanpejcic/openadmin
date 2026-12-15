@@ -27,8 +27,7 @@ function swapCSRFToken() {
     return document.querySelector('meta[name="csrf-token"]').content;
 }
 
-// swapAction fires an async resize/drop and polls /server/swap/action-status
-// until it completes, mirroring podmanImageAction in server_podman.html.
+// swapAction starts a resize/drop in the background and polls /server/swap/action-status
 async function swapAction(action, body, loadingMessage, confirmMessage) {
     if (confirmMessage && !(await opConfirm(confirmMessage))) return;
 

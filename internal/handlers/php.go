@@ -29,26 +29,18 @@ type PHP struct {
 
 var phpOptionsPath = "/etc/openpanel/php/options.txt"
 
-// phpIniDir holds one "<major>.<minor>.ini" file per installed PHP version
-// (e.g. "8.5.ini"). The settings/php page and every other PHP-version
-// picker discover their version list by scanning this directory instead of
-// a hardcoded list, so a new PHP release shows up as soon as its ini file
-// is dropped in -- no code change needed.
+// one <major>.<minor>.ini per PHP version, every version picker scans this so a new PHP shows up once its ini is there
 var phpIniDir = "/etc/openpanel/php/ini"
 
 // phpIniFileRE matches an ini filename directly in phpIniDir, e.g. "8.5.ini".
 var phpIniFileRE = regexp.MustCompile(`^(\d+)\.(\d+)\.ini$`)
 
-// phpVersionKey derives the form/query key used for a version throughout
-// this file (e.g. "8.5" -> "php85") by stripping the dot -- matches the
-// scheme the templates and JS already use.
+// phpVersionKey turns 8.5 into php85 like the templates and JS do
 func phpVersionKey(label string) string {
 	return "php" + strings.ReplaceAll(label, ".", "")
 }
 
-// discoverPHPVersions scans dir for "<major>.<minor>.ini" files and returns
-// their version labels (e.g. "8.5"), sorted oldest to newest. A missing
-// directory yields an empty slice rather than an error.
+// discoverPHPVersions lists versions from the ini files oldest first, empty if the dir is missing
 func discoverPHPVersions(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -87,8 +79,7 @@ func discoverPHPVersions(dir string) ([]string, error) {
 	return labels, nil
 }
 
-// readFileOrEmpty returns "" for a missing file; any other read error
-// propagates to the caller, which turns it into a 500.
+// readFileOrEmpty is "" for a missing file, other errors go up and become a 500
 func readFileOrEmpty(path string) (string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -169,12 +160,7 @@ func (p *PHP) ServePHP(w http.ResponseWriter, r *http.Request) {
 	}, r, "PHP Settings"))
 }
 
-// phpDefaultVersionGetRun / phpDefaultVersionSetRun are injectable so
-// tests never shell out to a real opencli binary.
-//
-// The GET side treats a nonzero exit as NOT an error -- only a failure to
-// even start the process counts as an error there. The POST side treats
-// any nonzero exit as an error.
+// swapped in tests, GET only errors when the process can't start, POST errors on any nonzero exit
 var phpDefaultVersionGetRun = func(username string) (string, error) {
 	out, err := exec.Command("opencli", "php-default", username).CombinedOutput()
 	if _, isExit := err.(*exec.ExitError); isExit {
@@ -187,8 +173,7 @@ var phpDefaultVersionSetRun = func(username, version string) error {
 	return exec.Command("opencli", "php-default", username, "--update", version).Run()
 }
 
-// ServePHPDefaultVersion handles GET/POST /json/php/default_version/{username}.
-// the version goes to opencli as is, so only major.minor gets through
+// phpVersionArgRe lets only major.minor through since it goes to opencli as is
 var phpVersionArgRe = regexp.MustCompile(`^[0-9]{1,2}\.[0-9]{1,2}$`)
 
 func (p *PHP) ServePHPDefaultVersion(w http.ResponseWriter, r *http.Request) {

@@ -10,8 +10,7 @@ import (
 	"strings"
 )
 
-// CaddyfilePath is a var (not const) so tests can point it at a scratch
-// fixture instead of the real /etc path.
+// var so tests can point it at a fixture
 var CaddyfilePath = "/etc/openpanel/caddy/Caddyfile"
 
 const DefaultPort = 2087
@@ -28,18 +27,14 @@ var (
 	portRe       = regexp.MustCompile(`reverse_proxy\s+[\w.-]+:(\d+)`)
 )
 
-// HostnameInfo is the result of parsing the Caddyfile's HOSTNAME DOMAIN/IP
-// blocks.
+// HostnameInfo is what the Caddyfile's HOSTNAME DOMAIN/IP blocks hold
 type HostnameInfo struct {
 	Domain string
 	IP     string
 	Port   int
 }
 
-// ReadHostnameBlock scans the delimited "# START/END HOSTNAME DOMAIN #" and
-// "# START/END HOSTNAME IP #" blocks for the configured domain/IP and an
-// optional reverse_proxy port override. A missing Caddyfile is not fatal --
-// it just means no domain/IP/cert will be used.
+// ReadHostnameBlock reads domain, IP and optional reverse_proxy port from the HOSTNAME DOMAIN/IP blocks, no Caddyfile just means none of those
 func ReadHostnameBlock(logger *log.Logger) HostnameInfo {
 	info := HostnameInfo{Port: DefaultPort}
 
@@ -113,10 +108,7 @@ type CertPaths struct {
 	CertType string // "letsencrypt" or "custom"
 }
 
-// CertCandidates lists the cert/key pairs for host in lookup order across
-// CaddyCertDirs: a custom cert is fullchain.pem/key.pem (what OpenAdmin's SSL
-// page and `opencli domains-ssl custom` write) or <host>.crt/<host>.key (older
-// guides), a Let's Encrypt one is always <host>.crt/<host>.key.
+// CertCandidates lists cert/key pairs for host in lookup order, custom is fullchain.pem/key.pem or older <host>.crt/.key, Let's Encrypt is always <host>.crt/.key
 func CertCandidates(host string) []CertPaths {
 	var out []CertPaths
 	for _, baseDir := range CaddyCertDirs {

@@ -88,8 +88,7 @@ func TestAPISettingsModulesPostUpdatesConfigPreservingOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The submitted list order must be preserved exactly (no sorting), unlike
-	// the HTML admin page's POST handler which sorts form keys.
+	// order is kept as sent, the HTML page sorts form keys but this doesn't
 	if !strings.Contains(string(saved), `enabled_modules="phpmyadmin,dns,malware_scan"`) {
 		t.Fatalf("expected enabled_modules line to preserve submitted order, got %q", saved)
 	}

@@ -18,10 +18,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// TwoFA bundles the /security/2fa self-enrollment handlers, mirroring
-// modules/security/twofa.py. Verification of an already-enabled user's TOTP
-// code at login time lives in login.go (HandleTwoFASubmit) -- this file is
-// the setup/enrollment flow.
+// TwoFA is the 2FA enrollment flow like twofa.py, login time checks are HandleTwoFASubmit in login.go
 type TwoFA struct {
 	DB       *admindb.DB
 	Sessions *auth.Manager
@@ -32,11 +29,7 @@ const pendingTOTPSecretKey = "pending_totp_secret"
 type twoFASettingsPageData struct {
 	webtemplates.Chrome
 	TOTPEnabled bool
-	// QRDataURI is template.URL (not string): html/template's contextual
-	// autoescaper treats a plain string with a "data:" scheme in a src=""
-	// attribute as unsafe and silently replaces it with a "#ZgotmplZ"
-	// placeholder. This is self-generated PNG data (see qrDataURIForSecret),
-	// not user input, so it's safe to mark pre-vetted.
+	// template.URL or the escaper turns a data: src into #ZgotmplZ, it's our own PNG so it's safe
 	QRDataURI template.URL
 	Secret    string
 	CSRFToken string
@@ -83,10 +76,7 @@ func (t *TwoFA) ServeSettings(w http.ResponseWriter, r *http.Request) {
 	webtemplates.Render(w, "twofa.html", data)
 }
 
-// qrDataURIForSecret rebuilds the same otpauth:// URL pyotp's
-// provisioning_uri() would (Issuer=OpenAdmin, default SHA1/6-digit/30s,
-// matching the ValidateOpts login.go's HandleTwoFASubmit already verifies
-// against) and renders it as a PNG data URI, mirroring make_qr_data_uri().
+// same otpauth URL pyotp built, OpenAdmin issuer, SHA1, 6 digits, 30s like HandleTwoFASubmit checks, as a PNG data URI
 func qrDataURIForSecret(secret, accountName string) (string, error) {
 	key, err := otp.NewKeyFromURL("otpauth://totp/OpenAdmin:" + accountName + "?secret=" + secret + "&issuer=OpenAdmin")
 	if err != nil {

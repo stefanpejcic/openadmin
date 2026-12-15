@@ -220,11 +220,7 @@ func (a *Administrators) runAction(action, username, password string, r *http.Re
 	}
 }
 
-// updatePasswordForUser enforces role-based permission checks: an admin may
-// reset anyone's password; a plain "user" may not touch the Super
-// Administrator's password; a reseller may not touch any OpenAdmin account
-// (this handler is already gated to admins, so resellers never reach here
-// in practice, but the check is kept anyway as defense in depth).
+// updatePasswordForUser checks roles, admin can reset anyone, user can't touch the Super Administrator, reseller can't touch any admin account even though this route is admin only already
 func (a *Administrators) updatePasswordForUser(username, newPassword string, currentUser *admindb.User) bool {
 	target, err := a.DB.UserByUsername(username)
 	if err != nil {
@@ -239,10 +235,7 @@ func (a *Administrators) updatePasswordForUser(username, newPassword string, cur
 			return false
 		}
 	case "reseller":
-		// A reseller may change only their own password here -- rejecting
-		// role=='reseller' unconditionally would mean a reseller's
-		// self-service password change on /account could never succeed,
-		// no matter what.
+		// resellers may still change their own password from /account
 		if username != currentUser.Username {
 			return false
 		}
@@ -343,8 +336,7 @@ func runOpenCLI(fallbackError string, args ...string) (bool, string) {
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
-		// most opencli commands print their error to stdout, e.g. plan-create's "Plan name ... already exists",
-		// so fall back to it, otherwise the flash is empty and the page shows nothing at all
+		// most opencli commands print errors to stdout, like plan-create's "already exists", so fall back to it or the flash is empty
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = strings.TrimSpace(stdout.String())

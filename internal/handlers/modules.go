@@ -23,10 +23,7 @@ type Modules struct {
 	Sessions *auth.Manager
 }
 
-// ModulesConfigFilePath / ModulesFeaturesJSONPath / ModulesDockerComposePath /
-// ModulesRndcKeyPath / ModulesOpenpanelRestartFlagPath are kept as separate
-// vars here rather than sharing one with general.go/limits.go, since each is
-// used independently.
+// own vars instead of sharing with general.go and limits.go
 var (
 	ModulesConfigFilePath           = "/etc/openpanel/openpanel/conf/openpanel.config"
 	ModulesFeaturesJSONPath         = "/etc/openpanel/openadmin/config/features.json"
@@ -35,8 +32,7 @@ var (
 	ModulesOpenpanelRestartFlagPath = "/root/openpanel_restart_needed"
 )
 
-// modulesRndcGenRun is injectable so tests never shell out to a real
-// podman binary. Runs fire-and-forget, with stdout/stderr discarded.
+// fire and forget, output dropped, swapped in tests
 var modulesRndcGenRun = func() {
 	cmd, err := podman.Command("default", "run", "--rm", "-v", "/etc/bind/:/etc/bind/",
 		"--entrypoint=/bin/sh", "ubuntu/bind9:latest", "-c",
@@ -47,10 +43,7 @@ var modulesRndcGenRun = func() {
 	_ = cmd.Start() // fire-and-forget; we don't wait for or track this process
 }
 
-// setNotificationServiceMonitored adds or removes serviceName from
-// notifications.ini's [DEFAULT] services= list (via the same opencli path
-// the notifications settings page uses), only writing when the list
-// actually needs to change.
+// adds or removes serviceName in notifications.ini services= through the same opencli path as the notifications page, writes only on change
 func setNotificationServiceMonitored(serviceName string, monitored bool) {
 	notifConfig := config.Load(NotificationsConfigPath)
 	var services []string
@@ -76,8 +69,7 @@ func setNotificationServiceMonitored(serviceName string, monitored bool) {
 	runOpenCLINotificationUpdate("services", strings.Join(services, ","))
 }
 
-// updateServiceInDockerCompose comments/uncomments a `- service_name`
-// docker-compose line in place.
+// comments or uncomments the - service_name line in docker-compose
 func updateServiceInDockerCompose(serviceName string, enable bool) {
 	raw, err := os.ReadFile(ModulesDockerComposePath)
 	if err != nil {
@@ -136,10 +128,7 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		r.ParseForm()
 
-		// r.PostForm is an unordered map, so keys are sorted here for
-		// determinism. Order doesn't affect membership checks below or
-		// the resulting comma-list's semantics, so this isn't
-		// behaviorally significant.
+		// PostForm is a map so sort for stable output, order doesn't matter otherwise
 		keys := make([]string, 0, len(r.PostForm))
 		for k := range r.PostForm {
 			if k == "csrf_token" {
@@ -173,8 +162,7 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		// exact names, dynamic_dns used to switch on bind as if dns was enabled
 		saved := strings.Split(enabledModulesValue, ",")
 
-		// added in 1.7.60 to autostart phpmyadmin when enabled module
-		// the module turns on whichever database client is chosen, phpmyadmin or gavran
+		// 1.7.60 autostarts the chosen database client, phpmyadmin or gavran, when the module is on
 		phpmyadminEnabled := hasModule(saved, "phpmyadmin")
 		dbClient := currentDBClient()
 		updateServiceInDockerCompose(dbClient, phpmyadminEnabled)

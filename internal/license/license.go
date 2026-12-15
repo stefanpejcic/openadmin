@@ -24,9 +24,7 @@ const (
 	requestTimeout  = 5 * time.Second
 )
 
-// APIURL and CacheFilePath are vars (not consts) so tests can point them at
-// a scratch httptest server / scratch file instead of the real endpoint and
-// /tmp path.
+// vars so tests can use an httptest server and a scratch file
 var (
 	// APIURL is the remote license-check endpoint.
 	APIURL = "https://api.openpanel.com/enterprise/index.php"
@@ -35,9 +33,7 @@ var (
 	CacheFilePath = "/tmp/.openpanel_license_cache.json"
 )
 
-// backoffSchedule is the escalating recheck cadence while the remote check
-// keeps failing -- hourly on day 1,
-// every 6h on day 2, every 12h on day 3, daily (FailureFloor) from day 4 on.
+// recheck interval while checks keep failing, hourly day 1, 6h day 2, 12h day 3, then daily
 var backoffSchedule = []struct {
 	after    time.Duration
 	interval time.Duration
@@ -49,10 +45,7 @@ var backoffSchedule = []struct {
 
 var tagRe = regexp.MustCompile(`<([a-zA-Z0-9_]+)>([^<]+)</([a-zA-Z0-9_]+)>`)
 
-// Type classifies a license key as Community or Enterprise by its shape
-// alone (this part doesn't require a network call -- it's the
-// display/routing decision of "is this even supposed to be an Enterprise
-// install").
+// Type says Community or Enterprise from the key's shape, no network call
 func Type(key string) string {
 	if strings.HasPrefix(key, "enterprise") || strings.HasPrefix(key, "noc") || strings.HasPrefix(key, "lifetime") {
 		return "Enterprise"
@@ -60,8 +53,7 @@ func Type(key string) string {
 	return "Community"
 }
 
-// Checker holds the live validity state for an Enterprise license, kept up
-// to date by a background goroutine (see StartBackgroundRecheck).
+// Checker holds whether the Enterprise license is valid, kept fresh by StartBackgroundRecheck
 type Checker struct {
 	Key      string
 	PublicIP string
@@ -87,14 +79,12 @@ func (c *Checker) Valid() bool {
 	return c.valid
 }
 
-// StartBackgroundRecheck sleeps for the current backoff-aware interval,
-// rechecks, repeats, forever, until the process exits (there's no stop
-// channel -- it's a daemon goroutine for the process lifetime).
+// sleeps, rechecks and repeats for the life of the process, there's no stop
 func (c *Checker) StartBackgroundRecheck() {
 	go func() {
 		for {
 			time.Sleep(c.recheckInterval())
-			// checkStartup locks c.mu itself for hasFailure/failureSince, so don't hold it here too -- RWMutex isn't reentrant and that deadlocks every future Valid() call
+			// checkStartup locks c.mu itself, holding it here too deadlocks every later Valid() since RWMutex isn't reentrant
 			valid := c.checkStartup()
 			c.mu.Lock()
 			c.valid = valid
@@ -118,8 +108,7 @@ func (c *Checker) recheckInterval() time.Duration {
 	return FailureFloor
 }
 
-// checkStartup does a remote check, with a grace-period fallback to the
-// last successful check's cache file if the remote call fails.
+// checkStartup checks remotely and falls back to the cached last good result within the grace period
 func (c *Checker) checkStartup() bool {
 	status := c.remoteCheck()
 
@@ -144,9 +133,7 @@ func (c *Checker) checkStartup() bool {
 	return false
 }
 
-// remoteCheck does a POST with licensekey/ip form fields, and parses the
-// response as a flat sequence of <tag>value</tag> pairs, looking for
-// status.
+// remoteCheck POSTs licensekey and ip and reads status out of the <tag>value</tag> reply
 func (c *Checker) remoteCheck() string {
 	if c.PublicIP == "" || c.PublicIP == "Unknown" {
 		return "Invalid"
@@ -210,12 +197,7 @@ func readCacheAge() (time.Duration, bool) {
 	return time.Since(checkedAt), true
 }
 
-// RequireEnterprise wraps a handler so it 403s unless the license is a
-// currently-valid Enterprise one. This gates Enterprise-only routes
-// (importer/transfer, FTP, DNS/Docker clustering, resellers, the REST API,
-// emails). No Go handler needs this gate yet -- none of those
-// Enterprise-only features are implemented yet (see the migration
-// backlog) -- but it's ready for when they are.
+// RequireEnterprise 403s unless the Enterprise license is valid right now
 func RequireEnterprise(checker *Checker, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if checker == nil || !checker.Valid() {

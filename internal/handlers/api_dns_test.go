@@ -197,9 +197,7 @@ func TestAPIDomainDNSZonePostValidationFailureReverts(t *testing.T) {
 }
 
 func TestAPIDomainDNSZonePostWriteFailureReturns500JSON(t *testing.T) {
-	// Point BindZonesDir at a path component that can't be created (a file,
-	// not a directory), so os.WriteFile fails -- this exercises the
-	// try/except Exception -> {"success": false, "error": ...}, 500 path.
+	// BindZonesDir under a file so the write fails and we hit the success:false 500 path
 	dir := t.TempDir()
 	blockerFile := filepath.Join(dir, "not-a-dir")
 	os.WriteFile(blockerFile, []byte("x"), 0644)
@@ -427,9 +425,7 @@ func TestAPIDNSClusterCreateUnreachableSlaveReturns400(t *testing.T) {
 
 func TestAPIDNSClusterCreateSuccessAddsIP(t *testing.T) {
 	path := withScratchDNSClusterConfigForAPI(t)
-	// addIPToConfig only rewrites uncommented allow-transfer/also-notify
-	// blocks, so this needs the enabled fixture (the disabled one's blocks
-	// are commented out and won't match).
+	// addIPToConfig only touches uncommented allow-transfer/also-notify blocks, so use the enabled fixture
 	os.WriteFile(path, []byte(testNamedConfOptionsEnabled), 0644)
 
 	origRNDC := dnsRNDCCommandRun
@@ -584,8 +580,7 @@ func TestAPIDNSClusterNodeInfoTimeoutMessageHasNoDocsURL(t *testing.T) {
 	resp.Body.Close()
 	var decoded map[string]interface{}
 	json.Unmarshal(body, &decoded)
-	// This route's timeout message is deliberately shorter than the HTML
-	// dns-cluster page's (no docs URL suffix).
+	// shorter than the HTML dns-cluster page's message on purpose, no docs link
 	if decoded["status"] != "timeout" || decoded["error"] != "Connection timed out." {
 		t.Fatalf("unexpected body: %s", body)
 	}

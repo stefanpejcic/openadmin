@@ -19,11 +19,7 @@ type APIDomains struct {
 	MySQL *sql.DB
 }
 
-// apiRunCapture runs an opencli invocation, capturing stdout and stderr
-// separately and reporting the process's exit code -- mirroring
-// subprocess.run(..., capture_output=True) rather than check_output: the
-// caller always gets both streams back verbatim regardless of whether the
-// command succeeded.
+// apiRunCapture runs opencli and always returns stdout, stderr and exit code, like subprocess.run with capture_output
 var apiRunCapture = func(args ...string) (stdout, stderr string, returncode int) {
 	cmd := exec.Command(args[0], args[1:]...)
 	var outBuf, errBuf bytes.Buffer
@@ -33,9 +29,7 @@ var apiRunCapture = func(args ...string) (stdout, stderr string, returncode int)
 		if exitErr, ok := err.(*exec.ExitError); ok {
 			return outBuf.String(), errBuf.String(), exitErr.ExitCode()
 		}
-		// The command itself never started (e.g. the binary is missing).
-		// There's no real exit code in that case; -1 just signals "not a
-		// normal exit" to callers, same as they'd treat any other failure.
+		// never started, like a missing binary, -1 just means not a normal exit
 		return outBuf.String(), errBuf.String(), -1
 	}
 	return outBuf.String(), errBuf.String(), 0

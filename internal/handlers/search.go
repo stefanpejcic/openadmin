@@ -23,17 +23,13 @@ type Search struct {
 	JSONFilePath string
 }
 
-// SearchFilteredJSONPath / SearchFallbackJSONPath are the two candidate
-// search-index files -- ResolveSearchJSONFilePath picks between them.
+// the two search index candidates, ResolveSearchJSONFilePath picks one
 var (
 	SearchFilteredJSONPath = "/usr/local/admin/core/search/filtered.json"
 	SearchFallbackJSONPath = "/usr/local/admin/core/search/filter.json"
 )
 
-// ResolveSearchJSONFilePath makes a decided-once choice between the two
-// candidate files (preferring "filtered.json" if it exists at that
-// moment). Meant to be called once at process startup and stored, not
-// re-evaluated per request.
+// picks filtered.json if it exists, call once at startup and keep the result
 func ResolveSearchJSONFilePath() string {
 	if _, err := os.Stat(SearchFilteredJSONPath); err == nil {
 		return SearchFilteredJSONPath
@@ -41,11 +37,7 @@ func ResolveSearchJSONFilePath() string {
 	return SearchFallbackJSONPath
 }
 
-// ServeSearchFilter handles GET /search/pages. It prefers whichever
-// external file s.JSONFilePath resolved to (allowing a deployment to
-// customize or module-filter the index), but falls back to the index
-// embedded in the binary at build time if that file is missing --
-// deploys that only ship the binary still get a working search index.
+// uses the external index if there, else the one embedded at build time so binary-only deploys still have search
 func (s *Search) ServeSearchFilter(w http.ResponseWriter, r *http.Request) {
 	const limitResults = 100
 
@@ -65,8 +57,7 @@ func (s *Search) ServeSearchFilter(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, data)
 }
 
-// searchDomainWhoOwnsRun is injectable so tests never shell out to a real
-// opencli binary.
+// swapped in tests so opencli never runs
 var searchDomainWhoOwnsRun = func(domain string) (string, error) {
 	out, err := exec.Command("opencli", "domains-whoowns", domain).Output()
 	return string(out), err
@@ -78,10 +69,7 @@ func renderSearchSystemCustom(w http.ResponseWriter, r *http.Request, message st
 	}, r, "Error"))
 }
 
-// ServeDomainOwner handles GET /domains/{domain_name...}. Registered as
-// a wildcard fallback behind the more specific literal /domains routes
-// (list, add, zone-templates, ...) -- Go's ServeMux prefers a more
-// specific literal route over a wildcard pattern for the same prefix.
+// wildcard fallback behind the literal /domains routes, ServeMux prefers the literal ones
 func (s *Search) ServeDomainOwner(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain_name")
 	if idx := strings.Index(domainName, "/"); idx != -1 {
@@ -118,12 +106,7 @@ func (s *Search) ServeDomainOwner(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/users/"+username+"#nav-user-data", http.StatusSeeOther)
 }
 
-// ServeSearchWebsites handles GET /search/websites and
-// /search/websites/{site_name}. Note this returns a nested array of
-// 1-tuples here ([["a.com"], ["b.com"]]), whereas ServeSearchUsers below
-// returns a flat string list -- a real asymmetry between the two
-// nearly-identical endpoints, kept as-is rather than normalized since
-// existing API consumers may depend on each shape.
+// returns [["a.com"], ["b.com"]] while ServeSearchUsers returns a flat list, left as is in case API users rely on it
 func (s *Search) ServeSearchWebsites(w http.ResponseWriter, r *http.Request) {
 	siteName := r.PathValue("site_name")
 

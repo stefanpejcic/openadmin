@@ -133,8 +133,7 @@ func TestBuildAndWriteDomainRule(t *testing.T) {
 		t.Fatalf("expected the new rule written, got:\n%s", content)
 	}
 
-	// Writing again with a different limit must replace the old rule for
-	// the same id, not append a duplicate.
+	// a new limit for the same id replaces the rule, no duplicate
 	hupCalled = false
 	ok, _ = writeDomainRule("bob", 75, "bob.com")
 	if !ok {

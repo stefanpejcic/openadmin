@@ -500,8 +500,7 @@ func TestAPIServeQueuePOSTRetryAllSuccess(t *testing.T) {
 	a := &APIEmails{}
 	srv, client := newAPIEmailsTestServer(t, a)
 
-	// newAPIEmailsTestServer already stubs emailsAPIQueuePodmanRun; override
-	// it again here (after the helper, so this wins) to capture the args.
+	// set again after newAPIEmailsTestServer so this stub wins and captures args
 	var capturedArgs []string
 	emailsAPIQueuePodmanRun = func(args ...string) error {
 		capturedArgs = args
@@ -705,8 +704,7 @@ func TestAPIServeDomainLimitsPOSTInvalidActionReturns400(t *testing.T) {
 	}
 }
 
-// #1391: the installer's own webmail.<hostname> block and /webmail redirect
-// must not count as a duplicate, other hostnames must, by whole name only.
+// #1391 the installer's webmail.<hostname> block and /webmail redirect aren't duplicates, other hostnames are, whole names only
 func TestWebmailDomainAlreadyConfiguredSkipsWebmailBlock(t *testing.T) {
 	dir := t.TempDir()
 	orig := EmailsCaddyConfigDir

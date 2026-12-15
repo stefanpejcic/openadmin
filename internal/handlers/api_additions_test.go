@@ -21,9 +21,7 @@ import (
 	"openadmin/internal/config"
 )
 
-// withScratchAdminConfig points config.AdminConfigPath at an empty scratch
-// file for the duration of the test, so resellersEnabled() starts from a
-// clean "disabled" default instead of touching the real system path.
+// withScratchAdminConfig points AdminConfigPath at an empty file so resellersEnabled starts disabled
 func withScratchAdminConfig(t *testing.T, dir string) {
 	t.Helper()
 	orig := config.AdminConfigPath
@@ -105,11 +103,7 @@ func TestAPIServePermissionsResetUserNotFound(t *testing.T) {
 // --- Users: export (backup wizard) ---
 
 func TestAPIServeUserExportStatusDoesNotPanicWithoutSessionCookie(t *testing.T) {
-	// This is the specific regression withActingUser guards against:
-	// user_export.go's handlers call auth.CurrentUser(r) internally, which
-	// is nil for a JWT-authenticated API request with no session cookie at
-	// all -- without injecting the acting user onto the request the same
-	// way a session would, that call panics on currentUser.Username.
+	// user_export.go calls auth.CurrentUser which is nil for a JWT request, withActingUser has to inject it or it panics
 	admin := &admindb.User{Username: "admin1", Role: "admin"}
 	srv, client, mock := newAPIUsersExtraTestServer(t, admin)
 	expectAliceUserDataForAPI(mock)
@@ -177,10 +171,7 @@ func TestAPIServeUserExportDeleteTranslatesJSONBodyToFormValue(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	// A path-traversal filename is rejected downstream in
-	// ServeUserExportDelete -- reaching that 400 (rather than e.g. a 500
-	// from a missing form value) confirms the JSON body's "filename" field
-	// actually made it into r.PostForm/r.Form as user_export.go expects.
+	// a traversal filename gets the 400 from ServeUserExportDelete, which proves the JSON filename reached r.Form
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected 400 for a path-traversal filename, got %d: %s", resp.StatusCode, body)
 	}

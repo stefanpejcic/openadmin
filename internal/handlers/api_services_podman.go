@@ -47,35 +47,25 @@ func (a *APIServicesPodman) ServeDiskUsage(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, podmanSystemDiskUsage())
 }
 
-// ServeImageAction handles POST
-// /api/services/podman/images/{action}/{id...}: "delete" (id is the
-// image's full ID) or "pull" (id is instead the repository:tag ref).
-// Fires the same async goroutine + pendingPodmanImageActions map
-// podman.go's HTML page uses, so a caller polls ServeImageActionStatus
-// the same way the page itself does.
+// delete takes the full image id, pull takes repo:tag, runs async like the HTML page, poll ServeImageActionStatus
 func (a *APIServicesPodman) ServeImageAction(w http.ResponseWriter, r *http.Request) {
 	p := &Podman{MySQL: a.MySQL}
 	p.ServePodmanImageAction(w, r)
 }
 
-// ServeImageActionStatus handles GET
-// /api/services/podman/images/action-status.
+// ServeImageActionStatus handles GET /api/services/podman/images/action-status.
 func (a *APIServicesPodman) ServeImageActionStatus(w http.ResponseWriter, r *http.Request) {
 	p := &Podman{}
 	p.ServePodmanImageActionStatus(w, r)
 }
 
-// ServeImageCheckUpdate handles GET
-// /api/services/podman/images/check-update?ref=....
+// ServeImageCheckUpdate handles GET /api/services/podman/images/check-update?ref=....
 func (a *APIServicesPodman) ServeImageCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	p := &Podman{}
 	p.ServePodmanImageCheckUpdate(w, r)
 }
 
-// ServeImagesBulkAction handles POST
-// /api/services/podman/images/bulk/{action}: "pull-missing",
-// "delete-unused", "check-updates", or "check-vulnerabilities". All run in
-// the background; poll ServeImagesBulkStatus for progress.
+// pull-missing, delete-unused, check-updates or check-vulnerabilities, all in the background, poll ServeImagesBulkStatus
 func (a *APIServicesPodman) ServeImagesBulkAction(w http.ResponseWriter, r *http.Request) {
 	p := &Podman{MySQL: a.MySQL}
 	p.ServePodmanImagesBulkAction(w, r)
@@ -87,10 +77,7 @@ func (a *APIServicesPodman) ServeImagesBulkStatus(w http.ResponseWriter, r *http
 	p.ServePodmanImagesBulkStatus(w, r)
 }
 
-// ServeImageVulnerabilities handles GET
-// /api/services/podman/images/vulnerabilities?ref=...: the cached Trivy
-// findings for one image ref, populated by the last "check-vulnerabilities"
-// bulk run. Read-only -- never triggers a scan itself.
+// cached Trivy results for one ref from the last check-vulnerabilities run, never starts a scan
 func (a *APIServicesPodman) ServeImageVulnerabilities(w http.ResponseWriter, r *http.Request) {
 	p := &Podman{}
 	p.ServePodmanImageVulnerabilities(w, r)

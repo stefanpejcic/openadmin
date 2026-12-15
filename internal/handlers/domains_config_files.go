@@ -29,13 +29,7 @@ type ConfigFileEditor struct {
 	Sessions *auth.Manager
 }
 
-// webserverMainConfFilenames maps a WEB_SERVER value to its main
-// configuration file, which lives directly under /home/<context>/ (a
-// sibling of docker-compose.yml and .env) per OpenPanel's own structure
-// docs -- distinct from the per-domain VirtualHost files under
-// /home/<context>/docker-data/volumes/<context>_webserver_data/_data/
-// handled by the VHost editor. Hardcoded rather than discovered because
-// nothing on disk otherwise identifies these as "the main conf file".
+// main webserver conf per WEB_SERVER, sits in /home/<context>/ next to docker-compose.yml, not the per-domain vhosts, hardcoded since nothing on disk marks it as the main one
 var webserverMainConfFilenames = map[string]string{
 	"apache":        "httpd.conf",
 	"nginx":         "nginx.conf",
@@ -44,8 +38,7 @@ var webserverMainConfFilenames = map[string]string{
 	"litespeed":     "litespeed.conf",
 }
 
-// mainConfPathFor returns the absolute path to context's main webserver
-// config file, or "" if webserver isn't a recognized value.
+// mainConfPathFor is the context's main webserver conf, "" for an unknown webserver
 func mainConfPathFor(context, webserver string) string {
 	filename, ok := webserverMainConfFilenames[webserver]
 	if !ok {
@@ -61,8 +54,7 @@ func unixNewlines(s string) string {
 	return strings.ReplaceAll(s, "\r\n", "\n")
 }
 
-// ServeEditConfigFile handles GET /domains/config, GET
-// /domains/config/{username} and POST /domains/config/{username}.
+// ServeEditConfigFile handles GET /domains/config, GET /domains/config/{username} and POST /domains/config/{username}.
 func (h *ConfigFileEditor) ServeEditConfigFile(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 
@@ -82,11 +74,7 @@ func (h *ConfigFileEditor) ServeEditConfigFile(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// queryContextByUsername returns an empty string when MySQL is down or
-	// there's no such user, which produces a nonexistent path
-	// ("/home//..."), so the observable outcome (file not found -> error
-	// flash below) is the same as if it had returned something more
-	// descriptive.
+	// "" on a DB error or missing user gives /home//... which ends in the same file not found flash
 	context, _ := queryContextByUsername(h.MySQL, username)
 	webserver := readEnvFile(context)["WEB_SERVER"]
 	confPath := mainConfPathFor(context, webserver)

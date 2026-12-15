@@ -314,8 +314,7 @@
   const VIEW = "{{.View}}";
 
   function fmtTs(ts) {
-    // "2026-06-09 11:17:51"
-    // For ranges > 1 day show date+time, otherwise just time
+    // ts looks like "2026-06-09 11:17:51", over a day show date+time, otherwise just time
     const mins = {{.Minutes}};
     if (mins > 1440) return ts.replace(" ", " ").slice(5, 16); // "MM-DD HH:MM"
     return ts.split(" ")[1] || ts; // "HH:MM:SS"

@@ -16,22 +16,17 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// LicensePage bundles the /license*, /support/report handlers. Named
-// LicensePage (not License) to avoid colliding with internal/license's
-// Checker-based feature-gating type used elsewhere in this package.
+// LicensePage holds /license* and /support/report, not named License so it doesn't clash with internal/license
 type LicensePage struct {
 	Sessions *auth.Manager
 }
 
-// licenseRunOpenCLI is injectable so tests never shell out to a real
-// opencli binary, matching runOpenCLICaptured's usage elsewhere.
+// swapped in tests so opencli never runs
 var licenseRunOpenCLI = func(args ...string) (stdout, stderr string, err error) {
 	return runOpenCLICaptured(args...)
 }
 
-// licenseKeyFromOutput reads `opencli license key --json`, which prints
-// {"key": "..."} or {"key": null}. Older opencli printed the bare key or
-// "No License Key", so those are still accepted.
+// licenseKeyFromOutput reads opencli license key --json, {"key": "..."} or null, older opencli printed the bare key or "No License Key"
 func licenseKeyFromOutput(stdout string) string {
 	out := strings.TrimSpace(stdout)
 	var parsed struct {

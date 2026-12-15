@@ -318,9 +318,7 @@ func (n *NotificationSettings) ServeSettings(w http.ResponseWriter, r *http.Requ
 	webtemplates.Render(w, "notification_settings.html", data)
 }
 
-// TestSMTP handles POST /settings/notifications/test-smtp. It sends a test
-// email using the SMTP fields currently in the form (which may not be saved
-// yet), so admins can verify credentials before clicking "Save changes".
+// sends a test email with the SMTP fields from the form, maybe not saved yet, so admins can check before saving
 func (n *NotificationSettings) TestSMTP(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 
@@ -561,8 +559,7 @@ type invalidCIDRError struct{ ip string }
 
 func (e *invalidCIDRError) Error() string { return "Invalid IP/CIDR: " + e.ip }
 
-// withCIDRSuffix appends "/32" (or "/128" for IPv6) to a bare IP so
-// net.ParseCIDR can validate both plain IPs and CIDR ranges uniformly.
+// withCIDRSuffix adds /32 or /128 to a bare IP so ParseCIDR handles IPs and ranges the same
 func withCIDRSuffix(ip string) string {
 	if strings.Contains(ip, "/") {
 		return ip
@@ -585,9 +582,7 @@ func slicesEqual(a, b []string) bool {
 	return true
 }
 
-// formValueOrNil returns nil when the field wasn't submitted at all, vs. a
-// pointer to "" when it was submitted empty (unlike r.FormValue, which
-// can't distinguish the two).
+// formValueOrNil is nil when the field wasn't sent and "" when it was sent empty, FormValue can't tell
 func formValueOrNil(r *http.Request, key string) *string {
 	if r.PostForm == nil {
 		r.ParseForm()

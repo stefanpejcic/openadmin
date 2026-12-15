@@ -26,9 +26,7 @@ func withScratchCaddyBackupDir(t *testing.T) string {
 	return dir
 }
 
-// stubCaddyValidate installs a caddyValidateRun/caddyReloadRun pair that
-// never shells out to a real podman/caddy binary, and restores the
-// originals on test cleanup.
+// stubCaddyValidate stubs validate and reload so no podman or caddy runs, restored on cleanup
 func stubCaddyValidate(t *testing.T, exitCode int, stderr string, reloadErr error) {
 	t.Helper()
 	origValidate, origReload := caddyValidateRun, caddyReloadRun

@@ -329,8 +329,7 @@ func TestServeLimitsPostWriteFailure(t *testing.T) {
 	t.Cleanup(func() { GlobalEnvPath = orig })
 	os.WriteFile(GlobalEnvPath, []byte("NGINX_CPU=\"1.0\"\n"), 0644)
 
-	// Directory permissions don't block rewriting an existing file the
-	// owner can already write to -- the file itself must be read-only.
+	// dir permissions don't stop rewriting a file we own, the file itself has to be read-only
 	if err := os.Chmod(GlobalEnvPath, 0444); err != nil {
 		t.Fatal(err)
 	}

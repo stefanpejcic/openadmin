@@ -10,11 +10,7 @@ import (
 	"openadmin/internal/auth"
 )
 
-// The web terminal opens a root PTY, so an XSS in the admin origin that reaches
-// /ws/terminal would get a root shell. Opening it now needs a fresh password:
-// the admin posts it to /terminal/authorize, which hands back a short-lived
-// token the page passes to the websocket. Injected JS can't mint that token
-// without knowing the password, so it can't open the terminal on its own.
+// the terminal is a root PTY, so an admin-origin XSS reaching /ws/terminal would be a root shell, opening it needs a fresh password that buys a short-lived token injected JS can't mint
 
 type terminalGrant struct {
 	userID  int64
@@ -84,8 +80,7 @@ func terminalAuthAllowed(userID int64) bool {
 	return true
 }
 
-// ServeTerminalAuthorize handles POST /terminal/authorize. The admin re-enters
-// their password and gets a short-lived token to open the web terminal with.
+// the admin re-enters their password and gets a short-lived token for the terminal
 func (t *Terminal) ServeTerminalAuthorize(w http.ResponseWriter, r *http.Request) {
 	if t.terminalDisabled(w, r) {
 		return

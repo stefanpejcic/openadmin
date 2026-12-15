@@ -53,12 +53,7 @@ var processManagerSortCriteria = map[string]struct {
 	"pid": {"pid", false}, "-pid": {"pid", true},
 }
 
-// processCPUSample / processCPUCache implement delta-based CPU percent
-// sampling: cpu percent is computed by comparing a process's CPU time to
-// the last time we happened to sample it (returning 0 the first time any
-// given pid is observed), rather than a fixed-interval blocking sample --
-// using a package-level cache across requests within this Go process's
-// lifetime.
+// CPU percent from the change since we last saw the pid, 0 on first sight, cached across requests instead of a blocking sample
 type processCPUSample struct {
 	cpuTime   float64
 	wallClock time.Time
@@ -69,15 +64,10 @@ var (
 	processCPUCache   = map[int]processCPUSample{}
 )
 
-// processManagerUserHZ mirrors the kernel's USER_HZ clock tick rate used to
-// convert /proc/[pid]/stat's jiffies fields to seconds. Virtually always
-// 100 on Linux x86/ARM; querying the real sysconf(_SC_CLK_TCK) value isn't
-// easily done from pure Go without cgo, so this is a documented assumption
-// rather than a query.
+// USER_HZ for jiffies to seconds, basically always 100 and reading it needs cgo
 const processManagerUserHZ = 100.0
 
-// listAllProcesses enumerates /proc/[pid], computing cpu_percent via the
-// delta-since-last-sample cache above.
+// listAllProcesses walks /proc with cpu_percent from the delta cache
 func listAllProcesses() []processInfo { return listProcesses(nil) }
 
 // listProcesses reads only /proc/<pid>/cmdline for processes keep rejects, the full stat and status read is for the kept ones
@@ -123,8 +113,7 @@ func listProcesses(keep func(command string) bool) []processInfo {
 	return list
 }
 
-// procInfoWithRawCPU carries the raw CPU-seconds value alongside the
-// public processInfo, needed only to update the cache above.
+// processInfo plus raw CPU seconds, only for updating the cache
 type procInfoWithRawCPU struct {
 	processInfo
 	cpuTimeRaw float64
@@ -161,8 +150,7 @@ func readProcessInfo(pid int, totalMemKB uint64) (procInfoWithRawCPU, bool) {
 	}
 	name := statStr[openParen+1 : closeParen]
 	rest := strings.Fields(statStr[closeParen+1:])
-	// rest[0] = state, [1] = ppid, ... indices below are 0-based within
-	// `rest`, i.e. field N in `man proc` is rest[N-3].
+	// rest is 0-based from state, so field N in man proc is rest[N-3]
 	if len(rest) < 17 {
 		return procInfoWithRawCPU{}, false
 	}
@@ -212,8 +200,7 @@ func readProcessInfo(pid int, totalMemKB uint64) (procInfoWithRawCPU, bool) {
 	}, true
 }
 
-// sortProcesses dispatches on sortBy, defaulting to cpu-descending for
-// an unrecognized value.
+// sortProcesses falls back to cpu descending for an unknown sortBy
 func sortProcesses(list []processInfo, sortBy string) {
 	crit, ok := processManagerSortCriteria[sortBy]
 	field, reverse := "cpu_percent", true
@@ -286,9 +273,7 @@ var straceRun = func(pid int) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-// ServeProcessAction handles GET/POST /server/processes/{pid}/{action}. Only
-// "strace" (read-only) is allowed on GET; "kill" requires POST so demo mode
-// can block it.
+// strace is read-only so GET works, kill needs POST so demo mode can block it
 func (p *ProcessManager) ServeProcessAction(w http.ResponseWriter, r *http.Request) {
 	pid, err := strconv.Atoi(r.PathValue("pid"))
 	if err != nil {
@@ -342,8 +327,7 @@ func killProcess(pid int) error {
 	return proc.Signal(syscall.SIGKILL)
 }
 
-// streamStrace streams live `strace -p PID` output as Server-Sent
-// Events, killing the child process if the client disconnects.
+// streamStrace streams strace -p as SSE and kills it when the client leaves
 func (p *ProcessManager) streamStrace(w http.ResponseWriter, r *http.Request, pid int) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -383,16 +367,7 @@ func (p *ProcessManager) streamStrace(w http.ResponseWriter, r *http.Request, pi
 	}()
 	defer close(done)
 
-	// Content-Type: text/event-stream but plain `line + "\n"` writes, no
-	// "data: "/blank-line SSE framing. The template (see
-	// system_strace.html) doesn't actually rely on EventSource.onmessage
-	// to read this -- it consumes the stream via a separate fetch() +
-	// ReadableStream reader, which just wants raw bytes and doesn't care
-	// about SSE framing. The template's own `EventSource` object is
-	// created but never read from at all, meaning each page load opens a
-	// second, wasted strace subprocess purely to be ignored; kept as-is
-	// rather than removing that redundant object, since fixing the
-	// template is out of scope here.
+	// plain lines with no SSE framing, the page reads it via fetch, its EventSource is never read and just starts a wasted second strace, left for now
 	w.Header().Set("Content-Type", "text/event-stream;charset=utf-8")
 	longStream(w, 30*time.Minute)
 	scanner := bufio.NewScanner(stdout)

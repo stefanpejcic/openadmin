@@ -12,10 +12,7 @@ import (
 	"strings"
 )
 
-// Root's own store and every user's rootless store list the shared image store under
-// additionalimagestores, so their images and containers sit on top of layers that physically
-// live in the shared store. `podman --root <shared> rmi` can't see any of that and happily
-// deletes those layers, which corrupts every image built on them (caddy on alpine, etc).
+// root's and every user's store list the shared store under additionalimagestores, podman --root <shared> rmi can't see that and deletes layers others sit on, breaking caddy on alpine and so on
 
 var errPodmanSharedLayerInUse = errors.New("its layers are still used by images or containers in another store")
 

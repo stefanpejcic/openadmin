@@ -12,10 +12,7 @@ import (
 	"openadmin/internal/admindb"
 )
 
-// withTestActingUser stashes user on the request context exactly like
-// RequireAPIToken would, without needing a real bearer token in these
-// tests -- user may be nil to simulate a token whose acting user no longer
-// exists in admindb.
+// withTestActingUser sets the user like RequireAPIToken would, nil means the token's user was deleted
 func withTestActingUser(user *admindb.User, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		username := ""

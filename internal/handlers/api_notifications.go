@@ -19,8 +19,7 @@ import (
 	"openadmin/internal/paneldb"
 )
 
-// APINotifications bundles the /api/notifications* and /api/usage/disk
-// handlers.
+// APINotifications holds the /api/notifications and /api/usage/disk handlers
 type APINotifications struct {
 	MySQL *sql.DB
 }
@@ -58,9 +57,7 @@ func (n *APINotifications) ServeNotifications(w http.ResponseWriter, r *http.Req
 	writeJSON(w, map[string]interface{}{"success": true, "notifications": notifications})
 }
 
-// readRawNotificationLines reads NotificationsLogPath as raw, unfiltered
-// lines (blank lines included); a trailing newline at end-of-file does not
-// produce a synthetic empty final element.
+// readRawNotificationLines keeps blank lines but not the empty one after the last newline
 func readRawNotificationLines() ([]string, error) {
 	raw, err := os.ReadFile(NotificationsLogPath)
 	if err != nil {
@@ -84,8 +81,7 @@ func writeRawNotificationLines(lines []string) error {
 	return os.WriteFile(NotificationsLogPath, []byte(content), 0644)
 }
 
-// notificationCommandParam reads the "command" query param, falling back
-// to a "command" field in a (silently-ignored-if-invalid) JSON body.
+// notificationCommandParam is the command query param, else a command field in the JSON body, bad JSON ignored
 func notificationCommandParam(r *http.Request) string {
 	if c := r.URL.Query().Get("command"); c != "" {
 		return c
@@ -99,12 +95,9 @@ func notificationCommandParam(r *http.Request) string {
 	return body.Command
 }
 
-// HandleMarkRead handles POST /api/notifications/{line_number}/read.
-// line_number is 1-indexed from the newest (bottom-of-file) entry, the same
-// convention as the HTML page's HandleMarkAsRead in notifications.go.
+// line_number counts from 1 at the newest entry at the bottom, same as HandleMarkAsRead
 func (n *APINotifications) HandleMarkRead(w http.ResponseWriter, r *http.Request) {
-	// A non-numeric path segment never reaches this handler in the first
-	// place under a typed route parameter, so it 404s here too.
+	// a non-numeric segment wouldn't match a typed route, so 404
 	lineNumber, convErr := strconv.Atoi(r.PathValue("line_number"))
 	if convErr != nil {
 		writeJSONError(w, http.StatusNotFound, "Not Found")
@@ -183,8 +176,7 @@ func (n *APINotifications) HandleDelete(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, map[string]bool{"success": true})
 }
 
-// ServePauseStatus handles GET /api/notifications/pause: whether
-// notifications are currently paused and, if so, until when.
+// whether notifications are paused and until when
 func (n *APINotifications) ServePauseStatus(w http.ResponseWriter, r *http.Request) {
 	until, paused := currentNotificationsPause()
 	resp := map[string]interface{}{"paused": paused}
@@ -194,9 +186,7 @@ func (n *APINotifications) ServePauseStatus(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, resp)
 }
 
-// HandlePause handles POST /api/notifications/pause: writes the flag file
-// sentinel.sh checks before sending email/webhook alerts. Body:
-// {"duration": "10m"|"30m"|"1h"|"6h"|"1d"}.
+// writes the flag sentinel.sh checks before sending alerts, duration is 10m, 30m, 1h, 6h or 1d
 func (n *APINotifications) HandlePause(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Duration string `json:"duration"`
@@ -218,21 +208,18 @@ func (n *APINotifications) HandlePause(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]interface{}{"success": true, "paused": true, "until": until.Unix()})
 }
 
-// HandleResume handles POST /api/notifications/resume: removes the pause
-// flag file so sentinel.sh resumes sending alerts immediately.
+// removes the pause flag so sentinel.sh sends alerts again right away
 func (n *APINotifications) HandleResume(w http.ResponseWriter, r *http.Request) {
 	os.Remove(NotificationsPauseFlagPath)
 	writeJSON(w, map[string]bool{"success": true})
 }
 
-// apiQuotaGenerateRun runs `opencli user-quota` to (re)generate
-// QuotaReportPath when it's missing. Injectable so tests never shell out.
+// generates QuotaReportPath with opencli user-quota when it's missing, swapped in tests
 var apiQuotaGenerateRun = func() error {
 	return exec.Command("opencli", "user-quota").Run()
 }
 
-// quotaFieldOrZero defaults a genuinely absent key to 0; a present-but-null
-// value still reads back as null.
+// quotaFieldOrZero gives 0 for a missing key but keeps an explicit null
 func quotaFieldOrZero(m map[string]interface{}, key string) interface{} {
 	if v, ok := m[key]; ok {
 		return v
@@ -240,10 +227,7 @@ func quotaFieldOrZero(m map[string]interface{}, key string) interface{} {
 	return 0
 }
 
-// ServeDiskUsage handles GET /api/usage/disk: per-user disk/inode usage
-// from QuotaReportPath (shared with users.go's readDiskUsageAll), generating
-// the report on demand via `opencli user-quota` if it doesn't exist yet.
-// Resellers only get their own users.
+// per user disk and inode usage from QuotaReportPath, generated on demand, resellers see only their users
 func (n *APINotifications) ServeDiskUsage(w http.ResponseWriter, r *http.Request) {
 	if _, err := os.Stat(QuotaReportPath); err != nil {
 		if genErr := apiQuotaGenerateRun(); genErr != nil {

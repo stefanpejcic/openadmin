@@ -72,8 +72,7 @@ func TestSecurityRowsTextFromFacts(t *testing.T) {
 	if r := findRow(rows, "waf"); r == nil || r.Act != "Disabled on: a.example.com, b.example.com, c.example.com. 51 requests blocked in the last 24 hours." {
 		t.Errorf("waf row: %+v", r)
 	}
-	// memory measured on the server fills the cost when the row has no fixed text
-	// small figures aren't worth a mention
+	// measured memory fills the cost when the row has no fixed text, small figures aren't mentioned
 	if r := findRow(rows, "brute_force"); r == nil || strings.Contains(r.Rec, "memory on this server") {
 		t.Errorf("brute_force cost: %+v", r)
 	}

@@ -254,8 +254,7 @@ func TestCheckMailserverStatusRunningAndStopped(t *testing.T) {
 }
 
 func TestEmailsAPIRoutesRequireLogin(t *testing.T) {
-	// Regression test: confirm these routes reject an unauthenticated
-	// caller.
+	// these routes must reject anonymous callers
 	e := &Emails{}
 	dir := t.TempDir()
 	origPath := admindb.Path
@@ -565,9 +564,7 @@ func TestServeEmailsSettingsPOSTChecklistTogglesAndRestarts(t *testing.T) {
 	srv, client := newEmailsTestServer(t, e)
 	os.WriteFile(EmailsMailserverEnvFile, []byte("ENABLE_CLAMAV=0\nENABLE_FAIL2BAN=0\n"), 0644)
 
-	// newEmailsTestServer already stubs emailsRestartMailserverRun to a
-	// no-op; override it again here (after the helper, so this wins) to
-	// also track whether it was actually invoked.
+	// set again after newEmailsTestServer so this stub wins and records the call
 	restarted := false
 	emailsRestartMailserverRun = func() { restarted = true }
 
@@ -659,11 +656,7 @@ func TestServeEmailsSettingsPOSTRelayRejectsBadValues(t *testing.T) {
 	}
 }
 
-// --- Chrome-restyled page render tests -------------------------------
-//
-// These guard against a template silently truncating mid-render (the
-// bug class this port hit earlier): each asserts 200 plus a few
-// distinguishing content strings plus the literal "</html>".
+// page render tests, each checks 200, a few strings and the closing </html> since templates used to cut off mid render
 
 func TestServeEmailsAccountsRendersHTMLNotInstalled(t *testing.T) {
 	e := &Emails{}
@@ -799,10 +792,7 @@ func TestServeEmailsQueueRendersHTMLRunningEmpty(t *testing.T) {
 	srv, client := newEmailsTestServer(t, e)
 	os.WriteFile(EmailsMailComposeFile, []byte(""), 0644)
 	emailsPodmanPsRun = func(args ...string) (string, error) { return "openadmin_mailserver\n", nil }
-	// getEmailQueue() shells out to the real podman binary directly (not
-	// injectable), which isn't present in the test sandbox, so it always
-	// returns a nil/empty queue here -- this still exercises the
-	// "running" branch's empty-queue table rendering.
+	// getEmailQueue calls real podman which tests don't have, so the queue is empty, still covers the running branch's empty table
 
 	resp, err := client.Get(srv.URL + "/emails/queue")
 	if err != nil {
@@ -824,10 +814,7 @@ func TestServeEmailsReportsRendersHTMLAllBranches(t *testing.T) {
 	e := &Emails{}
 	srv, client := newEmailsTestServer(t, e)
 
-	// Point at a scratch path so this test's "no reports yet" expectation
-	// doesn't depend on whether the machine running the suite happens to
-	// have a real reports index file on disk (newEmailsTestServer doesn't
-	// scratch this path itself, unlike EmailsMailComposeFile/EmailsMailserverEnvFile).
+	// scratch path so "no reports yet" doesn't depend on a real index file on this machine, newEmailsTestServer doesn't cover it
 	origIndex := EmailsReportsIndexFile
 	EmailsReportsIndexFile = filepath.Join(t.TempDir(), "does-not-exist.html")
 	t.Cleanup(func() { EmailsReportsIndexFile = origIndex })

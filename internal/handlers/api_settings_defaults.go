@@ -19,8 +19,7 @@ type APISettingsDefaults struct {
 	MySQL *sql.DB
 }
 
-// ServeSettingsDefaults handles GET/POST /api/settings/defaults. Wrap with
-// (*APIAuth).RequireAPIAdmin.
+// ServeSettingsDefaults handles GET/POST /api/settings/defaults. Wrap with (*APIAuth).RequireAPIAdmin.
 func (d *APISettingsDefaults) ServeSettingsDefaults(w http.ResponseWriter, r *http.Request) {
 	availableServices := getAvailableServices()
 
@@ -152,8 +151,7 @@ func (d *APISettingsDefaults) handlePost(w http.ResponseWriter, r *http.Request,
 	writeJSON(w, map[string]interface{}{"success": true, "message": "New defaults saved successfully!"})
 }
 
-// ServeSettingsDefaultsFiles handles GET/POST/DELETE
-// /api/settings/defaults/files. Wrap with (*APIAuth).RequireAPIAdmin.
+// ServeSettingsDefaultsFiles handles GET/POST/DELETE /api/settings/defaults/files. Wrap with (*APIAuth).RequireAPIAdmin.
 func (d *APISettingsDefaults) ServeSettingsDefaultsFiles(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPost:
@@ -204,9 +202,7 @@ func (d *APISettingsDefaults) ServeSettingsDefaultsFiles(w http.ResponseWriter, 
 	writeJSON(w, map[string]string{"env": envContent, "compose": composeContent})
 }
 
-// ServeSettingsDefaultsFilesForUser handles GET/POST
-// /api/settings/defaults/files/{username}. Wrap with
-// (*APIAuth).RequireAPIOwnerOrAdmin("username", handler).
+// ServeSettingsDefaultsFilesForUser handles GET/POST /api/settings/defaults/files/{username}. Wrap with (*APIAuth).RequireAPIOwnerOrAdmin("username", handler).
 func (d *APISettingsDefaults) ServeSettingsDefaultsFilesForUser(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
 	context, err := queryContextByUsername(d.MySQL, username)

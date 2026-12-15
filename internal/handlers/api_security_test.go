@@ -331,7 +331,7 @@ func withScratchAPIWAF(t *testing.T) string {
 
 func TestAPIServeWAFStatusMissingConfigIs500(t *testing.T) {
 	withScratchAPIWAF(t)
-	// No config file written -- os.Open must fail.
+	// no config written so os.Open fails
 
 	s := &APISecurity{}
 	srv := httptest.NewServer(newAPISecurityMux(s))

@@ -7,11 +7,7 @@ import (
 	"testing"
 )
 
-// sampleCaddyfile is a trimmed-down copy of a real /etc/openpanel/caddy/Caddyfile
-// (global options block, an IP block with an issuer sub-block, and the
-// panel's own hostname block duplicated for http:// and bare/https), used
-// to ground the block-matching/tls-editing logic in real syntax rather
-// than a synthetic approximation.
+// trimmed copy of a real Caddyfile with the global options, an IP block with an issuer and the hostname block for http:// and https
 const sampleCaddyfile = `# general
 {
     #admin off
@@ -69,9 +65,7 @@ func TestFindCaddyfileDomainBlocksNoMatch(t *testing.T) {
 	if matches := findCaddyfileDomainBlocks(lines, "notfound.example"); len(matches) != 0 {
 		t.Fatalf("expected no matches, got %d", len(matches))
 	}
-	// The IP block, the global options block, and nested sub-blocks
-	// (on_demand_tls, tls, issuer acme) must never be mistaken for a site
-	// block matching an unrelated domain lookup.
+	// the IP block, the global options and nested blocks must never match some other domain
 	if matches := findCaddyfileDomainBlocks(lines, "acme"); len(matches) != 0 {
 		t.Fatalf("expected nested directive names to never match as domains, got %d", len(matches))
 	}

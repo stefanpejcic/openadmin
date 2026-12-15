@@ -17,8 +17,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// chromeSite holds server-wide values computed once at process startup,
-// set once from main.go via InitChromeSiteInfo.
+// chromeSite holds server values computed once at startup by InitChromeSiteInfo
 var chromeSite struct {
 	PublicIP         string
 	ServerHostname   string
@@ -64,29 +63,22 @@ func currentMenuStyle() string {
 	return "classic"
 }
 
-// ChromeCustomCSSPath is checked once at startup (see InitChromeSiteInfo):
-// if present, every page links it as an extra stylesheet. Picking up a new
-// file, or one placed after startup, needs a restart -- same tradeoff as
-// the other InitChromeSiteInfo values.
+// checked once at startup, if it exists every page links it, a new file needs a restart
 var ChromeCustomCSSPath = "/usr/local/admin/custom.css"
 
 // ChromeTourSkipFilePath marks that the onboarding tour has been dismissed.
 var ChromeTourSkipFilePath = "/etc/openpanel/openadmin/tour.skip"
 
-// ChromeQuickStartSkipFilePath marks that the post-login "Quick Start"
-// onboarding page has been dismissed.
+// marks the post-login Quick Start page as dismissed
 var ChromeQuickStartSkipFilePath = "/etc/openpanel/openadmin/config/quick_start.dismissed"
 
-// quickStartDismissed reports whether the Quick Start page has been
-// permanently dismissed.
+// quickStartDismissed reports whether the Quick Start page has been permanently dismissed.
 func quickStartDismissed() bool {
 	_, err := os.Stat(ChromeQuickStartSkipFilePath)
 	return err == nil
 }
 
-// ChromeOpenpanelRestartFlagPath / ChromeOpenadminRestartFlagPath are the
-// two restart-flag files checked when building the chrome's
-// restart-pending banner.
+// restart flag files checked for the restart pending banner
 var (
 	ChromeOpenpanelRestartFlagPath = "/root/openpanel_restart_needed"
 	ChromeOpenadminRestartFlagPath = "/root/openadmin_restart_needed"
@@ -112,10 +104,7 @@ func licenseType() string {
 	return chromeSite.LicenseType
 }
 
-// InitChromeSiteInfo records the server-wide values computed once at
-// startup. modulesConfigPath is the openpanel.config path passed to
-// modulesEnabledList() on each request -- the enabled-modules list is read
-// fresh every request, not cached at startup.
+// InitChromeSiteInfo stores the startup values, modulesConfigPath is read fresh on every request
 func InitChromeSiteInfo(publicIP, serverHostname, forceDomainValue, panelVersion, licenseType string, devMode bool, modulesConfigPath string) {
 	chromeSite.PublicIP = publicIP
 	chromeSite.ServerHostname = serverHostname
@@ -128,9 +117,7 @@ func InitChromeSiteInfo(publicIP, serverHostname, forceDomainValue, panelVersion
 	SetMenuStyleFromConfig(modulesConfigPath)
 }
 
-// buildChrome computes the per-request chrome fields from the current
-// session/role plus the startup globals recorded above.
-// restartFlagCache only rereads the restart flag when it changes, it's checked on every page
+// restartFlagCache only rereads the restart flag when the file changes, it's checked on every page
 var restartFlagCache fileCache[bool]
 
 func buildChrome(r *http.Request, title string) webtemplates.Chrome {
@@ -149,13 +136,7 @@ func buildChrome(r *http.Request, title string) webtemplates.Chrome {
 	serviceDown := ""
 	var restartMessages []string
 	if !isReseller {
-		// Counts every unread notification in the log, not just the last 5
-		// lines -- capping at 5 made the sidebar badge stop moving sensibly
-		// once there were more than 5 unread, since dismissing one only
-		// ever nudged the count within that narrow window. This behavior is
-		// intentional per an explicit product request; the display itself
-		// still caps at "20+" for anything above 30 (see chrome_sidebar's
-		// badge in _layout.html).
+		// count every unread one, capping at the last 5 lines made the badge stop making sense, the sidebar still shows 20+ above 30
 		entries, _ := readNotifications()
 		unread, serviceDown = unreadNotificationSummary(entries)
 
@@ -247,10 +228,7 @@ func unreadNotificationSummary(newestFirst []Notification) (unread int, serviceD
 	return unread, serviceDown
 }
 
-// mergeChrome flattens buildChrome's fields directly into a map-based
-// render-data value (rather than embedding, which only works for typed
-// structs), so map[string]interface{}-shaped handlers can use the same
-// chrome_* templates as the typed ones.
+// mergeChrome copies buildChrome's fields into a map so map-based handlers can use the chrome_* templates too
 func mergeChrome(data map[string]interface{}, r *http.Request, title string) map[string]interface{} {
 	c := buildChrome(r, title)
 	data["Title"] = c.Title
