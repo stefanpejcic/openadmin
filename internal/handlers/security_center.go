@@ -866,6 +866,8 @@ type SecRow struct {
 	ActLines []string
 	// Optional is a protection this server can do without, off it isn't something to fix
 	Optional bool
+	// Docs is the openpanel.com guide for setting it up, empty when there's none
+	Docs string
 	// Status is what the admin sees: ok, todo, optional or unknown
 	Status, Label string
 }
@@ -968,7 +970,39 @@ var secRecOK = map[string]string{
 	"user_agents":      "No action needed. Manage the list in [Blocked user agents](/security/blacklist-useragents).",
 }
 
+// secDocs are the guides on openpanel.com for what a row recommends
+var secDocs = map[string]string{
+	"admin_access":    "/docs/articles/dev-experience/limit_access_to_openadmin/",
+	"admin_2fa":       "/docs/admin/security/2fa/",
+	"api_access":      "/docs/admin/settings/api/",
+	"ssh":             "/docs/admin/system/ssh/",
+	"firewall":        "/docs/admin/security/firewall/",
+	"blocklists":      "/docs/articles/security/csf-blocklists/",
+	"flood":           "/docs/articles/security/how-to-limit-connections-csf/",
+	"crowdsec":        "/docs/admin/security/crowdsec/",
+	"waf":             "/docs/admin/security/waf/",
+	"bot_control":     "/docs/admin/security/bot-control/",
+	"user_agents":     "/docs/admin/security/blacklist-useragents/",
+	"cloudflare":      "/docs/articles/domains/cloudflare-with-openpanel/",
+	"ssl":             "/docs/articles/domains/ssl-troubleshooting-guide/",
+	"eol_php":         "/docs/articles/user-experience/how-to-remove-old-php-versions/",
+	"realtime_scan":   "/docs/articles/security/setup-imunifyav/",
+	"panel_logins":    "/docs/articles/dev-experience/rate_limiting_for_openpanel/",
+	"panel_updates":   "/docs/articles/install-update/how-to-enable-auto-update-openpanel/",
+	"login_alerts":    "/docs/admin/settings/notifications/",
+	"smtp_block":      "/docs/admin/security/smtp-restrictions/",
+	"email_ratelimit": "/docs/admin/emails/domain-limits/",
+	"mail_queue":      "/docs/admin/emails/queue/",
+	"ptr":             "/docs/articles/email/reverse-dns-ptr-record/",
+	"mail_auth":       "/docs/articles/email/how-to-setup-dkim-for-mailserver/",
+	"mail_fail2ban":   "/docs/articles/email/how-to-setup-fail2ban-mailserver-openpanel/",
+	"ftp":             "/docs/articles/user-experience/how-to-setup-tls-ftp-in-openpanel/",
+}
+
 func secStatus(r *SecRow) {
+	if p, ok := secDocs[r.ID]; ok && r.Docs == "" {
+		r.Docs = "https://openpanel.com" + p
+	}
 	r.RecHTML = secLinkify(r.Rec)
 	if len(r.ActLines) == 0 {
 		r.ActLines = secSentences(r.Act)

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -1164,5 +1165,29 @@ func TestSecStatusOKAdvice(t *testing.T) {
 	secStatus(&r)
 	if string(r.RecHTML) != "No action needed." {
 		t.Errorf("fallback: %q", r.RecHTML)
+	}
+}
+
+func TestSecDocsKeysAreRows(t *testing.T) {
+	src, err := os.ReadFile("security_center.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?:add\(|ID: )"([a-z0-9_]+)"`).FindAllStringSubmatch(string(src), -1) {
+		ids[m[1]] = true
+	}
+	for id, p := range secDocs {
+		if !ids[id] {
+			t.Errorf("secDocs has %q, no row has that ID", id)
+		}
+		if !strings.HasPrefix(p, "/docs/") || !strings.HasSuffix(p, "/") {
+			t.Errorf("%s: %q isn't a docs path", id, p)
+		}
+	}
+	r := SecRow{ID: "ptr", State: "off"}
+	secStatus(&r)
+	if r.Docs != "https://openpanel.com/docs/articles/email/reverse-dns-ptr-record/" {
+		t.Errorf("ptr docs: %q", r.Docs)
 	}
 }
