@@ -4,43 +4,82 @@
 <body class="bg-white h-full antialiased dark:bg-gray-950">
 
 <style>
-/* the grid tracks aren't in the prebuilt output.css, so they live here */
-.sc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:1rem;row-gap:.25rem}
-.sc-head{display:none}
-.sc-more{display:grid;gap:.75rem;padding-top:.25rem;align-items:stretch}
-.sc-row:focus-visible{outline-offset:-2px}
-.sc-end{justify-self:end}
-.sc-todo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:1rem;row-gap:.125rem}
-@media (min-width:1024px){
-  .sc-row,.sc-head{grid-template-columns:7.5rem minmax(0,1.4fr) minmax(0,1fr)}
-  .sc-head{display:grid;column-gap:1rem}
-  .sc-more{grid-template-columns:repeat(2,minmax(0,1fr));padding-left:9.5rem}
-  .sc-more.sc-act{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .sc-row>.sc-o1{order:1}.sc-row>.sc-o2{order:2}.sc-row>.sc-o3{order:3}.sc-row>.sc-o4{order:4}.sc-row>.sc-o5{order:5}
-  .sc-row>.sc-wide{grid-column:auto;padding-left:0}
-  .sc-row>.sc-pill{margin-left:0}
-  .sc-now{font-size:.875rem;line-height:1.25rem}
-  .sc-todo{grid-template-columns:14rem minmax(0,1fr) auto}
-}
-@media (max-width:1023px){
-  .sc-row>.sc-m1{order:1}.sc-row>.sc-m2{order:2}.sc-row>.sc-m3{order:3}.sc-row>.sc-m4{order:4}.sc-row>.sc-m5{order:5}
-  .sc-row>.sc-wide{grid-column:span 2/span 2;padding-left:1.25rem}
-  .sc-row>.sc-pill{margin-left:1.25rem}
-  .sc-todo>.sc-todo-now{grid-column:span 2/span 2}
-}
+/* areas on the left, their checks on the right; these colours and tracks aren't in the prebuilt output.css */
+/* the 4rem top bar is sticky too, so the panel stops 1rem under it */
+/* overflow:hidden would make this wrapper the scroll box and the sticky details panel would never move */
+.sc-shell{overflow:clip}
+.sc-split{display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:1024px){.sc-split{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}.sc-insp{position:sticky;top:5rem;max-height:calc(100svh - 6rem);overflow-y:auto}}
+.sc-box{min-width:0;overflow:hidden;border:1px solid rgb(229 231 235);border-radius:.5rem}
+.dark .sc-box{border-color:rgb(31 41 55)}
+[role=listbox]>.sc-box+.sc-box{margin-top:1rem}
+.sc-pane{padding:1.25rem}
+.sc-sh{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .875rem;background:rgb(249 250 251);border-bottom:1px solid rgb(229 231 235);font-size:.6875rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:rgb(107 114 128)}
+.dark .sc-sh{background:rgb(17 24 39 / .6);border-color:rgb(31 41 55)}
+.sc-li{position:relative;display:flex;align-items:center;gap:.75rem;width:100%;padding:.75rem .875rem;text-align:left;border-bottom:1px solid rgb(243 244 246)}
+.dark .sc-li{border-color:rgb(17 24 39)}
+.sc-li:last-child{border-bottom:0}
+.sc-li:hover{background:rgb(249 250 251)}
+.dark .sc-li:hover{background:rgb(17 24 39 / .6)}
+.sc-li[aria-selected="true"]{background:rgb(243 244 246)}
+.dark .sc-li[aria-selected="true"]{background:rgb(17 24 39)}
+.sc-li[aria-selected="true"]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:rgb(59 130 246)}
+.sc-li:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:-2px}
+.sc-ic{display:inline-flex;flex:none;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border-radius:.5rem;background:rgb(243 244 246);color:rgb(55 65 81)}
+.dark .sc-ic{background:rgb(31 41 55);color:rgb(209 213 219)}
+.sc-ic svg{width:1.15rem;height:1.15rem}
+.sc-ic.sc-lg{width:2.75rem;height:2.75rem}
+.sc-ic.sc-lg svg{width:1.4rem;height:1.4rem}
+.sc-head{display:flex;align-items:flex-start;gap:1rem}
+.sc-lab{flex:none;font-size:.75rem;font-weight:500;white-space:nowrap;color:rgb(107 114 128)}
+.sc-t-risk .sc-lab{color:rgb(220 38 38)}.dark .sc-t-risk .sc-lab{color:rgb(248 113 113)}
+.sc-t-todo .sc-lab{color:rgb(180 83 9)}.dark .sc-t-todo .sc-lab{color:rgb(251 191 36)}
+.sc-btn{display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem;font-weight:500;padding:.3rem .65rem;border-radius:.375rem;border:1px solid rgb(209 213 219);color:rgb(17 24 39)}
+.dark .sc-btn{border-color:rgb(55 65 81);color:rgb(243 244 246);background:rgb(17 24 39)}
+.sc-btn:hover{background:rgb(249 250 251)}
+.dark .sc-btn:hover{background:rgb(31 41 55)}
+.sc-btn svg,.sc-k svg,.sc-doc svg{width:.9rem;height:.9rem;flex:none}
+.sc-chk{border-top:1px solid rgb(229 231 235)}
+.dark .sc-chk{border-color:rgb(31 41 55)}
+.sc-chk>summary{display:flex;gap:.75rem;align-items:flex-start;padding:.75rem 0;cursor:pointer;list-style:none}
+.sc-chk>summary::-webkit-details-marker{display:none}
+.sc-chk>summary:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px;border-radius:.25rem}
+.sc-st{flex:none;display:inline-flex;width:1.05rem;height:1.25rem;align-items:center;color:rgb(156 163 175)}
+.sc-st svg{width:1.05rem;height:1.05rem}
+.sc-t-risk .sc-st{color:rgb(220 38 38)}.dark .sc-t-risk .sc-st{color:rgb(248 113 113)}
+.sc-t-todo .sc-st{color:rgb(217 119 6)}.dark .sc-t-todo .sc-st{color:rgb(251 191 36)}
+.sc-chev{flex:none;display:inline-flex;color:rgb(156 163 175);transition:transform .15s}
+.sc-chev svg{width:1.1rem;height:1.1rem}
+.sc-chk[open] .sc-chev{transform:rotate(180deg)}
+.sc-body{display:grid;gap:.75rem;padding:0 0 1rem 1.8rem}
+@media (min-width:640px){.sc-body{grid-template-columns:1fr 1fr}.sc-body>.sc-wide{grid-column:1/-1}}
+.sc-k{display:flex;align-items:center;gap:.3rem;font-size:.75rem;font-weight:500;color:rgb(107 114 128)}
+.sc-rec a,.sc-doc{color:rgb(37 99 235)}
+.dark .sc-rec a,.dark .sc-doc{color:rgb(96 165 250)}
+.sc-rec a{text-decoration:underline;text-underline-offset:2px}
 </style>
 
 <div class="flex min-h-svh w-full">
     {{template "chrome_sidebar" .}}
-    <div class="w-full overflow-hidden">
+    <div class="sc-shell w-full">
         {{template "chrome_topbar" .}}
 
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]"
-          x-data="{ show: 'all', open: [],
-                    init() { const id = location.hash.slice(1); const el = id && document.getElementById('sc-' + id); if (el) { if (!this.open.includes(id)) this.open.push(id); this.$nextTick(() => el.scrollIntoView({ block: 'center' })) } },
-                    isOpen(id) { return this.open.includes(id) },
-                    toggle(id) { this.open = this.isOpen(id) ? this.open.filter(x => x !== id) : [...this.open, id] },
-                    visible(status) { return this.show === 'all' || this.show === status } }">
+          x-data="{ show: 'all', sel: '{{.FirstID}}',
+                    init() { this.fromHash() },
+                    fromHash() {
+                        const h = location.hash.slice(1); if (!h) return
+                        if (document.getElementById('sc-p-' + h)) { this.sel = h; return }
+                        // old links point at a single check, open its area and the check
+                        const c = document.getElementById('sc-c-' + h)
+                        if (c) { this.sel = c.dataset.g; c.open = true; this.$nextTick(() => c.scrollIntoView({block: 'nearest'})) }
+                    },
+                    visible(tone) { return this.show === 'all' || tone === 'risk' || tone === 'todo' },
+                    pick(id) { this.sel = id; history.replaceState(null, '', '#' + id) },
+                    items() { return [...this.$root.querySelectorAll('.sc-li')].filter(b => this.visible(b.dataset.tone)) },
+                    move(d) { const l = this.items(), i = l.findIndex(b => b.dataset.g === this.sel), n = l[i + d]; if (n) { this.pick(n.dataset.g); n.focus() } },
+                    filter(f) { this.show = f; const l = this.items(); if (l.length && !l.some(b => b.dataset.g === this.sel)) this.pick(l[0].dataset.g) } }"
+          @hashchange.window="fromHash()">
         {{template "chrome_flashes" .}}
 
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
@@ -57,10 +96,10 @@
                     </button>
                 </form>
             </div>
-            {{if .Rows}}
+            {{if .Sections}}
             <div role="group" aria-label="Show" class="flex shrink-0 gap-0.5 rounded-md bg-gray-100 p-0.5 text-xs font-medium dark:bg-gray-900">
-                <template x-for="o in [['all','All',{{len .Rows}}],['todo','Needs attention',{{len .Todo}}],['ok','OK',{{.Working}}],['optional','Optional',{{.Optional}}]]">
-                    <button type="button" @click="show=o[0]" :aria-pressed="(show===o[0]).toString()" :class="show===o[0] ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-950 dark:text-gray-50' : 'text-gray-500'" class="inline-flex items-center gap-1.5 rounded px-2.5 py-1 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span x-text="o[1]"></span><span class="tabular-nums text-gray-400" x-text="o[2]"></span></button>
+                <template x-for="o in [['all','All',{{.Areas}}],['todo','Needs attention',{{.Bad}}]]">
+                    <button type="button" @click="filter(o[0])" :aria-pressed="(show===o[0]).toString()" :class="show===o[0] ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-950 dark:text-gray-50' : 'text-gray-500'" class="inline-flex items-center gap-1.5 rounded px-2.5 py-1 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span x-text="o[1]"></span><span class="tabular-nums text-gray-400" x-text="o[2]"></span></button>
                 </template>
             </div>
             {{end}}
@@ -82,50 +121,66 @@
     <div class="border-b border-gray-200 bg-red-50 px-4 py-2 text-sm text-red-900 sm:px-6 lg:px-8 dark:border-gray-800 dark:bg-red-950/70 dark:text-red-400">{{.Error}}</div>
     {{end}}
 
-    {{if .Rows}}
-    <div class="sc-head border-b border-gray-200 px-4 py-2 text-xs font-medium text-gray-500 sm:px-6 lg:px-8 dark:border-gray-800">
-        <span>Status</span><span>Feature</span><span>Current state</span>
-    </div>
-
-    {{range $si, $st := .Stages}}
-    <section aria-labelledby="sc-{{$st.Key}}" x-show="[{{range $i, $r := $st.Rows}}{{if $i}},{{end}}'{{$r.Status}}'{{end}}].some(s => visible(s))">
-        <header class="flex items-baseline gap-2 border-b border-gray-200 bg-gray-50 px-4 py-1.5 sm:px-6 lg:px-8 dark:border-gray-800 dark:bg-gray-900">
-            <h2 id="sc-{{$st.Key}}" class="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">{{$st.Title}}</h2>
-            <span class="hidden truncate text-xs text-gray-500 md:block">· {{$st.Sub}}</span>
-        </header>
-        <ul class="divide-y divide-gray-200 border-b border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-            {{range $st.Rows}}
-            <li id="sc-{{.ID}}" class="relative scroll-mt-10" x-show="visible('{{.Status}}')">
-                {{if eq .Label "At risk"}}<div class="absolute inset-y-0 left-0 w-1 bg-red-500" aria-hidden="true"></div>{{else if eq .Status "todo"}}<div class="absolute inset-y-0 left-0 w-1 bg-orange-500" aria-hidden="true"></div>{{end}}
-                <div @click="toggle('{{.ID}}')" @keydown.enter.prevent="toggle('{{.ID}}')" @keydown.space.prevent="toggle('{{.ID}}')" role="button" tabindex="0" :aria-expanded="isOpen('{{.ID}}').toString()" class="sc-row cursor-pointer px-4 py-2.5 hover:bg-gray-50 sm:px-6 lg:px-8 dark:hover:bg-gray-900 outline outline-0 outline-blue-500 focus-visible:outline-2">
-                    <span class="sc-pill sc-o1 sc-m3 inline-flex w-fit items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset
-                        {{if eq .Status "ok"}}bg-emerald-50 text-emerald-700 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20
-                        {{else if eq .Status "todo"}}bg-yellow-50 text-yellow-700 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20
-                        {{else}}bg-white text-gray-500 ring-gray-300 dark:bg-gray-950 dark:text-gray-400 dark:ring-gray-800{{end}}"
-                        title="{{if eq .Status "ok"}}Enabled and working.{{else if eq .Status "todo"}}Needs attention, see the details in this row.{{else if eq .Status "optional"}}Not enabled. Not required on this server.{{else}}The check did not respond in time.{{end}}">
-                        {{.Label}}
+    {{if .Sections}}
+    <p class="px-4 pt-4 text-xs text-gray-500 sm:px-6 lg:px-8">{{.Risk}} at risk, {{.Review}} to review and {{.Working}} OK across {{len .Rows}} checks. Each area matches a security page: pick one to see its checks and open the page that fixes them.</p>
+    <div class="sc-split p-4 sm:px-6 lg:px-8">
+        <div role="listbox" aria-label="Security areas" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)">
+            {{range $sec := .Sections}}
+            <div class="sc-box" x-show="[{{range $i, $g := $sec.Groups}}{{if $i}},{{end}}'{{$g.Tone}}'{{end}}].some(t => visible(t))">
+                <p class="sc-sh"><span>{{$sec.Title}}</span><span>{{len $sec.Groups}}</span></p>
+                {{range $sec.Groups}}
+                <button type="button" role="option" data-g="{{.ID}}" data-tone="{{.Tone}}" x-show="visible('{{.Tone}}')" @click="pick('{{.ID}}')" :aria-selected="(sel==='{{.ID}}').toString()" :tabindex="sel==='{{.ID}}' ? 0 : -1" class="sc-li sc-t-{{.Tone}}">
+                    <span class="sc-ic">{{.Icon}}</span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-medium text-gray-900 dark:text-gray-50">{{.Name}}</span>
+                        <span class="block truncate text-xs text-gray-500">{{.Sub}}</span>
                     </span>
-                    <div class="sc-o2 sc-m1 min-w-0">
-                        <p class="flex items-center gap-1.5 text-sm font-medium">
-                            <svg class="size-3.5 shrink-0 text-gray-400 transition-transform" :class="isOpen('{{.ID}}') ? 'rotate-90' : ''" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.172 12 8.222 7.05l1.414-1.414L16 12l-6.364 6.364-1.414-1.414z"/></svg>
-                            <span class="truncate">{{.Name}}</span>
-                            {{if .Tool}}<span class="hidden truncate font-normal text-gray-500 sm:inline">{{.Tool}}</span>{{end}}
-                        </p>
-                        <p class="line-clamp-2 pl-5 text-xs text-gray-500">{{.Does}}</p>
-                    </div>
-                    <p class="sc-wide sc-o3 sc-m4 sc-now line-clamp-2 text-xs {{if eq .Status "todo"}}text-yellow-700 dark:text-yellow-500{{else}}text-gray-500{{end}}">{{.Now}}</p>
-                </div>
-                <div x-show="isOpen('{{.ID}}')" x-cloak class="sc-more {{if .ActLines}}sc-act{{end}} bg-gray-50 px-4 pb-4 text-sm sm:px-6 lg:px-8 dark:bg-gray-900">
-                    <div class="rounded-md border border-gray-200 bg-white p-3 shadow-xs dark:border-gray-800 dark:bg-gray-950"><p class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-50"><svg aria-hidden="true" class="remixicon size-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10Zm-1-11v6h2v-6h-2Zm0-4v2h2V7h-2Z"/></svg>Why it matters</p><p class="mt-1.5 text-gray-600 dark:text-gray-400">{{.Why}}</p></div>
-                    <div class="rounded-md border border-gray-200 bg-white p-3 shadow-xs dark:border-gray-800 dark:bg-gray-950"><p class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-50"><svg aria-hidden="true" class="remixicon size-4 shrink-0 text-yellow-500" viewBox="0 0 24 24" fill="currentColor"><path d="M9.973 18H11v-5h2v5h1.027c.132-1.202.745-2.194 1.74-3.277.113-.122.832-.867.917-.973a6 6 0 1 0-9.37-.002c.086.107.807.853.918.974.996 1.084 1.609 2.076 1.741 3.278ZM10 20v1h4v-1h-4Zm-4.246-5a8 8 0 1 1 12.49.002C17.624 15.774 16 17 16 18.5V21a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.5C8 17 6.375 15.774 5.754 15Z"/></svg>What we recommend</p><p class="mt-1.5 text-gray-600 dark:text-gray-400">{{.RecHTML}}</p>{{if .Docs}}<a href="{{.Docs}}" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1 text-sm text-blue-600 hover:underline dark:text-blue-400">How to set it up<svg aria-hidden="true" class="size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6v2H5v11h11v-5h2v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6Zm11-3v8h-2V6.413l-7.793 7.794-1.414-1.414L17.585 5H13V3h8Z"/></svg></a>{{end}}</div>
-                    {{if .ActLines}}<div class="rounded-md border border-gray-200 bg-white p-3 shadow-xs dark:border-gray-800 dark:bg-gray-950"><p class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-50"><svg aria-hidden="true" class="remixicon size-4 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="currentColor"><path d="M9 7.539 15 21.539 18.659 13H23v-2h-5.659L15 16.461 9 2.461 5.341 11H1v2h5.659L9 7.539Z"/></svg>Recent activity</p><ul class="mt-1.5 text-gray-600 dark:text-gray-400 space-y-1">{{range .ActLines}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
-                </div>
-            </li>
+                    <span class="sc-lab">{{.Label}}</span>
+                </button>
+                {{end}}
+            </div>
             {{end}}
-        </ul>
-    </section>
-    {{end}}
+        </div>
 
+        <div class="sc-insp">
+            {{range $sec := .Sections}}{{range $g := $sec.Groups}}
+            <section id="sc-p-{{$g.ID}}" x-show="sel==='{{$g.ID}}'" {{if ne $g.ID $.FirstID}}x-cloak{{end}} aria-labelledby="sc-h-{{$g.ID}}" class="sc-box sc-pane">
+                <div class="sc-head sc-t-{{$g.Tone}}">
+                    <span class="sc-ic sc-lg">{{$g.Icon}}</span>
+                    <div class="min-w-0 grow">
+                        <div class="flex flex-wrap items-center gap-2"><h2 id="sc-h-{{$g.ID}}" class="text-lg font-semibold text-gray-900 dark:text-gray-50">{{$g.Name}}</h2><span class="sc-lab">{{$g.Label}}</span></div>
+                        <p class="mt-0.5 text-sm text-gray-500">{{$g.Does}}</p>
+                        <p class="mt-1 text-xs text-gray-500">{{$g.Count}}</p>
+                    </div>
+                </div>
+                {{if $g.Pages}}<div class="mt-3 flex flex-wrap gap-2">{{range $g.Pages}}<a class="sc-btn" href="{{.Href}}">{{.Name}}{{index $.Icons "arrow-right-up-line"}}</a>{{end}}</div>{{end}}
+                <div class="mt-4">
+                    {{range $g.Rows}}
+                    <details id="sc-c-{{.ID}}" data-g="{{$g.ID}}" class="sc-chk sc-t-{{.Tone}}" {{if eq .ID $g.Open}}open{{end}}>
+                        <summary>
+                            <span class="sc-st">{{.StatusIcon}}</span>
+                            <span class="min-w-0 grow">
+                                <span class="flex flex-wrap items-center gap-x-2 text-sm font-medium text-gray-900 dark:text-gray-50">{{.Name}}{{if .Tool}}<span class="text-xs font-normal text-gray-500">{{.Tool}}</span>{{end}}</span>
+                                <span class="mt-0.5 block text-sm text-gray-600 dark:text-gray-400">{{.Now}}</span>
+                            </span>
+                            <span class="sc-lab">{{.Label}}</span>
+                            <span class="sc-chev">{{index $.Icons "arrow-down-s-line"}}</span>
+                        </summary>
+                        <div class="sc-body">
+                            {{if .Does}}<p class="sc-wide text-sm text-gray-500">{{.Does}}</p>{{end}}
+                            <div><p class="sc-k">{{index $.Icons "information-line"}}Why it matters</p><p class="mt-0.5 text-sm text-gray-700 dark:text-gray-300">{{.Why}}</p></div>
+                            <div><p class="sc-k">{{index $.Icons "lightbulb-line"}}What we recommend</p><p class="sc-rec mt-0.5 text-sm text-gray-700 dark:text-gray-300">{{.RecHTML}}</p>
+                                {{if .Docs}}<a href="{{.Docs}}" target="_blank" rel="noopener" class="sc-doc mt-1 inline-flex items-center gap-1 text-sm hover:underline">How to set it up<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6v2H5v11h11v-5h2v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6Zm11-3v8h-2V6.413l-7.793 7.794-1.414-1.414L17.585 5H13V3h8Z"/></svg></a>{{end}}
+                            </div>
+                            {{if .ActLines}}<div class="sc-wide"><p class="sc-k">{{index $.Icons "pulse-line"}}Recent activity</p><ul class="mt-0.5 space-y-0.5 text-sm text-gray-700 dark:text-gray-300">{{range .ActLines}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+                        </div>
+                    </details>
+                    {{end}}
+                </div>
+            </section>
+            {{end}}{{end}}
+        </div>
+    </div>
     {{end}}
 
     </main>

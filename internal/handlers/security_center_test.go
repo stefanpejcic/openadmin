@@ -172,6 +172,24 @@ func resetSecCache(t *testing.T) {
 	origExtra := secExtraLayers
 	secExtraLayers = func(context.Context) []secLayer { return nil }
 	t.Cleanup(func() { secExtraLayers = origExtra })
+	// no network, podman or extension builds from tests
+	origFeed, origVers, origSP, origPatched := secVulnFeedRun, secVulnVersionsRun, secSnuffleupagusInstalled, secVulnPatchedRun
+	secVulnFeedRun = func(context.Context) ([]secVulnFinding, error) { return nil, context.Canceled }
+	secVulnVersionsRun = func(context.Context) map[string]string { return nil }
+	secSnuffleupagusInstalled = func() bool { return false }
+	secVulnPatchedRun = func(context.Context) map[string][]string { return nil }
+	t.Cleanup(func() {
+		secVulnFeedRun, secVulnVersionsRun, secSnuffleupagusInstalled, secVulnPatchedRun = origFeed, origVers, origSP, origPatched
+	})
+	secPHPCache.Lock()
+	secPHPCache.snuffle, secPHPCache.inis = nil, nil
+	secPHPCache.Unlock()
+	secVulnCache.Lock()
+	secVulnCache.findings, secVulnCache.versions, secVulnCache.patched, secVulnCache.at, secVulnCache.next, secVulnCache.fetching, secVulnCache.loaded = nil, nil, nil, time.Time{}, time.Time{}, false, false
+	origVulnPath := SecVulnCachePath
+	SecVulnCachePath = filepath.Join(t.TempDir(), "vulnfeed.json")
+	t.Cleanup(func() { SecVulnCachePath = origVulnPath })
+	secVulnCache.Unlock()
 	origPath := SecurityCenterCachePath
 	SecurityCenterCachePath = filepath.Join(t.TempDir(), "security-center.json")
 	t.Cleanup(func() { SecurityCenterCachePath = origPath })
@@ -218,7 +236,7 @@ func TestSecurityCenterRendersAfterRefresh(t *testing.T) {
 	w = httptest.NewRecorder()
 	s.ServeSecurityCenter(w, httptest.NewRequest(http.MethodGet, "/security/center", nil))
 	body := w.Body.String()
-	for _, want := range []string{"Security center", "Web application firewall", "200 IP addresses on the deny list", `href="/security/waf/domains"`, "Network", "Needs attention", "Malware scanner", " ago"} {
+	for _, want := range []string{"Security center", "Web application firewall", "200 IP addresses on the deny list", `href="/security/waf/domains"`, "Security tools", "Needs attention", "Malware scanner", " ago"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page is missing %q", want)
 		}

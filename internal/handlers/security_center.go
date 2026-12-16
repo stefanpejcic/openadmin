@@ -127,6 +127,8 @@ func refreshSecurityStatus(manual bool) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
+			// podman may have been updated since the last check
+			secVulnRefreshHost(ctx)
 			extra <- secExtraLayers(ctx)
 		}()
 		// nobody waits on a background refresh, so it gets the idle io class
@@ -846,6 +848,7 @@ func WarmSecurityCenter(delay time.Duration) {
 	loadSecurityCache()
 	go func() {
 		time.Sleep(delay)
+		secVulnData()
 		secCache.Lock()
 		stale := secCache.report == nil || time.Since(secCache.at) > securityCenterTTL
 		secCache.Unlock()
@@ -890,6 +893,12 @@ type securityCenterPageData struct {
 	Rows, Todo         []SecRow
 	Working, Optional  int
 	NoWebsites         bool
+	// Sections are the areas the page lists, FirstID the one it opens on
+	Sections []SecSection
+	FirstID  string
+	Icons    map[string]template.HTML
+	// Risk, Review and Areas feed the summary line, Bad counts areas that need attention
+	Risk, Review, Areas, Bad int
 }
 
 var secLinkRe = regexp.MustCompile(`\[([^\]]+)\]\((/[^)\s]*)\)`)
@@ -1095,6 +1104,20 @@ func (s *SecurityCenter) ServeSecurityCenter(w http.ResponseWriter, r *http.Requ
 				rows = secInsertAfter(rows, "default_php", row)
 			}
 		}
+		rows = append(rows, secVulnRow(secVulnData()))
+		snuffle, inis := s.phpState(at)
+		if row, ok := secSnuffleupagusRow(secSnuffleupagusInstalled(), snuffle, loadSnuffleupagusRules().Server); ok {
+			rows = append(rows, row)
+		}
+		for _, f := range []func() (SecRow, bool){
+			func() (SecRow, bool) { return secURLIncludeRow(inis) },
+			func() (SecRow, bool) { return secDisplayErrorsRow(inis) },
+			func() (SecRow, bool) { return secDisabledFunctionsRow(inis, snuffle) },
+		} {
+			if row, ok := f(); ok {
+				rows = append(rows, row)
+			}
+		}
 		if row, ok := secEmailRateLimitRow(emailAccountsFromFile(), parsePostfwdRules(readPostfwdRaw())); ok {
 			if env, err := parseEnvFile(); err == nil && env["ENABLE_POSTFWD"] == "0" {
 				secPostfwdOff(&row)
@@ -1121,6 +1144,25 @@ func (s *SecurityCenter) ServeSecurityCenter(w http.ResponseWriter, r *http.Requ
 		}
 		data.Rows = rows
 		data.Stages = securityStages(rows)
+		data.Sections = secGroups(rows)
+		data.Icons = secIcons
+		data.FirstID = secFirstGroup(data.Sections)
+		for _, r := range rows {
+			switch secTone(r) {
+			case "risk":
+				data.Risk++
+			case "todo":
+				data.Review++
+			}
+		}
+		for _, sec := range data.Sections {
+			for _, g := range sec.Groups {
+				data.Areas++
+				if g.Tone == "risk" || g.Tone == "todo" {
+					data.Bad++
+				}
+			}
+		}
 		if t, err := time.Parse(time.RFC3339, rep.CheckedAt); err == nil {
 			data.CheckedAt = t.Local().Format("2 Jan 15:04")
 			data.Ago = secAgo(time.Since(t))
@@ -1745,13 +1787,13 @@ var secRowOrder = []string{
 	// network
 	"firewall", "flood", "brute_force", "crowdsec", "blocklists",
 	// websites
-	"ssl", "waf", "waf_rules", "hidden_files", "web_ratelimit", "cloudflare", "bot_control", "default_php", "eol_php", "wp_vulns", "image_phpmyadmin",
+	"ssl", "waf", "waf_rules", "hidden_files", "web_ratelimit", "cloudflare", "bot_control", "default_php", "eol_php", "php_snuffleupagus", "php_url_include", "php_display_errors", "php_disable_functions", "wp_vulns", "image_phpmyadmin",
 	// malware
 	"realtime_scan", "malware_scan",
 	// email
 	"image_mailserver", "image_roundcube", "mail_filter", "mail_fail2ban", "mail_auth", "ptr", "rbl_server", "smtp_block", "email_ratelimit", "mail_queue",
 	// server
-	"os", "kernel", "os_updates", "panel_updates", "cluster", "admin_access", "admin_2fa", "api_access", "ssh", "login_alerts",
+	"os", "kernel", "os_updates", "panel_updates", "known_vulns", "cluster", "admin_access", "admin_2fa", "api_access", "ssh", "login_alerts",
 	"ftp",
 	// users
 	"panel_logins", "sudo", "user_passwords", "user_limits", "user_agents",
