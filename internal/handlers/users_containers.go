@@ -311,6 +311,16 @@ var containerExistsRun = func(context, containerName string) bool {
 	return cmd.Run() == nil
 }
 
+// true for services that size their cache from the container's RAM limit when they start (varnish, redis, mysql...), swapped in tests
+var containerSizedAtStart = func(context, containerName string) bool {
+	cmd, err := podman.Command(context, "inspect", "--type", "container", "--format", "{{.Config.Entrypoint}} {{.Config.Cmd}}", containerName)
+	if err != nil {
+		return false
+	}
+	out, err := cmd.Output()
+	return err == nil && strings.Contains(string(out), "/sys/fs/cgroup/memory.max")
+}
+
 // runs the podman update for updateContainerRAMOrCPU, swapped in tests
 var containerPodmanUpdateRun = func(context, dir string, args []string) error {
 	cmd, err := podman.Command(context, args...)
@@ -436,10 +446,9 @@ func updateContainerRAMOrCPU(context, containerName, action, value string) (cont
 			}
 			return containerActionResult{IsDict: true, Message: fmt.Sprintf("Unexpected error: %v", err)}, nil
 		}
-		// varnish sizes its cache from the container's RAM only when it starts
-		if lowerAction == "ram" && containerName == "varnish" {
+		if lowerAction == "ram" && containerSizedAtStart(context, containerName) {
 			if err := restartContainerCmd(context, containerName); err != nil {
-				return containerActionResult{IsDict: true, Message: fmt.Sprintf("The RAM limit is saved, but Varnish could not be restarted to resize its cache: %v", err)}, nil
+				return containerActionResult{IsDict: true, Message: fmt.Sprintf("The RAM limit is saved, but %s could not be restarted to use it: %v", containerName, err)}, nil
 			}
 		}
 	}
