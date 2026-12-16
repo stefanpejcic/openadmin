@@ -436,6 +436,12 @@ func updateContainerRAMOrCPU(context, containerName, action, value string) (cont
 			}
 			return containerActionResult{IsDict: true, Message: fmt.Sprintf("Unexpected error: %v", err)}, nil
 		}
+		// varnish sizes its cache from the container's RAM only when it starts
+		if lowerAction == "ram" && containerName == "varnish" {
+			if err := restartContainerCmd(context, containerName); err != nil {
+				return containerActionResult{IsDict: true, Message: fmt.Sprintf("The RAM limit is saved, but Varnish could not be restarted to resize its cache: %v", err)}, nil
+			}
+		}
 	}
 
 	var message string

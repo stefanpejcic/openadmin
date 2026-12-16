@@ -787,7 +787,7 @@ func (d *Defaults) ServeDefaultsFiles(w http.ResponseWriter, r *http.Request) {
 			os.WriteFile(DefaultsEnvPath, []byte(r.PostFormValue("env")), 0644)
 		}
 		if formHasKey(r, "compose") {
-			os.WriteFile(DefaultsComposeFilePath, []byte(r.PostFormValue("compose")), 0644)
+			os.WriteFile(DefaultsComposeFilePath, []byte(strings.ReplaceAll(r.PostFormValue("compose"), "\r\n", "\n")), 0644)
 		}
 		if formHasKey(r, "autostart") {
 			os.WriteFile(DefaultsAutostartServicesPath, []byte(r.PostFormValue("autostart")), 0644)

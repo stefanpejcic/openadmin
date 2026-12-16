@@ -164,7 +164,7 @@ func (d *APISettingsDefaults) ServeSettingsDefaultsFiles(w http.ResponseWriter, 
 			os.WriteFile(DefaultsEnvPath, []byte(fmt.Sprintf("%v", v)), 0644)
 		}
 		if v, ok := data["compose"]; ok && v != nil {
-			os.WriteFile(DefaultsComposeFilePath, []byte(fmt.Sprintf("%v", v)), 0644)
+			os.WriteFile(DefaultsComposeFilePath, []byte(strings.ReplaceAll(fmt.Sprintf("%v", v), "\r\n", "\n")), 0644)
 		}
 		writeJSON(w, map[string]interface{}{"success": true, "message": "Files updated successfully!"})
 		return
