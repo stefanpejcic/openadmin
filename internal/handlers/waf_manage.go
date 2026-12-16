@@ -27,8 +27,11 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// WAFLogDir holds the per-domain Coraza audit logs written by each domain's SecAuditLog
+// WAFLogDir holds the Coraza audit logs, all.log for every domain and the per-domain ones older versions wrote
 var WAFLogDir = "/var/log/caddy/coraza_waf/"
+
+// wafSharedLogName is the log every domain writes to, so domains with the same rules share one WAF instance in caddy
+const wafSharedLogName = "all.log"
 
 // WAFPluginsDir is where `opencli waf plugins install` clones the CRS rule exclusion plugins
 var WAFPluginsDir = "/etc/openpanel/caddy/coreruleset-plugins/"
@@ -277,11 +280,6 @@ func wafParseRemovals(content string) (rules, tags []string) {
 		line = strings.TrimSpace(line)
 		switch {
 		case !foundRule && strings.HasPrefix(line, "SecRuleRemoveById"):
-			for _, id := range strings.Fields(line)[1:] {
-				if id != wafSentinelRuleID {
-					rules = append(rules, id)
-				}
-			}
 			foundRule = true
 		case !tagEnded && strings.HasPrefix(line, "SecRuleRemoveByTag"):
 			tagStarted = true
@@ -297,12 +295,41 @@ func wafParseRemovals(content string) (rules, tags []string) {
 			break
 		}
 	}
-	return rules, tags
+	// every SecRuleRemoveById line counts, hand edits and older versions put one id per line and those used to vanish on the next save
+	for _, line := range strings.Split(content, "\n") {
+		if line = strings.TrimSpace(line); strings.HasPrefix(line, "SecRuleRemoveById") {
+			for _, id := range strings.Fields(line)[1:] {
+				if id != wafSentinelRuleID {
+					rules = append(rules, id)
+				}
+			}
+		}
+	}
+	return wafSortRuleIDs(rules), tags
+}
+
+// wafSortRuleIDs orders ids numerically without duplicates, so domains with the same exclusions get the same directives and share one WAF instance in caddy
+func wafSortRuleIDs(ids []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, id := range ids {
+		if id != wafSentinelRuleID && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if len(out[i]) != len(out[j]) {
+			return len(out[i]) < len(out[j])
+		}
+		return out[i] < out[j]
+	})
+	return out
 }
 
 // wafRewriteRemovals replaces the SecRuleRemoveById/ByTag lines in every directives block, sentinels go first like OpenPanel writes them
 func wafRewriteRemovals(content string, rules, tags []string) string {
-	rules = append([]string{wafSentinelRuleID}, rules...)
+	rules = append([]string{wafSentinelRuleID}, wafSortRuleIDs(rules)...)
 	tags = append([]string{wafSentinelTag}, tags...)
 	var out, buffer []string
 	inside := false
@@ -746,9 +773,10 @@ func wafBuildReport(domains []string, owners map[string]string, maxEvents int) w
 	ips := map[string]*wafIPHits{}
 	globalRules, _ := wafReadGlobalExclusions()
 
+	tails := wafDomainLogTails(domains, wafLogTailLines)
 	for _, domain := range domains {
 		hits := wafDomainHits{Domain: domain, Owner: owners[domain]}
-		for _, line := range wafReadLogTail(filepath.Join(WAFLogDir, domain+".log"), wafLogTailLines) {
+		for _, line := range tails[domain] {
 			ev, ok := wafParseEvent(domain, line)
 			if !ok {
 				continue
@@ -1219,6 +1247,8 @@ func (wf *WAF) ServeWAFLogs(w http.ResponseWriter, r *http.Request) {
 			var failed []string
 			for _, d := range domains {
 				if err := os.Truncate(filepath.Join(WAFLogDir, d+".log"), 0); err != nil && !os.IsNotExist(err) {
+					failed = append(failed, d)
+				} else if err := wafPurgeShared(d); err != nil {
 					failed = append(failed, d)
 				}
 			}

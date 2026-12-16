@@ -108,7 +108,7 @@ func summaryWAFFor(db *sql.DB, day string) *summaryWAF {
 				return
 			}
 			b := wafBlock{domain: e.Transaction.ServerID, uri: e.Transaction.Request.URI, edge: e.Transaction.ClientIP, ts: ts}
-			if b.domain == "" {
+			if b.domain == "" && !strings.HasPrefix(filepath.Base(f), wafSharedLogName) {
 				b.domain = strings.SplitN(filepath.Base(f), ".log", 2)[0]
 			}
 			seen := map[string]bool{}
