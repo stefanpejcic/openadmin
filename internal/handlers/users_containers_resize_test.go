@@ -3,7 +3,6 @@ package handlers
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -13,36 +12,45 @@ func TestRAMChangeRestartsSelfSizedServices(t *testing.T) {
 	os.MkdirAll(filepath.Join(base, "acc"), 0o755)
 	os.WriteFile(filepath.Join(base, "acc", ".env"), []byte("REDIS_RAM=\"1.0G\"\nREDIS_CPU=\"0.5\"\n"), 0o644)
 
-	origHome, origExists, origUpdate, origSized, origCompose := containerHomeBase, containerExistsRun, containerPodmanUpdateRun, containerSizedAtStart, containerComposeCaptureRun
+	origHome, origRunning, origUpdate, origSized, origRestart := containerHomeBase, containerRunningRun, containerPodmanUpdateRun, containerSizedAtStart, containerRestartRun
 	t.Cleanup(func() {
-		containerHomeBase, containerExistsRun, containerPodmanUpdateRun, containerSizedAtStart, containerComposeCaptureRun = origHome, origExists, origUpdate, origSized, origCompose
+		containerHomeBase, containerRunningRun, containerPodmanUpdateRun, containerSizedAtStart, containerRestartRun = origHome, origRunning, origUpdate, origSized, origRestart
 	})
 	containerHomeBase = base
-	containerExistsRun = func(string, string) bool { return true }
+	running := true
+	containerRunningRun = func(string, string) bool { return running }
 	containerPodmanUpdateRun = func(string, string, []string) error { return nil }
-	var composed []string
-	containerComposeCaptureRun = func(_, _ string, args ...string) (string, string, error) {
-		composed = append(composed, strings.Join(args, " "))
-		return "", "", nil
+	var restarted string
+	containerRestartRun = func(_, name string) error {
+		restarted = name
+		return nil
 	}
 
 	for _, c := range []struct {
 		action, value string
 		sized         bool
+		running       bool
 		want          string
 	}{
-		{"ram", "2G", true, "down redis|up -d redis"},
-		{"ram", "1G", false, ""},
-		{"cpu", "1", true, ""},
+		{"ram", "2G", true, true, "redis"},
+		{"ram", "1G", false, true, ""},
+		{"cpu", "1", true, true, ""},
+		{"ram", "3G", true, false, ""},
 	} {
-		composed = nil
+		restarted, running = "", c.running
 		containerSizedAtStart = func(string, string) bool { return c.sized }
 		res, err := updateContainerRAMOrCPU("acc", "redis", c.action, c.value)
 		if err != nil || res.IsDict {
 			t.Fatalf("%+v: %v %+v", c, err, res)
 		}
-		if got := strings.Join(composed, "|"); got != c.want {
-			t.Errorf("%s=%s sized=%v: compose calls %q, want %q", c.action, c.value, c.sized, got, c.want)
+		if restarted != c.want {
+			t.Errorf("%s=%s sized=%v running=%v: restarted %q, want %q", c.action, c.value, c.sized, c.running, restarted, c.want)
 		}
+	}
+}
+
+func TestNeedsNoHealthcheck(t *testing.T) {
+	if !needsNoHealthcheck("Error: healthcheck-timeout must be at least 1 second\n") || needsNoHealthcheck("Error: no such container") {
+		t.Error("only podman's healthcheck-timeout error should be retried with --no-healthcheck")
 	}
 }

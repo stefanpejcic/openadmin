@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -302,13 +303,14 @@ func composeConfig(context, dir, composePath string) (string, error) {
 	return stdout, err
 }
 
-// any failure counts as not there, we only care whether it exists, swapped in tests
-var containerExistsRun = func(context, containerName string) bool {
-	cmd, err := podman.Command(context, "inspect", containerName)
+// any failure counts as not running, a stopped one gets its limits from .env on the next start, swapped in tests
+var containerRunningRun = func(context, containerName string) bool {
+	cmd, err := podman.Command(context, "inspect", "--type", "container", "--format", "{{.State.Running}}", containerName)
 	if err != nil {
 		return false
 	}
-	return cmd.Run() == nil
+	out, err := cmd.Output()
+	return err == nil && strings.TrimSpace(string(out)) == "true"
 }
 
 // true for services that size their cache from the container's RAM limit when they start (varnish, redis, mysql...), swapped in tests
@@ -323,12 +325,35 @@ var containerSizedAtStart = func(context, containerName string) bool {
 
 // runs the podman update for updateContainerRAMOrCPU, swapped in tests
 var containerPodmanUpdateRun = func(context, dir string, args []string) error {
-	cmd, err := podman.Command(context, args...)
+	run := func(args []string) (string, error) {
+		cmd, err := podman.Command(context, args...)
+		if err != nil {
+			return "", err
+		}
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	out, err := run(args)
+	if err != nil && needsNoHealthcheck(out) {
+		out, err = run(append([]string{"update", "--no-healthcheck"}, args[1:]...))
+	}
+	return composeRunError(out, err)
+}
+
+// podman 5.x rejects any update on a container with its healthcheck disabled, --no-healthcheck keeps it disabled and gets around that
+func needsNoHealthcheck(out string) bool {
+	return strings.Contains(out, "healthcheck-timeout must be at least")
+}
+
+// restarts just this container, compose down would also take down what it depends on (varnish -> webserver -> php), swapped in tests
+var containerRestartRun = func(context, containerName string) error {
+	cmd, err := podman.Command(context, "restart", "-t", "30", containerName)
 	if err != nil {
 		return err
 	}
-	cmd.Dir = dir
-	return cmd.Run()
+	out, err := cmd.CombinedOutput()
+	return composeRunError(string(out), err)
 }
 
 // compose down then up -d, errors go straight up unhandled on purpose
@@ -348,7 +373,7 @@ func composeRunError(stderr string, err error) error {
 	}
 	lines := strings.Split(strings.TrimSpace(stderr), "\n")
 	if last := strings.TrimSpace(lines[len(lines)-1]); last != "" {
-		return fmt.Errorf("%v: %s", err, last)
+		return fmt.Errorf("%w: %s", err, last)
 	}
 	return err
 }
@@ -422,7 +447,7 @@ func updateContainerRAMOrCPU(context, containerName, action, value string) (cont
 	}
 
 	unlimited := value == "0" || value == "0G"
-	if containerExistsRun(context, containerName) {
+	if containerRunningRun(context, containerName) {
 		var updateArgs []string
 		switch {
 		case unlimited && lowerAction != "pids":
@@ -441,13 +466,14 @@ func updateContainerRAMOrCPU(context, containerName, action, value string) (cont
 			updateArgs = []string{"update", "--cpus", value, containerName}
 		}
 		if err := containerPodmanUpdateRun(context, path, updateArgs); err != nil {
-			if _, ok := err.(*exec.ExitError); ok {
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) {
 				return containerActionResult{IsDict: true, Message: fmt.Sprintf("Podman command failed: %v", err)}, nil
 			}
 			return containerActionResult{IsDict: true, Message: fmt.Sprintf("Unexpected error: %v", err)}, nil
 		}
 		if lowerAction == "ram" && containerSizedAtStart(context, containerName) {
-			if err := restartContainerCmd(context, containerName); err != nil {
+			if err := containerRestartRun(context, containerName); err != nil {
 				return containerActionResult{IsDict: true, Message: fmt.Sprintf("The RAM limit is saved, but %s could not be restarted to use it: %v", containerName, err)}, nil
 			}
 		}
