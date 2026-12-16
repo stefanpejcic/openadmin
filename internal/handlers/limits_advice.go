@@ -99,9 +99,14 @@ func adviseLimits(groups []limitsGroup, raw map[string]map[string]string, h limi
 				}
 				rec := math.Ceil(float64(h.Domains) / 30)
 				why := fmt.Sprintf("1 per 30 domains (%d domains) for SSL issuing and renewals", h.Domains)
-				if h.RAMGB < 10 && ceil1(server/3) > rec {
+				if isCPU && h.RAMGB < 10 && ceil1(server/3) > rec {
 					rec = ceil1(server / 3)
 					why = "a third of the server's " + unit(isCPU) + " on servers under 10 GB RAM"
+				}
+				// since 2.0.36 caddy with the WAF on every domain runs in 110-270 MB for 40-60 domains
+				if !isCPU {
+					rec = math.Ceil(float64(h.Domains) / 100)
+					why = fmt.Sprintf("1 per 100 domains (%d domains), Caddy with the WAF on 60 domains uses about 300 MB", h.Domains)
 				}
 				rec = math.Min(math.Max(rec, 1), max)
 				r.Advice = limitAdvice{rec, max,

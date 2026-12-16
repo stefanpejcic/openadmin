@@ -42,7 +42,7 @@ func TestAdviseLimits(t *testing.T) {
 	if a := adviceFor(g, "BIND9", "CPUS"); a.Low != 0.1 {
 		t.Fatalf("bind9 cpu = %+v", a)
 	}
-	if a := adviceFor(g, "CADDY", "RAM"); a.Low != 2 || a.High != 8 || !strings.Contains(a.LowText, "32 domains") {
+	if a := adviceFor(g, "CADDY", "RAM"); a.Low != 1 || a.High != 8 || !strings.Contains(a.LowText, "1 per 100 domains (32 domains)") {
 		t.Fatalf("caddy ram on a big server should scale by domains, got %+v", a)
 	}
 	if a := adviceFor(g, "CADDY", "CPUS"); a.High != 6 {
@@ -71,8 +71,11 @@ func TestAdviseLimits(t *testing.T) {
 	if a := adviceFor(g, "OPENPANEL", "CPUS"); a.Low != 0.25 {
 		t.Fatalf("openpanel on a 4 GB server = %+v", a)
 	}
-	if a := adviceFor(g, "CADDY", "RAM"); a.Low != 1.4 || !strings.Contains(a.LowText, "a third of the server") {
-		t.Fatalf("caddy on a small server should take a third of RAM, got %+v", a)
+	if a := adviceFor(g, "CADDY", "RAM"); a.Low != 1 {
+		t.Fatalf("caddy ram on a small server = %+v", a)
+	}
+	if a := adviceFor(g, "CADDY", "CPUS"); a.Low != 1 {
+		t.Fatalf("caddy cpu on a small server = %+v", a)
 	}
 	if a := adviceFor(g, "CLAMAV", "CPUS"); a.Low != 4 || a.High != 6 {
 		t.Fatalf("clamav = %+v", a)
