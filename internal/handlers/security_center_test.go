@@ -776,11 +776,12 @@ func TestSecPTRLayer(t *testing.T) {
 		t.Errorf("match: %+v", r)
 	}
 	if r := row(secPTRLayer(ctx, []string{"203.0.113.2"}, "mail.example.com")); r == nil || r.Label != "Review" ||
-		r.Now != "203.0.113.2 points to vps-2.provider.net, not mail.example.com." || r.Act != "Expected PTR record: mail.example.com." {
+		r.Now != "203.0.113.2 points to vps-2.provider.net, not mail.example.com." || r.Act != "Expected PTR record: mail.example.com." ||
+		!strings.Contains(r.Rec, "set the PTR record of 203.0.113.2 to mail.example.com.") {
 		t.Errorf("wrong: %+v", r)
 	}
 	if r := row(secPTRLayer(ctx, []string{"203.0.113.3"}, "mail.example.com")); r == nil || r.Label != "At risk" || r.Now != "No PTR record for 203.0.113.3." ||
-		!strings.Contains(string(r.RecHTML), `href="/settings/general"`) {
+		!strings.Contains(string(r.RecHTML), `href="/settings/general"`) || !strings.Contains(r.Rec, "PTR record of 203.0.113.3 to mail.example.com.") {
 		t.Errorf("missing: %+v", r)
 	}
 	if r := row(secPTRLayer(ctx, []string{"203.0.113.1"}, "")); r == nil || r.Status != "todo" || !strings.Contains(r.Now, "no hostname") {

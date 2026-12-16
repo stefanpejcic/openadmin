@@ -64,7 +64,7 @@ var secGroupDefs = []secGroupDef{
 		[]string{"admin_2fa", "admin_access", "api_access", "login_alerts"}},
 	{"Hardening", "php", "PHP security", "code-s-slash-line", "PHP versions, and the settings that limit what a hacked site can do.",
 		[]SecLink{{"PHP settings", "/settings/php"}}, []string{"default_php", "eol_php", "php_snuffleupagus", "php_url_include", "php_display_errors", "php_disable_functions"}},
-	{"Hardening", "updates", "Updates & vulnerabilities", "upload-cloud-2-line", "Operating system, kernel, OpenPanel, the container runtime and service images.",
+	{"Hardening", "updates", "Updates", "upload-cloud-2-line", "Operating system, kernel, OpenPanel, the container runtime and service images.",
 		[]SecLink{{"Updates", "/settings/updates"}, {"Podman", "/services/podman"}},
 		[]string{"os_updates", "kernel", "known_vulns", "image_mailserver", "image_roundcube", "image_phpmyadmin", "os", "panel_updates", "cluster"}},
 	{"Hardening", "sites", "Websites & SSL", "window-line", "Certificates, and what each website exposes to visitors.",

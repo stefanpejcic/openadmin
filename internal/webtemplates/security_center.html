@@ -8,29 +8,38 @@
 /* the 4rem top bar is sticky too, so the panel stops 1rem under it */
 /* overflow:hidden would make this wrapper the scroll box and the sticky details panel would never move */
 .sc-shell{overflow:clip}
-.sc-split{display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr);align-items:start}
-@media (min-width:1024px){.sc-split{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}.sc-insp{position:sticky;top:5rem;max-height:calc(100svh - 6rem);overflow-y:auto}}
-.sc-box{min-width:0;overflow:hidden;border:1px solid rgb(229 231 235);border-radius:.5rem}
-.dark .sc-box{border-color:rgb(31 41 55)}
-[role=listbox]>.sc-box+.sc-box{margin-top:1rem}
-.sc-pane{padding:1.25rem}
-.sc-sh{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .875rem;background:rgb(249 250 251);border-bottom:1px solid rgb(229 231 235);font-size:.6875rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:rgb(107 114 128)}
-.dark .sc-sh{background:rgb(17 24 39 / .6);border-color:rgb(31 41 55)}
-.sc-li{position:relative;display:flex;align-items:center;gap:.75rem;width:100%;padding:.75rem .875rem;text-align:left;border-bottom:1px solid rgb(243 244 246)}
-.dark .sc-li{border-color:rgb(17 24 39)}
-.sc-li:last-child{border-bottom:0}
-.sc-li:hover{background:rgb(249 250 251)}
-.dark .sc-li:hover{background:rgb(17 24 39 / .6)}
-.sc-li[aria-selected="true"]{background:rgb(243 244 246)}
-.dark .sc-li[aria-selected="true"]{background:rgb(17 24 39)}
-.sc-li[aria-selected="true"]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:rgb(59 130 246)}
-.sc-li:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:-2px}
+.sc-split{display:grid;grid-template-columns:minmax(0,1fr)}
+.sc-nav{padding:1.5rem 1rem;border-bottom:1px solid rgb(229 231 235)}
+.dark .sc-nav{border-color:rgb(31 41 55)}
+/* no padding on the column so the check dividers run full width like on /settings/modules */
+.sc-main{min-width:0;--sc-x:1rem}
+@media (min-width:640px){.sc-main{--sc-x:1.5rem}}
+.sc-pane{border-bottom:1px solid rgb(229 231 235)}
+.dark .sc-pane{border-color:rgb(31 41 55)}
+.sc-pane>.sc-head{padding:1.5rem var(--sc-x) 1.25rem}
+@media (min-width:1024px){.sc-split{grid-template-columns:16rem minmax(0,1fr)}.sc-nav{border-bottom:0;border-right:1px solid rgb(229 231 235)}.dark .sc-nav{border-color:rgb(31 41 55)}.sc-main{--sc-x:2rem}.sc-insp{position:sticky;top:5rem;max-height:calc(100svh - 6rem);overflow-y:auto}}
+.sc-box{min-width:0}
+.sc-sh{padding:1rem .625rem .25rem;font-size:.75rem;font-weight:500;color:rgb(107 114 128)}
+.sc-box:first-child .sc-sh{padding-top:0}
+/* same look as the area list on /settings/modules */
+.sc-li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;padding:.375rem .625rem;border-radius:.375rem;text-align:left;font-size:.875rem;color:rgb(75 85 99)}
+.dark .sc-li{color:rgb(156 163 175)}
+.sc-li:hover,.sc-li[aria-selected="true"]{background:rgb(243 244 246);color:rgb(17 24 39)}
+.dark .sc-li:hover,.dark .sc-li[aria-selected="true"]{background:rgb(17 24 39);color:rgb(249 250 251)}
+.sc-li[aria-selected="true"]{font-weight:500}
+.sc-li:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px}
+.sc-li>span:first-child>svg{width:1rem;height:1rem;flex:none;color:rgb(156 163 175)}
+.sc-num{font-size:.75rem;font-variant-numeric:tabular-nums;color:rgb(156 163 175)}
+.dark .sc-num{color:rgb(75 85 99)}
 .sc-ic{display:inline-flex;flex:none;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border-radius:.5rem;background:rgb(243 244 246);color:rgb(55 65 81)}
 .dark .sc-ic{background:rgb(31 41 55);color:rgb(209 213 219)}
 .sc-ic svg{width:1.15rem;height:1.15rem}
 .sc-ic.sc-lg{width:2.75rem;height:2.75rem}
 .sc-ic.sc-lg svg{width:1.4rem;height:1.4rem}
 .sc-head{display:flex;align-items:flex-start;gap:1rem}
+/* page buttons sit right of the title and wrap under it on phones */
+.sc-pages{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;max-width:50%}
+@media (max-width:639px){.sc-head{flex-wrap:wrap}.sc-pages{max-width:none;justify-content:flex-start}}
 .sc-lab{flex:none;font-size:.75rem;font-weight:500;white-space:nowrap;color:rgb(107 114 128)}
 .sc-t-risk .sc-lab{color:rgb(220 38 38)}.dark .sc-t-risk .sc-lab{color:rgb(248 113 113)}
 .sc-t-todo .sc-lab{color:rgb(180 83 9)}.dark .sc-t-todo .sc-lab{color:rgb(251 191 36)}
@@ -41,9 +50,9 @@
 .sc-btn svg,.sc-k svg,.sc-doc svg{width:.9rem;height:.9rem;flex:none}
 .sc-chk{border-top:1px solid rgb(229 231 235)}
 .dark .sc-chk{border-color:rgb(31 41 55)}
-.sc-chk>summary{display:flex;gap:.75rem;align-items:flex-start;padding:.75rem 0;cursor:pointer;list-style:none}
+.sc-chk>summary{display:flex;gap:.75rem;align-items:flex-start;padding:.75rem var(--sc-x);cursor:pointer;list-style:none}
 .sc-chk>summary::-webkit-details-marker{display:none}
-.sc-chk>summary:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px;border-radius:.25rem}
+.sc-chk>summary:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:-2px}
 .sc-st{flex:none;display:inline-flex;width:1.05rem;height:1.25rem;align-items:center;color:rgb(156 163 175)}
 .sc-st svg{width:1.05rem;height:1.05rem}
 .sc-t-risk .sc-st{color:rgb(220 38 38)}.dark .sc-t-risk .sc-st{color:rgb(248 113 113)}
@@ -51,7 +60,7 @@
 .sc-chev{flex:none;display:inline-flex;color:rgb(156 163 175);transition:transform .15s}
 .sc-chev svg{width:1.1rem;height:1.1rem}
 .sc-chk[open] .sc-chev{transform:rotate(180deg)}
-.sc-body{display:grid;gap:.75rem;padding:0 0 1rem 1.8rem}
+.sc-body{display:grid;gap:.75rem;padding:0 var(--sc-x) 1rem calc(var(--sc-x) + 1.8rem)}
 @media (min-width:640px){.sc-body{grid-template-columns:1fr 1fr}.sc-body>.sc-wide{grid-column:1/-1}}
 .sc-k{display:flex;align-items:center;gap:.3rem;font-size:.75rem;font-weight:500;color:rgb(107 114 128)}
 .sc-rec a,.sc-doc{color:rgb(37 99 235)}
@@ -122,26 +131,22 @@
     {{end}}
 
     {{if .Sections}}
-    <p class="px-4 pt-4 text-xs text-gray-500 sm:px-6 lg:px-8">{{.Risk}} at risk, {{.Review}} to review and {{.Working}} OK across {{len .Rows}} checks. Each area matches a security page: pick one to see its checks and open the page that fixes them.</p>
-    <div class="sc-split p-4 sm:px-6 lg:px-8">
-        <div role="listbox" aria-label="Security areas" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)">
+    <div class="sc-split">
+        <nav class="sc-nav" aria-label="Security areas"><div role="listbox" aria-label="Security areas" class="space-y-0.5" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)">
             {{range $sec := .Sections}}
             <div class="sc-box" x-show="[{{range $i, $g := $sec.Groups}}{{if $i}},{{end}}'{{$g.Tone}}'{{end}}].some(t => visible(t))">
-                <p class="sc-sh"><span>{{$sec.Title}}</span><span>{{len $sec.Groups}}</span></p>
+                <p class="sc-sh">{{$sec.Title}}</p>
                 {{range $sec.Groups}}
-                <button type="button" role="option" data-g="{{.ID}}" data-tone="{{.Tone}}" x-show="visible('{{.Tone}}')" @click="pick('{{.ID}}')" :aria-selected="(sel==='{{.ID}}').toString()" :tabindex="sel==='{{.ID}}' ? 0 : -1" class="sc-li sc-t-{{.Tone}}">
-                    <span class="sc-ic">{{.Icon}}</span>
-                    <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm font-medium text-gray-900 dark:text-gray-50">{{.Name}}</span>
-                        <span class="block truncate text-xs text-gray-500">{{.Sub}}</span>
-                    </span>
-                    <span class="sc-lab">{{.Label}}</span>
+                <button type="button" role="option" data-g="{{.ID}}" data-tone="{{.Tone}}" title="{{.Sub}}" x-show="visible('{{.Tone}}')" @click="pick('{{.ID}}')" :aria-selected="(sel==='{{.ID}}').toString()" :tabindex="sel==='{{.ID}}' ? 0 : -1" class="sc-li sc-t-{{.Tone}}">
+                    <span class="flex min-w-0 items-center gap-2">{{.Icon}}<span class="truncate">{{.Name}}</span></span>
+                    {{if or (eq .Tone "risk") (eq .Tone "todo")}}<span class="sc-lab">{{.Label}}</span>{{else}}<span class="sc-num">{{len .Rows}}</span>{{end}}
                 </button>
                 {{end}}
             </div>
             {{end}}
-        </div>
+        </div></nav>
 
+        <div class="sc-main">
         <div class="sc-insp">
             {{range $sec := .Sections}}{{range $g := $sec.Groups}}
             <section id="sc-p-{{$g.ID}}" x-show="sel==='{{$g.ID}}'" {{if ne $g.ID $.FirstID}}x-cloak{{end}} aria-labelledby="sc-h-{{$g.ID}}" class="sc-box sc-pane">
@@ -152,9 +157,9 @@
                         <p class="mt-0.5 text-sm text-gray-500">{{$g.Does}}</p>
                         <p class="mt-1 text-xs text-gray-500">{{$g.Count}}</p>
                     </div>
+                    {{if $g.Pages}}<div class="sc-pages">{{range $g.Pages}}<a class="sc-btn" href="{{.Href}}">{{.Name}}{{index $.Icons "arrow-right-up-line"}}</a>{{end}}</div>{{end}}
                 </div>
-                {{if $g.Pages}}<div class="mt-3 flex flex-wrap gap-2">{{range $g.Pages}}<a class="sc-btn" href="{{.Href}}">{{.Name}}{{index $.Icons "arrow-right-up-line"}}</a>{{end}}</div>{{end}}
-                <div class="mt-4">
+                <div>
                     {{range $g.Rows}}
                     <details id="sc-c-{{.ID}}" data-g="{{$g.ID}}" class="sc-chk sc-t-{{.Tone}}" {{if eq .ID $g.Open}}open{{end}}>
                         <summary>
@@ -179,6 +184,7 @@
                 </div>
             </section>
             {{end}}{{end}}
+        </div>
         </div>
     </div>
     {{end}}

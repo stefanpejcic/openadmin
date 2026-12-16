@@ -444,7 +444,7 @@ func secPTRLayer(ctx context.Context, ips []string, hostname string) secLayer {
 		l.State = "unknown"
 		return l
 	}
-	var missing, wrong []any
+	var missing, wrong, fix []any
 	for _, ip := range v4 {
 		names, notFound, err := secLookupPTR(ctx, ip)
 		switch {
@@ -453,11 +453,13 @@ func secPTRLayer(ctx context.Context, ips []string, hostname string) secLayer {
 			return l
 		case notFound:
 			missing = append(missing, ip)
+			fix = append(fix, ip)
 		case hostname == "" || !slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(strings.TrimSuffix(n, "."), hostname) }):
 			wrong = append(wrong, ip+" points to "+strings.TrimSuffix(names[0], "."))
+			fix = append(fix, ip)
 		}
 	}
-	l.Facts["ips"], l.Facts["missing"], l.Facts["wrong"] = len(v4), missing, wrong
+	l.Facts["ips"], l.Facts["missing"], l.Facts["wrong"], l.Facts["fix"] = len(v4), missing, wrong, fix
 	switch {
 	case len(missing) > 0:
 		l.State = "warn"
@@ -2460,6 +2462,10 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 			Why:  "Most mail servers reject or mark as spam email from an IP address without a matching PTR record.",
 			Rec:  "Ask your hosting provider or data center to set the PTR record of the server IP to the mail server hostname. The hostname is the panel domain set in [General settings](/settings/general)."}
 		missing, wrong := f.list("missing"), f.list("wrong")
+		// spell out the exact record so the admin can paste it to the provider
+		if fix := f.list("fix"); host != "" && len(fix) > 0 {
+			r.Rec = "Ask your hosting provider or data center to set the PTR record of " + strings.Join(fix, " and ") + " to " + host + ". That's the panel domain set in [General settings](/settings/general)."
+		}
 		switch {
 		case r.State == "unknown":
 			r.Now = "The PTR record could not be checked."
