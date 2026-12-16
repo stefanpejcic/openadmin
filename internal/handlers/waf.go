@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/gorilla/csrf"
 
@@ -302,7 +304,19 @@ func (wf *WAF) ServeWAFStatus(w http.ResponseWriter, r *http.Request) {
 		st, _ := wafReadDomainState(d)
 		modes[st.Engine]++
 	}
-	report := wafBuildReport(domains, owners, 0)
+	// log tails and the git checks don't depend on each other
+	var (
+		report             wafLogReport
+		behind             int
+		checked            time.Time
+		installed, pending []wafCommit
+		wg                 sync.WaitGroup
+	)
+	wg.Go(func() { report = wafBuildReport(domains, owners, 0) })
+	wg.Go(func() { behind, checked = wafPendingUpdates(false) })
+	wg.Go(func() { installed = wafCRSHistory("1") })
+	wg.Go(func() { pending = wafCRSPending("5") })
+	wg.Wait()
 	if len(report.Domains) > 5 {
 		report.Domains = report.Domains[:5]
 	}
@@ -310,7 +324,6 @@ func (wf *WAF) ServeWAFStatus(w http.ResponseWriter, r *http.Request) {
 		report.Rules = report.Rules[:5]
 	}
 	globalRules, globalTags := wafReadGlobalExclusions()
-	behind, checked := wafPendingUpdates(false)
 	checkedText := ""
 	if !checked.IsZero() {
 		checkedText = checked.Format("2006-01-02 15:04")
@@ -328,8 +341,8 @@ func (wf *WAF) ServeWAFStatus(w http.ResponseWriter, r *http.Request) {
 		"TailLines":       wafLogTailLines,
 		"Profiles":        profiles,
 		"MissingProfiles": countMissingProfiles(profiles),
-		"Installed":       wafCRSHistory("1"),
-		"Pending":         wafCRSPending("5"),
+		"Installed":       installed,
+		"Pending":         pending,
 		"UpdatesBehind":   behind,
 		"UpdatesChecked":  checkedText,
 		"GlobalExcluded":  len(globalRules) + len(globalTags),

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gorilla/csrf"
@@ -365,10 +366,25 @@ func (cs *CrowdSec) ServeCrowdSec(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	st := crowdsecStatus(r.Context())
 	if r.URL.Query().Get("output") == "json" {
-		writeJSON(w, st)
+		writeJSON(w, crowdsecStatus(r.Context()))
 		return
+	}
+	// bans and alerts start next to the status call and get cancelled if crowdsec isn't running
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	var bans []CrowdSecBan
+	var alerts []CrowdSecAlert
+	var wg sync.WaitGroup
+	wg.Go(func() { bans = crowdsecBans(ctx) })
+	wg.Go(func() { alerts = crowdsecAlerts(ctx) })
+	st := crowdsecStatus(r.Context())
+	if !st.Running {
+		cancel()
+	}
+	wg.Wait()
+	if !st.Running {
+		bans, alerts = nil, nil
 	}
 	if !st.Installed {
 		_ = webtemplates.Render(w, "security_crowdsec_not_installed.html", mergeChrome(map[string]any{
@@ -376,12 +392,6 @@ func (cs *CrowdSec) ServeCrowdSec(w http.ResponseWriter, r *http.Request) {
 			"CSRFToken":  csrf.Token(r),
 		}, r, "CrowdSec (Not Installed)"))
 		return
-	}
-	var bans []CrowdSecBan
-	var alerts []CrowdSecAlert
-	if st.Running {
-		bans = crowdsecBans(r.Context())
-		alerts = crowdsecAlerts(r.Context())
 	}
 	_ = webtemplates.Render(w, "security_crowdsec.html", mergeChrome(map[string]any{
 		"Status":    st,

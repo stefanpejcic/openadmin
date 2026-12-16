@@ -98,7 +98,7 @@ func apiContainersData(mysqlDB *sql.DB, username string) (data map[string]interf
 	}
 
 	composePath := "/home/" + context + "/docker-compose.yml"
-	stdout, _, runErr := containerComposeCaptureRun(context, "", "-f", composePath, "config")
+	stdout, runErr := composeConfig(context, "", composePath)
 	if runErr != nil {
 		if _, ok := runErr.(*exec.ExitError); ok {
 			return map[string]interface{}{

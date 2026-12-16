@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -135,14 +136,22 @@ func wafPendingUpdates(force bool) (behind int, checked time.Time) {
 			wafBackgroundFetch(stale)
 		}
 	}
-	for _, d := range dirs {
-		if out, err := wafGitRun(d, "rev-list", "--count", "HEAD..@{u}"); err == nil {
-			n, _ := strconv.Atoi(out)
-			behind += n
-		}
+	// one git per checkout, up to 8 of them, so count them side by side
+	counts := make([]int, len(dirs))
+	var wg sync.WaitGroup
+	for i, d := range dirs {
+		wg.Go(func() {
+			if out, err := wafGitRun(d, "rev-list", "--count", "HEAD..@{u}"); err == nil {
+				counts[i], _ = strconv.Atoi(out)
+			}
+		})
 		if t := wafLastFetch(d); checked.IsZero() || (!t.IsZero() && t.Before(checked)) {
 			checked = t
 		}
+	}
+	wg.Wait()
+	for _, n := range counts {
+		behind += n
 	}
 	return behind, checked
 }

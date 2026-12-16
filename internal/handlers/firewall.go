@@ -52,9 +52,10 @@ func (f *Firewall) ServeCSFImages(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, filePath)
 }
 
-// swapped in tests so nothing real runs
+// a PATH lookup, csf --version starts perl and takes half a second, swapped in tests
 var firewallCommandAvailableRun = func(command string) bool {
-	return exec.Command(command, "--version").Run() == nil
+	_, err := exec.LookPath(command)
+	return err == nil
 }
 
 // stdout is used whatever the exit code, only failing to start csf.pl is an error

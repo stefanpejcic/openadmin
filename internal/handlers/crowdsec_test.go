@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"openadmin/internal/auth"
@@ -24,10 +25,14 @@ const crowdsecTestDecisions = `[{"created_at":"2026-11-30T11:55:00Z","kind":"csc
 func fakeCrowdsec(t *testing.T, status string, fail bool) *[]string {
 	t.Helper()
 	calls := []string{}
+	var mu sync.Mutex
 	orig := crowdsecRun
+	// the page runs status, bans and alerts at once
 	crowdsecRun = func(ctx context.Context, name string, args ...string) (string, error) {
 		line := name + " " + strings.Join(args, " ")
+		mu.Lock()
 		calls = append(calls, line)
+		mu.Unlock()
 		switch {
 		case strings.HasPrefix(line, "opencli crowdsec status"):
 			return status, nil

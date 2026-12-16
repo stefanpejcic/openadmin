@@ -461,7 +461,7 @@ func podmanParseComposeImagesRaw(raw string) []string {
 // podmanStackImages tries podman-compose config first and falls back to the raw parse when that fails or returns nothing, same as install.sh
 func podmanStackImages() []string {
 	dir := filepath.Dir(podmanStackComposePath)
-	stdout, _, err := containerComposeCaptureRun("default", dir, "-f", podmanStackComposePath, "config")
+	stdout, err := composeConfig("default", dir, podmanStackComposePath)
 	if err == nil {
 		if images := podmanParseComposeImages([]byte(stdout)); len(images) > 0 {
 			return podmanNormalizeAndDedupRefs(images)
@@ -726,7 +726,7 @@ type podmanDiskUsageRow struct {
 
 // podman system df for root only, the Images row is the whole shared store since images are shared but containers and volumes are root's only, empty on failure
 func podmanSystemDiskUsage() []podmanDiskUsageRow {
-	out, err := podmanRunRunStdout("system", "df", "--format", "json")
+	out, err := podmanDiskUsageRun()
 	if err != nil {
 		return []podmanDiskUsageRow{}
 	}
@@ -769,6 +769,24 @@ func podmanSystemDiskUsage() []podmanDiskUsageRow {
 	return rows
 }
 
+// system df walks the whole store and takes seconds, so it runs at idle priority, swapped in tests
+var podmanDiskUsageRun = func() (string, error) {
+	name, args := lowPrio(true, "podman", "system", "df", "--format", "json")
+	var out bytes.Buffer
+	cmd := exec.Command(name, args...)
+	cmd.Stdout = &out
+	err := cmd.Run()
+	return out.String(), err
+}
+
+// disk usage tab loads it on open, image pulls and deletes reset it
+var podmanDiskUsageCache = ttlCache[[]podmanDiskUsageRow]{ttl: 5 * time.Minute}
+
+// ServePodmanDiskUsage handles GET /services/podman/disk-usage, the tab fetches it so the page doesn't wait on system df
+func (p *Podman) ServePodmanDiskUsage(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, podmanDiskUsageCache.get(podmanSystemDiskUsage))
+}
+
 // podmanParseDiskUsageJSON reads podman system df, an array on 4.4+, one object per line on 4.3 (Debian 12), nil otherwise
 func podmanParseDiskUsageJSON(out string) []map[string]interface{} {
 	var raw []map[string]interface{}
@@ -801,14 +819,25 @@ func podmanFormatReclaimable(reclaimable, size float64) string {
 
 // ServePodman handles GET /server/podman.
 func (p *Podman) ServePodman(w http.ResponseWriter, r *http.Request) {
-	info := podmanInfoText()
+	// each podman call is its own process, run them side by side
+	var (
+		info     string
+		images   []podmanImageRow
+		volumes  []podmanVolumeRow
+		networks []podmanNetworkRow
+		wg       sync.WaitGroup
+	)
+	wg.Go(func() { info = podmanInfoText() })
+	wg.Go(func() { images = podmanListImages(podmanImageUsageCounts(p.MySQL), podmanStackImages()) })
+	wg.Go(func() { volumes = podmanListVolumes() })
+	wg.Go(func() { networks = podmanListNetworks() })
+	wg.Wait()
 	webtemplates.Render(w, "server_podman.html", mergeChrome(map[string]interface{}{
 		"Info":      info,
 		"InfoView":  podmanInfoOverviewFrom(info),
-		"Images":    podmanListImages(podmanImageUsageCounts(p.MySQL), podmanStackImages()),
-		"Volumes":   podmanListVolumes(),
-		"Networks":  podmanListNetworks(),
-		"DiskUsage": podmanSystemDiskUsage(),
+		"Images":    images,
+		"Volumes":   volumes,
+		"Networks":  networks,
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, p.Sessions),
 	}, r, "Podman"))
@@ -1229,6 +1258,7 @@ func (p *Podman) ServePodmanImageAction(w http.ResponseWriter, r *http.Request) 
 			successMsg = "Pulled " + id + ". Running containers still use their original image content -- pull is done; now stop/remove and re-create (down/up) the containers using this image to actually apply the update."
 			failMsg = "Failed to pull " + id
 		}
+		podmanDiskUsageCache.reset()
 
 		pendingPodmanImageActionsMu.Lock()
 		result.Done = true
@@ -1423,6 +1453,7 @@ func (p *Podman) ServePodmanImagesBulkAction(w http.ResponseWriter, r *http.Requ
 			}
 			blocked = still
 		}
+		podmanDiskUsageCache.reset()
 		pendingPodmanBulkMu.Lock()
 		result.Failed = append(result.Failed, blocked...)
 		result.Done = true

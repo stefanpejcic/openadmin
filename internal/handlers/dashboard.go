@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -433,13 +434,25 @@ func (d *Dashboard) ServeOnboardingPage(w http.ResponseWriter, r *http.Request) 
 		data.DomainCount = counts.DomainCount
 	}
 
+	// each list shells out to podman, systemctl or the db on its own, so build them side by side
+	lt := licenseType()
+	var (
+		services               []onboardingServiceItem
+		configSteps, planSteps []quickStartStep
+		wg                     sync.WaitGroup
+	)
+	wg.Go(func() { services = onboardingServiceItems(lt, data.UserCount) })
+	wg.Go(func() { configSteps = onboardingConfigSteps(lt, user.TOTPEnabled) })
+	wg.Go(func() { planSteps = onboardingUserPlanSteps(lt, data, d.MySQL) })
+	wg.Wait()
+
 	webtemplates.Render(w, "onboarding.html", onboardingPageData{
 		Chrome:             buildChrome(r, "Onboarding"),
 		Flashes:            auth.PopFlashes(w, r, d.Sessions),
 		Next:               safeNextPath(r.URL.Query().Get("next")),
-		OnboardingServices: onboardingServiceItems(licenseType(), data.UserCount),
-		ConfigSteps:        onboardingConfigSteps(licenseType(), user.TOTPEnabled),
-		UserPlanSteps:      onboardingUserPlanSteps(licenseType(), data, d.MySQL),
+		OnboardingServices: services,
+		ConfigSteps:        configSteps,
+		UserPlanSteps:      planSteps,
 	})
 }
 
@@ -897,12 +910,36 @@ func readCPUStatPerCore() map[string]cpuStatSample {
 	return out
 }
 
-// cpuUsageSnapshot blocks for 1 second to sample per-core CPU percent
-func cpuUsageSnapshot() map[string]float64 {
-	first := readCPUStatPerCore()
-	time.Sleep(1 * time.Second)
-	second := readCPUStatPerCore()
+// last /proc/stat read and what it gave, shared by every poller
+var cpuSampler struct {
+	mu     sync.Mutex
+	at     time.Time
+	sample map[string]cpuStatSample
+	result map[string]float64
+}
 
+// cpuUsageSnapshot is per-core percent since the previous read, only the first poll or one after a long gap sleeps a second to get a baseline
+func cpuUsageSnapshot() map[string]float64 {
+	cpuSampler.mu.Lock()
+	defer cpuSampler.mu.Unlock()
+	age := time.Since(cpuSampler.at)
+	if cpuSampler.result != nil && age < 500*time.Millisecond {
+		return cpuSampler.result
+	}
+	first := cpuSampler.sample
+	if first == nil || age > time.Minute {
+		first = readCPUStatPerCore()
+		time.Sleep(1 * time.Second)
+	}
+	second := readCPUStatPerCore()
+	result := cpuPercentPerCore(first, second)
+	if second != nil {
+		cpuSampler.at, cpuSampler.sample, cpuSampler.result = time.Now(), second, result
+	}
+	return result
+}
+
+func cpuPercentPerCore(first, second map[string]cpuStatSample) map[string]float64 {
 	result := map[string]float64{}
 	if first == nil || second == nil {
 		return result

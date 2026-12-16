@@ -975,6 +975,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /services/ftp/settings", auth.RequireAdmin(sessions, authOpts, ftp.ServeSettings))
 	mux.HandleFunc("POST /services/ftp/settings", auth.RequireAdmin(sessions, authOpts, ftp.ServeSettings))
 	mux.HandleFunc("GET /services/podman", auth.RequireAdmin(sessions, authOpts, podmanHandlers.ServePodman))
+	mux.HandleFunc("GET /services/podman/disk-usage", auth.RequireAdmin(sessions, authOpts, podmanHandlers.ServePodmanDiskUsage))
 	mux.HandleFunc("POST /services/podman/images/bulk/{action}", auth.RequireAdmin(sessions, authOpts, podmanHandlers.ServePodmanImagesBulkAction))
 	mux.HandleFunc("GET /services/podman/images/bulk-status", auth.RequireAdmin(sessions, authOpts, podmanHandlers.ServePodmanImagesBulkStatus))
 	mux.HandleFunc("POST /services/podman/images/{action}/{id...}", auth.RequireAdmin(sessions, authOpts, podmanHandlers.ServePodmanImageAction))

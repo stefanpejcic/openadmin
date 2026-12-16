@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
@@ -257,6 +258,48 @@ var containerComposeCaptureRun = func(context, dir string, args ...string) (stdo
 	cmd.Stderr = &errBuf
 	runErr := cmd.Run()
 	return outBuf.String(), errBuf.String(), runErr
+}
+
+// podman-compose config starts python and takes about 0.35s, so its output is kept until the compose file or the .env next to it changes
+var composeConfigCache struct {
+	mu sync.Mutex
+	m  map[string][2]string
+}
+
+// mtime and size of the compose file and its .env, ok is false when the compose file is missing
+func composeConfigStamp(composePath string) (string, bool) {
+	info, err := os.Stat(composePath)
+	if err != nil {
+		return "", false
+	}
+	stamp := fmt.Sprintf("%d/%d", info.ModTime().UnixNano(), info.Size())
+	if env, err := os.Stat(filepath.Join(filepath.Dir(composePath), ".env")); err == nil {
+		stamp += fmt.Sprintf("|%d/%d", env.ModTime().UnixNano(), env.Size())
+	}
+	return stamp, true
+}
+
+// composeConfig is podman-compose -f composePath config, from the cache when nothing changed
+func composeConfig(context, dir, composePath string) (string, error) {
+	stamp, ok := composeConfigStamp(composePath)
+	if ok {
+		composeConfigCache.mu.Lock()
+		e, hit := composeConfigCache.m[composePath]
+		composeConfigCache.mu.Unlock()
+		if hit && e[0] == stamp {
+			return e[1], nil
+		}
+	}
+	stdout, _, err := containerComposeCaptureRun(context, dir, "-f", composePath, "config")
+	if ok && err == nil {
+		composeConfigCache.mu.Lock()
+		if composeConfigCache.m == nil {
+			composeConfigCache.m = map[string][2]string{}
+		}
+		composeConfigCache.m[composePath] = [2]string{stamp, stdout}
+		composeConfigCache.mu.Unlock()
+	}
+	return stdout, err
 }
 
 // any failure counts as not there, we only care whether it exists, swapped in tests

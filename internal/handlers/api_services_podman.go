@@ -23,7 +23,7 @@ func (a *APIServicesPodman) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		"images":     podmanListImages(podmanImageUsageCounts(a.MySQL), podmanStackImages()),
 		"volumes":    podmanListVolumes(),
 		"networks":   podmanListNetworks(),
-		"disk_usage": podmanSystemDiskUsage(),
+		"disk_usage": podmanDiskUsageCache.get(podmanSystemDiskUsage),
 	})
 }
 
@@ -44,7 +44,7 @@ func (a *APIServicesPodman) ServeNetworks(w http.ResponseWriter, r *http.Request
 
 // ServeDiskUsage handles GET /api/services/podman/disk-usage.
 func (a *APIServicesPodman) ServeDiskUsage(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, podmanSystemDiskUsage())
+	writeJSON(w, podmanDiskUsageCache.get(podmanSystemDiskUsage))
 }
 
 // delete takes the full image id, pull takes repo:tag, runs async like the HTML page, poll ServeImageActionStatus
