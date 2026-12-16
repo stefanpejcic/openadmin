@@ -697,4 +697,15 @@ func TestSetDefaultsComposePerconaTogglesMySQLImage(t *testing.T) {
 	if off := setDefaultsComposePercona(on, false); off != in {
 		t.Fatalf("switching back left changes:\n%s", off)
 	}
+
+	// custom.cnf has to be where percona reads it, only in the mysql service
+	vol := "    volumes:\n      - ./custom.cnf:/etc/mysql/conf.d/custom.cnf\n"
+	old := "services:\n  mysql:\n    image: mysql:latest\n" + vol + "  mariadb:\n    image: mariadb:latest\n" + vol
+	on = setDefaultsComposePercona(old, true)
+	if strings.Count(on, "      - ./custom.cnf:/etc/my.cnf.d/custom.cnf\n") != 1 || strings.Index(on, "/etc/my.cnf.d/") > strings.Index(on, "  mariadb:") {
+		t.Fatalf("custom.cnf not mounted for percona:\n%s", on)
+	}
+	if again := setDefaultsComposePercona(on, true); again != on {
+		t.Fatalf("mount added twice:\n%s", again)
+	}
 }

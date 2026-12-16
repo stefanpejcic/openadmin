@@ -509,6 +509,9 @@ const defaultsPerconaImage = "percona/percona-server:8.0"
 // setDefaultsComposePercona points the template's mysql service at percona (with the root user and socket paths its image needs) or back at mysql
 func setDefaultsComposePercona(content string, percona bool) string {
 	lines := strings.SplitAfter(content, "\n")
+	// percona's image reads only /etc/my.cnf.d, templates older than 2.0.36 don't mount custom.cnf there
+	const confMount, perconaConfMount = "      - ./custom.cnf:/etc/mysql/conf.d/custom.cnf", "      - ./custom.cnf:/etc/my.cnf.d/custom.cnf"
+	addMount := percona && !strings.Contains(content, perconaConfMount)
 	var out []string
 	inMySQL := false
 	for _, line := range lines {
@@ -529,6 +532,9 @@ func setDefaultsComposePercona(content string, percona bool) string {
 				}
 				continue
 			case strings.HasPrefix(trimmed, "    user:"), strings.HasPrefix(trimmed, "    command:"):
+				continue
+			case addMount && strings.TrimRight(trimmed, " ") == confMount:
+				out = append(out, confMount+"\n", perconaConfMount+"\n")
 				continue
 			}
 		}
