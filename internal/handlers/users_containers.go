@@ -346,7 +346,7 @@ func needsNoHealthcheck(out string) bool {
 	return strings.Contains(out, "healthcheck-timeout must be at least")
 }
 
-// restarts just this container, compose down would also take down what it depends on (varnish -> webserver -> php), swapped in tests
+// restarts just this container without recreating it, swapped in tests
 var containerRestartRun = func(context, containerName string) error {
 	cmd, err := podman.Command(context, "restart", "-t", "30", containerName)
 	if err != nil {
@@ -356,14 +356,52 @@ var containerRestartRun = func(context, containerName string) error {
 	return composeRunError(string(out), err)
 }
 
-// compose down then up -d, errors go straight up unhandled on purpose
+// recreates just this service so it picks up .env, what it depends on (varnish -> webserver -> php) keeps running, errors go straight up unhandled on purpose
 func restartContainerCmd(context, containerName string) error {
 	path := filepath.Join(containerHomeBase, context)
-	if _, stderr, err := containerComposeCaptureRun(context, path, "down", containerName); err != nil {
+	_, stderr, err := containerComposeCaptureRun(context, path, "up", "-d", "--no-deps", "--force-recreate", containerName)
+	if err != nil {
 		return composeRunError(stderr, err)
 	}
-	_, stderr, err := containerComposeCaptureRun(context, path, "up", "-d", containerName)
-	return composeRunError(stderr, err)
+	syncVarnish(context, containerName)
+	return nil
+}
+
+// points varnish at the webserver's current IP and keeps the cache, does nothing when the IP is the same
+const varnishSyncScript = `set -e
+b=$(getent ahostsv4 "$WEB_SERVER" | awk 'NR==1{print $1}')
+[ -n "$b" ]
+grep -qF "\"$b\"" /etc/varnish/default.vcl && exit 0
+cp /etc/varnish/default.vcl.template /etc/varnish/default.vcl
+sed -i "s|VARNISH_BACKEND_HOST|$b|g" /etc/varnish/default.vcl
+varnishreload`
+
+// runs podman for syncVarnish, swapped in tests
+var varnishSyncRun = func(context string, args ...string) error {
+	cmd, err := podman.Command(context, args...)
+	if err != nil {
+		return err
+	}
+	return cmd.Run()
+}
+
+// for after the webserver (re)starts: it gets a new IP every time, varnish only looks it up when it loads the vcl and every uncached page is a 503 until then
+func syncVarnish(context, started string) {
+	if getUserEnvValue(context, "WEB_SERVER") != started || !containerRunningRun(context, "varnish") {
+		return
+	}
+	if varnishSyncRun(context, "exec", "varnish", "sh", "-c", varnishSyncScript) != nil {
+		_ = varnishSyncRun(context, "restart", "-t", "10", "varnish")
+	}
+}
+
+// removes just this container, one that others depend on can't be removed and stays stopped, swapped in tests
+var containerRemoveRun = func(context, containerName string) error {
+	cmd, err := podman.Command(context, "rm", "-f", "--ignore", containerName)
+	if err != nil {
+		return err
+	}
+	return cmd.Run()
 }
 
 // composeRunError puts the last line podman-compose printed into the error, a bare exit status says nothing
@@ -505,17 +543,25 @@ func startOrStopContainer(context, containerName, action string, pull bool) star
 			args = append([]string{"--pull"}, args...)
 		}
 	case "deactivate":
-		args = []string{"down", containerName}
+		// not down, it also takes what the service depends on
+		args = []string{"stop", containerName}
 	default:
 		return startStopResult{Success: false, Message: "Invalid action: " + action}
 	}
 
 	stdout, stderr, err := containerComposeCaptureRun(context, path, args...)
+	if action == "deactivate" && containerRemoveRun(context, containerName) == nil {
+		// compose can't stop a service that's no longer in the file, removing its container is enough
+		err = nil
+	}
 	if err != nil {
 		if _, ok := err.(*exec.ExitError); ok {
 			return startStopResult{Success: false, Message: "Command failed with error:\n" + stderr}
 		}
 		return startStopResult{Success: false, Message: "Unexpected error: " + err.Error()}
+	}
+	if action == "activate" {
+		syncVarnish(context, containerName)
 	}
 	message := stdout
 	if message == "" {

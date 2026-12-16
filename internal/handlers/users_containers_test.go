@@ -140,7 +140,9 @@ func TestStartOrStopContainerDeactivateFailureUsesStderr(t *testing.T) {
 	containerComposeCaptureRun = func(context, dir string, args ...string) (string, string, error) {
 		return "", "boom: no such container", &exec.ExitError{}
 	}
-	t.Cleanup(func() { containerComposeCaptureRun = orig })
+	origRemove := containerRemoveRun
+	containerRemoveRun = func(string, string) error { return errors.New("has dependent containers") }
+	t.Cleanup(func() { containerComposeCaptureRun, containerRemoveRun = orig, origRemove })
 
 	result := startOrStopContainer("alice", "web", "deactivate", false)
 	if result.Success {
@@ -151,43 +153,28 @@ func TestStartOrStopContainerDeactivateFailureUsesStderr(t *testing.T) {
 	}
 }
 
-func TestRestartContainerCmdRunsDownThenUp(t *testing.T) {
-	orig := containerComposeCaptureRun
-	var calls [][]string
+// stop and restart touch one service, compose down took the webserver and php along with varnish
+func TestStopAndRestartLeaveDependenciesRunning(t *testing.T) {
+	origCompose, origRemove := containerComposeCaptureRun, containerRemoveRun
+	t.Cleanup(func() { containerComposeCaptureRun, containerRemoveRun = origCompose, origRemove })
+	var calls []string
 	containerComposeCaptureRun = func(context, dir string, args ...string) (string, string, error) {
-		calls = append(calls, args)
+		calls = append(calls, strings.Join(args, " "))
 		return "", "", nil
 	}
-	t.Cleanup(func() { containerComposeCaptureRun = orig })
+	containerRemoveRun = func(_, name string) error {
+		calls = append(calls, "rm "+name)
+		return nil
+	}
 
-	if err := restartContainerCmd("alice", "web"); err != nil {
+	if res := startOrStopContainer("alice", "varnish", "deactivate", false); !res.Success {
+		t.Fatalf("stop failed: %+v", res)
+	}
+	if err := restartContainerCmd("alice", "varnish"); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 2 {
-		t.Fatalf("expected 2 calls (down, up -d), got %d: %+v", len(calls), calls)
-	}
-	if strings.Join(calls[0], " ") != "down web" {
-		t.Fatalf("unexpected first call: %+v", calls[0])
-	}
-	if strings.Join(calls[1], " ") != "up -d web" {
-		t.Fatalf("unexpected second call: %+v", calls[1])
-	}
-}
-
-func TestRestartContainerCmdNeverRunsUpAfterDownFails(t *testing.T) {
-	orig := containerComposeCaptureRun
-	calls := 0
-	containerComposeCaptureRun = func(context, dir string, args ...string) (string, string, error) {
-		calls++
-		return "", "", errors.New("down failed")
-	}
-	t.Cleanup(func() { containerComposeCaptureRun = orig })
-
-	if err := restartContainerCmd("alice", "web"); err == nil {
-		t.Fatal("expected an error")
-	}
-	if calls != 1 {
-		t.Fatalf("expected 'up' to never run after 'down' fails, got %d calls", calls)
+	if got, want := strings.Join(calls, "|"), "stop varnish|rm varnish|up -d --no-deps --force-recreate varnish"; got != want {
+		t.Fatalf("calls = %q, want %q", got, want)
 	}
 }
 
