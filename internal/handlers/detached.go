@@ -18,7 +18,9 @@ func startDetached(unitPrefix, logPath string, args []string) (int, error) {
 
 	if systemdRun, err := systemdRunPath(); err == nil {
 		unit := fmt.Sprintf("%s-%d", unitPrefix, time.Now().UnixNano())
-		runArgs := append([]string{"--unit=" + unit, "--collect", "--quiet", "/bin/bash"}, bashArgs...)
+		// KillMode=process: a container (re)started by the job keeps its conmon in this unit's cgroup,
+		// the default control-group mode SIGKILLs it when the job ends and podman is left thinking it still runs (#1495)
+		runArgs := append([]string{"--unit=" + unit, "--collect", "--quiet", "-p", "KillMode=process", "/bin/bash"}, bashArgs...)
 		if out, runErr := exec.Command(systemdRun, runArgs...).CombinedOutput(); runErr == nil {
 			pidOut, _ := exec.Command("systemctl", "show", "-p", "MainPID", "--value", unit).Output()
 			pid, _ := strconv.Atoi(strings.TrimSpace(string(pidOut)))
