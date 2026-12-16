@@ -290,10 +290,11 @@ func (wf *WAF) ServeWAFStatus(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("output") == "json" {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"status":        status,
-			"total_sets":    totalCount,
-			"active_sets":   confCount,
-			"inactive_sets": confDisabledCount,
+			"status":            status,
+			"total_sets":        totalCount,
+			"active_sets":       confCount,
+			"inactive_sets":     confDisabledCount,
+			"openpanel_ruleset": wafPatchesState(),
 		})
 		return
 	}
@@ -341,6 +342,7 @@ func (wf *WAF) ServeWAFStatus(w http.ResponseWriter, r *http.Request) {
 		"TailLines":       wafLogTailLines,
 		"Profiles":        profiles,
 		"MissingProfiles": countMissingProfiles(profiles),
+		"Patches":         wafReadPatches(domains),
 		"Installed":       installed,
 		"Pending":         pending,
 		"UpdatesBehind":   behind,
@@ -369,6 +371,15 @@ func (wf *WAF) handleStatusAction(w http.ResponseWriter, r *http.Request, action
 		}
 		http.Redirect(w, r, "/security/waf", http.StatusSeeOther)
 		return true
+	case "patches_update":
+		out, err = wafOpenCLIOutput("waf", "ruleset", "update")
+		done = "OpenPanel Rule Set is up to date."
+	case "patches_enable":
+		out, err = wafOpenCLIOutput("waf", "ruleset", "enable")
+		done = "OpenPanel Rule Set is on."
+	case "patches_disable":
+		out, err = wafOpenCLIOutput("waf", "ruleset", "disable")
+		done = "OpenPanel Rule Set is off."
 	case "install_profiles":
 		out, err = wafOpenCLIOutput("waf", "plugins", "install")
 		done = "Missing app profiles downloaded."

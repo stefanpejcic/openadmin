@@ -634,6 +634,7 @@ var wafAttackCategories = map[string]string{
 	"attack-generic": "Code injection", "attack-protocol": "Malformed request", "attack-reputation-scanner": "Vulnerability scanner",
 	"attack-reputation-scripting": "Automated script", "attack-fixation": "Session hijacking", "attack-disclosure": "Information leak",
 	"attack-multipart-header": "Malformed upload", "attack-ssrf": "Server-side request forgery", "attack-deserialization": "Unsafe data deserialization",
+	"virtual-patching": "Known plugin vulnerability",
 }
 
 func wafRuleCategory(tags []string) string {

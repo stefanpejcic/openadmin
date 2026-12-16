@@ -128,6 +128,67 @@
 
     <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
+            <h2 id="ruleset" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">OpenPanel Rule Set</h2>
+            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Our own rules for attacks on known vulnerabilities in WordPress plugins that the OWASP rules miss, until the site is updated. Used on every domain with the WordPress app profile, updated daily.</p>
+            <p class="mt-2 text-sm"><a href="https://openpanel.com/security/ruleset/" target="_blank" rel="noopener" class="text-blue-500 hover:underline hover:underline-offset-4">All covered CVEs</a></p>
+        </div>
+        <div class="lg:col-span-2 space-y-4">
+            {{with .Patches}}
+            <p class="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                {{if eq .State "on"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">On</span> {{len .List}} CVEs covered on {{.Domains}} domain{{if ne .Domains 1}}s{{end}}{{if .Version}} <span class="text-gray-500 dark:text-gray-500">· version {{.Version}}</span>{{end}}
+                {{else if eq .State "off"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20">Off</span> Only the OWASP rules protect against known plugin vulnerabilities.
+                {{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20">Not downloaded</span> The rules are downloaded when the WAF is enabled and once a day after that.{{end}}
+            </p>
+            {{if .List}}
+            <div class="max-h-96 overflow-auto">
+            <table class="w-full border-b border-gray-200 dark:border-gray-800">
+                <thead>
+                    <tr class="border-y border-gray-200 dark:border-gray-800">
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">CVE</th>
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Plugin</th>
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Rule IDs</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                    {{range .List}}
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
+                        <td class="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400"><a href="https://openpanel.com/security/ruleset/cve/?id={{.CVE}}" target="_blank" rel="noopener" class="whitespace-nowrap text-blue-500 hover:underline hover:underline-offset-4">{{.CVE}}</a></td>
+                        <td class="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400">{{.Plugin}}</td>
+                        <td class="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400"><span class="font-mono text-xs">{{range $i, $id := .Rules}}{{if $i}}, {{end}}{{$id}}{{end}}</span></td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            </div>
+            {{end}}
+            {{end}}
+            <div class="flex flex-wrap items-center gap-2">
+                {{if eq .Patches.State "off"}}
+                <form method="post" action="/security/waf">
+                    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                    <input type="hidden" name="action" value="patches_enable">
+                    <button type="submit" onclick="this.disabled=true;this.textContent='Turning on…';this.form.submit();" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Turn on</button>
+                </form>
+                {{else}}
+                <form method="post" action="/security/waf">
+                    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                    <input type="hidden" name="action" value="patches_update">
+                    <button type="submit" onclick="this.disabled=true;this.textContent='Checking…';this.form.submit();" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">{{if eq .Patches.State "on"}}Check for updates{{else}}Download now{{end}}</button>
+                </form>
+                <form method="post" action="/security/waf">
+                    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                    <input type="hidden" name="action" value="patches_disable">
+                    <button type="submit" onclick="this.disabled=true;this.textContent='Turning off…';this.form.submit();" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Turn off</button>
+                </form>
+                {{end}}
+            </div>
+        </div>
+    </div>
+
+<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
+
+    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+        <div>
             <h2 id="profiles" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">App profiles</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Official CRS exclusion plugins that users can turn on per domain to stop false blocks in popular apps.</p>
             {{if .MissingProfiles}}<p class="mt-2 text-xs text-yellow-700 dark:text-yellow-500">{{.MissingProfiles}} app profile{{if gt .MissingProfiles 1}}s are{{else}} is{{end}} missing. Recommended: install them with the button below, so users can stop false blocks in apps like WordPress.</p>{{end}}
