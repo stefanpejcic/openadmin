@@ -69,7 +69,7 @@ type localeRow struct {
 
 // swapped in tests so there's no real GitHub call
 var localesFetchFolders = func() ([]githubContentItem, int, error) {
-	resp, err := http.Get(LocalesGithubURL)
+	resp, err := outboundHTTP.Get(LocalesGithubURL)
 	if err != nil {
 		return nil, 0, err
 	}

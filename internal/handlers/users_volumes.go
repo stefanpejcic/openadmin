@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
@@ -198,6 +199,21 @@ func (u *Users) ServeUserVolumes(w http.ResponseWriter, r *http.Request) {
 	}
 
 	context, _ := queryContextByUsername(u.MySQL, username)
+	// df, inspect and du don't need the volume list, start them while it loads
+	var (
+		sizes  = map[string][2]int64{}
+		mounts map[string][]volumeMount
+		own    map[string]int64
+		wg     sync.WaitGroup
+	)
+	wg.Go(func() {
+		if dfOut, _, dfCode, dfErr := userPodmanRun(context, "system", "df", "-v"); dfErr == nil && dfCode == 0 {
+			sizes = parseDfVolumeSizes(dfOut)
+		}
+	})
+	wg.Go(func() { mounts = userVolumeMounts(context) })
+	wg.Go(func() { own = userVolumeSizes(context) })
+	defer wg.Wait()
 	out, stderr, code, err := userPodmanRun(context, "volume", "ls", "--format", "json")
 	if err != nil {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -225,12 +241,7 @@ func (u *Users) ServeUserVolumes(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	sizes := map[string][2]int64{}
-	if dfOut, _, dfCode, dfErr := userPodmanRun(context, "system", "df", "-v"); dfErr == nil && dfCode == 0 {
-		sizes = parseDfVolumeSizes(dfOut)
-	}
-	mounts := userVolumeMounts(context)
-	own := userVolumeSizes(context)
+	wg.Wait()
 
 	vols := make([]userVolume, 0, len(raw))
 	for _, v := range raw {

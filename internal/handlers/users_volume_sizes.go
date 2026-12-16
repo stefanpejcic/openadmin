@@ -77,7 +77,10 @@ func userVolumeSizes(userContext string) map[string]int64 {
 
 // withOwnVolumeSize swaps the df Local Volumes size for the du total
 func withOwnVolumeSize(line, userContext string) string {
-	sizes := userVolumeSizes(userContext)
+	return withVolumeSizes(line, userVolumeSizes(userContext))
+}
+
+func withVolumeSizes(line string, sizes map[string]int64) string {
 	if sizes == nil {
 		return line
 	}

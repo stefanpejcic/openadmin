@@ -55,12 +55,27 @@ var updatesFetchTagsRun = func() ([]string, error) {
 	return fetchTagNames("https://hub.docker.com/v2/repositories/openpanel/openpanel/tags?page_size=100")
 }
 
-var updatesDockerHubTagsRun = func() ([]string, error) {
-	return fetchTagNames("https://hub.docker.com/v2/repositories/openpanel/openpanel/tags")
+// releases don't come every minute, so the updates page and security center share one Docker Hub lookup for 10 minutes
+var dockerHubTagsCache = ttlCache[tagNamesResult]{ttl: 10 * time.Minute}
+
+type tagNamesResult struct {
+	tags []string
+	err  error
 }
 
+var updatesDockerHubTagsRun = func() ([]string, error) {
+	res := dockerHubTagsCache.get(func() tagNamesResult {
+		tags, err := fetchTagNames("https://hub.docker.com/v2/repositories/openpanel/openpanel/tags")
+		return tagNamesResult{tags, err}
+	})
+	return res.tags, res.err
+}
+
+// plain http.Get never gives up, so a hung GitHub or Docker Hub kept the page loading until the write timeout
+var outboundHTTP = &http.Client{Timeout: 15 * time.Second}
+
 func fetchTagNames(url string) ([]string, error) {
-	resp, err := http.Get(url)
+	resp, err := outboundHTTP.Get(url)
 	if err != nil {
 		return nil, err
 	}

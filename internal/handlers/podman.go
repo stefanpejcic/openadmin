@@ -779,6 +779,9 @@ var podmanDiskUsageRun = func() (string, error) {
 	return out.String(), err
 }
 
+// podman info takes about 0.7s, a minute old is fine for the info tab
+var podmanInfoCache = ttlCache[string]{ttl: time.Minute}
+
 // disk usage tab loads it on open, image pulls and deletes reset it
 var podmanDiskUsageCache = ttlCache[[]podmanDiskUsageRow]{ttl: 5 * time.Minute}
 
@@ -827,7 +830,7 @@ func (p *Podman) ServePodman(w http.ResponseWriter, r *http.Request) {
 		networks []podmanNetworkRow
 		wg       sync.WaitGroup
 	)
-	wg.Go(func() { info = podmanInfoText() })
+	wg.Go(func() { info = podmanInfoCache.get(podmanInfoText) })
 	wg.Go(func() { images = podmanListImages(podmanImageUsageCounts(p.MySQL), podmanStackImages()) })
 	wg.Go(func() { volumes = podmanListVolumes() })
 	wg.Go(func() { networks = podmanListNetworks() })

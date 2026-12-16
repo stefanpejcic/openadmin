@@ -766,7 +766,7 @@ var defaultsComposeConfigRun = func(composePath, tmpDir string) (stdout, stderr 
 
 // defaultsFetchRemoteRun is injectable so tests never make a real HTTP call.
 var defaultsFetchRemoteRun = func(url string) (body string, status int, err error) {
-	resp, err := http.Get(url)
+	resp, err := outboundHTTP.Get(url)
 	if err != nil {
 		return "", 0, err
 	}

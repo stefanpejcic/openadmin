@@ -23,7 +23,7 @@ var CaddyMetricsURL = "http://localhost:2019/metrics"
 
 // swapped in tests so there's no real HTTP call
 var caddyFetchMetrics = func() (body string, status int, err error) {
-	resp, err := http.Get(CaddyMetricsURL)
+	resp, err := outboundHTTP.Get(CaddyMetricsURL)
 	if err != nil {
 		return "", 0, err
 	}

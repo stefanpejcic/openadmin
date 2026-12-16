@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gorilla/csrf"
@@ -818,10 +819,38 @@ func readEnvFile(context string) map[string]string {
 
 var countryLookupClient = &http.Client{Timeout: 2 * time.Second}
 
+// an ip's country doesn't change, so each one is looked up once a day and a failed lookup is retried after 10 minutes
+var countryCodeCache struct {
+	mu sync.Mutex
+	m  map[string]countryCodeEntry
+}
+
+type countryCodeEntry struct {
+	code string
+	at   time.Time
+}
+
 func countryCodeForIP(ip string) string {
 	if ip == "" {
 		return ""
 	}
+	countryCodeCache.mu.Lock()
+	e, hit := countryCodeCache.m[ip]
+	countryCodeCache.mu.Unlock()
+	if hit && (time.Since(e.at) < 10*time.Minute || (e.code != "" && time.Since(e.at) < 24*time.Hour)) {
+		return e.code
+	}
+	code := lookupCountryCode(ip)
+	countryCodeCache.mu.Lock()
+	if countryCodeCache.m == nil {
+		countryCodeCache.m = map[string]countryCodeEntry{}
+	}
+	countryCodeCache.m[ip] = countryCodeEntry{code: code, at: time.Now()}
+	countryCodeCache.mu.Unlock()
+	return code
+}
+
+func lookupCountryCode(ip string) string {
 	resp, err := countryLookupClient.Get("https://api.country.is/" + ip)
 	if err != nil {
 		return ""
@@ -915,14 +944,32 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	features, _ := FeaturesForSet(featuresPath)
 
+	// the slow parts shell out to podman or opencli, sample the cgroup for 200ms or ask country.is, so they run side by side
+	var (
+		services     []composeServiceView
+		serviceState userServiceState
+		live         userSliceLive
+		liveOK       bool
+		defaultPHP   string
+		countryCode  string
+		wg           sync.WaitGroup
+	)
+	wg.Go(func() {
+		services = composeServicesForUser(u.MySQL, username)
+		serviceState = userServiceStateRun(u.MySQL, username, services)
+	})
+	wg.Go(func() { live, liveOK = readUserSlice(userData.Context) })
+	wg.Go(func() { defaultPHP = defaultPHPVersionFor(username) })
+	wg.Go(func() { countryCode = countryCodeForIP(serverIP) })
+
 	chrome := buildChrome(r, "User: "+stripSuspendedPrefix(username))
 	chrome.BulkActions = UserContainersBulkActions()
-	services := composeServicesForUser(u.MySQL, username)
 	planUsage := buildPlanUsage(u.MySQL, userData, planRow, chrome.IsReseller)
+	wg.Wait()
 	widget := buildDetailStatsWidget(strings.Contains(username, "SUSPENDED_"), disk, parsedStats)
 	// the cgroup is current and cheap to read, the usage file is up to an hour old and stays the fallback
 	var livePtr *userSliceLive
-	if live, ok := readUserSlice(userData.Context); ok {
+	if liveOK {
 		widget = widget.withLive(live)
 		livePtr = &live
 	}
@@ -947,17 +994,17 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 		DockerCtx:         userData.Context,
 		IPType:            ipTypeOf(serverIP),
 		Locale:            userLocale(userData.Context),
-		CountryCode:       countryCodeForIP(serverIP),
+		CountryCode:       countryCode,
 		EnvData:           envData,
 		WebserverOptions:  userWebserverOptions(userData.Context),
-		DefaultPHPVersion: defaultPHPVersionFor(username),
+		DefaultPHPVersion: defaultPHP,
 		InstalledLocales:  installedLocaleCodes(),
 		PlanID:            userData.PlanID,
 		PlanName:          planName,
 		PlanCPU:           planCPU,
 		PlanRAM:           planRAM,
 		Services:          services,
-		ServiceAdvice:     append(adviseUserServices(username, userServiceStateRun(u.MySQL, username, services)), adviseServiceLimits(services, planName, planCPU, planRAM, thresholdHostRun())...),
+		ServiceAdvice:     append(adviseUserServices(username, serviceState), adviseServiceLimits(services, planName, planCPU, planRAM, thresholdHostRun())...),
 		Features:          features,
 		HasCustomFeatures: hasCustomFeatures,
 		CSRFToken:         csrf.Token(r),
@@ -1490,6 +1537,16 @@ func (u *Users) ServeUserDiskInfo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	context, _ := queryContextByUsername(u.MySQL, username)
+	// the images and volumes rows get replaced by these, so work them out while df runs
+	var (
+		imagesRow   map[string]interface{}
+		imagesOK    bool
+		volumeSizes map[string]int64
+		wg          sync.WaitGroup
+	)
+	wg.Go(func() { imagesRow, imagesOK = userOwnImagesRow(context) })
+	wg.Go(func() { volumeSizes = userVolumeSizes(context) })
+	defer wg.Wait()
 	stdout, stderr, exitCode, err := userDiskInfoRun(context)
 	if err != nil {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -1514,14 +1571,16 @@ func (u *Users) ServeUserDiskInfo(w http.ResponseWriter, r *http.Request) {
 		}
 		// images row counts the shared store too, swap it for only the user's own images
 		if strings.Contains(line, `"Type":"Images"`) {
-			if row, ok := userOwnImagesRow(context); ok {
-				if b, err := json.Marshal(row); err == nil {
+			wg.Wait()
+			if imagesOK {
+				if b, err := json.Marshal(imagesRow); err == nil {
 					line = string(b)
 				}
 			}
 		}
 		if strings.Contains(line, `"Type":"Local Volumes"`) {
-			line = withOwnVolumeSize(line, context)
+			wg.Wait()
+			line = withVolumeSizes(line, volumeSizes)
 		}
 		data = append(data, json.RawMessage(line))
 	}
