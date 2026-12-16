@@ -497,6 +497,11 @@ document.addEventListener('DOMContentLoaded', function () {
         return div.innerHTML;
     }
 
+    // anything going for 20 hours is most likely stuck, except the realtime scanner which is a service
+    function isLong(t) {
+        return (t.seconds || 0) >= 20 * 3600 && !/\bmalware-realtime run\b/.test(t.command);
+    }
+
     function refreshTasks() {
         if (document.hidden) return;
         fetch('/tasks?output=json&cluster=all')
@@ -505,8 +510,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 var tasks = ((data || []).filter(function (t) { return t.status === 'running'; }));
                 var list = document.getElementById('dashboard-tasks-list');
                 var empty = document.getElementById('dashboard-tasks-empty');
-                // anything going for 20 hours is most likely stuck
-                var long = tasks.filter(function (t) { return (t.seconds || 0) >= 20 * 3600; });
+                var long = tasks.filter(isLong);
                 var longBox = document.getElementById('dashboard-tasks-long');
                 longBox.classList.toggle('hidden', !long.length);
                 if (long.length) {
@@ -523,7 +527,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 list.classList.remove('hidden');
                 list.innerHTML = tasks.slice(0, 6).map(function (t) {
                     return '<li class="py-2"><a href="' + (t.link || '/server/processes/' + t.pid + '/strace') + '" class="flex items-center justify-between gap-3 hover:underline">' +
-                        '<span class="flex min-w-0 items-center gap-2"><span class="size-2 shrink-0 rounded-full ' + ((t.seconds || 0) >= 20 * 3600 ? 'bg-yellow-500' : 'bg-emerald-500') + '" aria-hidden="true"></span><span class="truncate font-mono text-xs text-gray-900 dark:text-gray-50">' + esc(t.command) + '</span></span>' +
+                        '<span class="flex min-w-0 items-center gap-2"><span class="size-2 shrink-0 rounded-full ' + (isLong(t) ? 'bg-yellow-500' : 'bg-emerald-500') + '" aria-hidden="true"></span><span class="truncate font-mono text-xs text-gray-900 dark:text-gray-50">' + esc(t.command) + '</span></span>' +
                         '<span class="shrink-0 text-xs text-gray-500 dark:text-gray-500">' + (t.server ? esc(t.server) + ' &middot; ' : '') + esc(t.time) + '</span>' +
                     '</a></li>';
                 }).join('');
