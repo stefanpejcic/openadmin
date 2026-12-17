@@ -648,8 +648,8 @@ func TestOpenpanelSettingsFormFieldsMatchHandler(t *testing.T) {
 	}
 	var posted []string
 	for _, m := range regexp.MustCompile(`\bname="([^"]+)"`).FindAllStringSubmatch(string(raw), -1) {
-		// install_theme, theme and db_client post to their own endpoints, wp profile rows go through saveWPProfilesForm, logo uploads become logo urls in saveBrandUpload
-		if m[1] != "csrf_token" && m[1] != "install_theme" && m[1] != "theme" && m[1] != "db_client" && !strings.Contains(m[1], "wp_profile_") && !strings.HasSuffix(m[1], "_file") {
+		// install_theme and theme post to their own endpoints, wp profile rows go through saveWPProfilesForm, logo uploads become logo urls in saveBrandUpload
+		if m[1] != "csrf_token" && m[1] != "install_theme" && m[1] != "theme" && !strings.Contains(m[1], "wp_profile_") && !strings.HasSuffix(m[1], "_file") {
 			posted = append(posted, m[1])
 		}
 	}

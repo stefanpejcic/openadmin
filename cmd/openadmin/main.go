@@ -184,6 +184,7 @@ func main() {
 	}
 	// Runs once at startup, best-effort (failures are logged, never fatal).
 	handlers.EnsureMasterUser(dovecotMasterPass)
+	handlers.StartGavran()
 
 	// mysql connects lazily per query, so a down/unconfigured db at boot isn't fatal here
 	mysqlDB, err := mysqldb.Open()
@@ -1069,7 +1070,6 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /brand/{file}", auth.RequireAdmin(sessions, authOpts, handlers.ServeBrandFile))
 	mux.HandleFunc("GET /settings/open-panel/theme-screenshot/{theme}", auth.RequireAdmin(sessions, authOpts, handlers.ServeThemeScreenshot))
 	mux.HandleFunc("POST /settings/open-panel/themes/install", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeInstallTheme))
-	mux.HandleFunc("POST /settings/open-panel/db-client", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeDBClient))
 	mux.HandleFunc("POST /settings/open-panel/themes/uninstall", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeUninstallTheme))
 	mux.HandleFunc("POST /settings/open-panel/themes/update", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeUpdateTheme))
 	mux.HandleFunc("GET /settings/open-panel/themes/{theme}/customize", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeThemeSettings))

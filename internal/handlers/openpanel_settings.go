@@ -441,7 +441,6 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 
 	webtemplates.Render(w, "settings_openpanel.html", mergeChrome(map[string]interface{}{
 		"DNSModuleEnabled":   hasModule(modulesEnabledList(ModulesConfigFilePath), "dns"),
-		"DBClient":           currentDBClient(),
 		"AIModuleEnabled":    hasModule(modulesEnabledList(ModulesConfigFilePath), "ai_assistant"),
 		"AIUsage":            loadAIUsage(),
 		"SMTPConfigured":     strings.TrimSpace(config.Load(config.OpenpanelConfigPath).Get("SMTP", "mail_server", "")) != "",

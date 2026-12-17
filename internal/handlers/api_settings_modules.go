@@ -54,11 +54,11 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 	}
 
 	phpmyadminEnabled := strings.Contains(enabledModulesValue, "phpmyadmin")
-	dbClient := currentDBClient()
-	updateServiceInDockerCompose(dbClient, phpmyadminEnabled)
+	updateServiceInDockerCompose("phpmyadmin", phpmyadminEnabled)
+	syncGavran()
 	updateServiceInDockerCompose("clamav", strings.Contains(enabledModulesValue, "malware_scan"))
 	syncImunifyPanelGUI(enabledModulesValue)
-	setNotificationServiceMonitored(dbClient, phpmyadminEnabled)
+	setNotificationServiceMonitored("phpmyadmin", phpmyadminEnabled)
 
 	// plain substring check on the joined value like the HTML page, any module with dns in its name would match too
 	dnsEnabled := strings.Contains(enabledModulesValue, "dns")

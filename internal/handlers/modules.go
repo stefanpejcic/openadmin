@@ -162,11 +162,11 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		// exact names, dynamic_dns used to switch on bind as if dns was enabled
 		saved := strings.Split(enabledModulesValue, ",")
 
-		// 1.7.60 autostarts the chosen database client, phpmyadmin or gavran, when the module is on
+		// 1.7.60 autostarts phpmyadmin when the module is on
 		phpmyadminEnabled := hasModule(saved, "phpmyadmin")
-		dbClient := currentDBClient()
-		updateServiceInDockerCompose(dbClient, phpmyadminEnabled)
-		setNotificationServiceMonitored(dbClient, phpmyadminEnabled)
+		updateServiceInDockerCompose("phpmyadmin", phpmyadminEnabled)
+		setNotificationServiceMonitored("phpmyadmin", phpmyadminEnabled)
+		syncGavran()
 		updateServiceInDockerCompose("clamav", hasModule(saved, "malware_scan"))
 		syncImunifyPanelGUI(enabledModulesValue)
 
