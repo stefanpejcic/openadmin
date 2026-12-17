@@ -6,7 +6,7 @@ import (
 	"bufio"
 	"database/sql"
 	"fmt"
-	"math/rand"
+	"crypto/rand"
 	"net/http"
 	"net/url"
 	"os"
@@ -102,11 +102,14 @@ var autologinCheckSSLExistsRun = func(domain string) bool {
 
 const autologinTokenCharset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-// generateRandomToken uses math/rand which isn't crypto safe, left as is for now
+// crypto/rand bytes mapped onto the charset, the small modulo bias is fine here
 func generateRandomToken(length int) string {
 	b := make([]byte, length)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
 	for i := range b {
-		b[i] = autologinTokenCharset[rand.Intn(len(autologinTokenCharset))]
+		b[i] = autologinTokenCharset[int(b[i])%len(autologinTokenCharset)]
 	}
 	return string(b)
 }
@@ -184,9 +187,9 @@ func (a *Autologin) ServeLoginToken(w http.ResponseWriter, r *http.Request) {
 
 	var link string
 	if impersonate == "yes" {
-		link = fmt.Sprintf("%s/login_autologin?username=%s&admin_port=%s&impersonate=yes&admin_token=%s", openPanel, username, a.AdminPort, randomToken)
+		link = fmt.Sprintf("%s/login_autologin?username=%s&admin_port=%s&impersonate=yes&admin_token=%s", openPanel, url.QueryEscape(username), a.AdminPort, randomToken)
 	} else {
-		link = fmt.Sprintf("%s/login_autologin?username=%s&admin_port=%s&admin_token=%s", openPanel, username, a.AdminPort, randomToken)
+		link = fmt.Sprintf("%s/login_autologin?username=%s&admin_port=%s&admin_token=%s", openPanel, url.QueryEscape(username), a.AdminPort, randomToken)
 	}
 
 	// openpanel checks next is a local path before redirecting to it

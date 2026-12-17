@@ -183,6 +183,11 @@ func (a *APIAuth) RequireAPIOwnerOrAdmin(pathParam string, next http.HandlerFunc
 			return
 		}
 		target := r.PathValue(pathParam)
+		// admins skip the owner lookup, and PathValue decodes %2F, so a name can't be a path
+		if strings.ContainsAny(target, "/\\") || strings.Contains(target, "..") {
+			writeJSONError(w, http.StatusBadRequest, "Invalid username")
+			return
+		}
 		if target != "" && !paneldb.CheckIfOwnerForUser(a.MySQL, target, user.Username, user.Role) {
 			writeJSONError(w, http.StatusForbidden, "Forbidden: you do not own this account")
 			return

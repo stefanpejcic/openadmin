@@ -512,7 +512,7 @@ func (s *Services) handleStatusPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if redirectTo := r.FormValue("redirect"); redirectTo != "" {
-		if u, err := url.Parse(redirectTo); err == nil && isSameOrigin(r, u) {
+		if u, err := url.Parse(redirectTo); err == nil && isSameOrigin(r, u) && isLocalPath(u.Path) {
 			http.Redirect(w, r, u.Path, http.StatusSeeOther)
 			return
 		}
@@ -541,6 +541,11 @@ func (s *Services) ServeActionStatus(w http.ResponseWriter, r *http.Request) {
 // isSameOrigin decides if a caller supplied redirect is ok
 func isSameOrigin(r *http.Request, target *url.URL) bool {
 	return target.Host == "" || target.Host == r.Host
+}
+
+// browsers open //host and /\host as another site
+func isLocalPath(p string) bool {
+	return strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") && !strings.Contains(p, "\\")
 }
 
 // if this answers the admin service is up

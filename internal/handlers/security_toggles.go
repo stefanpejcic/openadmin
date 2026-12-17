@@ -150,7 +150,7 @@ func (s *SecurityToggles) ServeBlacklistUseragents(w http.ResponseWriter, r *htt
 		}
 
 		action := r.FormValue("blacklist_useragents_enabled")
-		if action == "" {
+		if action != "yes" {
 			action = "no"
 		}
 		if enabled != action {

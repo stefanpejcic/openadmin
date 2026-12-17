@@ -1370,7 +1370,7 @@ func masterPassMatches(masterPass string) bool {
 	return cmd.Run() == nil
 }
 
-// 32 crypto random bytes base64url unpadded, not generateRandomToken since that's math/rand and this hands off an IMAP login
+// 32 crypto random bytes base64url unpadded, not generateRandomToken since this hands off an IMAP login and needs the full 256 bits
 func webmailToken() (string, error) {
 	b := make([]byte, 32)
 	if _, err := cryptorand.Read(b); err != nil {

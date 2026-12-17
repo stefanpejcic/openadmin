@@ -412,3 +412,24 @@ func TestAPIDomainFileTemplatesPostUpdatesOnlySubmittedFields(t *testing.T) {
 		t.Fatalf("expected docker_varnish untouched, got %q", varnish)
 	}
 }
+
+func TestAPIDomainVHostConfigRejectsEncodedTraversal(t *testing.T) {
+	withScratchVHostHomeDir(t)
+	mysqlDB, _, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mysqlDB.Close()
+
+	a := &APIDomainFiles{MySQL: mysqlDB}
+	srv, client := newAPIDomainFilesTestServer(t, a)
+
+	resp, err := client.Post(srv.URL+"/domains/..%2F..%2F..%2Fetc%2Fx/vhost/alice", "application/json", strings.NewReader(`{"content":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", resp.StatusCode)
+	}
+}

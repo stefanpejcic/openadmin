@@ -413,3 +413,11 @@ func TestManageServiceSuccessCallsRunner(t *testing.T) {
 		t.Fatalf("expected success flash, got %s", truncate(string(body)))
 	}
 }
+
+func TestIsLocalPath(t *testing.T) {
+	for p, want := range map[string]bool{"/services": true, "//evil.com": false, "/\\evil.com": false, "evil.com": false, "": false} {
+		if got := isLocalPath(p); got != want {
+			t.Errorf("isLocalPath(%q) = %v, want %v", p, got, want)
+		}
+	}
+}

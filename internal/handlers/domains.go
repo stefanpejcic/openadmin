@@ -276,6 +276,12 @@ func (d *Domains) HandleAdd(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/domains", http.StatusSeeOther)
 		return
 	}
+	// opencli would read these as flags
+	if strings.HasPrefix(domain, "-") || strings.HasPrefix(username, "-") {
+		auth.AddFlash(w, r, d.Sessions, "Invalid domain or username.", "error")
+		http.Redirect(w, r, "/domains", http.StatusSeeOther)
+		return
+	}
 	if !scopeFor(r, d.MySQL).AllowsUser(username) {
 		activity.Fail(r.Context())
 		auth.AddFlash(w, r, d.Sessions, "User \""+username+"\" is not one of your users.", "error")

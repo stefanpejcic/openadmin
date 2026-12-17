@@ -131,6 +131,15 @@ func (a *APIDomainFiles) ServeDomainCaddyConfig(w http.ResponseWriter, r *http.R
 func (a *APIDomainFiles) ServeDomainVHostConfig(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain_name")
 	username := r.PathValue("username")
+	// PathValue decodes %2F, so without this ../ in the domain wrote any .conf file on the server
+	if !isDomain(domainName) {
+		writeJSONError(w, http.StatusBadRequest, "Invalid domain name.")
+		return
+	}
+	if !scopeFor(r, a.MySQL).AllowsDomain(domainName) {
+		writeJSONError(w, http.StatusForbidden, "Forbidden: domain is not owned by one of your users")
+		return
+	}
 
 	context, err := queryContextByUsername(a.MySQL, username)
 	if errors.Is(err, sql.ErrNoRows) {
