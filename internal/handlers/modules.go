@@ -4,6 +4,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"os"
 	"regexp"
@@ -162,9 +163,8 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		// exact names, dynamic_dns used to switch on bind as if dns was enabled
 		saved := strings.Split(enabledModulesValue, ",")
 
-		// 1.7.60 autostarts phpmyadmin when the module is on
 		phpmyadminEnabled := hasModule(saved, "phpmyadmin")
-		updateServiceInDockerCompose("phpmyadmin", phpmyadminEnabled)
+		syncPhpMyAdmin()
 		setNotificationServiceMonitored("phpmyadmin", phpmyadminEnabled)
 		syncGavran()
 		updateServiceInDockerCompose("clamav", hasModule(saved, "malware_scan"))
@@ -179,7 +179,9 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		}
 		setNotificationServiceMonitored("named", dnsEnabled)
 
-		os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644)
+		if err := os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644); err != nil {
+			log.Printf("MODULES - restart flag not written: %v", err)
+		}
 	}
 
 	enabledModules := modulesEnabledList(ModulesConfigFilePath)

@@ -7,6 +7,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -53,8 +54,8 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	phpmyadminEnabled := strings.Contains(enabledModulesValue, "phpmyadmin")
-	updateServiceInDockerCompose("phpmyadmin", phpmyadminEnabled)
+	phpmyadminEnabled := hasModule(body.EnabledModules, "phpmyadmin")
+	syncPhpMyAdmin()
 	syncGavran()
 	updateServiceInDockerCompose("clamav", strings.Contains(enabledModulesValue, "malware_scan"))
 	syncImunifyPanelGUI(enabledModulesValue)
@@ -69,7 +70,9 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 	}
 	setNotificationServiceMonitored("named", dnsEnabled)
 
-	os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644)
+	if err := os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644); err != nil {
+		log.Printf("MODULES - restart flag not written: %v", err)
+	}
 	writeJSON(w, map[string]interface{}{"success": true, "message": "Modules updated successfully."})
 }
 

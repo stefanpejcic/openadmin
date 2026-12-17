@@ -224,8 +224,8 @@ func TestServeModulesPostUpdatesConfigAndTogglesServices(t *testing.T) {
 	}
 
 	compose, _ := os.ReadFile(ModulesDockerComposePath)
-	if !strings.Contains(string(compose), "- phpmyadmin") || strings.Contains(string(compose), "#    - phpmyadmin") {
-		t.Fatalf("expected phpmyadmin uncommented, got %q", compose)
+	if !strings.Contains(string(compose), "#    - phpmyadmin") {
+		t.Fatalf("expected phpmyadmin to stay out of depends_on, got %q", compose)
 	}
 	if !strings.Contains(string(compose), "- clamav") || strings.Contains(string(compose), "#    - clamav") {
 		t.Fatalf("expected clamav uncommented, got %q", compose)

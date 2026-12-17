@@ -185,6 +185,7 @@ func main() {
 	// Runs once at startup, best-effort (failures are logged, never fatal).
 	handlers.EnsureMasterUser(dovecotMasterPass)
 	handlers.StartGavran()
+	handlers.StartPhpMyAdmin()
 
 	// mysql connects lazily per query, so a down/unconfigured db at boot isn't fatal here
 	mysqlDB, err := mysqldb.Open()
