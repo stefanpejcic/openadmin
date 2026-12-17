@@ -265,9 +265,12 @@ func fetchRemoteList(ctx context.Context, listURL, key string) ([]RemoteTheme, e
 	return parseRemoteList(data, key)
 }
 
+// defaultThemeFolder is the built-in templates as a theme, themes.yml has it for the website but here it's the same as Default
+const defaultThemeFolder = "bootstrap"
+
 // availableThemes are listed themes that aren't installed yet
 func availableThemes(ctx context.Context, installed []PanelTheme) []RemoteTheme {
-	have := map[string]bool{}
+	have := map[string]bool{defaultThemeFolder: true}
 	for _, t := range installed {
 		have[t.Folder] = true
 	}

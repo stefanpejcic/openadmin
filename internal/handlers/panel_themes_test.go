@@ -335,3 +335,19 @@ func TestThemesListRefreshesAfterAnHour(t *testing.T) {
 		t.Fatalf("after an hour: version %s, %d requests", l[0].Version, calls)
 	}
 }
+
+func TestAvailableThemesSkipsBootstrapAndInstalled(t *testing.T) {
+	themesListMu.Lock()
+	themesListCache = []RemoteTheme{{Folder: "bootstrap"}, {Folder: "modern"}, {Folder: "minimal"}}
+	themesListFetched = time.Now()
+	themesListMu.Unlock()
+	t.Cleanup(func() {
+		themesListMu.Lock()
+		themesListCache, themesListFetched = nil, time.Time{}
+		themesListMu.Unlock()
+	})
+	got := availableThemes(t.Context(), []PanelTheme{{Folder: "modern"}})
+	if len(got) != 1 || got[0].Folder != "minimal" {
+		t.Fatalf("available = %+v, want only minimal", got)
+	}
+}
