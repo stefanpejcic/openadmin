@@ -170,7 +170,7 @@ func (e *Emails) ServeTrackDays(w http.ResponseWriter, r *http.Request) {
 	} else if _, err := trackRun(r.Context(), "config", "update", "email_track_days", strconv.Itoa(days)); err != nil {
 		auth.AddFlash(w, r, e.Sessions, "Could not save the number of days, check that email_track_days is in openpanel.config.", "error")
 	} else {
-		auth.AddFlash(w, r, e.Sessions, "Emails are now kept for "+strconv.Itoa(days)+" days.", "success")
+		auth.AddFlash(w, r, e.Sessions, "Email logs are now kept for "+strconv.Itoa(days)+" days.", "success")
 	}
 	http.Redirect(w, r, "/emails/track", http.StatusSeeOther)
 }
