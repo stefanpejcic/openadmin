@@ -227,6 +227,7 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 
 		health := checkDomainSSLHealth(domainURL, conf.SSL, tlsIndex)
 		dom["ssl_problem"] = health.Status
+		dom["hsts_blocker"] = hstsBlocker(domainURL, conf.SSL, health)
 		if !health.NotAfter.IsZero() {
 			dom["ssl_expires"] = health.NotAfter.Format("2006-01-02")
 		}
@@ -335,6 +336,24 @@ var dnsAllowedActions = map[string]bool{
 	"check": true, "reload": true, "create": true, "delete": true, "default": true,
 }
 
+// hstsBlocker says why HSTS can't be turned on yet, "" when it can, same rules as OpenPanel's domains page:
+// browsers refuse to load the site at all once HSTS is cached and the cert breaks
+func hstsBlocker(domain, sslType string, cert domainSSLHealth) string {
+	switch {
+	case strings.HasSuffix(domain, ".onion"):
+		return "Not available for .onion domains."
+	case sslType != "automatic" && sslType != "custom":
+		return "HSTS needs SSL on the domain first."
+	case cert.Status == "missing":
+		return "HSTS needs a valid SSL certificate, the certificate is not issued yet."
+	case cert.Status == "expired":
+		return "HSTS needs a valid SSL certificate, the certificate has expired."
+	case cert.Status == "unreadable":
+		return "HSTS needs a valid SSL certificate, the certificate could not be read."
+	}
+	return ""
+}
+
 // mirrors toggle_feature()
 func (d *Domains) HandleToggleFeature(w http.ResponseWriter, r *http.Request) {
 	feature := strings.ToLower(r.PathValue("feature"))
@@ -362,6 +381,13 @@ func (d *Domains) HandleToggleFeature(w http.ResponseWriter, r *http.Request) {
 		action = "disable"
 		if r.FormValue("hsts_action") == "On" {
 			action = "enable"
+			sslType := readDomainConf(domain).SSL
+			if why := hstsBlocker(domain, sslType, checkDomainSSLHealth(domain, sslType, getCaddyTLSIndex())); why != "" {
+				activity.Fail(r.Context())
+				auth.AddFlash(w, r, d.Sessions, "Error: HSTS not enabled for "+domain+": "+why, "error")
+				http.Redirect(w, r, "/domains", http.StatusSeeOther)
+				return
+			}
 		}
 		cliArgs = []string{"opencli", "domains-hsts", domain, action}
 

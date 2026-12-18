@@ -687,15 +687,15 @@ function userSearch() {
 
             <td x-show="columns.hsts" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left">
                 <form method="POST" action="/domains/hsts/toggle" class="flex items-center gap-2">
-{{$on := eq (index . "hsts") "on"}}{{$off := eq $status "suspended"}}
+{{$on := eq (index . "hsts") "on"}}{{$off := eq $status "suspended"}}{{$why := ""}}{{if not $on}}{{with index . "hsts_blocker"}}{{$why = .}}{{end}}{{end}}
                     <input type="hidden" name="csrf_token" value="{{$root.CSRFToken}}">
                     <input type="hidden" name="domain_name" value="{{$domainURL}}">
                     <input type="hidden" name="hsts_action" value="{{if $on}}Off{{else}}On{{end}}">
 
                     <button
                         type="submit"
-                        {{if $off}}disabled{{end}}
-                        title="{{if $off}}Action is disabled for suspended domain{{else if $on}}Click to disable HSTS for this domain{{else}}Click to enable HSTS for this domain{{end}}"
+                        {{if or $off $why}}disabled{{end}}
+                        title="{{if $off}}Action is disabled for suspended domain{{else if $why}}{{$why}}{{else if $on}}Click to disable HSTS for this domain{{else}}Click to enable HSTS for this domain{{end}}"
                         role="switch" aria-checked="{{if $on}}true{{else}}false{{end}}" aria-label="HSTS for {{$domainURL}}"
                         class="{{if $on}}bg-blue-500 dark:bg-blue-500{{else}}bg-gray-200 dark:bg-gray-950{{end}} relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 shadow-inner ring-1 ring-inset transition-all ring-black/5 dark:ring-gray-800 disabled:cursor-not-allowed disabled:opacity-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
 
