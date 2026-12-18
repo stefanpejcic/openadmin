@@ -313,7 +313,7 @@ func (c *Cluster) HandlePull(w http.ResponseWriter, r *http.Request) {
 	}
 	suffix := ""
 	if res.Applied > 0 {
-		suffix = " OpenPanel and OpenAdmin are restarting."
+		suffix = " OpenPanel is reloading and OpenAdmin restarting."
 	}
 	c.flashBack(w, r, res.Message+"."+suffix, "success")
 }
@@ -340,7 +340,7 @@ func (c *Cluster) HandleRollback(w http.ResponseWriter, r *http.Request) {
 		c.flashBack(w, r, err.Error(), "error")
 		return
 	}
-	c.flashBack(w, r, fmt.Sprintf("Settings restored from backup %s. OpenPanel and OpenAdmin are restarting.", name), "success")
+	c.flashBack(w, r, fmt.Sprintf("Settings restored from backup %s. OpenPanel is reloading and OpenAdmin restarting.", name), "success")
 }
 
 // HandleLeave handles POST /server/cluster/leave

@@ -4,7 +4,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 	"os"
 	"regexp"
@@ -179,8 +178,9 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		}
 		setNotificationServiceMonitored("named", dnsEnabled)
 
-		if err := os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644); err != nil {
-			log.Printf("MODULES - restart flag not written: %v", err)
+		applyPanelSettings(ModulesOpenpanelRestartFlagPath)
+		if redirectAfterSave(w, r) {
+			return
 		}
 	}
 

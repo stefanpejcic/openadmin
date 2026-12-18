@@ -35,6 +35,7 @@ func (a *APISettingsCustomCode) handlePost(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	startupBefore, _ := readFileOrEmpty(customCodeFilePaths["pre_startup"])
 	for _, key := range customCodeFieldOrder {
 		value, present := data[key]
 		if !present || value == nil {
@@ -50,10 +51,7 @@ func (a *APISettingsCustomCode) handlePost(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	if err := os.WriteFile(CustomCodeRestartFlagPath, []byte("Restart needed"), 0644); err != nil {
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
+	applyCustomCode(startupBefore)
 
 	writeJSON(w, map[string]interface{}{"success": true, "message": "Files updated successfully!"})
 }

@@ -263,7 +263,7 @@ func (m *Modules) ServeUpdatePlugin(w http.ResponseWriter, r *http.Request) {
 		_ = auth.AddFlash(w, r, m.Sessions, fmt.Sprintf("Error updating plugin %s: %v", installed.Name, err), "error")
 		return
 	}
-	_ = os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0o644)
+	applyPanelSettings(ModulesOpenpanelRestartFlagPath)
 	_ = auth.AddFlash(w, r, m.Sessions, fmt.Sprintf("Plugin %s updated to %s.", installed.Name, remote.Version), "success")
 }
 
@@ -284,7 +284,7 @@ func (m *Modules) ServeUninstallPlugin(w http.ResponseWriter, r *http.Request) {
 		_ = auth.AddFlash(w, r, m.Sessions, fmt.Sprintf("Plugin %s was removed but is still in enabled_modules: %v", p.Name, err), "error")
 		return
 	}
-	_ = os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0o644)
+	applyPanelSettings(ModulesOpenpanelRestartFlagPath)
 	_ = auth.AddFlash(w, r, m.Sessions, fmt.Sprintf("Plugin %s uninstalled.", p.Name), "success")
 }
 

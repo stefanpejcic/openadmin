@@ -456,10 +456,14 @@ func (o *OpenpanelSettings) ServeThemeSettings(w http.ResponseWriter, r *http.Re
 			log.Printf("themes: saving %s settings: %v", folder, err)
 			_ = auth.AddFlash(w, r, o.Sessions, "Error saving the theme colours: "+err.Error(), "error")
 		} else {
-			_ = os.WriteFile(OpenpanelSettingsRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644)
-			msg := "Theme colours saved, they apply after OpenPanel restarts."
+			msg := "Theme colours saved"
 			if reset {
-				msg = "Theme colours reset to the defaults, they apply after OpenPanel restarts."
+				msg = "Theme colours reset to the defaults"
+			}
+			if applyPanelSettings(OpenpanelSettingsRestartFlagPath) {
+				msg += "."
+			} else {
+				msg += ", they apply after OpenPanel restarts."
 			}
 			_ = auth.AddFlash(w, r, o.Sessions, msg, "success")
 		}

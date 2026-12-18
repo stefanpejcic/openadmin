@@ -133,7 +133,7 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 		r.ParseForm()
 
 		var changes []string
-		openpanelRestartNeeded := false
+		openpanelChanged, openpanelPortChanged := false, false
 		openadminRestartNeeded := false
 
 		forceDomain := r.PostFormValue("force_domain")
@@ -160,13 +160,13 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 		if openpanelPort != openpanelPortCurrentValue {
 			generalSetOpenpanelPortRun(strconv.Itoa(openpanelPort))
 			changes = append(changes, "user-panel port")
-			openpanelRestartNeeded = true
+			openpanelPortChanged = true
 		}
 
 		if forceDomain != "" && forceDomainCurrentValue != forceDomain {
 			generalSetDomainRun(forceDomain)
 			changes = append(changes, "domain")
-			openpanelRestartNeeded = true
+			openpanelChanged = true
 			openadminRestartNeeded = true
 		}
 
@@ -178,7 +178,7 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 		if (devModeCurrent == "on" && devModeNewValue == "off") || (devModeCurrent == "off" && devModeNewValue == "on") {
 			generalSetDevModeRun(devModeNewValue)
 			changes = append(changes, "dev_mode")
-			openpanelRestartNeeded = true
+			openpanelChanged = true
 			openadminRestartNeeded = true
 		}
 
@@ -200,8 +200,11 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 			openadminRestartNeeded = true
 		}
 
-		if openpanelRestartNeeded {
-			os.WriteFile(GeneralOpenpanelRestartFlagPath, []byte("Restart needed"), 0644)
+		// the port is mapped when the container is created, a reload is enough for the rest
+		if openpanelPortChanged {
+			panelRestartNeeded(GeneralOpenpanelRestartFlagPath)
+		} else if openpanelChanged {
+			applyPanelSettings(GeneralOpenpanelRestartFlagPath)
 		}
 		if openadminRestartNeeded {
 			os.WriteFile(GeneralOpenadminRestartFlagPath, []byte("Restart needed"), 0644)
@@ -211,6 +214,9 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 			auth.AddFlash(w, r, g.Sessions, "Settings updated: "+strings.Join(changes, ", "), "success")
 		} else {
 			auth.AddFlash(w, r, g.Sessions, "No changes made.", "info")
+		}
+		if redirectAfterSave(w, r) {
+			return
 		}
 	}
 

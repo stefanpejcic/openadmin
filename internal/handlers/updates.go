@@ -445,7 +445,7 @@ func (u *Updates) ServeUpdateNow(w http.ResponseWriter, r *http.Request) {
 	if err := updatesUpdateNowRun(); err != nil {
 		auth.AddFlash(w, r, u.Sessions, "Error: Failed to start the update process. Details: "+err.Error(), "error")
 	} else {
-		auth.AddFlash(w, r, u.Sessions, "Update process started successfully. You can keep working in OpenAdmin. The OpenPanel container isn't restarted automatically, restart it once the update log shows it's completed.", "info")
+		auth.AddFlash(w, r, u.Sessions, "Update process started successfully. You can keep working in OpenAdmin. OpenPanel users can keep working too.", "info")
 	}
 	http.Redirect(w, r, "/settings/updates", http.StatusSeeOther)
 }

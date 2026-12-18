@@ -91,8 +91,16 @@ func customCodeContent(key, value string) []byte {
 	return []byte(value)
 }
 
-// written on every POST no matter which fields were sent
 var CustomCodeRestartFlagPath = "/root/openpanel_restart_needed"
+
+// applyCustomCode reloads OpenPanel, a changed startup script needs a restart since it only runs when the container starts
+func applyCustomCode(startupBefore string) {
+	if now, _ := readFileOrEmpty(customCodeFilePaths["pre_startup"]); now != startupBefore {
+		panelRestartNeeded(CustomCodeRestartFlagPath)
+		return
+	}
+	applyPanelSettings(CustomCodeRestartFlagPath)
+}
 
 // active Enterprise license and not a reseller, openpanel-settings uses it too since howto_guides is on that form
 func hasEnterpriseAccess(r *http.Request, checker *license.Checker) bool {
@@ -110,6 +118,7 @@ func (c *CustomCode) ServeCustomCode(w http.ResponseWriter, r *http.Request) {
 		r.ParseForm()
 
 		enterpriseOK := hasEnterpriseAccess(r, c.LicenseChecker)
+		startupBefore, _ := readFileOrEmpty(customCodeFilePaths["pre_startup"])
 		for _, key := range customCodeFieldOrder {
 			if !formHasKey(r, key) {
 				continue
@@ -123,12 +132,12 @@ func (c *CustomCode) ServeCustomCode(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if err := os.WriteFile(CustomCodeRestartFlagPath, []byte("Restart needed"), 0644); err != nil {
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			return
-		}
+		applyCustomCode(startupBefore)
 
 		_ = auth.AddFlash(w, r, c.Sessions, "Files updated successfully!", "success")
+		if redirectAfterSave(w, r) {
+			return
+		}
 	}
 
 	fileContents := make(map[string]string, len(customCodeFieldOrder))

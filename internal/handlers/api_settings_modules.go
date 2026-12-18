@@ -7,7 +7,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -70,9 +69,7 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 	}
 	setNotificationServiceMonitored("named", dnsEnabled)
 
-	if err := os.WriteFile(ModulesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644); err != nil {
-		log.Printf("MODULES - restart flag not written: %v", err)
-	}
+	applyPanelSettings(ModulesOpenpanelRestartFlagPath)
 	writeJSON(w, map[string]interface{}{"success": true, "message": "Modules updated successfully."})
 }
 

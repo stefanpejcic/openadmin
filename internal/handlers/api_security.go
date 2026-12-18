@@ -102,7 +102,7 @@ func (s *APISecurity) ServeBlacklistUseragents(w http.ResponseWriter, r *http.Re
 		}
 
 		if updated {
-			os.WriteFile(OpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644)
+			applyPanelSettings(OpenpanelRestartFlagPath)
 			writeJSON(w, map[string]interface{}{
 				"success":                      true,
 				"message":                      "Saved blacklisted useragents.",

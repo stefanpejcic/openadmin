@@ -161,7 +161,7 @@ func (s *SecurityToggles) ServeBlacklistUseragents(w http.ResponseWriter, r *htt
 
 		if updated {
 			auth.AddFlash(w, r, s.Sessions, "Saved blacklisted useragents.", "info")
-			os.WriteFile(OpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644)
+			applyPanelSettings(OpenpanelRestartFlagPath)
 		}
 	}
 

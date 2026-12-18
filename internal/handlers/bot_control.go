@@ -80,6 +80,9 @@ func botCaddyErrorLine(out string) string {
 var errBotNoAnchor = errors.New("no place for the bot control rule in the domain's Caddy config")
 
 var botRestartOpenPanel = func(ctx context.Context) error {
+	if reloadPanel(ModulesOpenpanelRestartFlagPath) {
+		return nil
+	}
 	return exec.CommandContext(ctx, "podman", "restart", "openpanel").Run()
 }
 
@@ -942,7 +945,7 @@ func (bc *BotControl) botAction(ctx context.Context, r *http.Request, action, po
 		case err != nil:
 			return botFail(http.StatusInternalServerError, "Failed to enable AI & Bot Control module: "+err.Error())
 		case restarted:
-			return botDone("AI & Bot Control module enabled and OpenPanel restarted.")
+			return botDone("AI & Bot Control module enabled.")
 		default:
 			return botDone("AI & Bot Control module enabled. Restart OpenPanel to expose it to users.")
 		}
@@ -955,7 +958,7 @@ func (bc *BotControl) botAction(ctx context.Context, r *http.Request, action, po
 			return botFail(http.StatusInternalServerError, "Module disabled, but resetting domains to Allow failed: "+err.Error())
 		}
 		if restarted {
-			return botDone("AI & Bot Control module disabled, all domains reset to Allow, and OpenPanel restarted.")
+			return botDone("AI & Bot Control module disabled and all domains reset to Allow.")
 		}
 		return botDone("AI & Bot Control module disabled and all domains reset to Allow. Restart OpenPanel to update user menus.")
 	case "set_rate_limit":

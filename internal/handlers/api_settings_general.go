@@ -73,7 +73,7 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 	}
 
 	changes := []string{}
-	openpanelRestartNeeded := false
+	openpanelChanged, openpanelPortChanged := false, false
 	openadminRestartNeeded := false
 
 	forceDomainCurrentValue := generalAdminDomain()
@@ -82,13 +82,13 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 	if openpanelPort != openpanelPortCurrentValue {
 		generalSetOpenpanelPortRun(strconv.Itoa(openpanelPort))
 		changes = append(changes, "user-panel port")
-		openpanelRestartNeeded = true
+		openpanelPortChanged = true
 	}
 
 	if body.ForceDomain != "" && forceDomainCurrentValue != body.ForceDomain {
 		generalSetDomainRun(body.ForceDomain)
 		changes = append(changes, "domain")
-		openpanelRestartNeeded = true
+		openpanelChanged = true
 		openadminRestartNeeded = true
 	}
 
@@ -99,7 +99,7 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 	if (devModeCurrent == "on" && body.DevMode == "off") || (devModeCurrent == "off" && body.DevMode == "on") {
 		generalSetDevModeRun(body.DevMode)
 		changes = append(changes, "dev_mode")
-		openpanelRestartNeeded = true
+		openpanelChanged = true
 		openadminRestartNeeded = true
 	}
 
@@ -119,8 +119,11 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 	}
 	openadminRestartNeeded = true
 
-	if openpanelRestartNeeded {
-		os.WriteFile(GeneralOpenpanelRestartFlagPath, []byte("Restart needed"), 0644)
+	// the port is mapped when the container is created, a reload is enough for the rest
+	if openpanelPortChanged {
+		panelRestartNeeded(GeneralOpenpanelRestartFlagPath)
+	} else if openpanelChanged {
+		applyPanelSettings(GeneralOpenpanelRestartFlagPath)
 	}
 	if openadminRestartNeeded {
 		os.WriteFile(GeneralOpenadminRestartFlagPath, []byte("Restart needed"), 0644)

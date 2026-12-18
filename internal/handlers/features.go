@@ -45,10 +45,10 @@ var featuresCacheKeyPatterns = []string{
 	"openpanel_cache_query_plan_details_by_id:*",
 }
 
-// dropOpenpanelFeaturesCache clears every user's cached features so the user panel picks up changes right away, falling back to the restart flag if redis can't be reached
+// dropOpenpanelFeaturesCache clears every user's cached features so the user panel picks up changes right away, falling back to a reload of OpenPanel if redis can't be reached
 func dropOpenpanelFeaturesCache() {
 	if !invalidateOpenpanelUserFeaturesCacheRun() {
-		os.WriteFile(FeaturesOpenpanelRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644)
+		applyPanelSettings(FeaturesOpenpanelRestartFlagPath)
 	}
 }
 

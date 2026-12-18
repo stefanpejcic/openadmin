@@ -406,7 +406,7 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 		}
 
 		if restartNeeded {
-			os.WriteFile(OpenpanelSettingsRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0644)
+			applyPanelSettings(OpenpanelSettingsRestartFlagPath)
 		}
 
 		for _, m := range successMessages {
@@ -414,6 +414,9 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 		}
 		for _, m := range errorMessages {
 			auth.AddFlash(w, r, o.Sessions, m, "error")
+		}
+		if redirectAfterSave(w, r) {
+			return
 		}
 	}
 

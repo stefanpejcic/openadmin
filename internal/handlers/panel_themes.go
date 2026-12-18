@@ -536,7 +536,7 @@ func (o *OpenpanelSettings) ServeUninstallTheme(w http.ResponseWriter, r *http.R
 	if users > 0 {
 		msg += fmt.Sprintf(" %d user(s) who picked it now use the server theme.", users)
 	}
-	_ = os.WriteFile(OpenpanelSettingsRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0o644)
+	applyPanelSettings(OpenpanelSettingsRestartFlagPath)
 	_ = auth.AddFlash(w, r, o.Sessions, msg, "success")
 	http.Redirect(w, r, "/settings/open-panel#display", http.StatusSeeOther)
 }
@@ -567,7 +567,7 @@ func (o *OpenpanelSettings) ServeUpdateTheme(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	reapplyThemeSettings(folder)
-	_ = os.WriteFile(OpenpanelSettingsRestartFlagPath, []byte("Restart needed for OpenPanel service."), 0o644)
+	applyPanelSettings(OpenpanelSettingsRestartFlagPath)
 	_ = auth.AddFlash(w, r, o.Sessions, fmt.Sprintf("Theme %s updated to %s.", installed.Name, remote.Version), "success")
 }
 
