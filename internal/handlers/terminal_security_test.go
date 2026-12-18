@@ -18,21 +18,6 @@ func secDialWS(t *testing.T, srv *httptest.Server, client *http.Client, path str
 	return (&websocket.Dialer{Jar: client.Jar}).Dial(url, hdr)
 }
 
-// demo mode only blocks non-GET requests in the middleware, the websocket handshake is a GET, so the terminal handler has to refuse it itself
-func TestTerminalDemoModeBlocksWebsocket(t *testing.T) {
-	term := &Terminal{DemoMode: true}
-	srv, client := newTerminalTestServer(t, term, "admin")
-
-	conn, resp, err := secDialWS(t, srv, client, "/ws/terminal", nil)
-	if err == nil {
-		conn.Close()
-		t.Fatal("demo mode must refuse the terminal websocket")
-	}
-	if resp == nil || resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("expected 403 in demo mode, got %v", resp)
-	}
-}
-
 // the disable flag used to guard only the host route, the per-container route has to honor it too
 func TestTerminalDisableFlagBlocksContainerWS(t *testing.T) {
 	term := &Terminal{}

@@ -71,7 +71,6 @@ func TestNewHandlerEndToEnd(t *testing.T) {
 		UseTLS:            false,
 		LoginBlockLimit:   20,
 		LoginRatePerMin:   1000,
-		DemoMode:          false,
 		ValidateSessionIP: false, // the test client's remote addr can vary across requests
 	})
 	if err != nil {

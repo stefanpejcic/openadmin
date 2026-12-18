@@ -359,7 +359,6 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	},
 	"POST /server/ssh":        func(r *http.Request) string { return "Changed SSH access" },
 	"POST /server/ssh/config": func(r *http.Request) string { return "Edited SSH configuration" },
-	"POST /server/demo-mode":  func(r *http.Request) string { return "Changed demo mode" },
 
 	// security
 	"POST /security/disable-admin":        func(r *http.Request) string { return "Disabled OpenAdmin" },

@@ -82,8 +82,6 @@ func newServerUtilsTestServer(t *testing.T, su *ServerUtils, role string) (*http
 	mux.HandleFunc("POST /server/root-password", su.ServeRootPassword)
 	mux.HandleFunc("POST /server/memory_usage/drop", su.HandleDropMemoryCache)
 	mux.HandleFunc("POST /server/memory_usage/drop-swap", su.HandleDropSwapCache)
-	mux.HandleFunc("GET /server/demo-mode", su.ServeDemoMode)
-	mux.HandleFunc("POST /server/demo-mode", su.ServeDemoMode)
 	mux.HandleFunc("/login-as", func(w http.ResponseWriter, r *http.Request) {
 		auth.LoginUser(w, r, sessions, caller, "203.0.113.1")
 	})
@@ -236,27 +234,6 @@ func TestRootPasswordRequiresAdminRole(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("expected 403 for a non-admin role, got %d", resp.StatusCode)
-	}
-}
-
-func TestDemoModeRendersHTML(t *testing.T) {
-	su := &ServerUtils{}
-	srv, client := newServerUtilsTestServer(t, su, "admin")
-
-	resp, err := client.Get(srv.URL + "/server/demo-mode")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
-	}
-	got := string(body)
-	for _, want := range []string{"Demo mode", "</html>"} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("expected page to contain %q (page may have been truncated by a template execution error), got %s", want, truncate(got))
-		}
 	}
 }
 

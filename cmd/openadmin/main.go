@@ -215,7 +215,6 @@ func main() {
 		ForceDomainValue:  hostname.Domain,
 		LoginBlockLimit:   atoiDefault(config.Admin().Get("PANEL", "login_blocklimit", "20"), 20),
 		LoginRatePerMin:   atoiDefault(config.Admin().Get("PANEL", "login_ratelimit", "5"), 5),
-		DemoMode:          config.Openpanel().Get("PANEL", "demo_mode", "off") == "on",
 		ValidateSessionIP: config.Openpanel().Get("SECURITY", "validate_ip_address_cookie", "yes") == "yes",
 		BasicAuthEnabled:  config.Admin().Get("SECURITY", "basic_auth", "no") == "yes",
 		BasicAuthUsername: config.Admin().Get("SECURITY", "basic_auth_username", ""),
@@ -290,7 +289,6 @@ type appDeps struct {
 
 	LoginBlockLimit   int
 	LoginRatePerMin   int
-	DemoMode          bool
 	ValidateSessionIP bool
 
 	BasicAuthEnabled  bool
@@ -381,7 +379,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	search := &handlers.Search{MySQL: d.MySQL, Sessions: sessions, JSONFilePath: d.SearchJSONPath}
 	dnsCluster := &handlers.DNSCluster{Sessions: sessions, PublicIP: d.PublicIP}
 	emails := &handlers.Emails{Sessions: sessions, PublicIP: d.PublicIP, MasterPass: d.DovecotMasterPass, MySQL: d.MySQL}
-	terminal := &handlers.Terminal{Sessions: sessions, MySQL: d.MySQL, DemoMode: d.DemoMode}
+	terminal := &handlers.Terminal{Sessions: sessions, MySQL: d.MySQL}
 	importer := &handlers.Importer{Sessions: sessions, MySQL: d.MySQL}
 
 	apiAuth := &handlers.APIAuth{DB: d.AdminDB, MySQL: d.MySQL, SecretKey: d.SecretKey}
@@ -427,7 +425,6 @@ func newHandler(d appDeps) (http.Handler, error) {
 	apiImport := &handlers.APIImport{}
 
 	authOpts := auth.Options{
-		DemoMode:          d.DemoMode,
 		ValidateSessionIP: d.ValidateSessionIP,
 	}
 
@@ -763,7 +760,6 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/security/waf/rules/{target}", apiScoped(waf.ServeWAFTargetRules))
 	mux.HandleFunc("GET /api/security/waf/logs/{target}", apiScoped(handlers.WithQuery("output", "json", waf.ServeWAFLogs)))
 	mux.HandleFunc("POST /api/security/waf/logs/{target}", apiScoped(waf.ServeWAFLogs))
-	mux.HandleFunc("POST /api/server/demo-mode", apiAdmin(serverUtils.ServeDemoMode))
 	mux.HandleFunc("GET /api/services/ftp", apiScoped(handlers.WithQuery("output", "json", ftp.ServeAccounts)))
 	mux.HandleFunc("POST /api/services/ftp/quota", apiScoped(ftp.ServeQuota))
 	mux.HandleFunc("POST /api/services/ftp/refresh", apiScoped(ftp.ServeRefresh))
@@ -860,8 +856,6 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /security/basic_auth", auth.RequireAdmin(sessions, authOpts, securityToggles.ServeBasicAuth))
 	mux.HandleFunc("GET /security/blacklist-useragents", auth.RequireAdmin(sessions, authOpts, securityToggles.ServeBlacklistUseragents))
 	mux.HandleFunc("POST /security/blacklist-useragents", auth.RequireAdmin(sessions, authOpts, securityToggles.ServeBlacklistUseragents))
-	mux.HandleFunc("GET /server/demo-mode", auth.RequireAdmin(sessions, authOpts, serverUtils.ServeDemoMode))
-	mux.HandleFunc("POST /server/demo-mode", auth.RequireAdmin(sessions, authOpts, serverUtils.ServeDemoMode))
 
 	mux.HandleFunc("GET /users", auth.RequireLogin(sessions, authOpts, users.ServeList))
 	mux.HandleFunc("GET /users/", auth.RequireLogin(sessions, authOpts, users.ServeList))

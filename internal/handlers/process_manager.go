@@ -273,7 +273,7 @@ var straceRun = func(pid int) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-// strace is read-only so GET works, kill needs POST so demo mode can block it
+// strace is read-only so GET works, kill changes something so it needs POST
 func (p *ProcessManager) ServeProcessAction(w http.ResponseWriter, r *http.Request) {
 	pid, err := strconv.Atoi(r.PathValue("pid"))
 	if err != nil {

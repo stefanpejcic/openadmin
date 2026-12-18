@@ -14,7 +14,6 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
-	"openadmin/internal/config"
 	"openadmin/internal/webtemplates"
 )
 
@@ -255,35 +254,4 @@ func (s *ServerUtils) HandleDropSwapCache(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	w.Write([]byte(`{"status":"success","message":"Swap clearing started in background."}`))
-}
-
-// --- demo mode ---
-
-var demoModeRun = func() error {
-	return exec.Command("opencli", "config", "update", "demo_mode", "on").Start() // fire-and-forget, matches subprocess.Popen
-}
-
-type demoModePageData struct {
-	webtemplates.Chrome
-	DemoMode  string
-	CSRFToken string
-	Flashes   []auth.Flash
-}
-
-// mirrors enable_demo_mode()
-func (s *ServerUtils) ServeDemoMode(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodPost {
-		if err := demoModeRun(); err != nil {
-			auth.AddFlash(w, r, s.Sessions, "Failed to enable demo mode: "+err.Error(), "error")
-		} else {
-			auth.AddFlash(w, r, s.Sessions, "Demo mode is enabled. Restart OpenPanel and OpenAdmin services to apply.", "info")
-		}
-	}
-
-	webtemplates.Render(w, "demo_mode.html", demoModePageData{
-		Chrome:    buildChrome(r, "Demo mode"),
-		DemoMode:  config.Openpanel().Get("PANEL", "demo_mode", "off"),
-		CSRFToken: csrf.Token(r),
-		Flashes:   auth.PopFlashes(w, r, s.Sessions),
-	})
 }

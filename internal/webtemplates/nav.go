@@ -238,8 +238,6 @@ var modernAreas = []navArea{
 				tabSpec{true, "/server/swap", "Swap", strings.HasPrefix(path, "/server/swap")},
 				tabSpec{true, "/server/migrate", "Migrate", strings.HasPrefix(path, "/server/migrate")},
 				tabSpec{isEnterprise(c), "/server/cluster", "Multi-server", strings.HasPrefix(path, "/server/cluster")},
-				// rarely used, so only shown when opened from search or a direct link
-				tabSpec{strings.HasPrefix(path, "/server/demo-mode"), "/server/demo-mode", "Demo mode", strings.HasPrefix(path, "/server/demo-mode")},
 			)
 		}},
 
@@ -354,7 +352,6 @@ var helpDocs = map[string]string{
 	"/server/swap":                   "admin/system/swap",
 	"/server/migrate":                "admin/system/migrate",
 	"/server/cluster":                "admin/system/multi-server/index",
-	"/server/demo-mode":              "admin/system/demo-mode",
 	"/settings/general":              "admin/settings/general",
 	"/settings/open-panel":           "admin/settings/openpanel",
 	"/settings/defaults":             "admin/settings/defaults",

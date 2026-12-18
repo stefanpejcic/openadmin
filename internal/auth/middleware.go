@@ -11,24 +11,8 @@ import (
 
 // Options bundles the config-driven knobs the middleware needs, injected explicitly instead of a global config singleton so it's easy to test and see at the call site
 type Options struct {
-	// disables non-GET requests while the panel is running in demo mode
-	DemoMode bool
 	// terminates a session if the client's IP changes mid-session
 	ValidateSessionIP bool
-}
-
-// demoModeBlocked rejects non-GET requests with a flash message while demo mode is on, redirecting back to the referring page or /dashboard
-func demoModeBlocked(w http.ResponseWriter, r *http.Request, mgr *Manager, opts Options) bool {
-	if !opts.DemoMode || r.Method == http.MethodGet {
-		return false
-	}
-	AddFlash(w, r, mgr, "This functionality is disabled in demo mode.", "warning")
-	referer := r.Referer()
-	if referer == "" {
-		referer = "/dashboard"
-	}
-	http.Redirect(w, r, referer, http.StatusSeeOther)
-	return true
 }
 
 // RequireLogin redirects anonymous requests to /login?next=<relative path>. A relative path keeps the redirect same-origin so there's no need for a separate same-domain guard.
@@ -36,9 +20,6 @@ func RequireLogin(mgr *Manager, opts Options, next http.HandlerFunc) http.Handle
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !IsAuthenticated(r) {
 			redirectToLogin(w, r)
-			return
-		}
-		if demoModeBlocked(w, r, mgr, opts) {
 			return
 		}
 		next(w, r)
@@ -50,9 +31,6 @@ func RequireAdmin(mgr *Manager, opts Options, next http.HandlerFunc) http.Handle
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !IsAuthenticated(r) {
 			redirectToLogin(w, r)
-			return
-		}
-		if demoModeBlocked(w, r, mgr, opts) {
 			return
 		}
 		if CurrentUser(r).Role == "reseller" {
