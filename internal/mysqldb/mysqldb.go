@@ -68,6 +68,10 @@ func Open() (*sql.DB, error) {
 	cfg.Passwd = values["password"]
 	cfg.DBName = values["database"]
 	cfg.ParseTime = true
+	// no timeouts = hangs forever at boot when conmon holds 3306 but doesn't forward yet
+	cfg.Timeout = 5 * time.Second
+	cfg.ReadTimeout = 30 * time.Second
+	cfg.WriteTimeout = 30 * time.Second
 	cfg.Params = map[string]string{"charset": "utf8mb4"}
 
 	if socket, ok := values["socket"]; ok && socket != "" {
