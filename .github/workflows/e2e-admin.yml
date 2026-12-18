@@ -112,7 +112,9 @@ jobs:
       # modules and the test account the suite expects, whatever an earlier run left behind
       - name: Reset the test box baseline
         run: |
-          ssh -i ~/.ssh/id "root@${{ secrets.TEST_SSH_HOST }}" "bash -s" < tests/openpanel/e2e-baseline.sh
+          ssh -i ~/.ssh/id "root@${{ secrets.TEST_SSH_HOST }}" "bash -s" < tests/openpanel/e2e-baseline.sh | tee "$RUNNER_TEMP/baseline.out"
+          # the box's core count, the read-only specs run on that many workers
+          grep '^E2E_CPUS=' "$RUNNER_TEMP/baseline.out" > "$RUNNER_TEMP/cpus.env" || true
 
       - uses: actions/setup-node@v4
         with:
@@ -135,11 +137,12 @@ jobs:
           PANEL_PASSWORD=${{ secrets.ADMIN_PASSWORD }}
           RUN_MUTATING=${{ inputs.run_mutating && '1' || '' }}
           EOF
+          cat "$RUNNER_TEMP/cpus.env" >> openadmin/.env 2>/dev/null || true
 
       - name: Run admin suite
         working-directory: tests
         env:
-          # suite wall clock (ms); normal is ~90m, abort at 140m so a stuck spec exits cleanly with reports instead of hitting the job cap
+          # suite wall clock (ms); was ~90m on one worker, abort at 140m so a stuck spec exits cleanly with reports instead of hitting the job cap
           PW_GLOBAL_TIMEOUT: "8400000"
         run: ./openadmin/run-tests.sh || echo "TESTS_FAILED=1" >> "$GITHUB_ENV"
 
