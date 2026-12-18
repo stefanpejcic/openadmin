@@ -157,6 +157,7 @@ type notificationRow struct {
 	More          string
 	LinkHref      string
 	LinkText      string
+	LinkExternal  bool
 	ManageHref    string
 	ManageText    string
 	SettingKey    string
@@ -189,6 +190,15 @@ func newNotificationRow(n Notification, index int) notificationRow {
 			row.LinkHref = "/services/crashlogs/log/?log_name=" + filepath.Base(d.Crashlog)
 		case d.LogFile != "":
 			row.LinkText, row.LinkHref = notificationLogLink(d.LogFile)
+		}
+	}
+	if row.LinkHref == "" && strings.TrimSpace(n.Title) == "New OpenPanel update is available" {
+		if _, v, ok := strings.Cut(n.Message, "Available version: "); ok {
+			if v, _, _ = strings.Cut(v, " "); v != "" {
+				row.LinkText = "View changelog"
+				row.LinkHref = "https://openpanel.com/docs/changelog/" + url.PathEscape(strings.TrimSpace(v)) + "/"
+				row.LinkExternal = true
+			}
 		}
 	}
 	row.ManageText, row.ManageHref = notificationPageLink(n)
