@@ -120,6 +120,9 @@ func TestBuildAndWriteDomainRule(t *testing.T) {
 	hupPostfwdRun = func() { hupCalled = true }
 	t.Cleanup(func() { hupPostfwdRun = origHup })
 
+	// rules from before 2.0.38 went by the sender, they have to be replaced too
+	os.WriteFile(PostfwdConfigPath, []byte(strings.ReplaceAll(buildPostfwdRule("bob", 10, "bob.com"), "sasl_username=", "sender=")), 0644)
+
 	ok, msg := writeDomainRule("bob", 25, "bob.com")
 	if !ok {
 		t.Fatalf("expected success, got %q", msg)
@@ -129,7 +132,7 @@ func TestBuildAndWriteDomainRule(t *testing.T) {
 	}
 
 	content := readPostfwdRaw()
-	if !strings.Contains(content, "id=limit_bob_bob_com") || !strings.Contains(content, "op_account/25/3600") {
+	if !strings.Contains(content, "id=limit_bob_bob_com") || !strings.Contains(content, "op_account/25/3600") || strings.Contains(content, "sender=") {
 		t.Fatalf("expected the new rule written, got:\n%s", content)
 	}
 
@@ -150,7 +153,9 @@ func TestBuildAndWriteDomainRule(t *testing.T) {
 
 func TestServeDomainLimitsGUIMode(t *testing.T) {
 	origCounters := getPostfwdCountersRun
-	getPostfwdCountersRun = func() map[string]int { return map[string]int{"stefan": 42} }
+	getPostfwdCountersRun = func() map[postfwdCounterKey]int {
+		return parsePostfwdCounters([]byte(`[{"username":"stefan","limit":100,"used":42,"resets_at":1797598710,"domains":["stefan.rs"]},{"username":"stefan","limit":5,"used":3,"resets_at":0,"domains":[]}]`))
+	}
 	t.Cleanup(func() { getPostfwdCountersRun = origCounters })
 
 	e := &Emails{}

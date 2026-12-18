@@ -166,7 +166,7 @@ func (a *APIEmails) ServeSettings(w http.ResponseWriter, r *http.Request) {
 		checkboxKeys := []string{
 			"ENABLE_POSTFWD", "ENABLE_AMAVIS", "ENABLE_DNSBL", "ENABLE_RSPAMD", "ENABLE_SPAMASSASSIN",
 			"ENABLE_MTA_STS", "ENABLE_OPENDKIM", "ENABLE_OPENDMARC", "ENABLE_POP3", "ENABLE_IMAP",
-			"ENABLE_CLAMAV", "ENABLE_FAIL2BAN", "SMTP_ONLY", "ENABLE_SRS",
+			"ENABLE_CLAMAV", "ENABLE_FAIL2BAN", "SMTP_ONLY", "ENABLE_SRS", "SPOOF_PROTECTION",
 		}
 		var triggeredServices []string
 		touched := false
@@ -434,7 +434,7 @@ func (a *APIEmails) ServeDomainLimits(w http.ResponseWriter, r *http.Request) {
 
 		counters := getPostfwdCountersRun()
 		for i := range rules {
-			if v, ok := counters[rules[i].Username]; ok {
+			if v, ok := counters[postfwdCounterKey{rules[i].Username, rules[i].Limit}]; ok {
 				rules[i].Current = &v
 			}
 		}

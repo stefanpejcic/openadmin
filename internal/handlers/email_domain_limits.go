@@ -35,7 +35,7 @@ type postfwdRule struct {
 }
 
 var (
-	postfwdDomainRe = regexp.MustCompile(`sender=~\.\+@([\w.\-]+)`)
+	postfwdDomainRe = regexp.MustCompile(`(?:sasl_username|sender)=~\.\+@([\w.\-]+)`)
 	postfwdLimitRe  = regexp.MustCompile(`rate\(\w+/(\d+)/3600`)
 )
 
@@ -110,13 +110,14 @@ var hupPostfwdRun = func() {
 	_ = cmd.Start()
 }
 
+// same rule as opencli email-ratelimit, by the mailbox that logged in since outsiders can fake the sender and use up the limit
 // rate() counts per attribute value and per rule id, so the first rule tags the request with the account and every domain of it uses the same limit_<user>_rate id to share one counter
 func buildPostfwdRule(username string, limit int, domain string) string {
-	sender := "sender=~.+@" + domain + "$ ; protocol_state==RCPT"
+	login := "sasl_username=~.+@" + domain + "$ ; protocol_state==RCPT"
 	n := strconv.Itoa(limit)
-	return "id=limit_" + username + "_" + strings.ReplaceAll(domain, ".", "_") + " ; " + sender + "\n" +
+	return "id=limit_" + username + "_" + strings.ReplaceAll(domain, ".", "_") + " ; " + login + "\n" +
 		"                action=set(op_account=" + username + ")\n" +
-		"id=limit_" + username + "_rate ; " + sender + "\n" +
+		"id=limit_" + username + "_rate ; " + login + "\n" +
 		"                action=rate(op_account/" + n + "/3600/450 4.7.1 sorry, OpenPanel account reached limit of " + n + " emails per hour)\n\n"
 }
 
@@ -132,7 +133,7 @@ func writeDomainRule(username string, limit int, domain string) (bool, string) {
 func writeDomainRuleNoReload(username string, limit int, domain string) (bool, string) {
 	content := readPostfwdRaw()
 	// by sender, the rate rule id is shared by all domains of the account
-	existingRuleRe := regexp.MustCompile(`(?m)^id=[^\n]* ; sender=~\.\+@` + regexp.QuoteMeta(domain) + `\$? ;[^\n]*\n[ \t]+action=[^\n]*\n\n?`)
+	existingRuleRe := regexp.MustCompile(`(?m)^id=[^\n]* ; (?:sasl_username|sender)=~\.\+@` + regexp.QuoteMeta(domain) + `\$? ;[^\n]*\n[ \t]+action=[^\n]*\n\n?`)
 	cleaned := existingRuleRe.ReplaceAllString(content, "")
 
 	newRule := buildPostfwdRule(username, limit, domain)
@@ -149,24 +150,36 @@ func writeDomainRuleNoReload(username string, limit int, domain string) (bool, s
 	return true, "OK: " + username + " limit=" + strconv.Itoa(limit) + "/hr domain=" + domain
 }
 
-// reads postfwd's live counters with nc on its management port inside the container
-var getPostfwdCountersRun = func() map[string]int {
-	cmd, err := podman.Command("default", "exec", "postfwd", "sh", "-c", `echo "show counters" | nc 127.0.0.1 10040`)
+// postfwdCounterKey is how postfwd counts, domains with their own limit don't share the account's counter
+type postfwdCounterKey struct {
+	Username string
+	Limit    int
+}
+
+// emails sent in the current hour per account and limit, from opencli since it knows postfwd's cache format
+var getPostfwdCountersRun = func() map[postfwdCounterKey]int {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	args := append(append([]string{}, EmailsRatelimitScript[1:]...), "--usage", "--json")
+	out, err := exec.CommandContext(ctx, EmailsRatelimitScript[0], args...).Output()
 	if err != nil {
-		return map[string]int{}
+		return nil
 	}
-	out, err := cmd.Output()
-	if err != nil {
-		return map[string]int{}
+	return parsePostfwdCounters(out)
+}
+
+func parsePostfwdCounters(out []byte) map[postfwdCounterKey]int {
+	var rows []struct {
+		Username string `json:"username"`
+		Limit    int    `json:"limit"`
+		Used     int    `json:"used"`
 	}
-	counterRe := regexp.MustCompile(`(\w+)_ratelimit/\d+/\d+=(\d+)`)
-	counters := map[string]int{}
-	for _, line := range strings.Split(string(out), "\n") {
-		m := counterRe.FindStringSubmatch(line)
-		if m != nil {
-			n, _ := strconv.Atoi(m[2])
-			counters[m[1]] = n
-		}
+	if json.Unmarshal(out, &rows) != nil {
+		return nil
+	}
+	counters := map[postfwdCounterKey]int{}
+	for _, r := range rows {
+		counters[postfwdCounterKey{r.Username, r.Limit}] = r.Used
 	}
 	return counters
 }
@@ -237,12 +250,12 @@ func (e *Emails) ServeDomainLimits(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Strings(usernames)
 
-	var counters map[string]int
+	var counters map[postfwdCounterKey]int
 	if mode == "gui" {
 		counters = getPostfwdCountersRun()
 	}
 	for i := range rules {
-		if v, ok := counters[rules[i].Username]; ok {
+		if v, ok := counters[postfwdCounterKey{rules[i].Username, rules[i].Limit}]; ok {
 			rules[i].Current = &v
 		}
 	}

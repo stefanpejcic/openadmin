@@ -668,7 +668,7 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 				"ENABLE_POSTFWD", "ENABLE_AMAVIS", "ENABLE_DNSBL", "ENABLE_RSPAMD",
 				"ENABLE_SPAMASSASSIN", "ENABLE_MTA_STS", "ENABLE_OPENDKIM", "ENABLE_OPENDMARC",
 				"ENABLE_POP3", "ENABLE_IMAP", "ENABLE_CLAMAV", "ENABLE_FAIL2BAN",
-				"SMTP_ONLY", "ENABLE_SRS",
+				"SMTP_ONLY", "ENABLE_SRS", "SPOOF_PROTECTION",
 			}
 			var triggeredServices []string
 			for _, key := range checkboxKeys {
