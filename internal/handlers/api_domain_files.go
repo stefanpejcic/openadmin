@@ -23,10 +23,6 @@ type APIDomainFiles struct {
 	MySQL *sql.DB
 }
 
-// swapped in tests so nothing runs real podman
-var apiVHostRestartRun = func(context, webserver string) error {
-	return podmanFireAndForgetRun(context, "restart", webserver)
-}
 
 // ServeDomainCaddyConfig handles GET/POST /api/domains/{domain_name}/caddy.
 func (a *APIDomainFiles) ServeDomainCaddyConfig(w http.ResponseWriter, r *http.Request) {
@@ -163,29 +159,35 @@ func (a *APIDomainFiles) ServeDomainVHostConfig(w http.ResponseWriter, r *http.R
 		}
 		bindContent, isString := contentVal.(string)
 
-		var crashErr error
-		var webserver string
-		func() {
-			if !isString {
-				crashErr = fmt.Errorf("write() argument must be str")
-				return
-			}
-			if err := os.WriteFile(bindFilePath, []byte(bindContent), 0644); err != nil {
-				crashErr = err
-				return
-			}
-			webserver = getWebserverFor(context)
-			// a failed restart still counts as a saved file
-			_ = apiVHostRestartRun(context, webserver)
-		}()
-
-		if crashErr != nil {
-			writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": crashErr.Error()})
+		if !isString {
+			writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": "write() argument must be str"})
+			return
+		}
+		webserver := getWebserverFor(context)
+		action, saved, err := saveWebserverFile(bindFilePath, bindContent, context, webserver)
+		var rejected *webserverConfigError
+		if errors.As(err, &rejected) {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]interface{}{
+				"success": false,
+				"error":   fmt.Sprintf("%s configuration test failed. Changes were reverted. Error: %s", webserver, rejected.Out),
+			})
+			return
+		}
+		if !saved {
+			writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": err.Error()})
+			return
+		}
+		if err != nil {
+			// a failed reload or restart still counts as a saved file
+			writeJSON(w, map[string]interface{}{
+				"success": true,
+				"message": fmt.Sprintf("VirtualHosts file for %s saved successfully, but %s could not be reloaded: %v", domainName, webserver, err),
+			})
 			return
 		}
 		writeJSON(w, map[string]interface{}{
 			"success": true,
-			"message": fmt.Sprintf("VirtualHosts file for %s saved successfully and %s restarted.", domainName, webserver),
+			"message": fmt.Sprintf("VirtualHosts file for %s saved successfully and %s %s.", domainName, webserver, action),
 		})
 		return
 	}

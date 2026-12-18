@@ -17,8 +17,11 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 
 	"github.com/gorilla/csrf"
 
@@ -26,6 +29,7 @@ import (
 	"openadmin/internal/bootstrap"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/podman"
+	"openadmin/internal/server"
 	"openadmin/internal/webtemplates"
 )
 
@@ -81,11 +85,35 @@ func podmanForceRemoveContainer(name string) error {
 	return cmd.Run()
 }
 
+// adminSelfReloadRun has this OpenAdmin hand its port to a fresh process that reads the settings again, admins stay logged in and open requests finish; false when it can't hand over
+var adminSelfReloadRun = func() bool {
+	b, err := os.ReadFile(server.HandoverFile)
+	if err != nil || strings.TrimSpace(string(b)) != strconv.Itoa(os.Getpid()) {
+		return false
+	}
+	// after the answer to this request is out, the handover waits for it anyway
+	time.AfterFunc(time.Second, func() { _ = syscall.Kill(os.Getpid(), syscall.SIGHUP) })
+	return true
+}
+
+// restartAdmin reloads OpenAdmin without a restart when it can, otherwise restarts the service once this request is answered
+func restartAdmin() (bool, string) {
+	_ = os.Remove(bootstrap.RestartFlagPath)
+	if adminSelfReloadRun() {
+		return true, "OpenAdmin reloaded without a restart, admins stay logged in"
+	}
+	_ = exec.Command("bash", "-c", "sleep 2 && systemctl restart admin").Start()
+	return true, "OpenAdmin restart scheduled"
+}
+
 func realControlService(serviceName, serviceType, action string) (bool, string) {
 	if serviceName == "admin" && action == "restart" {
-		_ = os.Remove(bootstrap.RestartFlagPath)
-		_ = exec.Command("bash", "-c", "sleep 2 && systemctl restart admin").Start()
-		return true, "OpenAdmin restart scheduled"
+		return restartAdmin()
+	}
+	if action == "restart" {
+		if ok, msg, handled := gracefulRestartRun(serviceName); handled {
+			return ok, msg
+		}
 	}
 
 	if serviceType != "docker" {
@@ -366,6 +394,10 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 // serviceActionMessage is the toast sentence plus details, the raw output shown under Show details, same wording for form posts and polled fetches
 func serviceActionMessage(realName, container, action string, success bool, rawMessage string) (message, details, category string) {
 	if success {
+		// a reload or handover says what it did, the service wasn't restarted
+		if action == "restart" && strings.Contains(rawMessage, "without") {
+			return strings.TrimSpace(rawMessage), "", "success"
+		}
 		return "Successfully " + action + "ed service '" + realName + "'.", "", "success"
 	}
 	details = strings.TrimSpace(rawMessage)
@@ -631,6 +663,12 @@ var manageServiceRun = realManageService
 // realManageService handles a smaller docker set than realControlService and falls back to service <name> <action>
 func realManageService(serviceName, action string) (bool, string) {
 	if action == "restart" {
+		if serviceName == "admin" {
+			return restartAdmin()
+		}
+		if ok, msg, handled := gracefulRestartRun(serviceName); handled {
+			return ok, msg
+		}
 		if ok, msg, handled := recreateRootServiceRun(serviceName); handled {
 			return ok, msg
 		}
@@ -644,7 +682,7 @@ func realManageService(serviceName, action string) (bool, string) {
 	svc, known := dockerServices[serviceName]
 	if !known {
 		if serviceName == "admin" && action == "restart" {
-			_ = os.Remove(bootstrap.RestartFlagPath)
+			return restartAdmin()
 		}
 		cmd := exec.Command("service", resolveUnitAlias(serviceName, systemdUnitExists), action)
 		cmd.Dir = "/root"

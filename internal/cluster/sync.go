@@ -442,7 +442,7 @@ func (m *Manager) Rollback() (string, error) {
 // restartServices runs detached and delayed so the http response that triggered it still goes out
 func restartServices() {
 	// a restart can hang with the container stuck in "Stopping", then it's removed and brought up again
-	script := `sleep 2; timeout 15 podman exec openpanel sh -c '[ -s "/run/openpanel.handover.$(cut -d" " -f22 /proc/1/stat)" ] && kill -HUP 1' >/dev/null 2>&1 || timeout 90 podman restart openpanel >/dev/null 2>&1 || { timeout 60 podman rm -f openpanel >/dev/null 2>&1; cd /root && timeout 180 podman-compose up -d openpanel >/dev/null 2>&1; }; systemctl restart admin`
+	script := `sleep 2; timeout 15 podman exec openpanel sh -c '[ -s "/run/openpanel.handover.$(cut -d" " -f22 /proc/1/stat)" ] && kill -HUP 1' >/dev/null 2>&1 || timeout 90 podman restart openpanel >/dev/null 2>&1 || { timeout 60 podman rm -f openpanel >/dev/null 2>&1; cd /root && timeout 180 podman-compose up -d openpanel >/dev/null 2>&1; }; pid=$(systemctl show -p MainPID --value admin); if [ "$pid" != 0 ] && [ "$(cat /run/openadmin.handover 2>/dev/null)" = "$pid" ]; then kill -HUP "$pid"; else systemctl restart admin; fi`
 	if path, err := exec.LookPath("systemd-run"); err == nil {
 		unit := fmt.Sprintf("openadmin-cluster-restart-%d", time.Now().UnixNano())
 		if exec.Command(path, "--unit="+unit, "--collect", "--quiet", "/bin/bash", "-c", script).Run() == nil {

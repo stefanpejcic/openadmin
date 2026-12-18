@@ -2,9 +2,9 @@
 // editor at /domains/config and /domains/config/<username>. Structurally
 // mirrors the VHost file editor (domains_vhost_files.go): it reads
 // WEB_SERVER out of the user's .env to know which file to edit and which
-// container to restart, writes the file on POST, then restarts that
-// user's webserver container. Like the VHost editor (and unlike the Caddy
-// editor), there is no validate-then-revert-on-failure step.
+// container to reload, writes the file on POST, then tests and reloads
+// that user's webserver (webserver_apply.go). A config the webserver
+// rejects is reverted and the test output shown.
 package handlers
 
 import (
@@ -91,18 +91,19 @@ func (h *ConfigFileEditor) ServeEditConfigFile(w http.ResponseWriter, r *http.Re
 			if strings.TrimSpace(confContentForm) == "" {
 				return errEmptyMainConf
 			}
-			if err := os.WriteFile(confPath, []byte(confContentForm), 0644); err != nil {
+			action, _, err := saveWebserverFile(confPath, confContentForm, context, webserver)
+			if err != nil {
 				return err
 			}
-			if err := podmanFireAndForgetRun(context, "restart", webserver); err != nil {
-				return err
-			}
-			auth.AddFlash(w, r, h.Sessions, "Main configuration file for "+username+" saved successfully and "+webserver+" restarted.", "success")
+			auth.AddFlash(w, r, h.Sessions, "Main configuration file for "+username+" saved successfully and "+webserver+" "+action+".", "success")
 			return nil
 		}()
 
+		var rejected *webserverConfigError
 		if procErr == errEmptyMainConf {
 			auth.AddFlash(w, r, h.Sessions, "Main configuration file for "+username+" can't be empty, nothing was saved.", "error")
+		} else if errors.As(procErr, &rejected) {
+			auth.AddFlash(w, r, h.Sessions, "The "+webserver+" configuration test failed, nothing was changed: "+rejected.Out, "error")
 		} else if procErr != nil {
 			auth.AddFlash(w, r, h.Sessions, "Error saving main configuration file for "+username+".", "error")
 		}

@@ -276,13 +276,13 @@ func TestAPIDomainVHostConfigPostWritesAndRestarts(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "alice-ctx", ".env"), []byte("WEB_SERVER=nginx\n"), 0644)
 	os.MkdirAll(filepath.Join(dir, "alice-ctx", "docker-data", "volumes", "alice-ctx_webserver_data", "_data"), 0755)
 
-	origRestart := apiVHostRestartRun
+	origApply := webserverApplyRun
 	var restartedContext, restartedWebserver string
-	apiVHostRestartRun = func(context, webserver string) error {
+	webserverApplyRun = func(context, webserver string) (string, error) {
 		restartedContext, restartedWebserver = context, webserver
-		return nil
+		return "reloaded", nil
 	}
-	t.Cleanup(func() { apiVHostRestartRun = origRestart })
+	t.Cleanup(func() { webserverApplyRun = origApply })
 
 	a := &APIDomainFiles{MySQL: mysqlDB}
 	srv, client := newAPIDomainFilesTestServer(t, a)
@@ -296,7 +296,7 @@ func TestAPIDomainVHostConfigPostWritesAndRestarts(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
 	}
-	if !strings.Contains(string(body), "saved successfully and nginx restarted.") {
+	if !strings.Contains(string(body), "saved successfully and nginx reloaded.") {
 		t.Fatalf("unexpected body: %s", body)
 	}
 	if restartedContext != "alice-ctx" || restartedWebserver != "nginx" {

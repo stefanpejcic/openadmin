@@ -2,14 +2,15 @@
 // /domains/vhost and /domains/vhost/<username>/<domain_name>. Structurally
 // similar to the DNS zone editor and Caddy file editor (domains_dns_zones.go,
 // domains_caddy_files.go), whose fileExists/podmanFireAndForgetRun helpers
-// this file reuses -- but notably simpler: there is no validate-then-revert-
-// on-failure step or backup/restore-from-tmp-file banner for this editor,
-// so neither is implemented here.
+// this file reuses. The saved file is tested and reloaded by
+// webserver_apply.go, a config the webserver rejects is reverted; there is
+// no backup/restore-from-tmp-file banner like the Caddy editor has.
 package handlers
 
 import (
 	"bufio"
 	"database/sql"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -97,18 +98,19 @@ func (h *VHostFileEditor) ServeEditVHostFile(w http.ResponseWriter, r *http.Requ
 		bindContentForm := unixNewlines(r.PostFormValue("bind_content"))
 
 		procErr := func() error {
-			if err := os.WriteFile(bindFilePath, []byte(bindContentForm), 0644); err != nil {
-				return err
-			}
 			webserver := getWebserverFor(context)
-			if err := podmanFireAndForgetRun(context, "restart", webserver); err != nil {
+			action, _, err := saveWebserverFile(bindFilePath, bindContentForm, context, webserver)
+			if err != nil {
 				return err
 			}
-			auth.AddFlash(w, r, h.Sessions, "VirtualHosts file for "+domainName+" saved successfully and "+webserver+" restarted.", "success")
+			auth.AddFlash(w, r, h.Sessions, "VirtualHosts file for "+domainName+" saved successfully and "+webserver+" "+action+".", "success")
 			return nil
 		}()
 
-		if procErr != nil {
+		var rejected *webserverConfigError
+		if errors.As(procErr, &rejected) {
+			auth.AddFlash(w, r, h.Sessions, "The webserver configuration test failed, nothing was changed: "+rejected.Out, "error")
+		} else if procErr != nil {
 			auth.AddFlash(w, r, h.Sessions, "Error saving VirtualHosts file for "+domainName+".", "error")
 		}
 	}
