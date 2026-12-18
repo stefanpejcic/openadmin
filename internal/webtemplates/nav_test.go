@@ -77,7 +77,7 @@ func TestBuildModernNavReseller(t *testing.T) {
 func TestBuildModernNavResellerTabs(t *testing.T) {
 	cases := map[string]string{
 		"/domains":              "Domains,DNS zone editor,Rate limiting",
-		"/emails/queue":         "Accounts,Queue,Email deliverability",
+		"/emails/queue":         "Accounts,Queue,Email deliverability,Track delivery",
 		"/databases/mongodb":    "MySQL,PostgreSQL,MongoDB",
 		"/user/import":          "Import Account",
 		"/security/waf/domains": "Web firewall (Coraza),ImunifyAV",

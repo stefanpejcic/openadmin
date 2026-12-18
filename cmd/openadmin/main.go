@@ -1183,6 +1183,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /emails/configuration/{type}/{email}", auth.RequireLogin(sessions, authOpts, emails.ServeEmailsConfiguration))
 	mux.HandleFunc("GET /emails/domain-limits", auth.RequireAdmin(sessions, authOpts, emails.ServeDomainLimits))
 	mux.HandleFunc("GET /emails/deliverability", auth.RequireLogin(sessions, authOpts, emails.ServeDeliverability))
+	mux.HandleFunc("GET /emails/track", auth.RequireLogin(sessions, authOpts, emails.ServeTrack))
+	mux.HandleFunc("POST /emails/track/days", auth.RequireAdmin(sessions, authOpts, emails.ServeTrackDays))
 	mux.HandleFunc("POST /emails/domain-limits/save-raw", auth.RequireAdmin(sessions, authOpts, emails.ServeDomainLimitsSaveRaw))
 	mux.HandleFunc("GET /emails/domain-limits/hits", auth.RequireAdmin(sessions, authOpts, emails.ServeDomainLimitsHits))
 	mux.HandleFunc("POST /emails/domain-limits/api", auth.RequireAdmin(sessions, authOpts, emails.ServeDomainLimitsAPI))

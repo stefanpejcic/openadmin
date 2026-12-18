@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+
+<div x-data="trackPage" x-init="load()">
+    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+        <header>
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div class="grow">
+                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Track delivery</h1>
+                    <p class="text-sm text-gray-500 dark:text-gray-500">Sent and received emails of {{if .IsReseller}}your users{{else}}all users{{end}}, and what happened to each one.</p>
+                </div>
+                <div class="flex flex-none flex-wrap items-center gap-2">
+                    {{if not .IsReseller}}
+                    <form method="post" action="/emails/track/days" class="flex items-center gap-2 text-sm text-gray-500" x-show="days" x-cloak>
+                        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                        <label for="track-days">Keep emails for</label>
+                        <input id="track-days" name="days" type="number" min="1" max="365" required data-no-live-validate :value="days" style="width: 5rem" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2.5 py-1.5 text-sm dark:[color-scheme:dark]">
+                        <span>days</span>
+                        <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Save</button>
+                    </form>
+                    {{end}}
+                    <button type="button" @click="load()" :disabled="loading" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Refresh</button>
+                </div>
+            </div>
+        </header>
+    </div>
+
+    {{if not .Enabled}}
+    <div role="alert" class="border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-sm sm:px-6 lg:px-8 bg-yellow-50 text-yellow-900 dark:bg-yellow-400/10 dark:text-yellow-400">
+        Track Delivery is turned off, new emails are not saved. {{if not .IsReseller}}Enable the module in <a href="/settings/modules" class="font-medium underline underline-offset-4">Settings &gt; Modules</a>.{{end}}
+    </div>
+    {{end}}
+
+    <div class="space-y-3">
+        <div class="flex px-4 sm:px-6 lg:px-8 pt-3 flex-wrap items-center gap-2">
+            <div class="relative w-full sm:max-w-[250px] sm:[&>input]:h-[30px]">
+                <input id="track-filter" name="track-filter" type="search" x-model="search" @input.debounce.400ms="filter()" maxlength="200" autocomplete="off" spellcheck="false" data-no-live-validate data-1p-ignore data-lpignore="true" data-bwignore placeholder="Search" aria-label="Search" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-1.5 text-sm [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden pl-8">
+                <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"></path></svg></div>
+            </div>
+            <select id="track-user" x-model="user" @change="filter()" aria-label="User" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2.5 py-1.5 text-sm dark:[color-scheme:dark]">
+                <option value="">All users</option>
+                {{range .Users}}<option value="{{.}}">{{.}}</option>{{end}}
+            </select>
+            <select x-model="direction" @change="filter()" aria-label="Direction" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2.5 py-1.5 text-sm dark:[color-scheme:dark]">
+                <option value="">Sent and received</option>
+                <option value="out">Sent</option>
+                <option value="in">Received</option>
+            </select>
+            <select x-model="hours" @change="filter()" aria-label="Period" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2.5 py-1.5 text-sm dark:[color-scheme:dark]">
+                <option value="">Any time</option>
+                <option value="1">Last hour</option>
+                <option value="24">Last 24 hours</option>
+                <option value="168">Last 7 days</option>
+            </select>
+            <select id="track-status" x-model="status" @change="filter()" aria-label="Status" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2.5 py-1.5 text-sm dark:[color-scheme:dark]">
+                <option value="" x-text="'All statuses (' + Object.values(counts).reduce((a, b) => a + b, 0) + ')'"></option>
+                <template x-for="s in Object.keys(statuses)" :key="s"><option :value="s" x-text="statuses[s].label + ' (' + (counts[s] || 0) + ')'"></option></template>
+            </select>
+        </div>
+
+        <div class="relative overflow-x-auto">
+            <table id="track_table" data-no-sort class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" :aria-busy="loading">
+                <thead>
+                    <tr class="border-y border-gray-200 dark:border-gray-800 *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8">
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Time</th>
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">User</th>
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Direction</th>
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">From</th>
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">To</th>
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Status</th>
+                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50"><span class="sr-only">Details</span></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                    <tr x-show="emails.length === 0"><td colspan="7" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500" x-text="message()"></td></tr>
+                    <template x-for="i in items" :key="i.key">
+                        <tr @click="i.detail || toggle(i.m)" class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60" :class="i.detail ? 'bg-gray-50 dark:bg-gray-900' : 'track-row cursor-pointer'">
+                            <td x-show="!i.detail" class="tabular-nums px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400" x-text="time(i.m.time)"></td>
+                            <td x-show="!i.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><a :href="'/users/' + encodeURIComponent(i.m.user)" @click.stop class="hover:underline hover:underline-offset-4" x-text="i.m.user"></a></td>
+                            <td x-show="!i.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400" x-text="directions[i.m.direction]"></td>
+                            <td x-show="!i.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><span class="block truncate" style="max-width: 20rem" :title="i.m.from" x-text="i.m.from || 'Mail server'"></span></td>
+                            <td x-show="!i.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><span class="block truncate font-medium text-gray-900 dark:text-gray-50" style="max-width: 20rem" :title="i.m.to" x-text="i.m.to"></span></td>
+                            <td x-show="!i.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><span :class="statuses[i.m.status]?.badge" x-text="statuses[i.m.status]?.label || i.m.status"></span></td>
+                            <td x-show="!i.detail" class="text-right px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><button type="button" @click.stop="toggle(i.m)" :aria-expanded="open === i.m.key" class="text-sm text-blue-500 hover:underline hover:underline-offset-4" x-text="open === i.m.key ? 'Hide' : 'Details'"></button></td>
+                            <td x-show="i.detail" colspan="7" class="px-4 py-4 sm:px-6 lg:px-8">
+                                <p x-show="explain(i.m)" class="mb-3 text-sm text-gray-900 dark:text-gray-50" x-text="explain(i.m)"></p>
+                                <ol class="w-full text-sm">
+                                    <template x-for="(e, n) in i.m.events" :key="n">
+                                        <li class="flex gap-4 py-1">
+                                            <span class="shrink-0 tabular-nums text-gray-500" x-text="time(e.t)"></span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="font-medium text-gray-900 dark:text-gray-50" x-text="steps[e.code] || e.code"></span>
+                                                <span class="text-gray-500" x-show="e.relay && e.relay !== 'local' && e.relay !== 'none'" x-text="e.relay"></span>
+                                                <span class="block break-words font-mono text-xs text-gray-500" x-show="e.text" x-text="e.text"></span>
+                                            </span>
+                                        </li>
+                                    </template>
+                                </ol>
+                                <dl class="mt-3 flex flex-wrap gap-x-6 gap-2 text-xs">
+                                    <template x-for="d in details(i.m)" :key="d[0]">
+                                        <div><dt class="text-gray-500" x-text="d[0]"></dt><dd class="break-all text-gray-900 dark:text-gray-50" x-text="d[1]"></dd></div>
+                                    </template>
+                                </dl>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+
+        <div x-show="total > 50" x-cloak class="flex flex-wrap items-center justify-between gap-2 px-4 pb-4 text-sm text-gray-500 sm:px-6 lg:px-8">
+            <p class="tabular-nums">Page <span x-text="page"></span> / <span x-text="pages"></span></p>
+            <label class="flex items-center gap-2">Per page
+                <select id="track-per-page" x-model="perPage" @change="localStorage.setItem('emailTrackPerPage', perPage); filter()" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2.5 py-1.5 text-sm dark:[color-scheme:dark]">
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="200">200</option>
+                    <option value="500">500</option>
+                </select>
+            </label>
+            <div x-show="pages > 1" class="flex items-center gap-2">
+                <button type="button" :disabled="page <= 1 || loading" @click="page--; load()" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Previous</button>
+                <button type="button" :disabled="page >= pages || loading" @click="page++; load()" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Next</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('alpine:init', () => {
+    const url = new URLSearchParams(window.location.search);
+    const red = "inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20";
+    Alpine.data('trackPage', () => ({
+        emails: [], counts: {}, days: 0, total: 0, page: 1, pages: 1, open: '', loading: false, failed: false, seq: 0,
+        perPage: ['100', '200', '500'].find(n => n === localStorage.getItem('emailTrackPerPage')) || '50',
+        search: url.get('search') || '', user: url.get('user') || '', direction: url.get('direction') || '', status: url.get('status') || '', hours: url.get('hours') || '',
+        statuses: {
+            delivered: { label: 'Delivered', badge: "inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20" },
+            queued: { label: 'Waiting', badge: "inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20" },
+            failed: { label: 'Not delivered', badge: red },
+            rejected: { label: 'Rejected', badge: red },
+            blocked: { label: 'Blocked', badge: red },
+        },
+        directions: { out: 'Sent', in: 'Received', both: 'Internal' },
+        steps: {
+            connected: "Connected",
+            accepted: "Accepted by the mail server",
+            filtered: "Checked by the mail server filter",
+            delivered: "Delivered",
+            queued: "Not delivered yet, will try again",
+            failed: "Not delivered",
+            rejected: "Rejected",
+            blocked: "Blocked",
+        },
+        reasons: {
+            limit: "The hourly email limit of the account was reached. Try again after it resets.",
+            spoof: "The mailbox that logged in is not allowed to send as this sender address. Send as the mailbox itself, or add an alias that delivers to it.",
+            nologin: "A website tried to send without logging in to the mail server. Set up SMTP with a mailbox and its password on the website.",
+            suspended: "The mail server does not allow this address to send or receive emails at the moment.",
+            relay: "The other mail server does not accept emails for this address.",
+            full: "The mailbox of the recipient is full.",
+            nouser: "This address does not exist. Check it for typing mistakes.",
+            auth: "The other mail server did not accept the SPF, DKIM or DMARC records of the sender. Check them on the Deliverability page.",
+            blocklist: "The IP address of the sending server is on a blocklist.",
+            greylist: "The other mail server asked to try again later, which is a common check against spam. The email is sent again automatically.",
+            size: "The email is too large.",
+            nodomain: "The domain of the address does not exist or has no mail server.",
+            noconnect: "The other mail server could not be reached.",
+            virus: "A virus was found in the email.",
+            spam: "The email was marked as spam.",
+            attachment: "The email has an attachment type that is not allowed.",
+            header: "The email has invalid headers, usually because the app or website that sent it did not write them correctly.",
+            filter: "The mail server filter did not let the email through.",
+            removed: "An administrator removed the email from the queue.",
+            discarded: "A filter on the mailbox deleted the email.",
+        },
+        // received emails that mean something else than sent ones
+        reasonsIn: {
+            nomail: "The domain of this address does not receive emails on this server.",
+            nouser: "There is no mailbox or alias with this address on this account.",
+            auth: "The email did not pass the SPF, DKIM or DMARC checks of the sender domain.",
+            blocklist: "The server that sent the email is on a blocklist.",
+            greylist: "The server that sent the email was asked to try again later, which is a check against spam.",
+            nodomain: "The domain of the sender does not exist.",
+        },
+        get items() {
+            return this.emails.flatMap(m => this.open === m.key ? [{ key: m.key, m }, { key: m.key + '#details', m, detail: true }] : [{ key: m.key, m }]);
+        },
+        filter() { this.page = 1; this.load(); },
+        load() {
+            const q = new URLSearchParams();
+            ['search', 'user', 'direction', 'status'].forEach(k => this[k] && q.set(k, this[k]));
+            const shown = new URLSearchParams(q);
+            if (this.hours) shown.set('hours', this.hours);
+            history.replaceState(null, '', window.location.pathname + (shown.size ? '?' + shown : ''));
+            if (this.hours) q.set('from', Math.floor(Date.now() / 1000) - this.hours * 3600);
+            q.set('output', 'json');
+            q.set('page', this.page);
+            q.set('per_page', this.perPage);
+            const seq = ++this.seq;
+            this.loading = true;
+            fetch('/emails/track?' + q)
+                .then(r => r.ok ? r.json() : Promise.reject(r.status))
+                .then(d => {
+                    if (seq !== this.seq) return;
+                    this.emails = d.emails.map(m => ({ ...m, key: m.user + ' ' + m.id + ' ' + m.to + ' ' + m.forwarded_to }));
+                    this.counts = d.counts;
+                    this.days = d.days;
+                    this.total = d.total;
+                    this.pages = d.pages;
+                    this.failed = false;
+                })
+                .catch(() => { if (seq === this.seq) { this.failed = true; this.emails = []; this.counts = {}; } })
+                .finally(() => { if (seq === this.seq) this.loading = false; });
+        },
+        toggle(m) { this.open = this.open === m.key ? '' : m.key; },
+        message() {
+            if (this.failed) return 'Could not read the email history.';
+            if (this.loading) return 'Loading…';
+            if (this.search || this.user || this.direction || this.status || this.hours) return 'No emails match these filters.';
+            return 'No emails yet.';
+        },
+        time(t) { return new Date(t * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' }); },
+        explain(m) {
+            if (m.status === 'delivered') return '';
+            return (m.direction === 'in' && this.reasonsIn[m.kind]) || this.reasons[m.kind] || '';
+        },
+        details(m) {
+            const size = m.size > 1048576 ? (m.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(m.size / 1024)) + ' KB';
+            return [
+                ['Sent from mailbox', m.login],
+                ['Delivered to', m.forwarded_to],
+                ['Folder', m.folder],
+                ['Size', m.size > 0 && size],
+                ['Message ID', m.message_id],
+            ].filter(d => d[1]);
+        },
+    }));
+});
+</script>
+
+    </main>
+
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

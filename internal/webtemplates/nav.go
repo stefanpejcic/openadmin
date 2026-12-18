@@ -160,6 +160,7 @@ var modernAreas = []navArea{
 				tabSpec{admin, "/emails/reports", "Summary reports", hasAnyPrefix(path, "/emails/reports", "/emails/data")},
 				tabSpec{admin, "/emails/domain-limits", "Domain limits", strings.HasPrefix(path, "/emails/domain-limits")},
 				tabSpec{true, "/emails/deliverability", "Email deliverability", strings.HasPrefix(path, "/emails/deliverability")},
+				tabSpec{true, "/emails/track", "Track delivery", strings.HasPrefix(path, "/emails/track")},
 				tabSpec{admin, "/emails/settings", "Settings", strings.HasPrefix(path, "/emails/settings")},
 			)
 		}},
@@ -317,6 +318,7 @@ var helpDocs = map[string]string{
 	"/emails/reports":                "admin/emails/summary",
 	"/emails/domain-limits":          "admin/emails/domain-limits",
 	"/emails/deliverability":         "admin/emails/deliverability",
+	"/emails/track":                  "admin/emails/track_delivery",
 	"/emails/settings":               "admin/emails/settings",
 	"/backups/user":                  "admin/backups/user",
 	"/backups/system":                "admin/backups/system",
