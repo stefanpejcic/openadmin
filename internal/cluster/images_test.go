@@ -5,11 +5,14 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -104,34 +107,68 @@ func TestImageEndpointsNeedTheSlaveSecret(t *testing.T) {
 	}
 }
 
-func TestImageServedFromCachePullsOnce(t *testing.T) {
-	m := masterWithSlave(t)
-	ImageCacheDir = t.TempDir()
-	cfg := []byte(`{"config":{}}`)
-	sum := sha256.Sum256(cfg)
-	digest := "sha256:" + strings.Repeat("a", 64)
-	pulls := 0
+// fakeSkopeo answers like skopeo: digest and config from the registry, copies into dir: that write a manifest
+// with the given image id; local says which source stores have the image
+func fakeSkopeo(t *testing.T, digest string, cfg []byte, local map[string]bool, copies *[]string) {
+	t.Helper()
 	orig := imageSkopeo
 	imageSkopeo = func(_ time.Duration, args ...string) ([]byte, error) {
-		if args[0] != "--override-arch" || args[1] != "arm64" {
-			t.Errorf("not for the slave's cpu: %v", args)
+		if args[0] == "--override-arch" {
+			if args[1] != "arm64" && args[1] != runtime.GOARCH {
+				t.Errorf("unexpected cpu: %v", args)
+			}
+			args = args[2:]
 		}
-		args = args[2:]
 		switch {
 		case args[0] == "inspect" && args[1] == "--format":
 			return []byte(digest + "\n"), nil
 		case args[0] == "inspect":
 			return cfg, nil
 		case args[0] == "copy":
-			pulls++
+			src := args[len(args)-2]
+			*copies = append(*copies, src)
+			if strings.HasPrefix(src, "containers-storage:") && !local[src] {
+				return []byte("image not known"), errors.New("exit 1")
+			}
+			sum := sha256.Sum256(cfg)
 			dest := strings.TrimPrefix(args[len(args)-1], "dir:")
-			os.WriteFile(filepath.Join(dest, "manifest.json"), []byte("{}"), 0o600)
+			os.WriteFile(filepath.Join(dest, "manifest.json"), []byte(`{"config":{"digest":"sha256:`+hex.EncodeToString(sum[:])+`"}}`), 0o600)
 			os.WriteFile(filepath.Join(dest, "blob"), []byte("data"), 0o600)
 			return nil, nil
 		}
 		return nil, nil
 	}
 	t.Cleanup(func() { imageSkopeo = orig })
+}
+
+func getImage(t *testing.T, m *Manager, query string) (*httptest.ResponseRecorder, string) {
+	t.Helper()
+	r := httptest.NewRequest("GET", "/_cluster/image?"+query, nil)
+	r.Header.Set("Authorization", "Cluster n1:s3cret")
+	w := httptest.NewRecorder()
+	m.handleImage(w, r)
+	if w.Code != 200 {
+		return w, ""
+	}
+	dir := t.TempDir()
+	if err := untarFlat(w.Body, dir); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "blob"))
+	return w, string(b)
+}
+
+func TestImageFromRegistryLeavesNothingBehind(t *testing.T) {
+	m := masterWithSlave(t)
+	ImageWorkDir = filepath.Join(t.TempDir(), "work")
+	oldImageCacheDir = filepath.Join(t.TempDir(), "old")
+	os.MkdirAll(filepath.Join(oldImageCacheDir, "x"), 0o700)
+	imageCleanup = sync.Once{}
+	cfg := []byte(`{"config":{}}`)
+	sum := sha256.Sum256(cfg)
+	digest := "sha256:" + strings.Repeat("a", 64)
+	var copies []string
+	fakeSkopeo(t, digest, cfg, nil, &copies)
 
 	r := httptest.NewRequest("GET", "/_cluster/image/info?ref=docker.io/openpanel/php-fpm:8.5&arch=arm64", nil)
 	r.Header.Set("Authorization", "Cluster n1:s3cret")
@@ -141,24 +178,64 @@ func TestImageServedFromCachePullsOnce(t *testing.T) {
 		t.Fatalf("info: %d %s", w.Code, w.Body)
 	}
 
-	for i := 0; i < 2; i++ {
-		r = httptest.NewRequest("GET", "/_cluster/image?ref=docker.io/openpanel/php-fpm:8.5&arch=arm64&digest="+digest, nil)
-		r.Header.Set("Authorization", "Cluster n1:s3cret")
-		w = httptest.NewRecorder()
-		m.handleImage(w, r)
-		if w.Code != 200 {
-			t.Fatalf("image: %d %s", w.Code, w.Body)
-		}
-		dir := t.TempDir()
-		if err := untarFlat(w.Body, dir); err != nil {
-			t.Fatal(err)
-		}
-		if b, _ := os.ReadFile(filepath.Join(dir, "blob")); string(b) != "data" {
-			t.Fatalf("blob %q", b)
+	// another cpu than the master's: always the registry, the master's images are for its own cpu
+	arch := "arm64"
+	if runtime.GOARCH == "arm64" {
+		arch = "amd64"
+	}
+	q := "ref=docker.io/openpanel/php-fpm:8.5&arch=" + arch + "&digest=" + digest + "&id=" + hex.EncodeToString(sum[:])
+	w, blob := getImage(t, m, q)
+	if w.Code != 200 || blob != "data" || w.Header().Get("X-Image-Source") != "registry" {
+		t.Fatalf("image: %d %q %s", w.Code, blob, w.Header())
+	}
+	if len(copies) != 1 || !strings.HasPrefix(copies[0], "docker://docker.io/openpanel/php-fpm@sha256:") {
+		t.Fatalf("copies %v", copies)
+	}
+	if entries, _ := os.ReadDir(ImageWorkDir); len(entries) != 0 {
+		t.Fatalf("left behind: %v", entries)
+	}
+	if _, err := os.Stat(oldImageCacheDir); err == nil {
+		t.Fatal("old cache dir kept")
+	}
+}
+
+func TestImageFromTheMastersOwnStore(t *testing.T) {
+	m := masterWithSlave(t)
+	ImageWorkDir = filepath.Join(t.TempDir(), "work")
+	cfg := []byte(`{"config":{"Env":["A=1"]}}`)
+	sum := sha256.Sum256(cfg)
+	id := hex.EncodeToString(sum[:])
+	digest := "sha256:" + strings.Repeat("b", 64)
+	var copies []string
+	// only root's store has it, the shared one is tried first
+	fakeSkopeo(t, digest, cfg, map[string]bool{"containers-storage:" + id: true}, &copies)
+	w, blob := getImage(t, m, "ref=docker.io/library/mariadb:11.4&arch="+runtime.GOARCH+"&digest="+digest+"&id="+id)
+	if w.Code != 200 || blob != "data" || w.Header().Get("X-Image-Source") != "master" {
+		t.Fatalf("image: %d %q %s", w.Code, blob, w.Header())
+	}
+	for _, c := range copies {
+		if strings.HasPrefix(c, "docker://") {
+			t.Fatalf("went to the registry: %v", copies)
 		}
 	}
-	if pulls != 1 {
-		t.Fatalf("pulled %d times", pulls)
+
+	// a different image id locally (the master hasn't updated yet): the registry
+	copies = nil
+	w, _ = getImage(t, m, "ref=docker.io/library/mariadb:11.4&arch="+runtime.GOARCH+"&digest="+digest+"&id="+strings.Repeat("c", 64))
+	if w.Code != 200 || w.Header().Get("X-Image-Source") != "registry" {
+		t.Fatalf("stale local: %d %s", w.Code, w.Header())
+	}
+}
+
+func TestImageNotSentWhenTheDiskIsFull(t *testing.T) {
+	m := masterWithSlave(t)
+	ImageWorkDir = filepath.Join(t.TempDir(), "work")
+	orig := imageFree
+	imageFree = func(string) bool { return false }
+	t.Cleanup(func() { imageFree = orig })
+	w, _ := getImage(t, m, "ref=docker.io/library/mariadb:11.4&arch=amd64&digest=sha256:"+strings.Repeat("d", 64))
+	if w.Code != 507 {
+		t.Fatalf("got %d", w.Code)
 	}
 }
 

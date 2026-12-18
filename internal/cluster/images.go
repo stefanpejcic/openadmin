@@ -1,9 +1,11 @@
 package cluster
 
-// Container images from the master: a slave asks the master instead of Docker Hub, the master pulls
-// each image once into its cache and serves it to every slave that needs it. Fewer registry pulls
-// and rate limits, and slaves without internet access still get their updates. opencli docker-update
-// on a slave runs "openadmin cluster-image info|pull" and falls back to the registry when this fails.
+// Container images from the master: a slave asks the master instead of Docker Hub. The master sends
+// the image from its own podman storage when it has the same one (same image id, same cpu), otherwise
+// it pulls it from the registry while sending; nothing is kept once the transfer is done, slaves asking
+// for the same image at once share one pull. Fewer registry pulls and rate limits, and slaves without
+// internet access still get their updates. opencli docker-update on a slave runs
+// "openadmin cluster-image info|pull" and falls back to the registry when this fails.
 
 import (
 	"archive/tar"
@@ -23,20 +25,34 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
-// ImageCacheDir holds the images the master pulled for its slaves, one skopeo dir: per image digest
-var ImageCacheDir = "/var/cache/openadmin/images"
+// ImageWorkDir holds an image only while it is being sent to slaves
+var ImageWorkDir = "/var/tmp/openadmin-images"
 
-// how long an image nobody asked for stays in the cache
-var imageCacheTTL = 48 * time.Hour
+// where the cache of the first version was, removed on the first transfer
+var oldImageCacheDir = "/var/cache/openadmin/images"
+
+// the stores the master's own images are in: the shared one of user services, then root's
+var imageStores = []string{
+	"containers-storage:[overlay@/var/lib/containers/shared-storage+/run/containers/shared-storage]",
+	"containers-storage:",
+}
+
+// no transfer when less than this is free where it would be written, the slave goes to the registry
+var (
+	imageMinFreeBytes   uint64 = 5 << 30
+	imageMinFreePercent uint64 = 10
+)
 
 var (
 	imageRefRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9._-]+)?$`)
 	imageDigestRe = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 	// a master and its slaves can be on different cpus, the image is picked for the slave's
 	imageArches = map[string]bool{"amd64": true, "arm64": true}
+	imageIDRe   = regexp.MustCompile(`^[a-f0-9]{64}$`)
 )
 
 // imageSkopeo runs skopeo with a deadline, swapped in tests
@@ -73,7 +89,7 @@ var (
 	imageLocks   = map[string]*sync.Mutex{}
 )
 
-// imageLock makes slaves asking for the same image at once wait for one pull
+// imageLock serializes downloads of one file for the file transfers
 func imageLock(key string) *sync.Mutex {
 	imageLocksMu.Lock()
 	defer imageLocksMu.Unlock()
@@ -117,55 +133,122 @@ func lastLine(s string) string {
 	return lines[len(lines)-1]
 }
 
-// cachedImage is the cache dir with the image, pulled from the registry the first time
-func cachedImage(ref, digest, arch string) (string, error) {
-	sum := sha256.Sum256([]byte(imageName(ref) + "@" + digest + "/" + arch))
-	key := hex.EncodeToString(sum[:16])
-	dir := filepath.Join(ImageCacheDir, key)
-	l := imageLock(key)
-	l.Lock()
-	defer l.Unlock()
-	if _, err := os.Stat(filepath.Join(dir, "manifest.json")); err == nil {
-		now := time.Now()
-		os.Chtimes(dir, now, now)
-		return dir, nil
+// one image being prepared or sent, shared by the slaves asking for it at the same time
+type imagePrep struct {
+	dir    string
+	source string
+	err    error
+	done   chan struct{}
+	refs   int
+}
+
+var (
+	imagePrepsMu sync.Mutex
+	imagePreps   = map[string]*imagePrep{}
+	imageCleanup sync.Once
+)
+
+var errImageNoSpace = errors.New("not enough free disk space on the master")
+
+// imageFree is false when the disk under dir is too full for a transfer
+var imageFree = func(dir string) bool {
+	var st syscall.Statfs_t
+	if syscall.Statfs(dir, &st) != nil {
+		return false
 	}
-	if err := os.MkdirAll(ImageCacheDir, 0o700); err != nil {
-		return "", err
+	free, total := st.Bavail*uint64(st.Bsize), st.Blocks*uint64(st.Bsize)
+	return free >= imageMinFreeBytes && total > 0 && free*100/total >= imageMinFreePercent
+}
+
+// preparedImage is a dir: copy of the image for the slave and a release to call once it was sent;
+// source says where it came from
+func preparedImage(ref, digest, arch, id string) (dir, source string, release func(), err error) {
+	imageCleanup.Do(func() {
+		os.RemoveAll(oldImageCacheDir)
+		// transfers cut off by a restart
+		os.RemoveAll(ImageWorkDir)
+	})
+	key := imageName(ref) + "@" + digest + "/" + arch
+	imagePrepsMu.Lock()
+	p, ok := imagePreps[key]
+	if !ok {
+		p = &imagePrep{done: make(chan struct{})}
+		imagePreps[key] = p
 	}
-	tmp, err := os.MkdirTemp(ImageCacheDir, ".pull-")
+	p.refs++
+	imagePrepsMu.Unlock()
+	release = func() {
+		imagePrepsMu.Lock()
+		defer imagePrepsMu.Unlock()
+		if p.refs--; p.refs == 0 {
+			if imagePreps[key] == p {
+				delete(imagePreps, key)
+			}
+			if p.dir != "" {
+				os.RemoveAll(p.dir)
+			}
+		}
+	}
+	if !ok {
+		p.dir, p.source, p.err = prepareImage(ref, digest, arch, id)
+		close(p.done)
+	} else {
+		<-p.done
+	}
+	if p.err != nil {
+		release()
+		return "", "", nil, p.err
+	}
+	return p.dir, p.source, release, nil
+}
+
+func prepareImage(ref, digest, arch, id string) (string, string, error) {
+	if err := os.MkdirAll(ImageWorkDir, 0o700); err != nil {
+		return "", "", err
+	}
+	if !imageFree(ImageWorkDir) {
+		return "", "", errImageNoSpace
+	}
+	// the master's own copy: only for its own cpu, and only when it is exactly the image the registry has now
+	if arch == runtime.GOARCH && len(id) == 64 {
+		for _, store := range imageStores {
+			tmp, err := os.MkdirTemp(ImageWorkDir, "img-")
+			if err != nil {
+				return "", "", err
+			}
+			if _, err := imageSkopeo(time.Hour, "copy", "-q", "--dest-compress", store+id, "dir:"+tmp); err == nil && dirImageID(tmp) == id {
+				return tmp, "master", nil
+			}
+			os.RemoveAll(tmp)
+		}
+	}
+	tmp, err := os.MkdirTemp(ImageWorkDir, "img-")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	out, err := imageSkopeo(time.Hour, "--override-arch", arch, "copy", "-q", "docker://"+imageName(ref)+"@"+digest, "dir:"+tmp)
 	if err != nil {
 		os.RemoveAll(tmp)
-		return "", fmt.Errorf("pulling %s failed: %s", ref, lastLine(string(out)))
+		return "", "", fmt.Errorf("pulling %s failed: %s", ref, lastLine(string(out)))
 	}
-	os.RemoveAll(dir)
-	if err := os.Rename(tmp, dir); err != nil {
-		os.RemoveAll(tmp)
-		return "", err
-	}
-	go pruneImageCache()
-	return dir, nil
+	return tmp, "registry", nil
 }
 
-// pruneImageCache removes images nobody asked for in imageCacheTTL, and pulls that were cut off
-func pruneImageCache() {
-	entries, _ := os.ReadDir(ImageCacheDir)
-	for _, e := range entries {
-		info, err := e.Info()
-		if err != nil || time.Since(info.ModTime()) < imageCacheTTL {
-			continue
-		}
-		p := filepath.Join(ImageCacheDir, e.Name())
-		l := imageLock(e.Name())
-		if l.TryLock() {
-			os.RemoveAll(p)
-			l.Unlock()
-		}
+// dirImageID is the image id (the config digest) of a skopeo dir: copy
+func dirImageID(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		return ""
 	}
+	var m struct {
+		Config struct {
+			Digest string `json:"digest"`
+		} `json:"config"`
+	}
+	if json.Unmarshal(b, &m) != nil {
+		return ""
+	}
+	return strings.TrimPrefix(m.Config.Digest, "sha256:")
 }
 
 // slaveFromRequest checks the slave's id and join secret, the same as the snapshot a slave syncs from
@@ -213,21 +296,28 @@ func (m *Manager) handleImage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ref, digest, arch := r.URL.Query().Get("ref"), r.URL.Query().Get("digest"), r.URL.Query().Get("arch")
-	if !validImageRef(ref) || !imageDigestRe.MatchString(digest) || !imageArches[arch] {
+	q := r.URL.Query()
+	ref, digest, arch, id := q.Get("ref"), q.Get("digest"), q.Get("arch"), q.Get("id")
+	if !validImageRef(ref) || !imageDigestRe.MatchString(digest) || !imageArches[arch] || (id != "" && !imageIDRe.MatchString(id)) {
 		http.Error(w, "invalid image", http.StatusBadRequest)
 		return
 	}
-	// a first pull and a slow link both take longer than the server's write timeout
+	// a pull and a slow link both take longer than the server's write timeout
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(2 * time.Hour))
-	dir, err := cachedImage(ref, digest, arch)
+	dir, source, release, err := preparedImage(ref, digest, arch, id)
+	if errors.Is(err, errImageNoSpace) {
+		http.Error(w, err.Error(), http.StatusInsufficientStorage)
+		return
+	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
+	defer release()
+	w.Header().Set("X-Image-Source", source)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		http.Error(w, "image cache unreadable", http.StatusInternalServerError)
+		http.Error(w, "image unreadable", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/x-tar")
@@ -312,7 +402,7 @@ func PullFromMaster(ref, dest string) error {
 	if err != nil {
 		return err
 	}
-	resp, err := cliManager().slaveGet("/_cluster/image?ref="+url.QueryEscape(ref)+"&digest="+url.QueryEscape(info.Digest)+"&arch="+runtime.GOARCH, 2*time.Hour)
+	resp, err := cliManager().slaveGet("/_cluster/image?ref="+url.QueryEscape(ref)+"&digest="+url.QueryEscape(info.Digest)+"&arch="+runtime.GOARCH+"&id="+info.ID, 2*time.Hour)
 	if err != nil {
 		return err
 	}
@@ -331,6 +421,9 @@ func PullFromMaster(ref, dest string) error {
 	out, err := imageSkopeo(time.Hour, "copy", "-q", "dir:"+tmp, dest)
 	if err != nil {
 		return fmt.Errorf("storing %s failed: %s", ref, lastLine(string(out)))
+	}
+	if src := resp.Header.Get("X-Image-Source"); src != "" {
+		fmt.Fprintln(os.Stderr, "sent from the master's "+map[string]string{"master": "own images", "registry": "registry pull"}[src])
 	}
 	return nil
 }
