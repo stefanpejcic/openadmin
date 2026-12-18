@@ -246,8 +246,9 @@ func (m *Manager) sessionIPOK(r *http.Request) bool {
 	return ip == "" || ip == server.GetClientIP(r)
 }
 
-func sessionKey(userID int64, nodeID, ip string) string {
-	return fmt.Sprintf("%d|%s|%s", userID, nodeID, ip)
+// the username is in it because sqlite hands a deleted admin's id to the next one made
+func sessionKey(userID int64, nodeID, ip, username string) string {
+	return fmt.Sprintf("%d|%s|%s|%s", userID, nodeID, ip, username)
 }
 
 func (m *Manager) dropUserSessions(userID int64) {
@@ -273,7 +274,7 @@ func (m *Manager) dropNodeSessions(nodeID string) {
 
 // nodeLogin returns the slave session for this admin, logging in with a signed claim when there's none yet
 func (m *Manager) nodeLogin(n Node, u *admindb.User, ip string) (*nodeSession, error) {
-	key := sessionKey(u.ID, n.ID, ip)
+	key := sessionKey(u.ID, n.ID, ip, u.Username)
 	now := time.Now()
 	m.sessMu.Lock()
 	if m.sessions == nil {
@@ -337,7 +338,7 @@ func (m *Manager) proxy(w http.ResponseWriter, r *http.Request, n Node, u *admin
 		m.renderDown(w, n, err)
 		return
 	}
-	key := sessionKey(u.ID, n.ID, clientIP)
+	key := sessionKey(u.ID, n.ID, clientIP, u.Username)
 	origURI := r.URL.RequestURI()
 	isGet := r.Method == http.MethodGet
 

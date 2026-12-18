@@ -826,7 +826,7 @@ func (m *Manager) fetchNodeBytes(ctx context.Context, n Node, uri string, u *adm
 	if relogin {
 		// the session there is gone, the admin's own page view would log in again too
 		m.sessMu.Lock()
-		delete(m.sessions, sessionKey(u.ID, n.ID, ip))
+		delete(m.sessions, sessionKey(u.ID, n.ID, ip, u.Username))
 		m.sessMu.Unlock()
 		body, _ = m.fetchNodePageOnce(ctx, n, uri, u, ip, anyType)
 	}

@@ -371,6 +371,12 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 		return m.searchLocal(q)
 	case "leave":
 		return map[string]bool{"ok": true}, m.Leave()
+	case "sso_forget":
+		var a accountArgs
+		if err := json.Unmarshal(raw, &a); err != nil || !accountRe.MatchString(a.Account) {
+			return nil, errors.New("invalid admin")
+		}
+		return map[string]bool{"ok": true}, m.forgetClusterAdmin(a.Account)
 	case "opencli":
 		return runOpencli(raw)
 	case "has_account":

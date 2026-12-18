@@ -172,3 +172,30 @@ func TestCredentialBackupEligible(t *testing.T) {
 		t.Fatalf("expected backup_eligible true, got %+v", cred.BackupEligible)
 	}
 }
+
+// the next admin gets the deleted one's id, the old passkey must not log into it
+func TestDeleteUserDropsPasskeys(t *testing.T) {
+	db := withScratchDB(t)
+	if err := db.CreateUser("bob", "hash", "user"); err != nil {
+		t.Fatal(err)
+	}
+	u, err := db.UserByUsername("bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.CreateCredential(u.ID, "cred-bob", "pk", 0, "key"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.DeleteUser("bob"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CreateUser("alice", "hash", "user"); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := db.UserByUsername("alice"); a == nil || a.ID != u.ID {
+		t.Skip("sqlite didn't reuse the id here")
+	}
+	if _, err := db.CredentialByCredentialID("cred-bob"); err == nil {
+		t.Fatal("deleted admin's passkey still exists")
+	}
+}

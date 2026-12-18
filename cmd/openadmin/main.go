@@ -1410,6 +1410,18 @@ func clusterExec(args []string) int {
 			fmt.Println(name)
 		}
 		return 0
+	case args[0] == "forget-admin" && len(args) == 2:
+		failed, err := cluster.ForgetAdmin(args[1])
+		if err != nil {
+			return fail(err)
+		}
+		for name, msg := range failed {
+			fmt.Fprintf(os.Stderr, "%s: %s\n", name, msg)
+		}
+		if len(failed) > 0 {
+			return 1
+		}
+		return 0
 	case args[0] == "run" && len(args) > 3 && args[2] == "--":
 		results, err := cluster.Exec(args[1], args[3:])
 		if err != nil {
@@ -1420,7 +1432,7 @@ func clusterExec(args []string) int {
 		}
 		return 0
 	}
-	return fail(errors.New("usage: openadmin cluster-exec servers | find user|domain NAME | run all|SERVER -- COMMAND [ARGS]"))
+	return fail(errors.New("usage: openadmin cluster-exec servers | find user|domain NAME | forget-admin NAME | run all|SERVER -- COMMAND [ARGS]"))
 }
 
 // dailySummaryCLI saves the admin daily summary of a day, yesterday by default, a master asks every member for its part

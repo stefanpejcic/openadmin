@@ -207,6 +207,11 @@ func (m *Manager) handleSSO(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// forgetClusterAdmin drops the account an admin got here through sso, the master calls it when that admin is deleted there
+func (m *Manager) forgetClusterAdmin(name string) error {
+	return m.DB.DeleteUser("cluster_" + name)
+}
+
 func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxRPCBody))
 	if err != nil {

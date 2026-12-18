@@ -207,3 +207,34 @@ func Find(kind, value string) ([]string, error) {
 	}
 	return names, nil
 }
+
+// ForgetAdmin removes a deleted admin's sso account from every server, paused ones too, and returns the servers that didn't answer
+func ForgetAdmin(name string) (map[string]string, error) {
+	m := cliManager()
+	if !m.IsMaster() {
+		return nil, errors.New("this server is not a cluster master")
+	}
+	if !accountRe.MatchString(name) {
+		return nil, errors.New("invalid admin")
+	}
+	nodes := m.State().Nodes
+	errs := make([]error, len(nodes))
+	var wg sync.WaitGroup
+	for i, n := range nodes {
+		wg.Add(1)
+		go func(i int, n Node) {
+			defer wg.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
+			defer cancel()
+			errs[i] = m.rpcContext(ctx, n, "sso_forget", accountArgs{Account: name}, nil)
+		}(i, n)
+	}
+	wg.Wait()
+	failed := map[string]string{}
+	for i, n := range nodes {
+		if errs[i] != nil {
+			failed[n.Name] = errs[i].Error()
+		}
+	}
+	return failed, nil
+}

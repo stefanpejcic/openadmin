@@ -288,9 +288,14 @@ func (db *DB) RenameUser(oldUsername, newUsername string) error {
 
 // DeleteUser backs the "delete" admin action.
 func (db *DB) DeleteUser(username string) error {
-	// sqlite reuses ids, a new admin must not inherit the old one's settings
-	if _, err := db.sql.Exec(`DELETE FROM user_pref WHERE user_id IN (SELECT id FROM user WHERE username = ?)`, username); err != nil {
-		return err
+	// sqlite reuses ids, a new admin must not inherit the old one's settings or passkeys
+	for _, q := range []string{
+		`DELETE FROM user_pref WHERE user_id IN (SELECT id FROM user WHERE username = ?)`,
+		`DELETE FROM webauthn_credential WHERE user_id IN (SELECT id FROM user WHERE username = ?)`,
+	} {
+		if _, err := db.sql.Exec(q, username); err != nil {
+			return err
+		}
 	}
 	_, err := db.sql.Exec(`DELETE FROM user WHERE username = ?`, username)
 	return err
