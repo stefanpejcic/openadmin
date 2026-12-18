@@ -58,6 +58,12 @@ func main() {
 		return
 	}
 
+	// opencli docker-update on a slave takes images from the master: info <image> prints "<digest> <id>", pull <image> <skopeo destination>
+	// exit 3 when this server isn't a slave, so opencli goes to the registry without a message
+	if len(os.Args) > 2 && os.Args[1] == "cluster-image" {
+		os.Exit(clusterImage(os.Args[2:]))
+	}
+
 	// opencli on a master uses this to list slaves, find where an account lives and run commands there
 	if len(os.Args) > 2 && os.Args[1] == "cluster-exec" {
 		cluster.CLILicensed = license.CachedValid
@@ -1395,6 +1401,45 @@ func adminPortAtStartup() string {
 }
 
 // clusterExec is "servers", "find user|domain NAME" or "run all|SERVER, opencli args"
+func clusterImage(args []string) int {
+	fail := func(err error) int {
+		fmt.Fprintln(os.Stderr, err)
+		if errors.Is(err, cluster.ErrNotSlave) {
+			return 3
+		}
+		return 1
+	}
+	switch {
+	case args[0] == "info" && len(args) == 2:
+		info, err := cluster.MasterImageInfo(args[1])
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Println(info.Digest, info.ID)
+		return 0
+	case args[0] == "pull" && len(args) == 3:
+		if err := cluster.PullFromMaster(args[1], args[2]); err != nil {
+			return fail(err)
+		}
+		return 0
+	case args[0] == "file" && (len(args) == 3 || len(args) == 2):
+		// file <url> <dest> downloads, file <url> only checks it exists; exit 4 when it doesn't
+		dest := ""
+		if len(args) == 3 {
+			dest = args[2]
+		}
+		if err := cluster.FileFromMaster(args[1], dest); err != nil {
+			if errors.Is(err, cluster.ErrFileNotFound) {
+				return 4
+			}
+			return fail(err)
+		}
+		return 0
+	}
+	fmt.Fprintln(os.Stderr, "usage: openadmin cluster-image info <image> | pull <image> <skopeo destination> | file <url> [dest]")
+	return 2
+}
+
 func clusterExec(args []string) int {
 	fail := func(err error) int {
 		fmt.Fprintln(os.Stderr, err)
