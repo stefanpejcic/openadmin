@@ -108,7 +108,7 @@ func (m *Manager) takeInvite(secret string) bool {
 
 // handleEnroll is called by a new server with an invite, the master then adds it the usual way with its join code
 func (m *Manager) handleEnroll(w http.ResponseWriter, r *http.Request) {
-	if !joinAllowed() {
+	if !joinAllowed(r) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return
 	}

@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"encoding/hex"
 	"encoding/json"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"openadmin/internal/admindb"
+	"openadmin/internal/auth"
 	"openadmin/internal/config"
 )
 
@@ -1375,5 +1377,61 @@ func TestMergeClusterLists(t *testing.T) {
 	out := string(mergeClusterLists(page, []remotePage{{body: []byte(ul(li("c.com", 4), li("b.com", 9)))}}))
 	if want := ul(li("b.com", 10), li("a.com", 5)); out != want {
 		t.Errorf("got  %s\nwant %s", out, want)
+	}
+}
+
+func TestJoinLimitIsPerAddress(t *testing.T) {
+	joinAttempts.Lock()
+	joinAttempts.by = nil
+	joinAttempts.Unlock()
+	req := func(addr string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/_cluster/join", nil)
+		r.RemoteAddr = addr
+		return r
+	}
+	for i := 0; i < 10; i++ {
+		if !joinAllowed(req("203.0.113.5:1000")) {
+			t.Fatalf("attempt %d refused", i+1)
+		}
+	}
+	if joinAllowed(req("203.0.113.5:2000")) {
+		t.Fatal("eleventh attempt from one address allowed")
+	}
+	if !joinAllowed(req("198.51.100.7:1000")) {
+		t.Fatal("another address was locked out too")
+	}
+	// one ipv6 host has a whole /64
+	for i := 0; i < 10; i++ {
+		joinAllowed(req(fmt.Sprintf("[2001:db8::%x]:1000", i+1)))
+	}
+	if joinAllowed(req("[2001:db8::ff]:1000")) {
+		t.Fatal("rotating addresses inside one /64 got around the limit")
+	}
+}
+
+func TestSSOKeepsADisabledAccountDisabled(t *testing.T) {
+	master, slave := slavePair(t)
+	orig := admindb.Path
+	admindb.Path = filepath.Join(t.TempDir(), "users.db")
+	t.Cleanup(func() { admindb.Path = orig })
+	db, err := admindb.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	slave.DB, slave.Sessions = db, auth.NewManager("0123456789abcdef0123456789abcdef", false)
+	if err := db.CreateUser("cluster_bob", "hash", "user"); err != nil {
+		t.Fatal(err)
+	}
+	db.SetActive("cluster_bob", false)
+	body, _ := master.sign(Claims{Aud: "n1", Action: "sso", Sub: "bob", Role: "admin", IP: "203.0.113.5"})
+	w := httptest.NewRecorder()
+	slave.handleSSO(w, httptest.NewRequest(http.MethodPost, "/_cluster/sso", bytes.NewReader(body)))
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("disabled account logged in, status %d", w.Code)
+	}
+	u, err := db.UserByUsername("cluster_bob")
+	if err != nil || u.IsActive || u.Role != "admin" {
+		t.Fatalf("account should keep being disabled with the new role, got %+v %v", u, err)
 	}
 }

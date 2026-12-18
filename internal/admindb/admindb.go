@@ -250,6 +250,11 @@ func (db *DB) SetActive(username string, active bool) error {
 	return err
 }
 
+func (db *DB) SetRole(username, role string) error {
+	_, err := db.sql.Exec(`UPDATE user SET role = ? WHERE username = ?`, role, username)
+	return err
+}
+
 // SetTOTP enables or disables 2FA for a user.
 func (db *DB) SetTOTP(username, secret string, enabled bool) error {
 	_, err := db.sql.Exec(`UPDATE user SET totp_secret = ?, totp_enabled = ? WHERE username = ?`, secret, enabled, username)

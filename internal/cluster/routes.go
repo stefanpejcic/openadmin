@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -74,27 +75,56 @@ func (m *Manager) handleSwitcherJS(w http.ResponseWriter, _ *http.Request) {
 	w.Write(switcherJS)
 }
 
-var joinAttempts struct {
-	sync.Mutex
-	last  time.Time
+type joinBucket struct {
+	start time.Time
 	count int
 }
 
-// joinAllowed caps guesses at the code, ten a minute is plenty for a human pasting it
-func joinAllowed() bool {
+var joinAttempts struct {
+	sync.Mutex
+	by map[string]*joinBucket
+}
+
+// joinKey is the caller's address, ipv6 by /64 since one host gets a whole block, headers are left out since anyone can set them
+func joinKey(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || ip.To4() != nil {
+		return host
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String()
+}
+
+// joinAllowed caps guesses at the code per address, ten a minute is plenty for a human pasting it and a stranger can't lock out the rest
+func joinAllowed(r *http.Request) bool {
+	now := time.Now()
+	key := joinKey(r)
 	joinAttempts.Lock()
 	defer joinAttempts.Unlock()
-	if time.Since(joinAttempts.last) > time.Minute {
-		joinAttempts.last, joinAttempts.count = time.Now(), 0
+	if joinAttempts.by == nil {
+		joinAttempts.by = map[string]*joinBucket{}
 	}
-	joinAttempts.count++
-	return joinAttempts.count <= 10
+	for k, b := range joinAttempts.by {
+		if now.Sub(b.start) > time.Minute {
+			delete(joinAttempts.by, k)
+		}
+	}
+	b := joinAttempts.by[key]
+	if b == nil {
+		b = &joinBucket{start: now}
+		joinAttempts.by[key] = b
+	}
+	b.count++
+	return b.count <= 10
 }
 
 func (m *Manager) handleJoin(w http.ResponseWriter, r *http.Request) {
 	m.joinMu.Lock()
 	defer m.joinMu.Unlock()
-	if !joinAllowed() {
+	if !joinAllowed(r) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return
 	}
@@ -181,9 +211,13 @@ func (m *Manager) handleSSO(w http.ResponseWriter, r *http.Request) {
 	}
 	name := "cluster_" + c.Sub
 	u, err := m.DB.UserByUsername(name)
+	// role changes in place, recreating the account would turn it back on after the local admin disabled it
 	if err == nil && u.Role != role {
-		m.DB.DeleteUser(name)
-		err = os.ErrNotExist
+		if m.DB.SetRole(name, role) != nil {
+			http.Error(w, "could not update the cluster admin", http.StatusInternalServerError)
+			return
+		}
+		u.Role = role
 	}
 	if err != nil {
 		hash, hashErr := auth.GeneratePasswordHash(randomHex(32))

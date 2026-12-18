@@ -394,7 +394,11 @@ func (m *Manager) finalMailSync(job Job) error {
 	if err := m.call(job.To, "ssh_authorize", sshAuthorizeArgs{Pub: pub, From: fromIP, Tag: tag}, nil); err != nil {
 		return err
 	}
-	defer m.call(job.To, "ssh_revoke", sshAuthorizeArgs{Tag: tag}, nil)
+	defer func() {
+		if err := m.retryCall(job.To, "ssh_revoke", sshAuthorizeArgs{Tag: tag}); err != nil {
+			m.saveJob(job.ID, func(j *Job) { j.Error = "ssh key still authorized on " + job.ToName + ": " + err.Error() })
+		}
+	}()
 	return m.call(job.From, "mail_sync", accountArgs{Account: job.Account, DestIP: destIP, HostKey: hostKey}, nil)
 }
 
