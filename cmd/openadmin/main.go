@@ -46,7 +46,7 @@ func main() {
 	}
 	// podman keeps conmon in the calling unit's cgroup when it sees these, so restarting admin killed every container it had (re)created
 	os.Unsetenv("INVOCATION_ID")
-	os.Unsetenv("NOTIFY_SOCKET")
+	server.TakeHandoverEnv()
 	// prints a join code so a server can be added to a cluster from ssh too
 	if len(os.Args) > 1 && os.Args[1] == "cluster-join-code" {
 		code, err := cluster.GenerateJoinCode(adminPortAtStartup())
@@ -260,6 +260,17 @@ func main() {
 		},
 		Handler: handler,
 		Logger:  appLog,
+		Busy: func() string {
+			if handlers.ClusterManager != nil && handlers.ClusterManager.MoveRunning() {
+				return "an account is being moved between servers"
+			}
+			return ""
+		},
+		OnHandover: func() {
+			if handlers.ClusterManager != nil {
+				handlers.ClusterManager.Retire()
+			}
+		},
 	}); err != nil {
 		appLog.Printf("server error: %v", err)
 		fmt.Fprintf(os.Stderr, "server error: %v\n", err)

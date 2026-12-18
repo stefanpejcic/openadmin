@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"openadmin/internal/admindb"
@@ -112,6 +113,8 @@ type Manager struct {
 	mu     sync.Mutex
 	state  State
 	loaded bool
+	// set once a newer OpenAdmin process took over
+	retired atomic.Bool
 
 	seenMu sync.Mutex
 	seen   map[string]time.Time
@@ -144,6 +147,10 @@ func (m *Manager) State() State {
 }
 
 func (m *Manager) loadLocked() {
+	// after a handover the other process writes the file too, so a request we still finish can't go by our old copy
+	if m.retired.Load() {
+		m.loaded, m.state = false, State{}
+	}
 	if m.loaded {
 		return
 	}

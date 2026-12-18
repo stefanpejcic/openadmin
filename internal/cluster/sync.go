@@ -525,7 +525,7 @@ func (m *Manager) SetSlaveSettings(mode string, pinned, groups []string) error {
 func (m *Manager) RunBackground() {
 	go func() {
 		lastFollow := time.Time{}
-		for {
+		for !m.retired.Load() {
 			st := m.State()
 			switch st.Role {
 			case RoleMaster:

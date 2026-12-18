@@ -37,8 +37,6 @@ var (
 	// live output of the last "update now" run, tailed by the settings page
 	UpdateNowLogPath = "/tmp/openpanel_update_now.log"
 	UpdateNowPIDFile = "/tmp/openpanel_update_now.pid"
-	// update.sh flocks this, containers it restarts inherit the fd and keep it locked forever
-	UpdateLockPath = "/var/lock/openpanel_update.lock"
 )
 
 var updatesPreferenceMap = map[string]map[string]string{
@@ -137,11 +135,9 @@ var updatesComposeUpRun = func() error {
 }
 
 var updatesUpdateNowRun = func() error {
-	// --no-restart leaves both services up and only sets the restart flags, a fresh lock file means stale holders don't block this run
-	if err := os.Remove(UpdateLockPath); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	pid, err := startDetached("openpanel-update", UpdateNowLogPath, []string{"timeout", "600s", "opencli", "update", "--force", "--no-restart"})
+	// --no-restart leaves the OpenPanel container up, OpenAdmin switches to the new version while we keep working
+	// opencli stops an update after 30min and reports it, this timeout is only for when opencli itself hangs
+	pid, err := startDetached("openpanel-update", UpdateNowLogPath, []string{"timeout", "2100s", "opencli", "update", "--force", "--no-restart"})
 	if err != nil {
 		return err
 	}
@@ -449,7 +445,7 @@ func (u *Updates) ServeUpdateNow(w http.ResponseWriter, r *http.Request) {
 	if err := updatesUpdateNowRun(); err != nil {
 		auth.AddFlash(w, r, u.Sessions, "Error: Failed to start the update process. Details: "+err.Error(), "error")
 	} else {
-		auth.AddFlash(w, r, u.Sessions, "Update process started successfully. OpenPanel and OpenAdmin won't be restarted automatically, restart them once the update log shows it's completed.", "info")
+		auth.AddFlash(w, r, u.Sessions, "Update process started successfully. You can keep working in OpenAdmin. The OpenPanel container isn't restarted automatically, restart it once the update log shows it's completed.", "info")
 	}
 	http.Redirect(w, r, "/settings/updates", http.StatusSeeOther)
 }

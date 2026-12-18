@@ -330,6 +330,19 @@ func (m *Manager) ResumeMoves() {
 	}
 }
 
+// MoveRunning is true while an account is being copied, a second process would pick the same move up
+func (m *Manager) MoveRunning() bool {
+	for _, j := range m.State().Jobs {
+		if j.Status == JobRunning {
+			return true
+		}
+	}
+	return false
+}
+
+// Retire stops the background polling, a newer OpenAdmin process owns the cluster state from now on
+func (m *Manager) Retire() { m.retired.Store(true) }
+
 func (m *Manager) finishMove(id string, deleteFromSource bool) error {
 	var job *Job
 	for _, j := range m.State().Jobs {

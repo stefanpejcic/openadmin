@@ -13,7 +13,7 @@ import (
 )
 
 // Caddy proxies the hostname to reverse_proxy localhost:<port> over plain HTTP, so in TLS mode loopback still gets plain HTTP or every request via 443 is a 400
-func serveTLS(srv *http.Server, ln net.Listener, certFile, keyFile string, source CertSource, logger *log.Logger) error {
+func serveTLS(srv *http.Server, ln net.Listener, certFile, keyFile string, source CertSource, logger *log.Logger, ready func()) error {
 	reloader, err := newCertReloader(certFile, keyFile, source, logger)
 	if err != nil {
 		_ = ln.Close()
@@ -26,6 +26,7 @@ func serveTLS(srv *http.Server, ln net.Listener, certFile, keyFile string, sourc
 		cfg.NextProtos = append([]string{"h2", "http/1.1"}, cfg.NextProtos...)
 	}
 	srv.TLSConfig = cfg
+	ready()
 	return srv.Serve(newSniffListener(ln, cfg))
 }
 

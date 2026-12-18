@@ -78,6 +78,10 @@ func (a *APISettingsUpdates) handleGet(w http.ResponseWriter, r *http.Request) {
 
 // ServeUpdateNow handles POST /api/settings/updates/now.
 func (a *APISettingsUpdates) ServeUpdateNow(w http.ResponseWriter, r *http.Request) {
+	if updateNowRunning() {
+		writeJSONStatus(w, http.StatusConflict, map[string]interface{}{"success": false, "error": "An update is already running."})
+		return
+	}
 	if err := updatesUpdateNowRun(); err != nil {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{
 			"success": false,

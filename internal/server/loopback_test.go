@@ -28,7 +28,7 @@ func serveTLSForTest(t *testing.T) string {
 		}),
 		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 	}
-	go serveTLS(srv, ln, certFile, keyFile, nil, nil)
+	go serveTLS(srv, ln, certFile, keyFile, nil, nil, func() {})
 	t.Cleanup(func() { srv.Close() })
 	return ln.Addr().String()
 }

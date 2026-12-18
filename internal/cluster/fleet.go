@@ -212,7 +212,8 @@ func startUpdate() error {
 	if updateRunning() {
 		return errors.New("an update is already running")
 	}
-	script := `exec timeout 900s opencli update --force >"$1" 2>&1`
+	// longer than the 30min opencli gives an update, so it's the one that stops it and reports it
+	script := `exec timeout 2100s opencli update --force >"$1" 2>&1`
 	if out, err := exec.Command("systemd-run", "--unit="+updateUnit, "--collect", "--quiet", "/bin/bash", "-c", script, "_", updateLog).CombinedOutput(); err != nil {
 		return fmt.Errorf("could not start the update: %s", strings.TrimSpace(string(out)))
 	}
