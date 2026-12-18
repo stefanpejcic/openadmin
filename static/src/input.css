@@ -181,6 +181,8 @@ select:not([multiple]):not([size]):disabled { cursor: not-allowed; opacity: 0.6;
   select:not([multiple]):not([size]),
   select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
   select:not([multiple]):not([size])::picker-icon { display: none; }
+  /* base-select puts the text at the top, so fixed height selects like h-[30px] py-0 cut it off */
+  select:not([multiple]):not([size]) { align-content: center; }
   select:not([multiple]):not([size])::picker(select) {
     margin-block: 4px;
     padding: 4px;
