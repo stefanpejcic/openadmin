@@ -895,9 +895,8 @@ type securityCenterPageData struct {
 	Rows, Todo         []SecRow
 	Working, Optional  int
 	NoWebsites         bool
-	// Sections are the areas the page lists, FirstID the one it opens on
+	// Sections are the areas the page lists
 	Sections []SecSection
-	FirstID  string
 	Icons    map[string]template.HTML
 	// Risk, Review and Areas feed the summary line, Bad counts areas that need attention
 	Risk, Review, Areas, Bad int
@@ -1149,7 +1148,6 @@ func (s *SecurityCenter) ServeSecurityCenter(w http.ResponseWriter, r *http.Requ
 		data.Stages = securityStages(rows)
 		data.Sections = secGroups(rows)
 		data.Icons = secIcons
-		data.FirstID = secFirstGroup(data.Sections)
 		for _, r := range rows {
 			switch secTone(r) {
 			case "risk":

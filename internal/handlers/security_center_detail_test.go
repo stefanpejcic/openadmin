@@ -140,14 +140,9 @@ func TestSecurityCenterAreas(t *testing.T) {
 			t.Errorf("page is missing %q", want)
 		}
 	}
-	// opens on an area that has a panel
-	i := strings.Index(body, "sel: '")
-	if i < 0 {
-		t.Fatal("no selected area")
-	}
-	id := body[i+6 : i+6+strings.Index(body[i+6:], "'")]
-	if !strings.Contains(body, `id="sc-p-`+id+`"`) || !strings.Contains(body, `data-g="`+id+`"`) {
-		t.Errorf("first area %q has no panel", id)
+	// every area is on the page at once, the list only scrolls to them
+	if strings.Contains(body, `x-show="sel===`) {
+		t.Error("areas are still shown one at a time")
 	}
 	if strings.Contains(body, "sc-more") || strings.Contains(body, `data-id="firewall"`) {
 		t.Error("the old one-row-per-check list is still there")
@@ -198,9 +193,6 @@ func TestSecGroups(t *testing.T) {
 	}
 	if o := got["other"]; len(o.Rows) != 1 || o.Rows[0].ID != "something_new" || o.Label != "Review" {
 		t.Errorf("a row no area lists should land in Other: %+v", o)
-	}
-	if first := secFirstGroup(secs); first != "logins" {
-		t.Errorf("should open on the at-risk area, got %q", first)
 	}
 	for _, d := range secGroupDefs {
 		if secIcons[d.icon] == "" {

@@ -221,22 +221,3 @@ func secFinishGroup(g *SecGroup) {
 		g.Open = g.Rows[0].ID
 	}
 }
-
-// secFirstGroup opens the page on the worst area, the first one when all is well
-func secFirstGroup(sections []SecSection) string {
-	for _, tone := range []string{"risk", "todo"} {
-		for _, s := range sections {
-			for _, g := range s.Groups {
-				if g.Tone == tone {
-					return g.ID
-				}
-			}
-		}
-	}
-	for _, s := range sections {
-		for _, g := range s.Groups {
-			return g.ID
-		}
-	}
-	return ""
-}

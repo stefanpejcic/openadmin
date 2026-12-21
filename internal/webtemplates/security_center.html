@@ -4,9 +4,9 @@
 <body class="bg-white h-full antialiased dark:bg-gray-950">
 
 <style>
-/* areas on the left, their checks on the right; these colours and tracks aren't in the prebuilt output.css */
-/* the 4rem top bar is sticky too, so the panel stops 1rem under it */
-/* overflow:hidden would make this wrapper the scroll box and the sticky details panel would never move */
+/* areas on the left, all their checks stacked on the right; these colours and tracks aren't in the prebuilt output.css */
+/* the 4rem top bar is sticky too, so the area list sticks right under it */
+/* overflow:hidden would make this wrapper the scroll box and the sticky area list would never move */
 .sc-shell{overflow:clip}
 .sc-split{display:grid;grid-template-columns:minmax(0,1fr)}
 .sc-nav{padding:1.5rem 1rem;border-bottom:1px solid rgb(229 231 235)}
@@ -14,10 +14,10 @@
 /* no padding on the column so the check dividers run full width like on /settings/modules */
 .sc-main{min-width:0;--sc-x:1rem}
 @media (min-width:640px){.sc-main{--sc-x:1.5rem}}
-.sc-pane{border-bottom:1px solid rgb(229 231 235)}
+.sc-pane{border-bottom:1px solid rgb(229 231 235);scroll-margin-top:4rem}
 .dark .sc-pane{border-color:rgb(31 41 55)}
 .sc-pane>.sc-head{padding:1.5rem var(--sc-x) 1.25rem}
-@media (min-width:1024px){.sc-split{grid-template-columns:16rem minmax(0,1fr)}.sc-nav{border-bottom:0;border-right:1px solid rgb(229 231 235)}.dark .sc-nav{border-color:rgb(31 41 55)}.sc-main{--sc-x:2rem}.sc-insp{position:sticky;top:5rem;max-height:calc(100svh - 6rem);overflow-y:auto}}
+@media (min-width:1024px){.sc-split{grid-template-columns:16rem minmax(0,1fr)}.sc-nav{border-bottom:0;border-right:1px solid rgb(229 231 235)}.dark .sc-nav{border-color:rgb(31 41 55)}.sc-main{--sc-x:2rem}.sc-nav{position:sticky;top:4rem;align-self:start;max-height:calc(100svh - 4rem);overflow-y:auto}}
 .sc-box{min-width:0}
 .sc-sh{padding:1rem .625rem .25rem;font-size:.75rem;font-weight:500;color:rgb(107 114 128)}
 .sc-box:first-child .sc-sh{padding-top:0}
@@ -74,20 +74,34 @@
         {{template "chrome_topbar" .}}
 
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]"
-          x-data="{ show: 'all', sel: '{{.FirstID}}',
-                    init() { this.fromHash() },
+          x-data="{ show: 'all', sel: '', lock: 0,
+                    init() { const l = this.items(); if (l.length) this.sel = l[0].dataset.g; this.$nextTick(() => this.fromHash()) },
                     fromHash() {
                         const h = location.hash.slice(1); if (!h) return
-                        if (document.getElementById('sc-p-' + h)) { this.sel = h; return }
-                        // old links point at a single check, open its area and the check
+                        if (document.getElementById('sc-p-' + h)) { this.go(h); return }
+                        // old links point at a single check, open it and scroll to it
                         const c = document.getElementById('sc-c-' + h)
-                        if (c) { this.sel = c.dataset.g; c.open = true; this.$nextTick(() => c.scrollIntoView({block: 'nearest'})) }
+                        if (c) { this.sel = c.dataset.g; c.open = true; this.hold(); c.scrollIntoView({block: 'start'}) }
                     },
                     visible(tone) { return this.show === 'all' || tone === 'risk' || tone === 'todo' },
-                    pick(id) { this.sel = id; history.replaceState(null, '', '#' + id) },
+                    // the list follows the scroll, but not while a click scrolls the page there
+                    hold() { clearTimeout(this.lock); this.lock = setTimeout(() => this.lock = 0, 800) },
+                    go(id) { const p = document.getElementById('sc-p-' + id); if (!p) return; this.sel = id; this.hold(); p.scrollIntoView({behavior: 'smooth', block: 'start'}) },
+                    pick(id) { history.replaceState(null, '', '#' + id); this.go(id) },
+                    spy() {
+                        if (this.lock) return
+                        const ps = [...this.$root.querySelectorAll('.sc-pane')].filter(p => p.offsetParent)
+                        if (!ps.length) return
+                        // at the bottom the last short areas never reach the top, so the last one wins
+                        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) { this.sel = ps[ps.length - 1].id.slice(5); return }
+                        let cur = ps[0]
+                        for (const p of ps) { if (p.getBoundingClientRect().top <= 120) cur = p; else break }
+                        this.sel = cur.id.slice(5)
+                    },
                     items() { return [...this.$root.querySelectorAll('.sc-li')].filter(b => this.visible(b.dataset.tone)) },
                     move(d) { const l = this.items(), i = l.findIndex(b => b.dataset.g === this.sel), n = l[i + d]; if (n) { this.pick(n.dataset.g); n.focus() } },
-                    filter(f) { this.show = f; const l = this.items(); if (l.length && !l.some(b => b.dataset.g === this.sel)) this.pick(l[0].dataset.g) } }"
+                    filter(f) { this.show = f; this.$nextTick(() => { const l = this.items(); if (l.length && !l.some(b => b.dataset.g === this.sel)) this.sel = l[0].dataset.g; this.spy() }) } }"
+          @scroll.window.throttle.50ms="spy()"
           @hashchange.window="fromHash()">
         {{template "chrome_flashes" .}}
 
@@ -147,9 +161,9 @@
         </div></nav>
 
         <div class="sc-main">
-        <div class="sc-insp">
+        <div>
             {{range $sec := .Sections}}{{range $g := $sec.Groups}}
-            <section id="sc-p-{{$g.ID}}" x-show="sel==='{{$g.ID}}'" {{if ne $g.ID $.FirstID}}x-cloak{{end}} aria-labelledby="sc-h-{{$g.ID}}" class="sc-box sc-pane">
+            <section id="sc-p-{{$g.ID}}" x-show="visible('{{$g.Tone}}')" aria-labelledby="sc-h-{{$g.ID}}" class="sc-box sc-pane">
                 <div class="sc-head sc-t-{{$g.Tone}}">
                     <span class="sc-ic sc-lg">{{$g.Icon}}</span>
                     <div class="min-w-0 grow">
