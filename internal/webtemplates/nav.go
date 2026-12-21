@@ -77,6 +77,18 @@ func isEnterprise(c *Chrome) bool { return c.LicenseType == "Enterprise" }
 
 func adminOnly(c *Chrome) bool { return !c.IsReseller }
 
+// pages whose handler lets only the Super Admin in, hidden from the menu, tabs, search and tour for everyone else
+var superAdminPaths = []string{"/security/disable-admin", "/server/root-password"}
+
+func SuperAdminOnly(path string) bool {
+	for _, p := range superAdminPaths {
+		if path == p || strings.HasPrefix(path, p+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 func isAccountsPath(c *Chrome, path string) bool {
 	return (strings.HasPrefix(path, "/user") && !strings.HasPrefix(path, "/user/import")) ||
 		hasAnyPrefix(path, "/resellers", "/administrators", "/account", "/containers/", "/php/") ||
@@ -213,7 +225,7 @@ var modernAreas = []navArea{
 				tabSpec{admin, "/security/2fa", "Two-factor authentication", strings.HasPrefix(path, "/security/2fa")},
 				tabSpec{admin, "/security/passkeys", "Passkeys", strings.HasPrefix(path, "/security/passkeys")},
 				tabSpec{admin, "/security/blacklist-useragents", "Blocked user agents", strings.HasPrefix(path, "/security/blacklist-useragents")},
-				tabSpec{admin, "/security/disable-admin", "Disable OpenAdmin", strings.HasPrefix(path, "/security/disable-admin")},
+				tabSpec{c.IsAdmin, "/security/disable-admin", "Disable OpenAdmin", strings.HasPrefix(path, "/security/disable-admin")},
 			)
 		}},
 	{label: "Server", icon: serverIcon, menuID: "server-menu", show: func(c *Chrome) bool { return true },
@@ -232,7 +244,7 @@ var modernAreas = []navArea{
 		tabs: func(c *Chrome, path string) []NavLink {
 			return buildTabs(
 				tabSpec{true, "/server/timezone", "Server time", strings.HasPrefix(path, "/server/timezone")},
-				tabSpec{true, "/server/root-password", "Root password", strings.HasPrefix(path, "/server/root-password")},
+				tabSpec{c.IsAdmin, "/server/root-password", "Root password", strings.HasPrefix(path, "/server/root-password")},
 				tabSpec{true, "/server/ssh", "SSH Access", strings.HasPrefix(path, "/server/ssh")},
 				tabSpec{true, "/server/reboot", "Server reboot", strings.HasPrefix(path, "/server/reboot")},
 				tabSpec{true, "/server/swap", "Swap", strings.HasPrefix(path, "/server/swap")},

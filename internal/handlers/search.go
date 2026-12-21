@@ -51,6 +51,19 @@ func (s *Search) ServeSearchFilter(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "Error loading JSON data")
 		return
 	}
+	if u := auth.CurrentUser(r); u == nil || u.Role != "admin" {
+		kept := data[:0]
+		for _, e := range data {
+			var entry struct {
+				Link string `json:"link"`
+			}
+			if json.Unmarshal(e, &entry) == nil && webtemplates.SuperAdminOnly(entry.Link) {
+				continue
+			}
+			kept = append(kept, e)
+		}
+		data = kept
+	}
 	if len(data) > limitResults {
 		data = data[:limitResults]
 	}

@@ -321,3 +321,25 @@ func TestServeSearchUsersRestrictsResellerScope(t *testing.T) {
 		t.Fatalf("expected reseller-scoped result, got %s", truncate(string(body)))
 	}
 }
+
+func TestServeSearchFilterHidesSuperAdminPagesFromOtherAdmins(t *testing.T) {
+	dir := t.TempDir()
+	s := &Search{JSONFilePath: filepath.Join(dir, "does-not-exist.json")}
+	for role, want := range map[string]bool{"admin": true, "user": false} {
+		srv, client := newSearchTestServer(t, s, role)
+		resp, err := client.Get(srv.URL + "/search/pages")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		for _, link := range []string{"/security/disable-admin", "/server/root-password"} {
+			if got := strings.Contains(string(body), `"link":"`+link+`"`); got != want {
+				t.Errorf("role %s: %s listed=%v, want %v", role, link, got, want)
+			}
+		}
+		if !strings.Contains(string(body), `"link":"/dashboard"`) {
+			t.Errorf("role %s lost the other pages", role)
+		}
+	}
+}

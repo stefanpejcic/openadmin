@@ -46,3 +46,16 @@ func TestModernTabsHaveHelpDocs(t *testing.T) {
 		}
 	}
 }
+
+// only the Super Admin gets tabs for pages whose handler lets only them in
+func TestSuperAdminTabsHiddenFromOtherAdmins(t *testing.T) {
+	for _, c := range []*Chrome{{IsAdmin: true}, {IsUser: true}} {
+		for _, a := range modernAreas {
+			for _, tab := range a.tabs(c, "") {
+				if SuperAdminOnly(tab.Href) && !c.IsAdmin {
+					t.Errorf("%s tab shown to a non Super Admin", tab.Href)
+				}
+			}
+		}
+	}
+}

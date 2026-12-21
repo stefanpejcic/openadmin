@@ -3,6 +3,11 @@
     var STORAGE_ACTIVE = 'op_tour_active';
     var STORAGE_INDEX = 'op_tour_index';
 
+    // pages only the Super Admin can open would stop the tour on a 403
+    if (window.TOUR_STEPS && !document.querySelector('meta[name="op-superadmin"]')) {
+        window.TOUR_STEPS = window.TOUR_STEPS.filter(function (s) { return !s.superAdmin; });
+    }
+
     function normalizePath(p) {
         if (p === '/') return '/dashboard';
         return p.replace(/\/+$/, '') || '/dashboard';

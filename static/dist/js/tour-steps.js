@@ -946,6 +946,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/security/disable-admin',
+        superAdmin: true,
         element: '#tour-disable-admin-confirm',
         title: 'Disable OpenAdmin',
         description: 'As an advanced security measure, you can disable access to the OpenAdmin interface. Once disabled, you can’t access it from the browser and need to manually enable it on the terminal with `opencli admin on`.',
@@ -1026,6 +1027,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/server/root-password',
+        superAdmin: true,
         element: '#password',
         title: 'Root Password',
         description: 'Change the SSH password for the root user. Insert the new password in the field and click the button.',

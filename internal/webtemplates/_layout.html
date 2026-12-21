@@ -15,6 +15,7 @@
     <link rel="icon" type="image/x-icon" href="/static/images/favicon.svg">
     <meta name="robots" content="noindex,nofollow">
     <meta name="csrf-token" content="{{.CSRFToken}}">
+    {{if .IsAdmin}}<meta name="op-superadmin" content="1">{{end}}
 
     <!-- THEME: light, dark or split (dark sidebar, light content), no saved pick follows the system -->
     <script>(function(){var t=localStorage.getItem('color-theme'),c=document.documentElement.classList;if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){c.add('dark');c.remove('theme-split');}else{c.remove('dark');c.toggle('theme-split',t==='split');}})();</script>
@@ -679,12 +680,14 @@
             </a>
         </li>
 
+        {{if .IsAdmin}}
         <!-- Disable Admin -->
         <li>
             <a data-active="{{if hasPrefix .CurrentPath "/security/disable-admin"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/security/disable-admin">
                 Disable OpenAdmin
             </a>
         </li>
+        {{end}}
 
 
     </ul>
@@ -734,12 +737,14 @@
         </li>
 
 
+        {{if .IsAdmin}}
         <!-- Change root password Link -->
         <li>
             <a data-active="{{if hasPrefix .CurrentPath "/server/root-password"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/root-password">
                 Change root password
             </a>
         </li>
+        {{end}}
 
         <!-- SSH Access Link -->
         <li>
