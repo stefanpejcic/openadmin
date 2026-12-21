@@ -1162,6 +1162,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /search/websites/{site_name}", auth.RequireAdmin(sessions, authOpts, search.ServeSearchWebsites))
 	mux.HandleFunc("GET /search/users", auth.RequireLogin(sessions, authOpts, search.ServeSearchUsers))
 	mux.HandleFunc("GET /search/users/{username}", auth.RequireLogin(sessions, authOpts, search.ServeSearchUsers))
+	mux.HandleFunc("GET /search/emails/{query}", license.RequireEnterprise(d.LicenseChecker, auth.RequireLogin(sessions, authOpts, emails.ServeSearchEmails)))
 	// wildcard fallback behind the specific /domains routes above, single-segment {domain_name} avoids conflicting with the exact "/domains/" registration (ServeMux has no wildcard that skips the empty remainder)
 	mux.HandleFunc("GET /domains/{domain_name}", auth.RequireAdmin(sessions, authOpts, search.ServeDomainOwner))
 	mux.HandleFunc("GET /domains/dns-cluster", auth.RequireAdmin(sessions, authOpts, dnsCluster.ServeDNSCluster))
