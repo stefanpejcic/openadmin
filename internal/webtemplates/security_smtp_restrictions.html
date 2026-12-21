@@ -30,7 +30,7 @@
         <input type="hidden" name="action" value="{{if .State.Enabled}}off{{else}}on{{end}}"/>
         <div>
             <p id="smtp-label" class="text-sm font-medium text-gray-900 dark:text-gray-50">Restrict outgoing SMTP</p>
-            <p class="mt-1 max-w-3xl text-sm text-gray-500">{{if .State.Enabled}}Enabled. User accounts cannot connect to remote mail servers on port 25.{{else}}Disabled. Websites and scripts in user accounts can connect to any remote mail server on port 25.{{end}}</p>
+            <p class="mt-1 max-w-3xl text-sm text-gray-500">{{if .State.Enabled}}Enabled. User accounts cannot connect to remote mail servers on port 25.{{else}}Disabled. Websites and scripts in user accounts can connect to any remote mail server on port 25. Enabled by default on new installs.{{end}}</p>
         </div>
         <button type="submit" role="switch" aria-checked="{{if .State.Enabled}}true{{else}}false{{end}}" aria-labelledby="smtp-label" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 aria-checked:bg-blue-500 aria-checked:[&>span]:translate-x-4 dark:bg-gray-950 dark:ring-gray-800 dark:aria-checked:bg-blue-500 dark:aria-checked:ring-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></button>
     </form>
