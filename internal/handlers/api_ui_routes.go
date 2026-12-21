@@ -74,7 +74,7 @@ func APIUserPermissions(next http.HandlerFunc) http.HandlerFunc {
 // openpanelSettingsKeys are the openpanel.config keys the OpenPanel settings page saves
 func openpanelSettingsKeys() []string {
 	keys := append([]string{}, openpanelIntFields...)
-	keys = append(keys, "weakpass")
+	keys = append(keys, "password_breach_check")
 	return append(keys, openpanelStringFields...)
 }
 
@@ -114,14 +114,14 @@ func APIOpenpanelSettingsPatch(next http.HandlerFunc) http.HandlerFunc {
 			const unset = "\x00"
 			saved := cfg.Get(openpanelSectionForKey(key), key, unset)
 			// a string key that was never saved stays unsent, the page skips it then instead of failing on ""
-			if saved == unset && !isOpenpanelIntField(key) && key != "weakpass" {
+			if saved == unset && !isOpenpanelIntField(key) && key != "password_breach_check" {
 				continue
 			}
 			if saved == unset {
 				saved = ""
 			}
 			v := []string{saved}
-			if key == "weakpass" && v[0] == "" {
+			if key == "password_breach_check" && v[0] == "" {
 				v[0] = "no"
 			}
 			// the page saves "none" as an empty value, send it back the way the page would

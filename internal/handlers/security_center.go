@@ -244,12 +244,12 @@ var secExtraLayers = func(ctx context.Context) []secLayer {
 	users := config.Load(config.OpenpanelConfigPath)
 	strength, _ := strconv.Atoi(users.Get("USERS", "password_strength", "0"))
 	pw := secLayer{ID: "user_passwords", Facts: map[string]any{
-		"strength": float64(strength), "weakpass": users.Get("USERS", "weakpass", "") == "yes", "twofa": users.Get("USERS", "twofa_enforce", "") == "yes",
+		"strength": float64(strength), "password_breach_check": users.Get("USERS", "password_breach_check", "") == "yes", "twofa": users.Get("USERS", "twofa_enforce", "") == "yes",
 	}}
 	switch weak := strength < secMinPasswordStrength; {
-	case weak && !pw.Facts["weakpass"].(bool):
+	case weak && !pw.Facts["password_breach_check"].(bool):
 		pw.State = "warn"
-	case weak || !pw.Facts["weakpass"].(bool):
+	case weak || !pw.Facts["password_breach_check"].(bool):
 		pw.State = "partial"
 	default:
 		pw.State = "on"
@@ -2621,7 +2621,7 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 		*r = SecRow{ID: r.ID, State: r.State, Stage: "users", Name: "User passwords", Tool: "OpenPanel",
 			Does: "Password rules for OpenPanel user accounts: minimum strength and a check against leaked passwords.",
 			Why:  "Weak and previously leaked passwords are the easiest way into a user account, and from there into the websites and email it hosts.",
-			Rec:  fmt.Sprintf("In [Passwords & 2FA](/settings/open-panel#passwords), set the minimum password strength to at least %d and enable the Weakpass.com check. Enforcing two-factor authentication for users is optional.", secMinPasswordStrength)}
+			Rec:  fmt.Sprintf("In [Passwords & 2FA](/settings/open-panel#passwords), set the minimum password strength to at least %d and enable the Have I Been Pwned check. Enforcing two-factor authentication for users is optional.", secMinPasswordStrength)}
 		n := f.num("strength")
 		var now []string
 		if n < secMinPasswordStrength {
@@ -2629,10 +2629,10 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 		} else {
 			now = append(now, fmt.Sprintf("Minimum password strength is %d.", n))
 		}
-		if f.flag("weakpass") {
-			now = append(now, "Passwords are checked against Weakpass.com.")
+		if f.flag("password_breach_check") {
+			now = append(now, "Passwords are checked against Have I Been Pwned.")
 		} else {
-			now = append(now, "Passwords are not checked against Weakpass.com.")
+			now = append(now, "Passwords are not checked against Have I Been Pwned.")
 		}
 		r.Now = strings.Join(now, " ")
 		if f.flag("twofa") {

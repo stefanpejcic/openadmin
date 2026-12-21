@@ -703,14 +703,14 @@ func TestSecurityUserPasswordsRow(t *testing.T) {
 	row := func(state string, facts map[string]any) *SecRow {
 		return findRow(securityRows(&secReport{Layers: []secLayer{{ID: "user_passwords", State: state, Facts: facts}}}, 0, 0, 3), "user_passwords")
 	}
-	if r := row("on", map[string]any{"strength": 60.0, "weakpass": true, "twofa": false}); r == nil || r.Status != "ok" ||
-		r.Now != "Minimum password strength is 60. Passwords are checked against Weakpass.com." || !strings.Contains(string(r.RecHTML), `href="/settings/open-panel#passwords"`) {
+	if r := row("on", map[string]any{"strength": 60.0, "password_breach_check": true, "twofa": false}); r == nil || r.Status != "ok" ||
+		r.Now != "Minimum password strength is 60. Passwords are checked against Have I Been Pwned." || !strings.Contains(string(r.RecHTML), `href="/settings/open-panel#passwords"`) {
 		t.Errorf("good: %+v", r)
 	}
-	if r := row("partial", map[string]any{"strength": 30.0, "weakpass": true}); r == nil || r.Status != "todo" || !strings.HasPrefix(r.Now, "Minimum password strength is 30, below the recommended 50.") {
+	if r := row("partial", map[string]any{"strength": 30.0, "password_breach_check": true}); r == nil || r.Status != "todo" || !strings.HasPrefix(r.Now, "Minimum password strength is 30, below the recommended 50.") {
 		t.Errorf("weak: %+v", r)
 	}
-	if r := row("warn", map[string]any{"strength": 10.0, "weakpass": false}); r == nil || r.Label != "At risk" || !strings.Contains(r.Now, "not checked against Weakpass.com") {
+	if r := row("warn", map[string]any{"strength": 10.0, "password_breach_check": false}); r == nil || r.Label != "At risk" || !strings.Contains(r.Now, "not checked against Have I Been Pwned") {
 		t.Errorf("both: %+v", r)
 	}
 }

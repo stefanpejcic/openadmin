@@ -51,7 +51,7 @@ var openpanelIntFields = []string{
 	"resource_usage_items_per_page",
 }
 
-// plain string fields, everything not in openpanelIntFields and not the weakpass checkbox
+// plain string fields, everything not in openpanelIntFields and not the password_breach_check checkbox
 var openpanelStringFields = []string{
 	"brand_name", "logo", "logo_dark", "favicon", "ns1", "ns2", "ns3", "ns4",
 	"menu_style", "template", "allow_user_theme", "avatar_type", "resource_usage_charts_mode", "password_reset", "password_strength",
@@ -330,11 +330,11 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 		}
 
 		// toggle always posts yes/no via a hidden input, so check the value not just presence
-		weakpassValue := "no"
-		if formHasKey(r, "weakpass") && r.PostFormValue("weakpass") != "no" {
-			weakpassValue = "yes"
+		breachCheckValue := "no"
+		if formHasKey(r, "password_breach_check") && r.PostFormValue("password_breach_check") != "no" {
+			breachCheckValue = "yes"
 		}
-		configData.Set(openpanelSectionForKey("weakpass"), "weakpass", weakpassValue)
+		configData.Set(openpanelSectionForKey("password_breach_check"), "password_breach_check", breachCheckValue)
 
 		for _, key := range openpanelStringFields {
 			if !formHasKey(r, key) {

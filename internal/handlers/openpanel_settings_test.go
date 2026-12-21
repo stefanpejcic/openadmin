@@ -313,12 +313,12 @@ func TestServeOpenpanelSettingsWordPressUpdateDefaults(t *testing.T) {
 	}
 }
 
-func TestServeOpenpanelSettingsPostWeakpassNowSaves(t *testing.T) {
+func TestServeOpenpanelSettingsPostBreachCheckNowSaves(t *testing.T) {
 	withScratchOpenpanelSettingsPaths(t)
 	os.WriteFile(OpenpanelSettingsConfigPath, []byte("[USERS]\n"), 0644)
 
 	form := validOpenpanelForm()
-	form.Set("weakpass", "1") // "checked"
+	form.Set("password_breach_check", "1") // "checked"
 
 	o := &OpenpanelSettings{}
 	srv, client := newOpenpanelSettingsTestServer(t, o)
@@ -330,21 +330,21 @@ func TestServeOpenpanelSettingsPostWeakpassNowSaves(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	if !strings.Contains(string(body), "Configuration saved successfully.") {
-		t.Fatalf("expected a plain success flash (fixed from the original's always-invalid weakpass error), got %s", truncate(string(body)))
+		t.Fatalf("expected a plain success flash (fixed from the original's always-invalid password_breach_check error), got %s", truncate(string(body)))
 	}
 
 	saved, _ := os.ReadFile(OpenpanelSettingsConfigPath)
-	if !strings.Contains(string(saved), "weakpass=yes") {
-		t.Fatalf("expected weakpass=yes to actually be saved when checked, got %q", saved)
+	if !strings.Contains(string(saved), "password_breach_check=yes") {
+		t.Fatalf("expected password_breach_check=yes to actually be saved when checked, got %q", saved)
 	}
 }
 
-func TestServeOpenpanelSettingsPostWeakpassUncheckedSavesNo(t *testing.T) {
+func TestServeOpenpanelSettingsPostBreachCheckUncheckedSavesNo(t *testing.T) {
 	withScratchOpenpanelSettingsPaths(t)
-	os.WriteFile(OpenpanelSettingsConfigPath, []byte("[USERS]\nweakpass=yes\n"), 0644)
+	os.WriteFile(OpenpanelSettingsConfigPath, []byte("[USERS]\npassword_breach_check=yes\n"), 0644)
 
 	form := validOpenpanelForm()
-	form.Del("weakpass") // unchecked checkbox -> absent from the submitted form
+	form.Del("password_breach_check") // unchecked checkbox -> absent from the submitted form
 
 	o := &OpenpanelSettings{}
 	srv, client := newOpenpanelSettingsTestServer(t, o)
@@ -357,8 +357,8 @@ func TestServeOpenpanelSettingsPostWeakpassUncheckedSavesNo(t *testing.T) {
 	resp.Body.Close()
 
 	saved, _ := os.ReadFile(OpenpanelSettingsConfigPath)
-	if !strings.Contains(string(saved), "weakpass=no") {
-		t.Fatalf("expected weakpass=no to be saved when unchecked, got %q", saved)
+	if !strings.Contains(string(saved), "password_breach_check=no") {
+		t.Fatalf("expected password_breach_check=no to be saved when unchecked, got %q", saved)
 	}
 }
 
@@ -366,7 +366,7 @@ func TestServeOpenpanelSettingsGetRendersHTML(t *testing.T) {
 	withScratchOpenpanelSettingsPaths(t)
 	os.WriteFile(OpenpanelSettingsConfigPath, []byte(
 		"[DEFAULT]\nbrand_name=MyBrand\nns1=ns1.example.com\n"+
-			"[USERS]\navatar_type=gravatar\npassword_strength=60\nweakpass=yes\n"+
+			"[USERS]\navatar_type=gravatar\npassword_strength=60\npassword_breach_check=yes\n"+
 			"[FILES]\nfilemanager_buttons_style=modern\n"), 0644)
 
 	o := &OpenpanelSettings{}
@@ -653,7 +653,7 @@ func TestOpenpanelSettingsFormFieldsMatchHandler(t *testing.T) {
 			posted = append(posted, m[1])
 		}
 	}
-	handled := slices.Concat(openpanelIntFields, openpanelStringFields, openpanelFileFields, []string{"weakpass"})
+	handled := slices.Concat(openpanelIntFields, openpanelStringFields, openpanelFileFields, []string{"password_breach_check"})
 	for _, k := range posted {
 		if !slices.Contains(handled, k) {
 			t.Errorf("form posts %q but the handler never saves it", k)

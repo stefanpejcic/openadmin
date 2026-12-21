@@ -194,7 +194,7 @@ func TestAPIUserPermissionsTurnsListIntoKeys(t *testing.T) {
 func TestAPIOpenpanelSettingsPatchKeepsUnsentKeys(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "openpanel.config")
-	os.WriteFile(path, []byte("[DEFAULT]\nbrand_name=Example\n\n[USERS]\nweakpass=yes\n"), 0644)
+	os.WriteFile(path, []byte("[DEFAULT]\nbrand_name=Example\n\n[USERS]\npassword_breach_check=yes\n"), 0644)
 	orig := OpenpanelSettingsConfigPath
 	OpenpanelSettingsConfigPath = path
 	t.Cleanup(func() { OpenpanelSettingsConfigPath = orig })
@@ -202,7 +202,7 @@ func TestAPIOpenpanelSettingsPatchKeepsUnsentKeys(t *testing.T) {
 	var got url.Values
 	h := apiUI(APIOpenpanelSettingsPatch(func(w http.ResponseWriter, r *http.Request) { got = r.PostForm }))
 	h(httptest.NewRecorder(), apiUIRequest(t, "POST", "/api/settings/openpanel", `{"ns1":"ns1.example.com"}`))
-	if got.Get("ns1") != "ns1.example.com" || got.Get("brand_name") != "Example" || got.Get("weakpass") != "yes" {
+	if got.Get("ns1") != "ns1.example.com" || got.Get("brand_name") != "Example" || got.Get("password_breach_check") != "yes" {
 		t.Fatalf("form = %v", got)
 	}
 	if _, ok := got[openpanelIntFields[0]]; !ok {
