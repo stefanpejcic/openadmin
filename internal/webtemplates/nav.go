@@ -320,7 +320,7 @@ var helpDocs = map[string]string{
 	"/emails/settings":               "admin/emails/settings",
 	"/backups/user":                  "admin/backups/user",
 	"/backups/system":                "admin/backups/system",
-	"/user/import":                   "admin/backups/cpanel",
+	"/user/import":                   "admin/backups/import",
 	"/services":                      "admin/services/status",
 	"/services/limits":               "admin/services/limits",
 	"/services/logs":                 "admin/services/logs",
