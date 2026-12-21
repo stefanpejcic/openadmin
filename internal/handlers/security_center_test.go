@@ -322,6 +322,12 @@ func TestSecurityOSRow(t *testing.T) {
 	if r := findRow(rows, "kernel"); r == nil || r.Label != "Review" || r.Now != "Kernel 7.0.0-44-generic is installed, but 7.0.0-43-generic is still running. Reboot the server to use it." {
 		t.Fatalf("pending kernel: %+v", r)
 	}
+	// with a livepatch the waiting reboot isn't a risk any more
+	lp := secLayer{ID: "os", State: "on", Facts: map[string]any{"eol": "2031-05-29", "eol_days": float64(1633), "kernel_running": "7.0.0-43-generic", "kernel_newest": "7.0.0-44-generic", "kernel_pending": true, "livepatch": "Canonical Livepatch"}}
+	rows = securityRows(secReportOf(lp), 0, 0, -1)
+	if r := findRow(rows, "kernel"); r == nil || r.Status != "ok" || r.Tool != "7.0.0-43-generic, Canonical Livepatch" || r.Now != "Kernel 7.0.0-44-generic is installed and 7.0.0-43-generic is still running, Canonical Livepatch keeps it patched. Reboot at a quiet time." {
+		t.Fatalf("livepatched pending kernel: %+v", r)
+	}
 	upd := secLayer{ID: "os_updates", State: "warn", Facts: map[string]any{"security_updates": float64(7), "packages": []any{"openssl", "curl"}, "kernel_updates": float64(1), "kernel_packages": []any{"linux-modules-7.0.0-45-generic", "linux-image-7.0.0-45-generic", "linux-generic", "linux-image-generic"}, "reboot_needed": false}}
 	rows = securityRows(secReportOf(ok, upd), 0, 0, -1)
 	if r := findRow(rows, "kernel"); r == nil || r.Label != "At risk" || r.Act != "Not installed: linux-image-7.0.0-45-generic." {

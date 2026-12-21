@@ -999,6 +999,7 @@ var secDocs = map[string]string{
 	"realtime_scan":   "/docs/articles/security/setup-imunifyav/",
 	"panel_logins":    "/docs/articles/dev-experience/rate_limiting_for_openpanel/",
 	"panel_updates":   "/docs/articles/install-update/how-to-enable-auto-update-openpanel/",
+	"kernel":          "/docs/articles/security/kernel-livepatch/",
 	"login_alerts":    "/docs/admin/settings/notifications/",
 	"smtp_block":      "/docs/admin/security/smtp-restrictions/",
 	"email_ratelimit": "/docs/admin/emails/domain-limits/",
@@ -1982,7 +1983,7 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 	}
 	if osl, ok := by["os"]; ok {
 		k := secLayer{ID: "kernel", State: "on", Facts: map[string]any{}}
-		for _, key := range []string{"kernel_running", "kernel_newest", "kernel_pending"} {
+		for _, key := range []string{"kernel_running", "kernel_newest", "kernel_pending", "livepatch"} {
 			if v, ok := osl.Facts[key]; ok {
 				k.Facts[key] = v
 			}
@@ -1998,9 +1999,12 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 		switch {
 		case f.str("kernel_running") == "":
 			k.State = "unknown"
+		case f.num("kernel_updates") > 0 && f.str("livepatch") != "":
+			// the running kernel is livepatched, the package only matters at the next boot
+			k.State = "partial"
 		case f.num("kernel_updates") > 0:
 			k.State = "warn"
-		case f.flag("kernel_pending"):
+		case f.flag("kernel_pending") && f.str("livepatch") == "":
 			k.State = "partial"
 		}
 		by["kernel"] = k
@@ -2751,7 +2755,8 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 		*r = SecRow{ID: r.ID, State: r.State, Stage: "server", Name: "Kernel", Tool: running,
 			Does: "The Linux kernel the server is running.",
 			Why:  "Kernel vulnerabilities can let any process on the server, including a hacked website, gain root access. A new kernel is only used after a reboot.",
-			Rec:  "Install kernel security updates in the [Terminal](/terminal) with: opencli update --system. Then [reboot](/server/reboot) the server, preferably at a quiet time."}
+			Rec:  "Install kernel security updates in the [Terminal](/terminal) with: opencli update --system. Then [reboot](/server/reboot) the server, preferably at a quiet time. A livepatch service like Canonical Livepatch or KernelCare applies kernel security fixes without a reboot."}
+		lp := f.str("livepatch")
 		switch {
 		case r.State == "unknown":
 			r.Now = "The running kernel could not be read."
@@ -2769,10 +2774,18 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 				main = pk
 			}
 			r.Act = "Not installed: " + secShortList(main) + "."
+		case f.flag("kernel_pending") && lp != "":
+			r.Now = "Kernel " + f.str("kernel_newest") + " is installed and " + running + " is still running, " + lp + " keeps it patched. Reboot at a quiet time."
 		case f.flag("kernel_pending"):
 			r.Now = "Kernel " + f.str("kernel_newest") + " is installed, but " + running + " is still running. Reboot the server to use it."
 		default:
 			r.Now = "Up to date, kernel " + running + " is running."
+		}
+		if lp != "" {
+			r.Tool = strings.TrimSpace(running + ", " + lp)
+			if r.State == "on" && !f.flag("kernel_pending") {
+				r.Now += " " + lp + " is on."
+			}
 		}
 		if f.flag("reboot_needed") && !f.flag("kernel_pending") {
 			r.Act = strings.TrimSpace(r.Act + " A reboot is needed to finish earlier updates.")
