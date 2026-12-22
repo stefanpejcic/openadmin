@@ -48,7 +48,6 @@ type Login struct {
 	PublicIP         string
 	ServerHostname   string
 	ForceDomainValue string
-	PanelVersion     string
 	LicenseType      string
 
 	// from admin.ini [PANEL] login_blocklimit, violations from one IP before CSF blocks it for a while
@@ -72,7 +71,6 @@ type loginPageData struct {
 	ForceDomainValue string
 	ServerHostname   string
 	PublicIP         string
-	PanelVersion     string
 	LicenseType      string
 	CSRFToken        string
 	Next             string
@@ -86,7 +84,6 @@ func (l *Login) renderLoginPage(w http.ResponseWriter, r *http.Request, status i
 		ForceDomainValue: l.ForceDomainValue,
 		ServerHostname:   l.ServerHostname,
 		PublicIP:         l.PublicIP,
-		PanelVersion:     l.PanelVersion,
 		LicenseType:      licenseType(),
 		CSRFToken:        csrf.Token(r),
 		Next:             r.URL.Query().Get("next"),

@@ -327,7 +327,6 @@ func newHandler(d appDeps) (http.Handler, error) {
 	login.PublicIP = d.PublicIP
 	login.ServerHostname = d.ServerHostname
 	login.ForceDomainValue = d.ForceDomainValue
-	login.PanelVersion = d.PanelVersion
 	login.LicenseType = d.LicenseType
 
 	autologin := &handlers.Autologin{MySQL: d.MySQL, Sessions: sessions, PublicIP: d.PublicIP, AdminPort: d.AdminPortValue}
