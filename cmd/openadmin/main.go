@@ -366,9 +366,9 @@ func newHandler(d appDeps) (http.Handler, error) {
 	phpSettings := &handlers.PHP{Sessions: sessions, MySQL: d.MySQL}
 	migrate := &handlers.Migrate{Sessions: sessions}
 	customCode := &handlers.CustomCode{Sessions: sessions, LicenseChecker: d.LicenseChecker}
-	general := &handlers.General{Sessions: sessions, DevMode: d.DevMode}
+	general := &handlers.General{Sessions: sessions, MySQL: d.MySQL, DevMode: d.DevMode}
 	locales := &handlers.Locales{Sessions: sessions, PublicIP: d.PublicIP}
-	modules := &handlers.Modules{Sessions: sessions}
+	modules := &handlers.Modules{Sessions: sessions, MySQL: d.MySQL}
 	updates := &handlers.Updates{Sessions: sessions, PanelVersion: d.PanelVersion}
 	features := &handlers.Features{MySQL: d.MySQL, Sessions: sessions}
 	resellers := &handlers.Resellers{DB: d.AdminDB, MySQL: d.MySQL, Sessions: sessions}
@@ -1048,6 +1048,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /server/migrate/logs/{log_filename...}", auth.RequireAdmin(sessions, authOpts, migrate.ServeMigrateLog))
 	mux.HandleFunc("GET /settings/custom-code", auth.RequireAdmin(sessions, authOpts, customCode.ServeCustomCode))
 	mux.HandleFunc("POST /settings/custom-code", auth.RequireAdmin(sessions, authOpts, customCode.ServeCustomCode))
+	mux.HandleFunc("POST /dashboard/usage-consent", auth.RequireAdmin(sessions, authOpts, general.HandleUsageConsent))
+	mux.HandleFunc("GET /settings/general/usage-report", auth.RequireAdmin(sessions, authOpts, general.ServeUsageReportPreview))
 	mux.HandleFunc("GET /settings/general", auth.RequireAdmin(sessions, authOpts, general.ServeGeneral))
 	mux.HandleFunc("POST /settings/general", auth.RequireAdmin(sessions, authOpts, general.ServeGeneral))
 	mux.HandleFunc("GET /settings/locales", auth.RequireLogin(sessions, authOpts, locales.ServeLocales))

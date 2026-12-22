@@ -1300,6 +1300,22 @@ function isNewerVersion(current, latest) {
 }
 </script>
 
+    {{if .AskUsageShare}}
+    <form id="usage-consent" method="post" action="/dashboard/usage-consent" role="dialog" aria-labelledby="usage-consent-title" aria-describedby="usage-consent-text" class="fixed bottom-4 right-4 z-40 rounded-md border border-gray-200 bg-white p-6 shadow-lg dark:border-gray-900 dark:bg-raised" style="width:min(26rem,calc(100vw - 2rem))">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <h2 id="usage-consent-title" class="text-base font-semibold text-gray-900 dark:text-gray-50">Share usage stats with OpenPanel?</h2>
+        <div id="usage-consent-text" class="mt-2 space-y-2 text-sm text-gray-500 dark:text-gray-500">
+            <p>If you agree, this server counts which modules your users open and sends the totals once a day. It helps the project decide what to improve.</p>
+            <p>The report also has the panel version, edition and a random ID, but no usernames, domains, hostname or license key. Your users can opt out under Account > Privacy.</p>
+        </div>
+        <a href="https://openpanel.com/docs/admin/settings/general/#share-usage-stats-with-the-openpanel-project" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">See what is sent</a>
+        <div class="mt-4 flex justify-end gap-2">
+            <button type="submit" name="share" value="off" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Don't share</button>
+            <button type="submit" name="share" value="on" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Share totals</button>
+        </div>
+    </form>
+    {{end}}
+
     </main>
 
     {{template "chrome_after_main" .}}

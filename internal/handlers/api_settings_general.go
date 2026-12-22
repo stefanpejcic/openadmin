@@ -5,6 +5,7 @@
 package handlers
 
 import (
+	"cmp"
 	"net/http"
 	"os"
 	"strconv"
@@ -23,6 +24,8 @@ type apiSettingsGeneralBody struct {
 	OpenpanelPort  string `json:"2083_port"`
 	OpenpanelProxy string `json:"openpanel_proxy"`
 	DevMode        string `json:"dev_mode"`
+	UsageStats     string `json:"usage_stats"`
+	UsageShare     string `json:"usage_stats_share"`
 }
 
 // ServeSettingsGeneral handles GET/POST /api/settings/general. Wrap with (*APIAuth).RequireAPIAdmin.
@@ -37,11 +40,13 @@ func (g *APISettingsGeneral) ServeSettingsGeneral(w http.ResponseWriter, r *http
 		devModeStr = "on"
 	}
 	writeJSON(w, map[string]interface{}{
-		"port":         generalOpenpanelPort(),
-		"admin_port":   generalOpenadminPort(),
-		"proxy":        generalOpenpanelProxy(),
-		"force_domain": generalAdminDomain(),
-		"dev_mode":     devModeStr,
+		"port":              generalOpenpanelPort(),
+		"admin_port":        generalOpenadminPort(),
+		"proxy":             generalOpenpanelProxy(),
+		"force_domain":      generalAdminDomain(),
+		"dev_mode":          devModeStr,
+		"usage_stats":       usageStatsValue(),
+		"usage_stats_share": usageShareValue(),
 	})
 }
 
@@ -101,6 +106,14 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 		changes = append(changes, "dev_mode")
 		openpanelChanged = true
 		openadminRestartNeeded = true
+	}
+
+	if saveUsageStats(body.UsageStats) {
+		changes = append(changes, "usage_stats")
+		openpanelChanged = true
+	}
+	if saveUsageShare(cmp.Or(body.UsageStats, usageStatsValue()), body.UsageShare) {
+		changes = append(changes, "usage_stats_share")
 	}
 
 	openadminPortCurrentValue, _ := strconv.Atoi(generalOpenadminPort())

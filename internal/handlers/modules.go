@@ -3,6 +3,7 @@
 package handlers
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -21,6 +22,7 @@ import (
 // Modules bundles the /settings/modules handler.
 type Modules struct {
 	Sessions *auth.Manager
+	MySQL    *sql.DB
 }
 
 // own vars instead of sharing with general.go and limits.go
@@ -211,6 +213,7 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	addUsageWarnings(m.MySQL, allFeatures, nil)
 	plugins := pluginsWithUpdates(r.Context())
 	updates := map[string]string{}
 	for _, p := range plugins {

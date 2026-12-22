@@ -65,6 +65,19 @@
     <p style="margin:6px 0 0;font-size:14px;color:#111827;"><span style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:{{if eq $p.Severity "critical"}}#ef4444{{else}}#eab308{{end}};"></span> {{$p.Title}}{{if $p.IPs}} <span style="color:#6b7280;">({{join $p.IPs ", "}})</span>{{end}}{{if gt $p.Count 1}} <span style="color:#6b7280;">{{$p.Count}}&times;</span>{{end}}{{if $.Multi}} <span style="font-size:12px;color:#6b7280;">{{$name}}</span>{{end}}</p>
     {{end}}{{end}}{{end}}
 
+    {{$panelErrors := false}}{{range .Days}}{{if .Day.PanelErrors}}{{$panelErrors = true}}{{end}}{{end}}
+    {{if $panelErrors}}
+    {{template "email_daily_section" (dict "Title" "Panel errors" "Sub" "OpenPanel pages and API calls that failed with a 5xx error." "Link" (printf "%sdashboard/summary" .AdminURL) "LinkText" "Details")}}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
+      {{range .Days}}{{$name := .Name}}{{with .Day.PanelErrors}}
+      <tr><td colspan="2" style="padding:8px 0;color:#111827;">{{.TotalLabel}}.{{if $.Multi}} <span style="font-size:12px;color:#6b7280;">{{$name}}</span>{{end}}</td></tr>
+      {{range $i, $p := .Pages}}{{if lt $i 5}}
+      <tr><td style="padding:6px 0;border-top:1px solid #f3f4f6;color:#111827;word-break:break-all;">{{$p.Method}} {{$p.Path}}{{if $p.Users}} <span style="color:#6b7280;">{{$p.UsersLabel}}</span>{{end}}</td><td style="padding:6px 0 6px 12px;border-top:1px solid #f3f4f6;text-align:right;white-space:nowrap;color:#6b7280;">{{$p.Status}} &middot; {{$p.CountLabel}}&times;</td></tr>
+      {{end}}{{end}}
+      {{end}}{{end}}
+    </table>
+    {{end}}
+
     {{$backup := false}}{{range .Days}}{{if .Day.Backup}}{{$backup = true}}{{end}}{{end}}
     {{if $backup}}
     {{template "email_daily_section" (dict "Title" "Backups" "Sub" "The account backups you configured centrally." "Link" (printf "%sbackups/user#runs" .AdminURL) "LinkText" "Backup log")}}
@@ -90,6 +103,16 @@
       {{end}}{{end}}
     </table>
     {{end}}
+    {{end}}
+
+    {{$usage := false}}{{range .Days}}{{if .Day.Usage}}{{$usage = true}}{{end}}{{end}}
+    {{if $usage}}
+    {{template "email_daily_section" (dict "Title" "Module usage" "Sub" "What users opened most in their panel." "Link" (printf "%sdashboard/summary" .AdminURL) "LinkText" "Summary")}}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
+      {{range .Days}}{{$name := .Name}}{{with .Day.Usage}}{{if .Features}}
+      <tr>{{if $.Multi}}<td style="padding:8px 12px 8px 0;border-top:1px solid #f3f4f6;font-weight:500;vertical-align:top;">{{$name}}</td>{{end}}<td style="padding:8px 0;border-top:1px solid #f3f4f6;">{{range $i, $f := .Features}}{{if $i}}, {{end}}{{$f.Title}} ({{$f.Users}}){{end}}</td></tr>
+      {{end}}{{end}}{{end}}
+    </table>
     {{end}}
 
     {{template "email_daily_section" (dict "Title" (printf "Right now on %s" .Hostname) "Sub" "Current usage when this email was sent." "Link" .AdminURL "LinkText" "Dashboard")}}

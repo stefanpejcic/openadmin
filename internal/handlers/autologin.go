@@ -185,11 +185,12 @@ func (a *Autologin) ServeLoginToken(w http.ResponseWriter, r *http.Request) {
 
 	impersonate := config.Load(config.AdminConfigPath).Get("USERS", "impersonate", "no")
 
+	// support=1 tells the panel it's an admin, those visits aren't counted in the usage stats
 	var link string
 	if impersonate == "yes" {
-		link = fmt.Sprintf("%s/login_autologin?username=%s&admin_port=%s&impersonate=yes&admin_token=%s", openPanel, url.QueryEscape(username), a.AdminPort, randomToken)
+		link = fmt.Sprintf("%s/login_autologin?username=%s&admin_port=%s&impersonate=yes&support=1&admin_token=%s", openPanel, url.QueryEscape(username), a.AdminPort, randomToken)
 	} else {
-		link = fmt.Sprintf("%s/login_autologin?username=%s&admin_port=%s&admin_token=%s", openPanel, url.QueryEscape(username), a.AdminPort, randomToken)
+		link = fmt.Sprintf("%s/login_autologin?username=%s&admin_port=%s&support=1&admin_token=%s", openPanel, url.QueryEscape(username), a.AdminPort, randomToken)
 	}
 
 	// openpanel checks next is a local path before redirecting to it
