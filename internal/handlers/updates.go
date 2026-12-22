@@ -136,8 +136,8 @@ var updatesComposeUpRun = func() error {
 
 var updatesUpdateNowRun = func() error {
 	// --no-restart leaves the OpenPanel container up, OpenAdmin switches to the new version while we keep working
-	// opencli stops an update after 30min and reports it, this timeout is only for when opencli itself hangs
-	pid, err := startDetached("openpanel-update", UpdateNowLogPath, []string{"timeout", "2100s", "opencli", "update", "--force", "--no-restart"})
+	// opencli has its own limit, longer the more versions it goes over, this one is only for when opencli itself hangs
+	pid, err := startDetached("openpanel-update", UpdateNowLogPath, []string{"timeout", "6h", "opencli", "update", "--force", "--no-restart"})
 	if err != nil {
 		return err
 	}

@@ -212,9 +212,10 @@ func startUpdate() error {
 	if updateRunning() {
 		return errors.New("an update is already running")
 	}
-	// longer than the 30min opencli gives an update, so it's the one that stops it and reports it
-	script := `exec timeout 2100s opencli update --force >"$1" 2>&1`
-	if out, err := exec.Command("systemd-run", "--unit="+updateUnit, "--collect", "--quiet", "/bin/bash", "-c", script, "_", updateLog).CombinedOutput(); err != nil {
+	// opencli has its own limit, longer the more versions it goes over, this one is only for when opencli itself hangs
+	// KillMode=process or systemd kills the containers the update recreated when the unit ends, like in startDetached
+	script := `exec timeout 6h opencli update --force >"$1" 2>&1`
+	if out, err := exec.Command("systemd-run", "--unit="+updateUnit, "--collect", "--quiet", "-p", "KillMode=process", "/bin/bash", "-c", script, "_", updateLog).CombinedOutput(); err != nil {
 		return fmt.Errorf("could not start the update: %s", strings.TrimSpace(string(out)))
 	}
 	return nil
