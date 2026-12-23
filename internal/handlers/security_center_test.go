@@ -336,6 +336,16 @@ func TestSecurityOSRow(t *testing.T) {
 	if r := findRow(rows, "os_updates"); r == nil || r.Now != "7 packages have a security update pending." || r.Act != "Pending: openssl, curl and 5 more." {
 		t.Fatalf("packages: %+v", r)
 	}
+	regular := secLayer{ID: "os_updates", State: "on", Facts: map[string]any{"security_updates": float64(0), "kernel_updates": float64(0), "kernel_available": "7.0.0-45-generic"}}
+	rows = securityRows(secReportOf(ok, regular), 0, 0, -1)
+	if r := findRow(rows, "kernel"); r == nil || r.Status != "ok" || r.Now != "No kernel security update pending, kernel 7.0.0-44-generic is running. Kernel 7.0.0-45-generic is available as a regular update." {
+		t.Fatalf("regular kernel update: %+v", r)
+	}
+	failed := secLayer{ID: "os_updates", State: "unknown", Facts: map[string]any{"reboot_needed": false}}
+	rows = securityRows(secReportOf(ok, failed), 0, 0, -1)
+	if r := findRow(rows, "kernel"); r == nil || r.State != "unknown" || r.Now != "Kernel 7.0.0-44-generic is running. Unable to check for updates." {
+		t.Fatalf("failed update check: %+v", r)
+	}
 	old := secLayer{ID: "os", State: "warn", Facts: map[string]any{"eol": "2025-05-31", "eol_days": float64(-555), "extended_support": "2030-05-31"}}
 	r := findRow(securityRows(secReportOf(old), 0, 0, -1), "os")
 	if r == nil || r.Now != "Security support ended on 2025-05-31." || !strings.Contains(r.Act, "2030-05-31") || r.Label != "At risk" {

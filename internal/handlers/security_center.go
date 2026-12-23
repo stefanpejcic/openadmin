@@ -1987,11 +1987,12 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 			}
 		}
 		if up, ok := by["os_updates"]; ok {
-			for _, key := range []string{"kernel_updates", "kernel_packages", "reboot_needed"} {
+			for _, key := range []string{"kernel_updates", "kernel_packages", "kernel_available", "reboot_needed"} {
 				if v, ok := up.Facts[key]; ok {
 					k.Facts[key] = v
 				}
 			}
+			k.Facts["updates_unknown"] = up.State == "unknown"
 		}
 		f := secFacts(k.Facts)
 		switch {
@@ -2004,6 +2005,8 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 			k.State = "warn"
 		case f.flag("kernel_pending") && f.str("livepatch") == "":
 			k.State = "partial"
+		case f.flag("updates_unknown") && !f.flag("kernel_pending"):
+			k.State = "unknown"
 		}
 		by["kernel"] = k
 	}
@@ -2756,7 +2759,7 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 			Rec:  "Install kernel security updates in the [Terminal](/terminal) with: opencli update --system. Then [reboot](/server/reboot) the server, preferably at a quiet time. A livepatch service like Canonical Livepatch or KernelCare applies kernel security fixes without a reboot."}
 		lp := f.str("livepatch")
 		switch {
-		case r.State == "unknown":
+		case running == "":
 			r.Now = "The running kernel could not be read."
 		case f.num("kernel_updates") > 0:
 			r.Now = "A kernel security update is available but not installed."
@@ -2776,6 +2779,11 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 			r.Now = "Kernel " + f.str("kernel_newest") + " is installed and " + running + " is still running, " + lp + " keeps it patched. Reboot at a quiet time."
 		case f.flag("kernel_pending"):
 			r.Now = "Kernel " + f.str("kernel_newest") + " is installed, but " + running + " is still running. Reboot the server to use it."
+		case f.flag("updates_unknown"):
+			r.Now = "Kernel " + running + " is running. Unable to check for updates."
+		case f.str("kernel_available") != "":
+			// Ubuntu puts a kernel in -updates days before -security
+			r.Now = "No kernel security update pending, kernel " + running + " is running. Kernel " + f.str("kernel_available") + " is available as a regular update."
 		default:
 			r.Now = "Up to date, kernel " + running + " is running."
 		}
