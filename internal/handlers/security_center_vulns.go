@@ -311,14 +311,22 @@ func secVulnRow(findings []secVulnFinding, versions map[string]string, patched m
 	}
 	var hits []hit
 	unpinned, backported := 0, 0
+	var harmless []string
 	worst := 0
 	rank := map[string]int{"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1}
 	for _, f := range findings {
 		v, ok := versions[f.Component]
-		if !ok || f.Status != "open" {
+		if !ok || f.Status != "open" && f.Status != "not_affected" {
 			continue
 		}
 		affected, known, fixed := secVulnAffects(f.Detail, v)
+		// the version matches, but we checked that the way OpenPanel runs containers is safe from it
+		if f.Status == "not_affected" {
+			if affected && rank[f.Severity] > 0 && !slices.Contains(patched[f.Component], f.ID) {
+				harmless = append(harmless, f.ID)
+			}
+			continue
+		}
 		if !known {
 			unpinned++
 			continue
@@ -343,6 +351,9 @@ func secVulnRow(findings []secVulnFinding, versions map[string]string, patched m
 	case len(hits) == 0:
 		r.State = "on"
 		r.Now = "No known critical, high or medium issue affects " + secShortList(have) + "."
+		if len(harmless) > 0 {
+			r.Now = "No known critical, high or medium issue in " + secShortList(have) + " puts accounts or the server at risk."
+		}
 	case worst >= 2:
 		r.State = "warn"
 		r.Now = secPlural(len(hits), "known issue affects", "known issues affect") + " the container runtime on this server."
@@ -360,6 +371,9 @@ func secVulnRow(findings []secVulnFinding, versions map[string]string, patched m
 			line += ", fixed in " + h.fixed
 		}
 		r.ActLines = append(r.ActLines, line+".")
+	}
+	if len(harmless) > 0 {
+		r.ActLines = append(r.ActLines, secPlural(len(harmless), "advisory matches", "advisories match")+" the installed versions but can't be used against other accounts or the server the way OpenPanel runs containers: "+strings.Join(harmless, ", ")+". If you run containers of your own as root, use only images you trust.")
 	}
 	if backported > 0 {
 		r.ActLines = append(r.ActLines, secPlural(backported, "advisory is", "advisories are")+" left out, the installed package already has the fix.")

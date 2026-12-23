@@ -121,6 +121,19 @@ func TestSecVulnRow(t *testing.T) {
 	if r.Status != "ok" || r.Now != "No known critical, high or medium issue affects Podman 5.8.8, crun 1.31." {
 		t.Errorf("patched: %q %q", r.Status, r.Now)
 	}
+	// triaged as not_affected: named, but no warning
+	findings[0].Status, findings[1].Status = "not_affected", "not_affected"
+	r = secVulnRow(findings, map[string]string{"Podman": "4.9.3", "crun": "1.14.1"}, map[string][]string{"crun": {"CVE-2"}})
+	if r.Status != "ok" || r.Now != "No known critical, high or medium issue in Podman 4.9.3, crun 1.14.1 puts accounts or the server at risk." {
+		t.Errorf("not affected: %q %q", r.Status, r.Now)
+	}
+	if !strings.HasPrefix(r.ActLines[0], "1 advisory matches the installed versions") || !strings.Contains(r.ActLines[0], ": CVE-1. ") {
+		t.Errorf("not affected activity: %q", r.ActLines)
+	}
+	findings[1].Status = "open"
+	if r = secVulnRow(findings, map[string]string{"Podman": "4.9.3", "crun": "1.14.1"}, nil); r.Status == "ok" || !strings.HasPrefix(r.ActLines[0], "crun 1.14.1: CVE-2") {
+		t.Errorf("an open one still counts: %q %q", r.Status, r.ActLines)
+	}
 }
 
 func TestSecurityCenterAreas(t *testing.T) {
