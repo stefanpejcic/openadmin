@@ -325,7 +325,7 @@ func (cs *CrowdSec) action(ctx context.Context, r *http.Request) (msg string, ok
 				return "Could not unblock " + target + ".", false
 			}
 		}
-		return "Unblocked " + target + ". If it is also on a CrowdSec blocklist it stays blocked, add it to the CSF allow list to let it through.", true
+		return "Unblocked " + target + ". If it is also on a CrowdSec blocklist it stays blocked, add it to the CSF allow list or the login whitelist in Settings > Notifications to let it through.", true
 	case "sharing":
 		v := r.PostFormValue("sharing")
 		if v != "on" && v != "off" {
@@ -347,7 +347,7 @@ func (cs *CrowdSec) action(ctx context.Context, r *http.Request) (msg string, ok
 		if _, err := crowdsecRun(ctx, "opencli", "crowdsec", "refresh"); err != nil {
 			return "Could not refresh CrowdSec.", false
 		}
-		return "Copied the CSF allow list and the server's own IPs into CrowdSec.", true
+		return "Copied the CSF allow list, the login whitelist and the server's own IPs into CrowdSec.", true
 	}
 	return "Unknown action.", false
 }
