@@ -19,6 +19,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
@@ -52,8 +53,13 @@ const sslExpiringSoonWindow = 14 * 24 * time.Hour
 
 // swapped in tests so there's no real request
 var caddyConfigFetch = func() ([]byte, error) {
-	client := &http.Client{Timeout: caddyConfigTimeout}
-	resp, err := client.Get(caddyConfigAdminURL)
+	ctx, cancel := context.WithTimeout(context.Background(), caddyConfigTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, caddyConfigAdminURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := caddyAdminHTTP.Do(req)
 	if err != nil {
 		return nil, err
 	}
