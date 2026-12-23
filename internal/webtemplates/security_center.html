@@ -85,11 +85,12 @@
                     },
                     visible(tone) { return this.show === 'all' || tone === 'risk' || tone === 'todo' },
                     // the list follows the scroll, but not while a click scrolls the page there
-                    hold() { clearTimeout(this.lock); this.lock = setTimeout(() => this.lock = 0, 800) },
+                    hold(ms = 800) { clearTimeout(this.lock); this.lock = setTimeout(() => this.lock = 0, ms) },
                     go(id) { const p = document.getElementById('sc-p-' + id); if (!p) return; this.sel = id; this.hold(); p.scrollIntoView({behavior: 'smooth', block: 'start'}) },
                     pick(id) { history.replaceState(null, '', '#' + id); this.go(id) },
                     spy() {
-                        if (this.lock) return
+                        // a long scroll takes more than the 800ms, wait until it stops
+                        if (this.lock) { this.hold(200); return }
                         const ps = [...this.$root.querySelectorAll('.sc-pane')].filter(p => p.offsetParent)
                         if (!ps.length) return
                         // at the bottom the last short areas never reach the top, so the last one wins

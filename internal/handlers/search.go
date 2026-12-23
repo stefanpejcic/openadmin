@@ -165,6 +165,10 @@ func (s *Search) ServeSearchUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// nil goes out as null and the add domain form on /domains can't filter that
+	if names == nil {
+		names = []string{}
+	}
 	if len(names) > 10 {
 		names = names[:10]
 	}

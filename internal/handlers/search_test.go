@@ -298,6 +298,28 @@ func TestServeSearchUsersReturnsFlatArray(t *testing.T) {
 	}
 }
 
+func TestServeSearchUsersNoMatchIsEmptyList(t *testing.T) {
+	mysqlDB, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mysqlDB.Close()
+	mock.ExpectQuery("SELECT username FROM users").WillReturnRows(sqlmock.NewRows([]string{"username"}))
+
+	s := &Search{MySQL: mysqlDB}
+	srv, client := newSearchTestServer(t, s, "admin")
+
+	resp, err := client.Get(srv.URL + "/search/users/nobody")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if strings.TrimSpace(string(body)) != `[]` {
+		t.Fatalf("expected an empty list, got %s", truncate(string(body)))
+	}
+}
+
 func TestServeSearchUsersRestrictsResellerScope(t *testing.T) {
 	mysqlDB, mock, err := sqlmock.New()
 	if err != nil {
