@@ -134,7 +134,7 @@ var runDetached = func(script string) {
 	}
 	cmd := exec.Command("/bin/bash", "-c", script)
 	if cmd.Start() == nil {
-		go cmd.Wait()
+		go func() { _ = cmd.Wait() }()
 	}
 }
 
