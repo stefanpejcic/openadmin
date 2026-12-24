@@ -106,7 +106,7 @@ func saveWebserverFile(path, content, userContext, ws string) (action string, sa
 	if err != nil {
 		return "", false, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	name := filepath.Base(path)
 	old, readErr := readRootFile(root, name)
 	existed := readErr == nil
@@ -120,7 +120,7 @@ func saveWebserverFile(path, content, userContext, ws string) (action string, sa
 		return action, true, err
 	}
 	if !existed {
-		root.Remove(name)
+		_ = root.Remove(name)
 		return "", false, err
 	}
 	if werr := writeRootFile(root, name, old); werr != nil {

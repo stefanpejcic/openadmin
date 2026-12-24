@@ -82,16 +82,16 @@ func installCustomSSL(domainName, certificate, privateKey string) (stdout, stder
 	if rootErr != nil {
 		return "", "", 0, rootErr
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 
 	if writeErr := writeRootFile(root, certFile, []byte(certificate)); writeErr != nil {
 		return "", "", 0, writeErr
 	}
-	defer root.Remove(certFile)
+	defer func() { _ = root.Remove(certFile) }()
 	if writeErr := writeRootFile(root, keyFile, []byte(privateKey)); writeErr != nil {
 		return "", "", 0, writeErr
 	}
-	defer root.Remove(keyFile)
+	defer func() { _ = root.Remove(keyFile) }()
 
 	return opencliSSLRun(domainName, "custom", sslCustomKeysHomeDir+certFile, sslCustomKeysHomeDir+keyFile)
 }

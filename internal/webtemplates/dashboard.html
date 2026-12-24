@@ -497,9 +497,9 @@ document.addEventListener('DOMContentLoaded', function () {
         return div.innerHTML;
     }
 
-    // anything going for 20 hours is most likely stuck, except the realtime scanner which is a service
+    // anything going for 20 hours is most likely stuck, except the realtime scanner, broker and file agents, those are services
     function isLong(t) {
-        return (t.seconds || 0) >= 20 * 3600 && !/\bmalware-realtime run\b/.test(t.command);
+        return (t.seconds || 0) >= 20 * 3600 && !/\b(malware-realtime run|opencli (broker|fs-agent))\b/.test(t.command);
     }
 
     function refreshTasks() {

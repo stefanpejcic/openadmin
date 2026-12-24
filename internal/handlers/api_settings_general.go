@@ -116,7 +116,7 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 	} else if openpanelChanged {
 		applyPanelSettings(GeneralOpenpanelRestartFlagPath)
 	}
-	os.WriteFile(GeneralOpenadminRestartFlagPath, []byte("Restart needed"), 0644)
+	_ = os.WriteFile(GeneralOpenadminRestartFlagPath, []byte("Restart needed"), 0644)
 
 	message := "No changes made."
 	if len(changes) > 0 {

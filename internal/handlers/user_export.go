@@ -30,7 +30,7 @@ func openUserExportDir(context string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer data.Close()
+	defer func() { _ = data.Close() }()
 	return data.OpenRoot("_backups")
 }
 
@@ -42,7 +42,7 @@ func createUserExportDir(context string) error {
 	if err != nil {
 		return err
 	}
-	defer data.Close()
+	defer func() { _ = data.Close() }()
 	return data.MkdirAll("_backups", 0755)
 }
 
@@ -58,7 +58,7 @@ func userExportTars(context string) []userExportTar {
 	if err != nil {
 		return nil
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return nil
@@ -257,13 +257,13 @@ func (u *Users) ServeUserExportDownload(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Backup file not found", http.StatusNotFound)
 		return
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	f, info, openErr := openRootFile(root, safeName)
 	if openErr != nil {
 		http.Error(w, "Backup file not found", http.StatusNotFound)
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	if userExportIsBackupInProgressRun(username) {
 		_, _, inProgressFile := userExportInProgressInfo(username, userData.Context)
@@ -316,7 +316,7 @@ func (u *Users) ServeUserExportDelete(w http.ResponseWriter, r *http.Request) {
 
 	root, err := openUserExportDir(userData.Context)
 	if err == nil {
-		defer root.Close()
+		defer func() { _ = root.Close() }()
 		err = root.Remove(safeName)
 	}
 	if err != nil {

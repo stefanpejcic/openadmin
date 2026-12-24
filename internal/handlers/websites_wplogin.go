@@ -228,7 +228,7 @@ func writeWPLoginPlugin(userContext, htmlData, rel string) error {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	dir := filepath.Join(strings.TrimPrefix(rel, "/"), "wp-content", "mu-plugins")
 	file := filepath.Join(dir, "openpanel-login.php")
 	if err := root.MkdirAll(dir, 0o755); err != nil {
