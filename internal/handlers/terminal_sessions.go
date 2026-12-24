@@ -30,7 +30,7 @@ var (
 	webTerminalActive sync.WaitGroup
 )
 
-// trackWebTerminal records an open session (so it shows in the banner and can be torn down), logs it to the admin's activity log, and returns the func that removes and logs the close. closeFn force-closes the underlying websocket.
+// trackWebTerminal lists and logs an open session, the returned func ends it, closeFn force-closes the websocket
 func trackWebTerminal(r *http.Request, target string, closeFn func()) func() {
 	admin := ""
 	if u := auth.CurrentUser(r); u != nil {

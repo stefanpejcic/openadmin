@@ -1,6 +1,3 @@
-// This file implements the JSON REST API's process-list and process-kill
-// routes, reusing the same /proc-derived process snapshot and sort criteria
-// as the HTML /server/processes page (process_manager.go).
 package handlers
 
 import (

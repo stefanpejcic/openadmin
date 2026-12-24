@@ -1,7 +1,3 @@
-// This file implements the JSON REST API's general-settings endpoint
-// (domain/ports/proxy/dev-mode), reusing the same opencli-backed getters
-// and setters as the HTML /settings/general page (general.go) -- only the
-// request/response shape and a couple of validation details differ.
 package handlers
 
 import (
@@ -74,7 +70,6 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 
 	changes := []string{}
 	openpanelChanged, openpanelPortChanged := false, false
-	openadminRestartNeeded := false
 
 	forceDomainCurrentValue := generalAdminDomain()
 	openpanelPortCurrentValue, _ := strconv.Atoi(generalOpenpanelPort())
@@ -89,7 +84,6 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 		generalSetDomainRun(body.ForceDomain)
 		changes = append(changes, "domain")
 		openpanelChanged = true
-		openadminRestartNeeded = true
 	}
 
 	devModeCurrent := "off"
@@ -100,14 +94,12 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 		generalSetDevModeRun(body.DevMode)
 		changes = append(changes, "dev_mode")
 		openpanelChanged = true
-		openadminRestartNeeded = true
 	}
 
 	openadminPortCurrentValue, _ := strconv.Atoi(generalOpenadminPort())
 	if adminPort != openadminPortCurrentValue {
 		generalSetAdminPortRun(strconv.Itoa(adminPort))
 		changes = append(changes, "admin-panel port")
-		openadminRestartNeeded = true
 	}
 
 	// the proxy is applied on every POST, back to openpanel if empty, and the restart flag is always set below
@@ -117,7 +109,6 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 	} else {
 		generalSetProxyRun("openpanel")
 	}
-	openadminRestartNeeded = true
 
 	// the port is mapped when the container is created, a reload is enough for the rest
 	if openpanelPortChanged {
@@ -125,9 +116,7 @@ func (g *APISettingsGeneral) handlePost(w http.ResponseWriter, r *http.Request) 
 	} else if openpanelChanged {
 		applyPanelSettings(GeneralOpenpanelRestartFlagPath)
 	}
-	if openadminRestartNeeded {
-		os.WriteFile(GeneralOpenadminRestartFlagPath, []byte("Restart needed"), 0644)
-	}
+	os.WriteFile(GeneralOpenadminRestartFlagPath, []byte("Restart needed"), 0644)
 
 	message := "No changes made."
 	if len(changes) > 0 {

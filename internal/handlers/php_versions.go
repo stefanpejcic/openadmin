@@ -1,12 +1,5 @@
-// This file implements the domains-list PHP-version editor: GET/POST
-// /php/{value}, where value is either a username (the default PHP version
-// new domains get, via `opencli php-default`) or a domain (that domain's
-// own PHP version override, via `opencli php-domain`) -- distinguished by
-// isDomain, the same way the rest of this codebase tells the two apart,
-// since a domain always contains a dot and a username never does. Also
-// implements GET /php/{username}/available, which lists that user's
-// PHP-FPM versions as declared by their docker-compose.yml, cached for an
-// hour since that file rarely changes.
+// {value} is a username or a domain, only a domain has a dot
+
 package handlers
 
 import (

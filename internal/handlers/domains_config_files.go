@@ -1,10 +1,3 @@
-// This file implements the per-user main webserver configuration file
-// editor at /domains/config and /domains/config/<username>. Structurally
-// mirrors the VHost file editor (domains_vhost_files.go): it reads
-// WEB_SERVER out of the user's .env to know which file to edit and which
-// container to reload, writes the file on POST, then tests and reloads
-// that user's webserver (webserver_apply.go). A config the webserver
-// rejects is reverted and the test output shown.
 package handlers
 
 import (

@@ -1,6 +1,4 @@
-// Package mysqldb opens the panel's MySQL database using the [client]
-// group of /etc/my.cnf, with no explicit host/user/password/database
-// arguments -- all of it comes from the option file.
+// Package mysqldb opens the panel's MySQL database with the [client] settings from /etc/my.cnf.
 package mysqldb
 
 import (

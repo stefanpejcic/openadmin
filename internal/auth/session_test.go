@@ -270,7 +270,7 @@ func TestValidateSessionIPMiddlewareLogsOutOnMismatch(t *testing.T) {
 }
 
 func TestPerIPLimiter(t *testing.T) {
-	lim := NewPerIPLimiter(5, 1) // 1 burst, refills slowly -- second immediate request must fail
+	lim := NewPerIPLimiter(5, 1) // 1 burst, refills slowly, so a second request right away must fail
 	if !lim.Allow("1.2.3.4") {
 		t.Fatal("expected first request to be allowed")
 	}

@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"openadmin/internal/config"
 )
 
 func newAPIServerOpsMux(a *APIServerOps) *http.ServeMux {
@@ -90,14 +88,6 @@ func TestAPIServeTimezonePostSuccess(t *testing.T) {
 }
 
 // --- node ---
-
-func withScratchAPIAdminConfig(t *testing.T) {
-	t.Helper()
-	dir := t.TempDir()
-	orig := config.AdminConfigPath
-	config.AdminConfigPath = filepath.Join(dir, "admin.ini")
-	t.Cleanup(func() { config.AdminConfigPath = orig })
-}
 
 // --- root password ---
 

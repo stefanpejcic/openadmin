@@ -1,7 +1,3 @@
-// This file implements the container-management routes: POST
-// /containers/{username}/{action}/{container_name}
-// (start/stop/restart/cpu/ram), GET /containers/stats/{username}, and the
-// read side used by the #services tab (composeServicesForUser).
 package handlers
 
 import (
@@ -54,7 +50,7 @@ type composeServiceView struct {
 	Image         string
 	Ports         []composePortView
 	Environment   []composeEnvView
-	CPULimit      string // raw "cpus" value (e.g. "0.5" or "0"), "" if unset -- "0" itself is NOT unlimited here, the template's JS decides that, matching the original page
+	CPULimit      string // raw "cpus" value (e.g. "0.5" or "0"), "" if unset, the template decides what "0" means
 	MemoryLimitGB string // memory converted to GB and formatted to 2 decimals, "" if unset or zero
 	PIDsLimit     string // raw "pids" value (e.g. "100" or "0"), "" if unset
 	// shown when the row is expanded
@@ -586,6 +582,11 @@ func (u *Users) ServeManageContainer(w http.ResponseWriter, r *http.Request) {
 	case "start", "stop", "restart", "cpu", "ram", "pids":
 	default:
 		http.Error(w, "Invalid action", http.StatusBadRequest)
+		return
+	}
+	// podman would read it as an option
+	if strings.HasPrefix(containerName, "-") {
+		http.Error(w, "Invalid container name", http.StatusBadRequest)
 		return
 	}
 

@@ -545,16 +545,6 @@ func botWindowDuration(w string) (string, time.Duration) {
 	}
 }
 
-type botCaddyLogLine struct {
-	TS      float64 `json:"ts"`
-	Status  int     `json:"status"`
-	Request struct {
-		ClientIP string              `json:"client_ip"`
-		URI      string              `json:"uri"`
-		Headers  map[string][]string `json:"headers"`
-	} `json:"request"`
-}
-
 type botAnalysis struct {
 	report BotTrafficReport
 	counts map[string][3]int
@@ -636,15 +626,6 @@ func botNormalizePath(raw string) string {
 		return raw[:100] + "..."
 	}
 	return raw
-}
-
-func botFirstHeader(headers map[string][]string, key string) string {
-	for k, vals := range headers {
-		if strings.EqualFold(k, key) && len(vals) > 0 {
-			return vals[0]
-		}
-	}
-	return ""
 }
 
 const (

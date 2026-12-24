@@ -287,7 +287,7 @@ func TestServeGeneralPostNoChanges(t *testing.T) {
 	if _, err := os.Stat(openpanelFlag); !os.IsNotExist(err) {
 		t.Fatalf("expected no openpanel restart flag when nothing panel-related changed, err=%v", err)
 	}
-	// nothing changed so no restart, the original set this flag on every POST
+	// nothing changed so no restart
 	if _, err := os.Stat(openadminFlag); !os.IsNotExist(err) {
 		t.Fatalf("expected no openadmin restart flag when nothing changed, err=%v", err)
 	}

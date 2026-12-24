@@ -18,7 +18,7 @@ type summarySpeed struct {
 	Desktop, Mobile              int
 	// first contentful paint and time to interactive, like "2.3 s"
 	MobileFCP, MobileInteractive, DesktopFCP string
-	Checked                      string
+	Checked                                  string
 }
 
 // Favicon is the website's icon, same source as the websites table

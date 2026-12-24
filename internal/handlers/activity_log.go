@@ -71,8 +71,8 @@ func ActivityMiddleware(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w}
 		next.ServeHTTP(rec, r)
 
-		apiUser, described, skip, failed := activity.Result(r.Context())
-		if skip || r.Pattern == "" || activityIgnored[r.Pattern] {
+		apiUser, described, failed := activity.Result(r.Context())
+		if r.Pattern == "" || activityIgnored[r.Pattern] {
 			return
 		}
 		// auth failures and unknown routes aren't something the admin did

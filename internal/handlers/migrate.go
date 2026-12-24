@@ -1,5 +1,3 @@
-// This file implements kicking off a background `opencli server-migrate`
-// run and polling its progress/completion.
 package handlers
 
 import (

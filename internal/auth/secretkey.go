@@ -13,7 +13,7 @@ import (
 // SecretKeyPath is the on-disk location of the app secret, var not const so tests can point it at a scratch fixture
 var SecretKeyPath = "/etc/openpanel/openadmin/secret.key"
 
-// LoadSecretKey reads SecretKeyPath, normally provisioned by the installer, but on a from-source/dev box where it's missing this just generates and persists a new one since it only needs to be unique and stable across restarts
+// LoadSecretKey makes a new key when the installer's file is missing, it only has to stay the same across restarts.
 func LoadSecretKey() (string, error) {
 	raw, err := os.ReadFile(SecretKeyPath)
 	if err == nil {

@@ -1,10 +1,5 @@
-// This file implements POST /api/login and GET /login/sso/{token}: a way
-// for external integrations (e.g. the WHMCS module's "Login to Panel"
-// button) to open a real OpenAdmin browser session for an admin/reseller
-// user without posting credentials directly to the CSRF-protected /login
-// form, which auto-submitted cross-origin forms (Origin: null) can't get
-// past. POST /api/login checks credentials and hands back a one-time
-// token; GET /login/sso/{token} redeems it for a session cookie.
+// WHMCS's "Login to Panel" can't post to /login, its cross-origin form has Origin: null and fails CSRF, so it gets a one-time link here
+
 package handlers
 
 import (
@@ -46,7 +41,7 @@ func newSSOToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// same password check as the JWT login, no TOTP, but hands out a one-time link to a real session instead of a JWT
+// same password check as the JWT login, but hands out a one-time link to a real session instead of a JWT
 func (a *APILogin) HandleAPILogin(w http.ResponseWriter, r *http.Request) {
 	if !a.Limiter.Allow(clientIP(r)) {
 		writeJSONError(w, http.StatusTooManyRequests, "Too many login attempts. Please try again later.")
@@ -56,6 +51,7 @@ func (a *APILogin) HandleAPILogin(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Invalid JSON body")
@@ -69,6 +65,9 @@ func (a *APILogin) HandleAPILogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !user.IsActive {
 		writeJSONError(w, http.StatusForbidden, "User is not active")
+		return
+	}
+	if !apiTOTPOK(w, user, body.Code) {
 		return
 	}
 

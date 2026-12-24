@@ -1,7 +1,3 @@
-// This file implements the /settings/api* HTML admin pages: the toggle
-// page for turning the JSON REST API on/off, its request-log viewer, and
-// the plain-text /settings/api/endpoints listing used by the "View
-// Examples" button on that page.
 package handlers
 
 import (

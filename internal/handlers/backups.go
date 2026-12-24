@@ -1,12 +1,5 @@
-// This file implements the /backups/system page: view/edit the system
-// config backup destination (backups.ini), trigger a new backup, list
-// existing backup archives with one-click restore, and view past run
-// history. All of the actual work (what gets archived, retention pruning,
-// the archive/restore themselves) lives in `opencli backup` (opencli's
-// backup.sh) -- this file only edits its config file, shells out to it, and
-// renders what it already wrote to disk (the destination directory's
-// archive files, and its JSON-lines run log). /backups/user is a
-// placeholder for now.
+// opencli backup does the archiving and restore, this only edits its config and shows what it wrote
+
 package handlers
 
 import (

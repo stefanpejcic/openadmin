@@ -93,7 +93,7 @@ func TestReadCronJobsSkipsCommentsAndInvalid(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("expected 2 valid jobs, got %d: %+v", len(jobs), jobs)
 	}
-	// line numbers are 1-indexed positions in the raw file, matching Python's enumerate(file, start=1)
+	// line numbers start at 1
 	if jobs[0].LineNumber != 2 || jobs[1].LineNumber != 4 {
 		t.Fatalf("unexpected line numbers: %d, %d", jobs[0].LineNumber, jobs[1].LineNumber)
 	}

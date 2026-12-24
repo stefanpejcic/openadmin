@@ -1,7 +1,3 @@
-// This file implements the per-domain Caddy config editor at
-// /domains/caddy and /domains/caddy/<domain_name>. Nearly identical in
-// shape to the DNS zone editor in domains_dns_zones.go (which also holds
-// the podman-exec helpers shared by both).
 package handlers
 
 import (

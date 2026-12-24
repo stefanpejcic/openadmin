@@ -162,7 +162,7 @@ var modernAreas = []navArea{
 			)
 		}},
 	{label: "Emails", icon: emailsIcon, menuID: "emails-menu",
-		show:  func(c *Chrome) bool { return isEnterprise(c) },
+		show:  isEnterprise,
 		match: func(c *Chrome, path string) bool { return strings.HasPrefix(path, "/emails") },
 		tabs: func(c *Chrome, path string) []NavLink {
 			admin := !c.IsReseller

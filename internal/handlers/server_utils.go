@@ -33,7 +33,7 @@ var (
 		return exec.Command("sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches").Run()
 	}
 	swapCycleRun = func() error {
-		return exec.Command("sh", "-c", "swapoff -a && swapon -a").Start() // fire-and-forget, matches subprocess.Popen
+		return exec.Command("sh", "-c", "swapoff -a && swapon -a").Start()
 	}
 )
 
@@ -123,7 +123,6 @@ func localTimeIn(zone string) string {
 	return now.Format("15:04") + " (UTC" + now.Format("-07:00") + ")"
 }
 
-// mirrors server_timezone_settings()
 func (s *ServerUtils) ServeTimezone(w http.ResponseWriter, r *http.Request) {
 	zones := AllTimezones()
 	current, err := currentTimezone()
@@ -190,7 +189,7 @@ type rootPasswordPageData struct {
 	Flashes   []auth.Flash
 }
 
-// mirrors root_password(), admin role only on top of the route gate
+// role admin only, the route lets the user role in
 func (s *ServerUtils) ServeRootPassword(w http.ResponseWriter, r *http.Request) {
 	currentUser := auth.CurrentUser(r)
 	if currentUser.Role != "admin" {
@@ -235,7 +234,6 @@ func (s *ServerUtils) handleRootPasswordPost(w http.ResponseWriter, r *http.Requ
 
 // --- drop RAM / swap ---
 
-// mirrors drop_memory_cache()
 func (s *ServerUtils) HandleDropMemoryCache(w http.ResponseWriter, r *http.Request) {
 	if err := dropCacheRun(); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Failed to drop cache.")
@@ -245,7 +243,6 @@ func (s *ServerUtils) HandleDropMemoryCache(w http.ResponseWriter, r *http.Reque
 	w.Write([]byte(`{"status":"success","message":"Cache dropped successfully."}`))
 }
 
-// mirrors drop_swap_cache()
 func (s *ServerUtils) HandleDropSwapCache(w http.ResponseWriter, r *http.Request) {
 	if err := swapCycleRun(); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Failed to clear swap.")

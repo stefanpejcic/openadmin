@@ -208,6 +208,7 @@ func (m *Manager) handleSSO(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid login", http.StatusForbidden)
 		return
 	}
+	m.rememberMaster(r)
 	role := "user"
 	if c.Role == "admin" {
 		role = "admin"
@@ -260,6 +261,7 @@ func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
+	m.rememberMaster(r)
 	if c.Action == "opencli" {
 		// the server's 30s write timeout would cut off opencli update and friends
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(opencliTimeout + time.Minute))

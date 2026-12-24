@@ -1,6 +1,3 @@
-// This file implements the JSON REST API's Swap endpoint: the JSON
-// counterpart to swap.go's HTML /server/swap page. Reuses the exact same
-// plumbing -- only the request/response shape differs.
 package handlers
 
 import (

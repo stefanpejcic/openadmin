@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"os"
 	"os/exec"
 	"regexp"
 	"sort"
@@ -162,15 +161,6 @@ func rateLimitApply(domains []string, mode string, perIP, perSite int) []BulkRes
 		}
 	}
 	return results
-}
-
-// rateLimitModeForDomain sniffs the domain's caddy config like readCaddyFileForDomain does, default, custom or off
-func rateLimitModeForDomain(domain string) string {
-	content, err := os.ReadFile(CaddyDomainsConfDir + "/" + domain + ".conf")
-	if err != nil {
-		return "off"
-	}
-	return parseRateLimitMode(string(content))
 }
 
 func parseRateLimitMode(content string) string {

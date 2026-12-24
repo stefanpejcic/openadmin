@@ -1,8 +1,3 @@
-// This file implements the Edit tab's multi-field account form: username,
-// email, password, dedicated IP, plan, and reseller/owner changes, each
-// mapped to its own opencli command (or, for reseller, a direct owner-column
-// update -- see updateUserReseller) so a failure partway through reports
-// exactly which field failed rather than rejecting the whole submission.
 package handlers
 
 import (
@@ -19,7 +14,7 @@ import (
 	"openadmin/internal/paneldb"
 )
 
-// opencli counts as success only with exit 0 and "success" in the first line, some user-* scripts exit 0 after printing an error
+// some user-* commands exit 0 after printing an error, so "success" has to be in the output too
 func opencliChangeSucceeded(success bool, output string) bool {
 	return success && strings.Contains(strings.ToLower(output), "success")
 }
@@ -70,6 +65,20 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 
 	var changes []string
 
+	_, resellerSent := r.PostForm["reseller"]
+	resellerChanged := resellerSent && newReseller != oldReseller
+	// an account without an owner has no reseller limits, so a reseller could free it and give it any plan
+	if resellerChanged && currentUser.Role == "reseller" {
+		fail("changing reseller", "only an administrator can do that")
+		return
+	}
+
+	// the server's IP addresses aren't the reseller's to hand out
+	if newIP != "" && newIP != oldIP && currentUser.Role == "reseller" {
+		fail("changing IP address", "only an administrator can do that")
+		return
+	}
+
 	if newIP != "" && newIP != oldIP {
 		success, output := runOpenCLI("", "opencli", "user-ip", username, newIP, "-y")
 		if !opencliChangeSucceeded(success, output) {
@@ -81,7 +90,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 	}
 
 	// a form without the reseller field, like a bulk password change, leaves it alone
-	if _, sent := r.PostForm["reseller"]; sent && newReseller != oldReseller {
+	if resellerChanged {
 		if ok, errMsg := u.updateUserReseller(username, newReseller); !ok {
 			auth.AddFlash(w, r, u.Sessions, "Error: "+errMsg, "error")
 			http.Redirect(w, r, "/users/"+username+"#stats", http.StatusSeeOther)

@@ -1,7 +1,3 @@
-// This file implements the JSON REST API's account-management surface:
-// GET/POST /api/users, GET/POST/DELETE/PATCH/PUT /api/users/{username}, and
-// POST /api/users/{username}/autologin (see the comment on ServeAutologin
-// for why this exists as a distinct route instead of reusing an HTTP verb).
 package handlers
 
 import (

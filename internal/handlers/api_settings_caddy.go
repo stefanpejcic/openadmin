@@ -1,7 +1,3 @@
-// This file implements the JSON REST API's /api/settings/caddy/metrics
-// route: a plaintext passthrough of Caddy's local admin API metrics
-// endpoint. Reuses the same injectable fetch as the HTML /settings/caddy/
-// metrics route in caddy.go.
 package handlers
 
 import (

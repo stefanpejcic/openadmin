@@ -1,6 +1,3 @@
-// This file implements the log viewer (with its admin-configurable
-// log_paths.json), the log-path editor, and the separate update-logs /
-// crash-logs viewer pages.
 package handlers
 
 import (

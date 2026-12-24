@@ -7,6 +7,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/pquerna/otp/totp"
 
 	"openadmin/internal/auth"
 )
@@ -46,6 +49,38 @@ func TestAPILoginWrongPasswordReturns401(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d", resp.StatusCode)
+	}
+}
+
+func TestAPILoginsAskForTheTwoFactorCode(t *testing.T) {
+	a, srv, client := newAPILoginTestServer(t)
+	const secret = "JBSWY3DPEHPK3PXP"
+	if err := a.DB.SetTOTP("alice", secret, true); err != nil {
+		t.Fatal(err)
+	}
+	code, err := totp.GenerateCode(secret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	welcome := &APIWelcome{DB: a.DB, SecretKey: "k", Limiter: auth.NewPerIPLimiter(1000, 1000)}
+	for _, c := range []struct {
+		code string
+		want int
+	}{{"", http.StatusUnauthorized}, {"abc", http.StatusUnauthorized}, {code, http.StatusOK}} {
+		body := `{"username":"alice","password":"correct-password","code":"` + c.code + `"}`
+		resp, err := client.Post(srv.URL+"/api/login", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != c.want {
+			t.Errorf("/api/login with code %q: got %d, want %d", c.code, resp.StatusCode, c.want)
+		}
+		w := httptest.NewRecorder()
+		welcome.ServeWelcome(w, httptest.NewRequest(http.MethodPost, "/api/", strings.NewReader(body)))
+		if w.Code != c.want {
+			t.Errorf("/api/ with code %q: got %d, want %d", c.code, w.Code, c.want)
+		}
 	}
 }
 

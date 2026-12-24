@@ -31,35 +31,6 @@ type queueRow struct {
 	Summary    string
 }
 
-func queueRowsFrom(queue []map[string]interface{}) []queueRow {
-	rows := make([]queueRow, 0, len(queue))
-	for _, msg := range queue {
-		r := queueRow{}
-		r.ID, _ = msg["queue_id"].(string)
-		r.Queue, _ = msg["queue_name"].(string)
-		r.Sender, _ = msg["sender"].(string)
-		if f, ok := msg["message_size"].(float64); ok {
-			r.Size = int64(f)
-		}
-		if f, ok := msg["arrival_time"].(float64); ok {
-			r.Arrival = int64(f)
-		}
-		if list, ok := msg["recipients"].([]interface{}); ok {
-			for _, item := range list {
-				m, _ := item.(map[string]interface{})
-				addr, _ := m["address"].(string)
-				reason, _ := m["delay_reason"].(string)
-				r.Recipients = append(r.Recipients, queueRecipient{Address: addr, Reason: reason, Summary: queueReasonSummary(reason)})
-				if r.Reason == "" && reason != "" {
-					r.Reason, r.Summary = reason, queueReasonSummary(reason)
-				}
-			}
-		}
-		rows = append(rows, r)
-	}
-	return rows
-}
-
 var (
 	queueInReplyRe = regexp.MustCompile(`\s*\(in reply to [^)]*\)\s*$`)
 	queueSpacesRe  = regexp.MustCompile(`\s+`)

@@ -1,9 +1,3 @@
-// This file implements the JSON REST API's /api/settings/locales route:
-// listing installed/available translation locales, installing, updating or
-// deleting them, or setting the default. Reuses the same row builder and
-// action runner as the HTML /settings/locales page in locales.go -- only
-// the response shape and the strict JSON-content-type requirement on POST
-// differ.
 package handlers
 
 import (

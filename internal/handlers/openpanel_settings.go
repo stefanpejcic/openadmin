@@ -1,6 +1,3 @@
-// This file implements the large OpenPanel (end-user panel) configuration
-// form -- branding, MySQL limits, file manager limits, session/login
-// limits, and various yes/no toggles.
 package handlers
 
 import (

@@ -135,6 +135,8 @@ type Manager struct {
 	rpcTimeout time.Duration
 
 	joinMu sync.Mutex
+
+	masterPeers sync.Map
 }
 
 func statePath() string { return filepath.Join(Dir, "cluster.json") }

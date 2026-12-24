@@ -1,5 +1,3 @@
-// This file implements the command-palette search index, domain-owner
-// lookup, and website/user autocomplete search.
 package handlers
 
 import (

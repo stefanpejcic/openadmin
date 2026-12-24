@@ -1,7 +1,3 @@
-// This file implements the JSON REST API's Backups endpoints: the JSON
-// counterpart to backups.go's HTML /backups/system and /backups/user
-// pages. Reuses the exact same plumbing -- only the request/response
-// shape differs.
 package handlers
 
 import (

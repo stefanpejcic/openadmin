@@ -1,12 +1,5 @@
-// This file implements a fallback for the /domains/ssl/<domain_name> page
-// (domains_ssl.go): domains that aren't an OpenPanel hosting user's domain
-// -- most notably the panel's own hostname, configured directly as a site
-// block in the main Caddyfile rather than a per-domain conf file under
-// CaddyDomainsConfDir -- have no owner for `opencli domains-ssl` to resolve,
-// so that command can't be used for them. When the per-domain conf file is
-// missing or empty, ServeSSL looks for a matching site block in the main
-// Caddyfile instead, and if found, reads/writes its `tls` directive
-// directly rather than shelling out to opencli.
+// sites from the main Caddyfile, like the panel's own hostname, have no owner for opencli domains-ssl, so their tls line is edited here
+
 package handlers
 
 import (
@@ -215,7 +208,7 @@ func caddyAutoCertKeys(domainName string) string {
 	return ""
 }
 
-// writes the pasted cert and key to sslCustomCaddySSLDir and points the domain's block at them, same paths inside the container since the dir is bind-mounted, reverts the Caddyfile if validate fails
+// the folder is bind-mounted so the paths are the same in the container, a Caddyfile that fails validation is put back
 func applyCaddyfileCustomSSL(domainName, certificate, privateKey string) (message string, err error) {
 	original, readErr := os.ReadFile(sslMainCaddyfilePath)
 	if readErr != nil {
@@ -303,7 +296,7 @@ func snapshotFile(path string) func() {
 	return func() { os.WriteFile(path, old, mode) }
 }
 
-// AutoSSL for the panel hostname in the main Caddyfile, drops the tls line so Caddy issues the cert itself and deletes the pasted cert, same write-validate-revert-reload as applyCaddyfileCustomSSL
+// drops the tls line so Caddy gets the certificate itself, and deletes the pasted one
 func removeCaddyfileCustomSSL(domainName string) (message string, err error) {
 	original, readErr := os.ReadFile(sslMainCaddyfilePath)
 	if readErr != nil {

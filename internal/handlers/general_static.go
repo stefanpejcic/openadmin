@@ -1,5 +1,5 @@
-// Serves a small allowlist of top-level static/config/admin-override files
-// (robots.txt, security.txt, shortcuts.json, custom.css).
+// the only top-level files served without a login
+
 package handlers
 
 import (

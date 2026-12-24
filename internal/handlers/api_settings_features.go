@@ -1,8 +1,3 @@
-// This file implements the JSON REST API's feature-set management
-// endpoint: listing/creating feature sets and viewing/updating which
-// features are enabled within one, reusing the same on-disk layout and
-// plugin/module helpers as the HTML /features* pages (features.go,
-// modules.go) -- only the request/response shape differs.
 package handlers
 
 import (

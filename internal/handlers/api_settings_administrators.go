@@ -1,8 +1,3 @@
-// This file implements the JSON REST API's administrator-account
-// management endpoint: listing administrator accounts and running the
-// same create/suspend/unsuspend/delete/rename/reset-password/disable-2fa/
-// disable-passkeys actions the HTML /administrators page exposes, reusing
-// its underlying admindb/opencli plumbing directly (administrators.go).
 package handlers
 
 import (

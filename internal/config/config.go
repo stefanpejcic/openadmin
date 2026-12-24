@@ -1,5 +1,4 @@
-// Package config reads OpenPanel's flat INI-style config files
-// ([section]\nkey=value\n...).
+// Package config reads OpenPanel's flat INI files.
 package config
 
 import (

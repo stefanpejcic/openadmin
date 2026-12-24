@@ -1,12 +1,5 @@
-// This file implements the JSON REST API's /api/settings/notifications
-// route: viewing or updating notification thresholds, the webhook/email/SMTP
-// settings, per-action toggles, and the SSH allowlist. Reuses the same
-// config paths, opencli command plumbing, and validators as the HTML
-// /settings/notifications page in notification_settings.go -- only the
-// response shape and the JSON-body field sourcing differ (a POST field is
-// only applied when its key is present in the body, mirroring the
-// underlying route's use of `in data` / `.get(..., None)` checks instead of
-// a form's always-present fields).
+// a POST field is only applied when its key is in the body
+
 package handlers
 
 import (
@@ -50,7 +43,7 @@ func (a *APISettingsNotifications) handleGet(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// SMTP fields this accepts and their validator, nil means none, same table as the original smtp_fields
+// accepted SMTP fields and their validator, nil means none
 var apiNotifSMTPFields = []struct {
 	Key       string
 	Validator func(string) bool
@@ -244,12 +237,12 @@ func apiWebhookValue(data map[string]interface{}) (*string, error) {
 	return &joined, nil
 }
 
-// apiNotifChanged compares both as trimmed strings like the original changed()
+// apiNotifChanged compares both as trimmed strings
 func apiNotifChanged(current, newVal string) bool {
 	return strings.TrimSpace(current) != strings.TrimSpace(newVal)
 }
 
-// only true, "on" or "yes" turn a toggle on, numbers don't, same as the original
+// only true, "on" or "yes" turn a toggle on, numbers don't
 func apiNotifToggleTruthy(v interface{}) bool {
 	switch val := v.(type) {
 	case bool:

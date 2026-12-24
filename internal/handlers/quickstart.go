@@ -1,10 +1,5 @@
-// This file computes the /onboarding page's 3-step content: step 1's
-// toggleable services (real, live status), and steps 2/3's Done/not-done
-// setup checklists. The various "default" values compared against below
-// are hardcoded snapshots of
-// https://github.com/stefanpejcic/openpanel-configuration (the shipped
-// factory defaults for modules/plans/features/env files), not fetched at
-// request time -- a login shouldn't depend on GitHub being reachable.
+// the default values here are copied from openpanel-configuration, a login shouldn't wait for GitHub
+
 package handlers
 
 import (
@@ -31,7 +26,7 @@ type quickStartStep struct {
 // a container or systemd unit behind an onboarding item, Email + Webmail starts more than one
 type onboardingServiceRef struct {
 	RealName    string
-	ServiceType string // "docker" or "system" -- passed straight through to POST /services
+	ServiceType string // "docker" or "system", goes to POST /services as is
 }
 
 // one toggle in onboarding step 1, prechecked from whether it's running

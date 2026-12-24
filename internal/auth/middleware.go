@@ -49,7 +49,7 @@ func redirectToLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/login?next="+url.QueryEscape(next), http.StatusSeeOther)
 }
 
-// ValidateSessionIPMiddleware terminates a session if the client's current IP no longer matches the one the session was established from, skipped for /api, /login, /send_email, /static, and gated by opts.ValidateSessionIP
+// ValidateSessionIPMiddleware logs out a session that comes from another IP than it started from.
 func ValidateSessionIPMiddleware(mgr *Manager, opts Options) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +85,7 @@ func shouldSkipIPValidation(path string) bool {
 	}
 }
 
-// BasicAuthMiddleware gates every request behind an HTTP Basic Auth prompt when enabled, before the panel's own session login, like an old-style htaccess prompt covering /login too. /api, /send_email, /imav are exempt since they're authenticated by their own bearer/HMAC/proxy scheme, and /api's Authorization header would collide with a Basic challenge anyway.
+// BasicAuthMiddleware asks for a password before the login page, /api, /send_email and /imav have their own auth and are skipped.
 func BasicAuthMiddleware(enabled bool, username, password string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		if !enabled {

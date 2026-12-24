@@ -1193,7 +1193,7 @@ var (
 	listLimitRe   = regexp.MustCompile(`\bdata-cluster-limit="(\d+)"`)
 )
 
-// mergeClusterLists joins a <ul data-cluster-list="key"> of every server: items with the same data-cluster-key add up their data-cluster-sum numbers, sorted by data-cluster-sort (highest first) and cut at data-cluster-limit
+// mergeClusterLists joins a <ul data-cluster-list> of every server, items with the same key are summed, sorted and cut at the limit
 func mergeClusterLists(page []byte, remotes []remotePage) []byte {
 	if len(remotes) == 0 || !bytes.Contains(page, []byte("data-cluster-list")) {
 		return page
@@ -1330,7 +1330,7 @@ var (
 	optionCountRe   = regexp.MustCompile(`\bdata-cluster-count="([^"]*%d[^"]*)"`)
 )
 
-// mergeClusterOptions puts the options of every server into a <select data-cluster-options="key">, the empty "all" options stay on top and the one with data-cluster-count="All (%d)" counts the rest
+// mergeClusterOptions puts every server's options into one <select data-cluster-options>, the "all" options stay on top
 func mergeClusterOptions(page []byte, remotes []remotePage) []byte {
 	if len(remotes) == 0 || !bytes.Contains(page, []byte("data-cluster-options")) {
 		return page
@@ -1601,8 +1601,7 @@ func (m *Manager) pagePicker(page []byte, r *http.Request, activeID, activeName 
 		at = pickerAnchor(page)
 	}
 	// the right side of the header when it has one, otherwise floated right on the title's line, pages with no title get it above their content on the right
-	spacing := "mt-2"
-	float := ""
+	var spacing, float string
 	menu := dropdown("Server: "+activeName, items)
 	if save := rightAnchor(page); save >= 0 {
 		at = save

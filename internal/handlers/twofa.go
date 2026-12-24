@@ -18,7 +18,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// TwoFA is the 2FA enrollment flow like twofa.py, login time checks are HandleTwoFASubmit in login.go
+// TwoFA turns 2FA on and off, the check at login is HandleTwoFASubmit
 type TwoFA struct {
 	DB       *admindb.DB
 	Sessions *auth.Manager

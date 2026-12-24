@@ -422,7 +422,7 @@ func TestAPIHandleManageServiceGenericServiceRoutesThroughServiceCommand(t *test
 	}
 	var body map[string]string
 	json.NewDecoder(resp.Body).Decode(&body)
-	// str.capitalize()-style casing: only the first letter is uppercased.
+	// only the first letter is uppercased
 	if body["success"] != "Netdata stoped successfully" {
 		t.Fatalf("unexpected success message: %+v", body)
 	}

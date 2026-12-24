@@ -1,5 +1,3 @@
-// This file implements the global 404/403/CSRF/unhandled-panic error
-// handlers and the API/error log setup.
 package handlers
 
 import (
@@ -32,8 +30,10 @@ func logError(format string, args ...interface{}) {
 }
 
 // apiEnabled is [PANEL] api=on in openpanel.config, read fresh not cached
-func apiEnabled() bool {
-	return strings.EqualFold(config.Load(config.OpenpanelConfigPath).Get("PANEL", "api", "off"), "on")
+func apiEnabled() bool { return apiEnabledIn(config.Load(config.OpenpanelConfigPath)) }
+
+func apiEnabledIn(c config.Data) bool {
+	return strings.EqualFold(c.Get("PANEL", "api", "off"), "on")
 }
 
 func renderErrorPage(w http.ResponseWriter, r *http.Request, errorMessage string, errorCode int) {

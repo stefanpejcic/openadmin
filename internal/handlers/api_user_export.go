@@ -1,7 +1,3 @@
-// This file implements the JSON REST API's user-export endpoints: the
-// JSON counterpart to user_export.go's HTML Export tab (the "Generate
-// full account backup" option) on /users/{username}. Reuses the exact
-// same plumbing -- only the request/response shape differs.
 package handlers
 
 import (

@@ -424,7 +424,6 @@ func unpackTheme(data []byte, dest string) error {
 			if !mode.IsRegular() && !mode.IsDir() {
 				continue
 			}
-			f := f
 			err := write(f.Name, mode.IsDir(), int64(f.UncompressedSize64), func() (io.Reader, func(), error) {
 				rc, err := f.Open()
 				if err != nil {

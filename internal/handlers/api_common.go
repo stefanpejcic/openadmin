@@ -1,6 +1,3 @@
-// This file implements the shared plumbing for the JSON REST API under
-// /api/*: JWT issuance/validation, the three role-gating middlewares used
-// by every endpoint, and the "is the API even reachable right now" gate.
 package handlers
 
 import (
@@ -117,7 +114,7 @@ func APIUsernameFromContext(r *http.Request) string {
 	return username
 }
 
-// RequireAPIToken only checks the token, no user lookup or role check, routes like /api/whoami work for a deleted user like they did in Python, handlers that need the user call ActingAPIUserOr404
+// RequireAPIToken only checks the token, handlers that need the user call ActingAPIUserOr404
 func (a *APIAuth) RequireAPIToken(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		username, ok := parseAPIToken(r, a.SecretKey)
@@ -198,8 +195,8 @@ func (a *APIAuth) RequireAPIOwnerOrAdmin(pathParam string, next http.HandlerFunc
 
 // apiFeatureEnabled needs any license key and [PANEL] api=on, otherwise every /api route acts unregistered, read fresh so toggling needs no restart
 func apiFeatureEnabled() bool {
-	licenseKey := config.Load(config.OpenpanelConfigPath).Get("LICENSE", "key", "")
-	return licenseKey != "" && apiEnabled()
+	c := config.Load(config.OpenpanelConfigPath)
+	return c.Get("LICENSE", "key", "") != "" && apiEnabledIn(c)
 }
 
 // RequireAPIFeatureEnabled returns the "API access is disabled" body instead of running next while the API is off

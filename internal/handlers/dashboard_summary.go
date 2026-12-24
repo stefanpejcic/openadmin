@@ -146,7 +146,8 @@ func mainAttentionProblem(groups []attentionGroup) string {
 			items = append(items, d.Items...)
 		}
 		for _, f := range items {
-			key, label, plugin := "", "", false
+			var key, label string
+			var plugin bool
 			if m := attentionPluginRe.FindStringSubmatch(f.Detail + " "); m != nil {
 				key, label, plugin = "plugin:"+m[1], m[1], true
 			} else {

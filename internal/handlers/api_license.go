@@ -1,11 +1,3 @@
-// This file implements the JSON REST API's license routes: reading,
-// setting, or deleting the license key on a single /api/license resource.
-// Each wraps the same opencli commands as the /license admin page
-// (license_page.go), through the shared licenseRunOpenCLI hook so tests
-// never shell out for real. /api/license/info and /api/license/verify
-// need no new logic at all -- their JSON shape already matches
-// license_page.go's ServeLicenseInfo/ServeLicenseVerify exactly, so
-// main.go wires those two straight to the existing LicensePage instance.
 package handlers
 
 import (

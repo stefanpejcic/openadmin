@@ -1,10 +1,3 @@
-// This file implements the JSON REST API's domain diagnostics routes: SSL
-// status/management, the paginated JSON-lines webserver access log, and the
-// pre-generated GoAccess HTML stats report. Each reuses the same on-disk
-// paths and opencli plumbing as its HTML admin-page equivalent
-// (domains_ssl.go, domains_logs.go, domains_stats.go) -- only the response
-// shape differs. Unlike the HTML SSL page, this route's control flow never
-// crashes: every branch below returns a clean JSON body.
 package handlers
 
 import (

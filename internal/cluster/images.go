@@ -1,11 +1,6 @@
 package cluster
 
-// Container images from the master: a slave asks the master instead of Docker Hub. The master sends
-// the image from its own podman storage when it has the same one (same image id, same cpu), otherwise
-// it pulls it from the registry while sending; nothing is kept once the transfer is done, slaves asking
-// for the same image at once share one pull. Fewer registry pulls and rate limits, and slaves without
-// internet access still get their updates. opencli docker-update on a slave runs
-// "openadmin cluster-image info|pull" and falls back to the registry when this fails.
+// slaves get container images through the master, from its own podman storage or straight from the registry, so there are fewer pulls and no internet is needed
 
 import (
 	"archive/tar"
@@ -77,8 +72,7 @@ var imageSkopeo = func(timeout time.Duration, args ...string) ([]byte, error) {
 	}
 }
 
-// ImageInfo is what the master knows about an image in the registry: the digest docker-update compares
-// and the image id, which stays the same however the image is copied
+// ImageInfo is an image's registry digest, which docker-update compares, and its id, which stays the same in every copy
 type ImageInfo struct {
 	Digest string `json:"digest"`
 	ID     string `json:"id"`
@@ -160,8 +154,7 @@ var imageFree = func(dir string) bool {
 	return free >= imageMinFreeBytes && total > 0 && free*100/total >= imageMinFreePercent
 }
 
-// preparedImage is a dir: copy of the image for the slave and a release to call once it was sent;
-// source says where it came from
+// preparedImage is a dir: copy for the slave, call release once it was sent
 func preparedImage(ref, digest, arch, id string) (dir, source string, release func(), err error) {
 	imageCleanup.Do(func() {
 		os.RemoveAll(oldImageCacheDir)

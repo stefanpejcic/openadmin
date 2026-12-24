@@ -1,5 +1,3 @@
-// This file implements the system process list (with sortable columns),
-// kill action, and a live strace stream.
 package handlers
 
 import (

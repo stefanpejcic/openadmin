@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// deleting an email account keeps its mailbox unless "Also permanently delete all stored emails" is checked, these leftover folders show on the accounts page and only full admins can delete them
+// a deleted email account keeps its mailbox unless told otherwise, only full admins can delete these leftovers
 
 // emailOrphan is one mailbox folder that has no account in postfix-accounts.cf
 type emailOrphan struct {

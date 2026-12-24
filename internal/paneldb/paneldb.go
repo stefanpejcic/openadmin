@@ -1,5 +1,4 @@
-// Package paneldb holds the MySQL-backed queries the dashboard needs (see
-// each function's doc comment).
+// Package paneldb has the queries on the panel's MySQL database.
 package paneldb
 
 import (

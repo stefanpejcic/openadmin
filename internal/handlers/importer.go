@@ -1,8 +1,3 @@
-// This file implements cPanel/CyberPanel/DirectAdmin/OpenPanel backup import and
-// OpenPanel-to-OpenPanel account transfer tooling. This is an
-// Enterprise-only feature, but no Enterprise gate is added here since no
-// other module's routes are gated that way either -- see the license
-// package's RequireEnterprise if that needs wiring in later.
 package handlers
 
 import (
@@ -425,17 +420,18 @@ func (im *Importer) ServeImportUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 var importerBackupSearchDirs = []string{"/", "/home", "/root"}
-var importerBackupPatterns = []string{`^backup-.*\.tar(\.gz|\.zst)?$`, `^cpmove-.*\.tar\.gz$`, `^.*_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.tar\.gz$`, `^(user|reseller|admin)\.[A-Za-z0-9_-]+\.[a-z0-9_-]+\.tar(\.gz|\.zst)?$`}
+var importerBackupPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`^backup-.*\.tar(\.gz|\.zst)?$`),
+	regexp.MustCompile(`^cpmove-.*\.tar\.gz$`),
+	regexp.MustCompile(`^.*_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.tar\.gz$`),
+	regexp.MustCompile(`^(user|reseller|admin)\.[A-Za-z0-9_-]+\.[a-z0-9_-]+\.tar(\.gz|\.zst)?$`),
+}
 
-// shallow scan of /, /home and /root for cPanel/CyberPanel backup-*.tar.gz or cpmove-*.tar.gz, DirectAdmin <user|reseller|admin>.<creator>.<user>.tar[.gz|.zst] or backup-*.tar[.gz|.zst], and OpenPanel <user>_<date>_<time>.tar.gz
+// looks for backup files directly in /, /home and /root
 func (im *Importer) ServeListBackupFiles(w http.ResponseWriter, r *http.Request) {
 	if reseller := actingReseller(r); reseller != "" {
 		writeJSON(w, listUploadedBackups(reseller, false))
 		return
-	}
-	var backupRes []*regexp.Regexp
-	for _, p := range importerBackupPatterns {
-		backupRes = append(backupRes, regexp.MustCompile(p))
 	}
 
 	seen := map[string]bool{}
@@ -451,7 +447,7 @@ func (im *Importer) ServeListBackupFiles(w http.ResponseWriter, r *http.Request)
 			}
 			name := e.Name()
 			matched := false
-			for _, re := range backupRes {
+			for _, re := range importerBackupPatterns {
 				if re.MatchString(name) {
 					matched = true
 					break

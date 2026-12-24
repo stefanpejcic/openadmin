@@ -1,5 +1,3 @@
-// This file implements the /license admin page and its key/info/verify/
-// delete opencli wrappers, plus /support/report.
 package handlers
 
 import (

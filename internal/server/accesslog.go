@@ -12,7 +12,7 @@ import (
 	"openadmin/internal/bootstrap"
 )
 
-// always logs, the original gunicorn accesslog wasn't tied to dev_mode either
+// always logs, also without dev_mode
 func NewAccessLogger() (*log.Logger, error) {
 	f, err := os.OpenFile(bootstrap.AccessLogPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o640)
 	if err != nil {

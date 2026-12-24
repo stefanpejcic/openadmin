@@ -1,10 +1,3 @@
-// This file implements the JSON REST API's mail server routes:
-// GET/POST /api/emails/settings, GET/POST/DELETE /api/emails/accounts,
-// GET/POST /api/emails/queue, and GET/POST /api/emails/domain-limits. All
-// four reuse the same underlying mailserver/postfwd plumbing (env-file
-// parsing, opencli/podman command wrappers) as the HTML admin pages in
-// emails.go and email_domain_limits.go -- only the response shape (a JSON
-// body instead of a rendered template or redirect+flash) differs here.
 package handlers
 
 import (
@@ -33,7 +26,7 @@ var emailsAPIOpencliRun = func(args ...string) error {
 	return exec.Command(args[0], args[1:]...).Run()
 }
 
-// postfwd enable/disable runs in the background, fire and forget like the original
+// postfwd is switched in the background, nothing waits for it
 var emailsAPIPostfwdToggleRun = func(action string) {
 	_ = exec.Command("opencli", "email-server", "postfwd", action).Start()
 }

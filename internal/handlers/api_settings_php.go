@@ -1,6 +1,3 @@
-// This file implements the JSON REST API's /api/settings/php route: viewing
-// or updating the global PHP options.txt and per-version php.ini files.
-// Reuses the same on-disk paths as the HTML /settings/php page in php.go.
 package handlers
 
 import (

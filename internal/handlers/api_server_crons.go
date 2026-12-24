@@ -1,6 +1,3 @@
-// This file implements the JSON REST API's crontab-editing route: reading
-// every parsed line of the managed crontab, or rewriting the schedule/
-// logging flag of one or more lines by number.
 package handlers
 
 import "net/http"

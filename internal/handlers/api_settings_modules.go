@@ -1,8 +1,3 @@
-// This file implements the JSON REST API's /api/settings/modules route:
-// viewing the enabled-modules list, or replacing it. Reuses the same config
-// file, features.json, and docker-compose toggling as the HTML
-// /settings/modules page in modules.go -- only the response shape differs,
-// plus the POST body here is a JSON array (not sorted form keys).
 package handlers
 
 import (

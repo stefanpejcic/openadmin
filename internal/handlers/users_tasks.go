@@ -234,7 +234,7 @@ func (u *Users) ServeTasksMax(w http.ResponseWriter, r *http.Request) {
 	}
 	value := strings.TrimSpace(r.FormValue("value"))
 	path := tasksOverridePath(userData.Context)
-	msg := ""
+	var msg string
 	if value == "" || value == "0" {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			auth.AddFlash(w, r, u.Sessions, "Failed to remove "+path+": "+err.Error(), "error")

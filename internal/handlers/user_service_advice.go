@@ -43,6 +43,8 @@ func readUserEnvValue(path, key string) string {
 	return ""
 }
 
+var vhostPHPRe = regexp.MustCompile(`php-fpm-(\d+\.\d+)`)
+
 // readDomainPHPVersions reads the php-fpm-X.Y each domain's vhost points to, same as opencli php-domain does
 func readDomainPHPVersions(vhostDir string) map[string]string {
 	out := map[string]string{}
@@ -50,7 +52,6 @@ func readDomainPHPVersions(vhostDir string) map[string]string {
 	if err != nil {
 		return out
 	}
-	re := regexp.MustCompile(`php-fpm-(\d+\.\d+)`)
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".conf") {
 			continue
@@ -60,7 +61,7 @@ func readDomainPHPVersions(vhostDir string) map[string]string {
 			continue
 		}
 		version := ""
-		if m := re.FindSubmatch(raw); m != nil {
+		if m := vhostPHPRe.FindSubmatch(raw); m != nil {
 			version = string(m[1])
 		}
 		out[strings.TrimSuffix(e.Name(), ".conf")] = version

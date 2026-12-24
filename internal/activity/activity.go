@@ -166,7 +166,6 @@ type request struct {
 	mu       sync.Mutex
 	username string
 	action   string
-	skip     bool
 	failed   bool
 }
 
@@ -200,15 +199,6 @@ func Describe(ctx context.Context, action string) {
 	}
 }
 
-// Skip keeps this request out of the log, for POSTs that don't change anything
-func Skip(ctx context.Context) {
-	if h := from(ctx); h != nil {
-		h.mu.Lock()
-		h.skip = true
-		h.mu.Unlock()
-	}
-}
-
 // Fail marks the action as failed, for handlers that report errors with a flash and a redirect instead of a status code
 func Fail(ctx context.Context) {
 	if h := from(ctx); h != nil {
@@ -219,12 +209,12 @@ func Fail(ctx context.Context) {
 }
 
 // Result returns what handlers set on ctx
-func Result(ctx context.Context) (username, action string, skip, failed bool) {
+func Result(ctx context.Context) (username, action string, failed bool) {
 	h := from(ctx)
 	if h == nil {
-		return "", "", false, false
+		return "", "", false
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.username, h.action, h.skip, h.failed
+	return h.username, h.action, h.failed
 }

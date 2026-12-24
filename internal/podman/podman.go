@@ -1,13 +1,14 @@
-// Package podman builds argv/env for podman commands against a "context"
-// (a value from the users table's `server` column -- either a username for
-// that user's rootless podman instance, or one of localContexts for root's
-// own local stack).
+// Package podman builds podman commands for a context, a user's rootless podman or root's own.
 package podman
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
+	"strconv"
+	"syscall"
 )
 
 var localContexts = map[string]bool{"": true, "default": true, "root": true}
@@ -63,11 +64,48 @@ func Command(context string, args ...string) (*exec.Cmd, error) {
 
 // no --remote since podman-compose puts podman args after the subcommand where it's invalid, CONTAINER_HOST is enough
 func ComposeCommand(context string, args ...string) (*exec.Cmd, error) {
-	env, err := Env(context, nil)
+	cmd := exec.Command("podman-compose", args...)
+	if IsLocal(context) {
+		cmd.Env = os.Environ()
+		return cmd, nil
+	}
+	// a compose file can name any file to read (env_file, build, extends), so it runs as the account's user and without our env
+	u, err := user.Lookup(context)
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command("podman-compose", args...)
-	cmd.Env = env
+	uid, err1 := strconv.ParseUint(u.Uid, 10, 32)
+	gid, err2 := strconv.ParseUint(u.Gid, 10, 32)
+	if err1 != nil || err2 != nil || uid == 0 {
+		return nil, fmt.Errorf("%s is not an account", context)
+	}
+	shareBackupEnv(u.HomeDir, int(gid))
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}}
+	cmd.Env = []string{"HOME=" + u.HomeDir, "XDG_RUNTIME_DIR=/run/user/" + u.Uid, "CONTAINER_HOST=unix:///run/user/" + u.Uid + "/podman/podman.sock"}
+	for _, k := range []string{"PATH", "LANG", "LC_ALL", "TZ"} {
+		if v, ok := os.LookupEnv(k); ok {
+			cmd.Env = append(cmd.Env, k+"="+v)
+		}
+	}
 	return cmd, nil
+}
+
+// shareBackupEnv lets the account's own group read its backup.env, the file stays root's
+// a symlink is the admin's shared backup config and is left alone, so is anything the account could have put there
+func shareBackupEnv(home string, gid int) {
+	f, err := os.OpenFile(filepath.Join(home, "backup.env"), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() {
+		return
+	}
+	if o := st.Sys().(*syscall.Stat_t); o.Uid != 0 || o.Nlink != 1 || (int(o.Gid) == gid && st.Mode().Perm() == 0o640) {
+		return
+	}
+	if f.Chown(0, gid) == nil {
+		_ = f.Chmod(0o640)
+	}
 }

@@ -1,8 +1,4 @@
-// Package license implements Enterprise license detection and remote
-// validation (startup check, periodic recheck, backoff-aware recheck
-// interval) so Enterprise-only features can be gated behind an
-// actually-valid license rather than just the presence of a key-shaped
-// string.
+// Package license checks the Enterprise key with the license server.
 package license
 
 import (

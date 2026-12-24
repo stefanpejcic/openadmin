@@ -1,7 +1,3 @@
-// This file tests the JSON REST API wrappers added around Swap, the
-// reseller enable/disable toggle, Podman vulnerability scanning, Backups,
-// and user Export/permissions-reset -- the API-layer coverage for
-// everything added earlier directly on the HTML session-based pages.
 package handlers
 
 import (

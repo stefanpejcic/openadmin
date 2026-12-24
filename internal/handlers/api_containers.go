@@ -1,11 +1,3 @@
-// This file implements the JSON REST API's container-management routes:
-// GET /api/users/{username}/containers (the full podman-compose config, or
-// -- with ?stats= -- a live `podman stats` snapshot) and POST
-// /api/users/{username}/containers/{action}/{container_name} (start, stop,
-// restart, or a cpu/ram limit change). Both reuse the same underlying
-// podman-compose/podman plumbing as the HTML /containers/* routes in
-// users_containers.go -- only the response shape (JSON, not a flash +
-// redirect) differs.
 package handlers
 
 import (
@@ -87,7 +79,7 @@ func apiContainersDisplayUsername(username string) string {
 	return username
 }
 
-// apiContainersData returns get_containers()'s shape, error dicts still go out as 200, unhandled is set only for what Python didn't catch and becomes a 500
+// apiContainersData puts most errors in the reply with a 200, unhandled ones become a 500
 func apiContainersData(mysqlDB *sql.DB, username string) (data map[string]interface{}, unhandled error) {
 	context, ctxErr := queryContextByUsername(mysqlDB, username)
 	if ctxErr != nil {
@@ -162,6 +154,11 @@ func (c *APIContainers) ServeManageContainer(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	if strings.HasPrefix(containerName, "-") {
+		writeJSONError(w, http.StatusBadRequest, "Invalid container name.")
+		return
+	}
+
 	context, ctxErr := queryContextByUsername(c.MySQL, username)
 	if ctxErr != nil {
 		writeJSONError(w, http.StatusNotFound, "No context found for user")
@@ -196,7 +193,7 @@ func (c *APIContainers) ServeManageContainer(w http.ResponseWriter, r *http.Requ
 
 		result, err := updateContainerRAMOrCPU(context, containerName, action, value)
 		if err != nil {
-			// a failed restart while resetting the limit to unlimited isn't caught in the original either
+			// only a failed restart while removing the limit gets here
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}

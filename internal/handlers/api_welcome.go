@@ -1,6 +1,3 @@
-// This file implements the two entry-point routes of the JSON REST API:
-// GET/POST /api/ (a health check on GET, a JWT login on POST) and
-// GET /api/whoami (returns the identity embedded in the caller's token).
 package handlers
 
 import (
@@ -33,6 +30,7 @@ func (a *APIWelcome) ServeWelcome(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Invalid JSON body")
@@ -46,6 +44,9 @@ func (a *APIWelcome) ServeWelcome(w http.ResponseWriter, r *http.Request) {
 	}
 	if !user.IsActive {
 		writeJSONError(w, http.StatusForbidden, "User is not active")
+		return
+	}
+	if !apiTOTPOK(w, user, body.Code) {
 		return
 	}
 

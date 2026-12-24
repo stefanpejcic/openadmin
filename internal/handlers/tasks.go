@@ -1,9 +1,3 @@
-// This file implements the /tasks page: a single list of opencli commands
-// that are either currently running on the server or scheduled to run via
-// cron (internal/handlers/cronjobs.go). Running tasks are detected by
-// scanning /proc the same way the process manager does (process_manager.go),
-// filtered to processes whose argv[0] is opencli. Clicking a running task
-// links to the process manager's existing strace view for that PID.
 package handlers
 
 import (

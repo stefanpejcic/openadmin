@@ -1,8 +1,3 @@
-// This file implements the JSON REST API's reseller-account management
-// endpoint. It's the JSON counterpart to resellers.go's HTML page and
-// reuses the same admindb/opencli plumbing (including Administrators'
-// role-gated password/2FA/passkey helpers) -- only the request/response
-// shape differs.
 package handlers
 
 import (

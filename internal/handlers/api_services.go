@@ -1,7 +1,3 @@
-// This file implements the JSON REST API's service-management surface:
-// reading/writing the monitored-services config file directly, reporting
-// each monitored service's live status, and starting/stopping/restarting
-// one by name.
 package handlers
 
 import (

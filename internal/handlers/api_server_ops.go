@@ -1,9 +1,3 @@
-// This file implements a handful of small, self-contained JSON REST API
-// server-admin routes: timezone, the clustering default-node config, the
-// root SSH password, and the reboot trigger. Each reuses the same on-disk
-// paths and command runners as its HTML admin-page equivalent
-// (server_utils.go, slave.go, reboot.go) -- only the request/response shape
-// differs.
 package handlers
 
 import (
@@ -52,7 +46,7 @@ func (a *APIServerOps) ServeTimezone(w http.ResponseWriter, r *http.Request) {
 
 // --- root SSH password ---
 
-// RequireAPISuperAdmin already does root_password.py's admin role check
+// RequireAPISuperAdmin already checked the role
 func (a *APIServerOps) ServeRootPassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Password string `json:"password"`

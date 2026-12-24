@@ -12,7 +12,6 @@ import (
 	"openadmin/internal/admindb"
 )
 
-// SessionCookieName is the name of the session cookie.
 const SessionCookieName = "OPENADMIN"
 
 func init() {

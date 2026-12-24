@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// root's and every user's store list the shared store under additionalimagestores, podman --root <shared> rmi can't see that and deletes layers others sit on, breaking caddy on alpine and so on
+// podman rmi on the shared store can't see who uses it and deletes layers other stores sit on, that broke caddy
 
 var errPodmanSharedLayerInUse = errors.New("its layers are still used by images or containers in another store")
 
@@ -68,7 +68,7 @@ func podmanExternalLayerRefs(roots []string) (map[string]bool, error) {
 	return refs, nil
 }
 
-// podmanSharedLayersRemovedBy mirrors what `rmi` does in the shared store: walk down from the top layer, stopping at the first layer another shared image or layer still uses.
+// podmanSharedLayersRemovedBy is what rmi would delete, from the top layer down to the first one something else uses
 func podmanSharedLayersRemovedBy(sharedRoot, id string) ([]string, error) {
 	var images []podmanStorageImage
 	if _, err := podmanReadStoreJSON(sharedRoot, "images", &images); err != nil {

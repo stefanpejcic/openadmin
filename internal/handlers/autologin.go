@@ -1,12 +1,10 @@
-// This file implements generating a one-time admin -> user-panel
-// impersonation/autologin link.
 package handlers
 
 import (
 	"bufio"
+	"crypto/rand"
 	"database/sql"
 	"fmt"
-	"crypto/rand"
 	"net/http"
 	"net/url"
 	"os"

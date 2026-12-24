@@ -1,4 +1,5 @@
-// Resellers can open some admin pages limited to the users they own and those users' domains, this is the shared check for both the GUI and the API.
+// Resellers can open some admin pages limited to their own users and domains, this is the check for both the GUI and the API.
+
 package handlers
 
 import (
@@ -94,18 +95,6 @@ func (s *resellerScope) Users() []string {
 	out := make([]string, 0, len(s.users))
 	for u := range s.users {
 		out = append(out, u)
-	}
-	return out
-}
-
-// Domains lists the owned domains, nil for administrators
-func (s *resellerScope) Domains() []string {
-	if s == nil {
-		return nil
-	}
-	out := make([]string, 0, len(s.domains))
-	for d := range s.domains {
-		out = append(out, d)
 	}
 	return out
 }

@@ -203,7 +203,7 @@ func wpLoginLink(userContext, siteName, docroot string) (string, error) {
 	}
 	siteURL = strings.TrimSuffix(siteURL, "/")
 
-	if err := writeWPLoginPlugin(userContext, realPath); err != nil {
+	if err := writeWPLoginPlugin(userContext, htmlData, rel); err != nil {
 		return "", fmt.Errorf("failed deploying login handler: %w", err)
 	}
 
@@ -223,19 +223,24 @@ func wpLoginLink(userContext, siteName, docroot string) (string, error) {
 }
 
 // writeWPLoginPlugin drops the mu-plugin into the site, owned by the user like the rest of their files
-func writeWPLoginPlugin(userContext, realPath string) error {
-	dir := filepath.Join(realPath, "wp-content", "mu-plugins")
-	file := filepath.Join(dir, "openpanel-login.php")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+func writeWPLoginPlugin(userContext, htmlData, rel string) error {
+	root, err := os.OpenRoot(htmlData)
+	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(file, []byte(wpLoginMuPlugin), 0o644); err != nil {
+	defer root.Close()
+	dir := filepath.Join(strings.TrimPrefix(rel, "/"), "wp-content", "mu-plugins")
+	file := filepath.Join(dir, "openpanel-login.php")
+	if err := root.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if err := writeRootFile(root, file, []byte(wpLoginMuPlugin)); err != nil {
 		return err
 	}
 	if info, err := os.Stat(filepath.Join(UserHomeDir, userContext)); err == nil {
 		if st, ok := info.Sys().(*syscall.Stat_t); ok {
-			_ = os.Chown(dir, int(st.Uid), int(st.Uid))
-			_ = os.Chown(file, int(st.Uid), int(st.Uid))
+			_ = root.Chown(dir, int(st.Uid), int(st.Uid))
+			_ = root.Chown(file, int(st.Uid), int(st.Uid))
 		}
 	}
 	return nil

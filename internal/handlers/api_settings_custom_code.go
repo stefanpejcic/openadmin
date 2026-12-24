@@ -1,14 +1,5 @@
-// This file implements the JSON REST API's /api/settings/custom-code route:
-// viewing or updating the custom CSS/JS/header/footer snippets, startup
-// scripts, and other custom-code files. Reuses the same file-path map as the
-// HTML /settings/custom-code page in custom_code.go.
-//
-// SECURITY NOTE: unlike the HTML page, which gates the Enterprise-only
-// fields (custom_css, custom_js, in_header, in_footer, custom_section,
-// welcome_email, howto_guides) behind an active license and non-reseller role, this API
-// endpoint applies no such gating -- any admin-role caller can write any
-// field. This is kept as-is rather than silently tightened, since it's a
-// genuine existing behavior real callers may already depend on.
+// unlike the page, the API doesn't check the Enterprise license, scripts may already depend on that
+
 package handlers
 
 import (

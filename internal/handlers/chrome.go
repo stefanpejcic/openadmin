@@ -1,7 +1,3 @@
-// This file supplies every page's shared sidebar/header/footer chrome
-// (server-wide values plus per-request session/role state). Chrome is
-// embedded into each page's own render-data struct so templates can read
-// both sets of fields through one dot.
 package handlers
 
 import (

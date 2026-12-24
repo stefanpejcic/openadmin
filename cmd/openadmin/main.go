@@ -58,8 +58,7 @@ func main() {
 		return
 	}
 
-	// opencli docker-update on a slave takes images from the master: info <image> prints "<digest> <id>", pull <image> <skopeo destination>
-	// exit 3 when this server isn't a slave, so opencli goes to the registry without a message
+	// opencli docker-update on a slave gets images from the master with info and pull, exit 3 means this is no slave and it uses the registry
 	if len(os.Args) > 2 && os.Args[1] == "cluster-image" {
 		os.Exit(clusterImage(os.Args[2:]))
 	}
@@ -146,7 +145,7 @@ func main() {
 	case disabled:
 		appLog.Println("Skipping SSL setup on port 2087 as /root/disable_2087_port exists.")
 	case host != "":
-		found := false
+		var found bool
 		certPaths, found = bootstrap.CheckSSLExists(host)
 		switch {
 		case found:
@@ -1163,7 +1162,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /search/users", auth.RequireLogin(sessions, authOpts, search.ServeSearchUsers))
 	mux.HandleFunc("GET /search/users/{username}", auth.RequireLogin(sessions, authOpts, search.ServeSearchUsers))
 	mux.HandleFunc("GET /search/emails/{query}", license.RequireEnterprise(d.LicenseChecker, auth.RequireLogin(sessions, authOpts, emails.ServeSearchEmails)))
-	// wildcard fallback behind the specific /domains routes above, single-segment {domain_name} avoids conflicting with the exact "/domains/" registration (ServeMux has no wildcard that skips the empty remainder)
+	// one segment only, ServeMux can't tell a wildcard for the rest from the exact "/domains/" route
 	mux.HandleFunc("GET /domains/{domain_name}", auth.RequireAdmin(sessions, authOpts, search.ServeDomainOwner))
 	mux.HandleFunc("GET /domains/dns-cluster", auth.RequireAdmin(sessions, authOpts, dnsCluster.ServeDNSCluster))
 	mux.HandleFunc("POST /domains/dns-cluster", auth.RequireAdmin(sessions, authOpts, dnsCluster.ServeDNSCluster))
@@ -1240,6 +1239,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 		DashCounts:    handlers.ClusterDashCounts(d.MySQL),
 	}
 	cluster.DropFeaturesCache = handlers.DropFeaturesCache
+	server.TrustedProxy = clusterManager.IsMasterAddr
+	go clusterManager.LearnMasterAddr()
 	clusterManager.RunBackground()
 	clusterManager.ResumeMoves()
 	handlers.ChromeClusterSwitcher = clusterManager.SwitcherTag
@@ -1302,7 +1303,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	handler = auth.ValidateSessionIPMiddleware(sessions, authOpts)(handler)
 	handler = auth.WithUserLoader(sessions, d.AdminDB)(handler)
 
-	// /send_email (own HMAC code) and /imav/ (proxies a PHP app with its own CSRF) are exempt, and so is /api/ since it's bearer-token auth, except tour/complete, quickstart/dismiss, and docker-tags which are actually session-authenticated and still need the check; gorilla/csrf has no per-route exemption so we split the chain here instead
+	// gorilla/csrf can't skip single routes, so the chain splits here: /send_email, /imav/ and the token routes under /api/ have their own auth
 	apiCSRFExemptExceptions := map[string]bool{
 		"/api/tour/complete":      true,
 		"/api/quickstart/dismiss": true,
@@ -1321,7 +1322,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 		})
 	}(handler, withoutCSRF)
 	if !d.UseTLS {
-		// gorilla/csrf checks Referer/Origin on unsafe methods unless told the request is plaintext HTTP, otherwise a plain-HTTP deployment (the default before a cert is set up) would reject POSTs missing a referer
+		// without this a panel still on plain HTTP would reject every POST that has no referer
 		next := handler
 		handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			next.ServeHTTP(w, csrf.PlaintextHTTPRequest(r))
@@ -1367,7 +1368,7 @@ func osHostname() string {
 	return h
 }
 
-// detectPublicIP only does the local fallback (dial a UDP "connection" to learn the local routing address), not the ip.openpanel.com/ifconfig.me lookups, see backlog
+// detectPublicIP dials a UDP "connection" to learn the local address, it asks no outside service
 func detectPublicIP() string {
 	conn, err := net.Dial("udp", "8.8.8.8:80")
 	if err != nil {

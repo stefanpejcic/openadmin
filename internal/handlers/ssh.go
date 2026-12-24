@@ -1,6 +1,3 @@
-// This file implements SSH service status/control, sshd_config editing
-// (both the quick "basic" settings and the raw "advanced" config), and
-// authorized_keys management.
 package handlers
 
 import (

@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"io"
 	"log"
@@ -252,4 +253,21 @@ func generateSelfSignedCert(t *testing.T, dir string) (certFile, keyFile string)
 	keyOut.Close()
 
 	return certFile, keyFile
+}
+
+type PlaceholderStatus struct {
+	DevMode bool   `json:"dev_mode"`
+	Domain  string `json:"domain,omitempty"`
+	IP      string `json:"ip,omitempty"`
+	Port    int    `json:"port"`
+	TLS     bool   `json:"tls"`
+}
+
+func NewPlaceholderMux(status PlaceholderStatus) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(status)
+	})
+	return mux
 }

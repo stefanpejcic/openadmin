@@ -2,7 +2,6 @@ package cluster
 
 import (
 	"errors"
-	"html"
 )
 
 // Palette is the order new servers get their color in, after the last one it starts over, no green or red since those read as up/down
@@ -113,11 +112,6 @@ func (m *Manager) SetColor(id, color string) error {
 		}
 		return errors.New("unknown server")
 	})
-}
-
-// ServerLabel is a server's name with its color dot in front, for the Server column of merged lists
-func (m *Manager) ServerLabel(id, name string) string {
-	return serverDot(m.ColorOf(id)) + html.EscapeString(name)
 }
 
 func serverDot(color string) string {

@@ -1,13 +1,3 @@
-// This file implements the JSON REST API's update-management routes:
-// GET/POST /api/settings/updates (auto-update preference plus the latest
-// available version and update logs), POST /api/settings/updates/now
-// (kick off an immediate update in the background), and
-// GET/POST /api/settings/updates/tags (list Docker image tags, or pin the
-// panel to a specific version). All three reuse the same injectable
-// network/podman calls as the HTML /settings/updates page and the
-// pre-existing /api/docker-tags route in updates.go -- only the response
-// shape differs, and this tags route lives at a different, JSON-API-only
-// path with its own JWT auth.
 package handlers
 
 import (

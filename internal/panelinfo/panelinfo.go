@@ -1,7 +1,4 @@
-// Package panelinfo answers questions about the OpenPanel (user-facing,
-// port 2083) side of the install -- as opposed to OpenAdmin itself, which
-// internal/bootstrap already covers. Used by the login page's "Switch to
-// OpenPanel" link.
+// Package panelinfo answers questions about the OpenPanel (port 2083) side of the install.
 package panelinfo
 
 import (

@@ -1,13 +1,5 @@
-// This file implements the per-domain SSL certificate management page at
-// GET|POST /domains/ssl/<domain_name>. The certificate-details panel is
-// parsed entirely client-side (an inline <script type="module"> using
-// esm.sh-hosted asn1js/pkijs) -- the handler itself never touches
-// crypto/x509 or any cert-parsing library, it just shells out to
-// `opencli domains-ssl <domain> info` and hands the raw text through.
-//
-// The panel's own hostname isn't an opencli-managed domain, it is a site
-// block in the main Caddyfile, so both "custom" and "autossl" edit that file
-// directly for it (domains_ssl_caddyfile.go) instead of calling opencli.
+// the panel's own hostname isn't an opencli domain, its certificate is edited in the main Caddyfile by domains_ssl_caddyfile.go
+
 package handlers
 
 import (
@@ -86,17 +78,20 @@ func installCustomSSL(domainName, certificate, privateKey string) (stdout, stder
 
 	certFile := domainName + "_tmp.crt"
 	keyFile := domainName + "_tmp.key"
-	certPath := filepath.Join(dataDir, certFile)
-	keyPath := filepath.Join(dataDir, keyFile)
+	root, rootErr := os.OpenRoot(dataDir)
+	if rootErr != nil {
+		return "", "", 0, rootErr
+	}
+	defer root.Close()
 
-	if writeErr := os.WriteFile(certPath, []byte(certificate), 0o644); writeErr != nil {
+	if writeErr := writeRootFile(root, certFile, []byte(certificate)); writeErr != nil {
 		return "", "", 0, writeErr
 	}
-	defer os.Remove(certPath)
-	if writeErr := os.WriteFile(keyPath, []byte(privateKey), 0o644); writeErr != nil {
+	defer root.Remove(certFile)
+	if writeErr := writeRootFile(root, keyFile, []byte(privateKey)); writeErr != nil {
 		return "", "", 0, writeErr
 	}
-	defer os.Remove(keyPath)
+	defer root.Remove(keyFile)
 
 	return opencliSSLRun(domainName, "custom", sslCustomKeysHomeDir+certFile, sslCustomKeysHomeDir+keyFile)
 }
@@ -211,7 +206,7 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 
 		default:
 			auth.AddFlash(w, r, h.Sessions, "Invalid action! Only AutoSSL or Custom are available.", "error")
-			// no return, the Python else didn't return either so it falls through to the render
+			// no return, the page is shown again
 		}
 	}
 

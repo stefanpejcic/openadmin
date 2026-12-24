@@ -18,7 +18,7 @@ import (
 	"openadmin/internal/webtemplates"
 )
 
-// Passkeys is registration and management like passkeys.py, login verification is in login.go
+// Passkeys is registration and management, login is in login.go
 type Passkeys struct {
 	DB       *admindb.DB
 	Sessions *auth.Manager
@@ -88,7 +88,6 @@ func (u *registrationUser) WebAuthnCredentials() []webauthn.Credential {
 	return out
 }
 
-// mirrors passkeys_register_begin()
 func (p *Passkeys) HandleRegisterBegin(w http.ResponseWriter, r *http.Request) {
 	rpID := webauthnRPID(r)
 	if !isWebauthnCapableHost(rpID) {
@@ -138,7 +137,6 @@ type registerCompleteBody struct {
 	Name       string          `json:"name"`
 }
 
-// mirrors passkeys_register_complete()
 func (p *Passkeys) HandleRegisterComplete(w http.ResponseWriter, r *http.Request) {
 	sess, _ := p.Sessions.Get(r)
 	sd, ok := sess.Values[passkeyRegisterChallengeKey].(webauthn.SessionData)

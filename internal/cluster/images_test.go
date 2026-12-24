@@ -107,8 +107,7 @@ func TestImageEndpointsNeedTheSlaveSecret(t *testing.T) {
 	}
 }
 
-// fakeSkopeo answers like skopeo: digest and config from the registry, copies into dir: that write a manifest
-// with the given image id; local says which source stores have the image
+// fakeSkopeo answers like skopeo for the given image id, local says which stores have the image
 func fakeSkopeo(t *testing.T, digest string, cfg []byte, local map[string]bool, copies *[]string) {
 	t.Helper()
 	orig := imageSkopeo

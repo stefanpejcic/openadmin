@@ -196,7 +196,7 @@ func summaryMalwareFor(db *sql.DB, day string) []summaryFinding {
 	return out
 }
 
-// summaryLoadCounts says whether a load is the server's own: over the number of cores it only counts when the CPU or the disk was busy too, an account at its plan limit raises the load without slowing anyone else
+// summaryLoadCounts ignores a high load when CPU and disk were idle, an account at its plan limit causes that without slowing others
 func summaryLoadCounts(load float64, cores, cpu, io int) bool {
 	return load <= float64(cores) || cpu >= 80 || io >= 20
 }
@@ -307,7 +307,7 @@ func summaryProblemsFor(day string, limit int) ([]summaryProblem, int) {
 	}
 	list := make([]summaryProblem, 0, len(byTitle))
 	for _, p := range byTitle {
-		// one address reads like the original alert, several get listed under it
+		// one address goes in the title, several get listed under it
 		if len(p.IPs) == 1 {
 			p.Title += ": " + p.IPs[0]
 			p.IPs = nil

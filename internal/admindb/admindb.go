@@ -1,4 +1,4 @@
-// Package admindb wraps OpenAdmin's SQLite users.db: the user and webauthn_credential tables backing admin login, 2FA, and passkeys. migrate() below backfills totp columns and the webauthn table onto existing databases at startup.
+// Package admindb is OpenAdmin's SQLite users.db with admin logins, 2FA and passkeys, migrate() adds what older databases miss.
 package admindb
 
 import (
@@ -235,7 +235,7 @@ func (db *DB) SetCredentialBackupEligible(credentialID string, eligible bool) er
 	return err
 }
 
-// CreateUser inserts a new user row, password must already be hashed (see auth.GeneratePasswordHash). Returns a plain error not ErrNotFound if the username exists, since that's a different condition.
+// CreateUser takes an already hashed password (see auth.GeneratePasswordHash).
 func (db *DB) CreateUser(username, passwordHash, role string) error {
 	_, err := db.sql.Exec(
 		`INSERT INTO user (username, password_hash, role, is_active) VALUES (?, ?, ?, 1)`,
@@ -282,12 +282,6 @@ func (db *DB) AllUsers() ([]User, error) {
 // UpdatePasswordHash updates a user's stored password hash, caller must do role-based permission checks first, see handlers.Administrators
 func (db *DB) UpdatePasswordHash(username, passwordHash string) error {
 	_, err := db.sql.Exec(`UPDATE user SET password_hash = ? WHERE username = ?`, passwordHash, username)
-	return err
-}
-
-// RenameUser backs the "rename_user" admin action.
-func (db *DB) RenameUser(oldUsername, newUsername string) error {
-	_, err := db.sql.Exec(`UPDATE user SET username = ? WHERE username = ?`, newUsername, oldUsername)
 	return err
 }
 

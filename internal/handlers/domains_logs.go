@@ -1,5 +1,3 @@
-// This file implements the per-domain webserver access log viewer at
-// GET /domains/log, GET /domains/log/, and GET /domains/log/{domain_name}.
 package handlers
 
 import (
@@ -33,7 +31,7 @@ type AccessLogs struct {
 	Sessions *auth.Manager
 }
 
-// clampSlice slices like Python, negatives count from the end, since page=0 or a negative page gives a negative start
+// clampSlice counts negative positions from the end, page=0 gives a negative start
 func clampSlice(logs []map[string]interface{}, start, end int) []map[string]interface{} {
 	n := len(logs)
 	norm := func(i int) int {
@@ -119,7 +117,7 @@ func (h *AccessLogs) ServeAccessLog(w http.ResponseWriter, r *http.Request) {
 		}
 		jsonLogs = append(jsonLogs, entry)
 	}
-	// json_logs.reverse()
+	// newest first
 	for i, j := 0, len(jsonLogs)-1; i < j; i, j = i+1, j-1 {
 		jsonLogs[i], jsonLogs[j] = jsonLogs[j], jsonLogs[i]
 	}

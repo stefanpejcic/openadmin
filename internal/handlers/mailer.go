@@ -1,8 +1,5 @@
-// This file implements the internal /send_email endpoint used by other
-// server-side processes (not browser sessions) to send admin/user
-// notification emails over SMTP. Authenticated by a shared one-time HMAC
-// code from openpanel.config, not a user session or CSRF token, since
-// callers here are other local processes rather than a browser.
+// /send_email is for local processes, they send a one-time code from openpanel.config instead of a session
+
 package handlers
 
 import (
@@ -68,7 +65,7 @@ type mailerSMTPConfig struct {
 	TLSName string
 }
 
-// localMailserverSMTP sends through our own mailserver without login, it trusts localhost:25 but not the public hostname since that connects from the public IP, STARTTLS with the hostname cert if there is one
+// localMailserverSMTP uses localhost without a login, the mailserver doesn't trust the public hostname
 func localMailserverSMTP() (mailerSMTPConfig, bool) {
 	if _, err := os.Stat(EmailsMailComposeFile); err != nil {
 		return mailerSMTPConfig{}, false

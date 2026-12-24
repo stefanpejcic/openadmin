@@ -1,10 +1,3 @@
-// Package handlers implements listing, viewing, editing (see
-// users_edit.go), suspending/unsuspending, creating, and deleting hosting
-// accounts, plus private notes, a per-user custom message banner, live
-// CPU/RAM/disk usage widgets and history, activity/login log viewing,
-// per-user feature permission overrides, and per-container
-// start/stop/restart/cpu/ram management (see users_containers.go) for the
-// users list/detail pages.
 package handlers
 
 import (
@@ -679,6 +672,9 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.URL.Query().Get("output") == "json" {
+		if resellerOwner != "" {
+			statsAll, diskAll = usageOfUsers(users, statsAll, diskAll)
+		}
 		writeJSON(w, map[string]interface{}{
 			"users": users,
 			"stats": statsAll,
@@ -710,6 +706,26 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 		CSRFToken:     csrf.Token(r),
 		Flashes:       auth.PopFlashes(w, r, u.Sessions),
 	})
+}
+
+// usageOfUsers drops everyone else's usage, a reseller must not see other accounts
+func usageOfUsers(users []paneldb.RowMap, stats map[string]map[string]interface{}, disk map[string]diskUsage) (map[string]map[string]interface{}, map[string]diskUsage) {
+	ownStats, ownDisk := map[string]map[string]interface{}{}, map[string]diskUsage{}
+	for _, row := range users {
+		name, _ := row["username"].(string)
+		plain := stripSuspendedPrefix(name)
+		if v, ok := stats[plain]; ok {
+			ownStats[plain] = v
+		}
+		key, _ := row["server"].(string)
+		if key == "" {
+			key = plain
+		}
+		if v, ok := disk[key]; ok {
+			ownDisk[key] = v
+		}
+	}
+	return ownStats, ownDisk
 }
 
 type userDetailPageData struct {
@@ -1664,7 +1680,7 @@ func getParsedUserLogJSON(username string, conf userLogConfig) (int, map[string]
 	return http.StatusOK, map[string]interface{}{conf.Key: parsed}
 }
 
-// meant for /json/user-<log_type>/<username> but ServeMux can't do a literal prefix plus wildcard in one segment, so user- is stripped and checked here, same URLs and no clash with /json/{resource}
+// ServeMux can't match /json/user-<log_type> in one segment, so user- is stripped here
 func (u *Users) ServeUserLog(w http.ResponseWriter, r *http.Request) {
 	rawSegment := r.PathValue("userLogType")
 	logType, ok := strings.CutPrefix(rawSegment, "user-")

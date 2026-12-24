@@ -1,10 +1,3 @@
-// This file implements the JSON REST API's admin-level security surface:
-// basic-auth protection for OpenAdmin itself, the useragent blacklist,
-// disabling OpenAdmin, the ConfigServer Firewall passthrough, and
-// CorazaWAF status/rule-set management. Each reuses the same on-disk paths
-// and opencli/csf.pl plumbing as its HTML admin-page equivalent
-// (security_toggles.go, firewall.go, waf.go) -- only the response shape
-// differs.
 package handlers
 
 import (

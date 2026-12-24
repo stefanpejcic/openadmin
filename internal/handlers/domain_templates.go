@@ -1,5 +1,3 @@
-// This file implements the domain suspended/default page + nginx/openresty/
-// apache/varnish/caddy vhost template editor.
 package handlers
 
 import (

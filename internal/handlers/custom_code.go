@@ -1,5 +1,3 @@
-// This file implements the custom CSS/JS/header/footer/dashboard-section editor (Enterprise only) plus the startup and after-update scripts.
-// How-to Articles, Forbidden Usernames, Restricted Domains, PageSpeed API Key and the WordPress sets moved to /settings/open-panel but still live here since they share this file-backed storage and the JSON API.
 package handlers
 
 import (

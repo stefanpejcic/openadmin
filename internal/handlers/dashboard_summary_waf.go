@@ -69,7 +69,7 @@ type wafBlock struct {
 	rules             []summaryWAFRule
 }
 
-// summaryWAFFor reads the day's blocked requests from the Coraza audit logs, the real visitor IP and country come from the domain's access log since behind Cloudflare the audit log only has the edge
+// summaryWAFFor takes visitor IPs from the domain's access log, behind Cloudflare the audit log only has the edge
 func summaryWAFFor(db *sql.DB, day string) *summaryWAF {
 	from, err := time.ParseInLocation("2006-01-02", day, time.Local)
 	if err != nil {

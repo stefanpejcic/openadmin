@@ -1,9 +1,3 @@
-// This file implements the JSON REST API's caller-owns-the-account security
-// surface: 2FA enrollment/enable/disable and passkey management for
-// whichever user the bearer token identifies. Unlike security_toggles.go's
-// admin-picks-a-target-user pages, these routes never take a username
-// parameter -- they always act on the caller's own account, resolved via
-// APIAuth.ActingAPIUserOr404.
 package handlers
 
 import (

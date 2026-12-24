@@ -1,12 +1,3 @@
-// This file implements the JSON REST API's raw-domain-file routes: viewing/
-// replacing a domain's per-domain Caddy config snippet (validated and
-// reloaded on save, like the DNS zone editor's flow in api_dns.go), viewing/
-// replacing a user's raw webserver vhost file (restarted on save), and
-// viewing/updating the default nginx/apache/varnish/caddy domain file
-// templates used for new domains. Each reuses the same on-disk paths and
-// podman plumbing as its HTML admin-page equivalent (domains_caddy_files.go,
-// domains_vhost_files.go, domain_templates.go) -- only the response shape
-// differs.
 package handlers
 
 import (
@@ -22,7 +13,6 @@ import (
 type APIDomainFiles struct {
 	MySQL *sql.DB
 }
-
 
 // ServeDomainCaddyConfig handles GET/POST /api/domains/{domain_name}/caddy.
 func (a *APIDomainFiles) ServeDomainCaddyConfig(w http.ResponseWriter, r *http.Request) {
@@ -196,7 +186,7 @@ func (a *APIDomainFiles) ServeDomainVHostConfig(w http.ResponseWriter, r *http.R
 		writeJSONError(w, http.StatusNotFound, fmt.Sprintf("VirtualHosts file for domain %s not found", domainName))
 		return
 	}
-	content, err := os.ReadFile(bindFilePath)
+	content, err := readVolumeFile(bindFilePath)
 	if err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return

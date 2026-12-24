@@ -1,6 +1,3 @@
-// This file implements mail server settings, account management, the
-// delivery queue, reports, and webmail autologin. Domain rate-limiting
-// (postfwd) is in email_domain_limits.go.
 package handlers
 
 import (
@@ -87,7 +84,7 @@ var (
 	EmailsReportsIndexFile   = "/usr/local/admin/templates/emails/reports.html"
 )
 
-// strip the leftover Jinja extends/block/endblock lines from the mail report generator, the Flask base.html is gone and the rest is plain HTML already
+// the mail report generator still writes extends/block lines for a base page that's gone, the rest is plain HTML
 var (
 	mailReportJinjaExtendsRe  = regexp.MustCompile(`(?m)^\{%-?\s*extends\s+['"][^'"]*['"]\s*-?%\}\s*\n?`)
 	mailReportJinjaBlockRe    = regexp.MustCompile(`(?m)^\{%-?\s*block\s+content\s*-?%\}\s*\n?`)
@@ -110,7 +107,7 @@ const mailReportDocTemplate = `<!doctype html>
 </html>
 `
 
-// prepareMailReportHTML wraps only reports that had the Jinja lines, fragments like the calendar's day index are parsed with innerHTML and must stay bare
+// prepareMailReportHTML only wraps reports that had those lines, fragments like the calendar's day index must stay bare
 func prepareMailReportHTML(raw []byte) []byte {
 	if !mailReportJinjaExtendsRe.Match(raw) {
 		return raw
@@ -347,22 +344,6 @@ func relaySettingsFromForm(r *http.Request) (map[string]string, string) {
 		return nil, "Relay port is required when a relay host is set."
 	}
 	return vals, ""
-}
-
-// updateWebmailRedirect isn't called anywhere, kept for now
-var webmailRedirectRe = regexp.MustCompile(`(redir @webmail\s+)https?://[^/\s]+(:\d+)?(/\S*?)?\s+301`)
-
-func updateWebmailRedirect(domain string) error {
-	raw, err := os.ReadFile(EmailsCaddyRedirectsPath)
-	if err != nil {
-		return err
-	}
-	protocol := "https"
-	if isIPv4(domain) {
-		protocol = "http"
-	}
-	updated := webmailRedirectRe.ReplaceAllString(string(raw), "${1}"+protocol+"://"+domain+" 301")
-	return os.WriteFile(EmailsCaddyRedirectsPath, []byte(updated), 0644)
 }
 
 // storage path settings from 1.7.58, saved in admin.ini [EMAIL]
@@ -1233,7 +1214,7 @@ func (e *Emails) ServeEmailsReports(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// reports are generated HTML outside our templates, served raw and uncached after prepareMailReportHTML strips the Jinja lines
+// reports are HTML from outside our templates, sent raw and uncached
 func (e *Emails) ServeShowReport(w http.ResponseWriter, r *http.Request) {
 	filename := r.PathValue("filename")
 	safeName := filepath.Base(filename)

@@ -1,11 +1,3 @@
-// This file implements the JSON REST API's backup-import and
-// OpenPanel-to-OpenPanel transfer routes. Every handler here reuses the
-// same on-disk log directories, opencli/git plumbing, and helper
-// functions as the /import/*, /json/backup-files, and /json/transfers*
-// HTML admin routes in importer.go -- only the response shape (always
-// JSON, no flash-and-redirect) and, for the transfers-for-user route, the
-// authorization mechanism (JWT bearer token instead of a session cookie)
-// differ.
 package handlers
 
 import (

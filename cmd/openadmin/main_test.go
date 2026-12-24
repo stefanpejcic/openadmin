@@ -34,7 +34,7 @@ import (
 	"openadmin/internal/server"
 )
 
-// TestNewHandlerEndToEnd exercises the real router+middleware chain from newHandler() against scratch deps, no root needed: login -> dashboard -> logout, CSRF on POST /login, and redirects for unauthenticated requests
+// goes through the real router and middleware: login, dashboard, logout and CSRF
 func TestNewHandlerEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	origPath := admindb.Path
@@ -169,7 +169,7 @@ func TestNewHandlerEndToEnd(t *testing.T) {
 	resp.Body.Close()
 }
 
-// TestNewHandlerServesEmbeddedStaticAssets checks the real "/static/" and "/{filename}" routes in newHandler() actually reach the go:embed static package, not just GeneralStatic's own unit tests
+// the real /static/ and /{filename} routes have to reach the embedded files
 func TestNewHandlerServesEmbeddedStaticAssets(t *testing.T) {
 	dir := t.TempDir()
 	origPath := admindb.Path
@@ -266,7 +266,7 @@ func extractCSRFToken(t *testing.T, page string) string {
 	return html.UnescapeString(rest[:end])
 }
 
-// TestTerminalWebsocketOverRealTLSServer regression-tests a real prod bug: /ws/terminal 500'd with "response does not implement http.Hijacker" when a browser negotiated HTTP/2 over TLS, since gorilla/websocket needs to hijack the raw conn. server_test.go already checks Run() disables HTTP/2 at the ALPN level in isolation, but this exercises the real authenticated route through newHandler()+server.Run() with a real TLS client offering h2, which httptest.NewTLSServer wouldn't have caught
+// /ws/terminal once gave a 500 to browsers on HTTP/2, a websocket can't take over that connection, and httptest's TLS server wouldn't show it
 func TestTerminalWebsocketOverRealTLSServer(t *testing.T) {
 	dir := t.TempDir()
 	origPath := admindb.Path
@@ -337,7 +337,7 @@ func TestTerminalWebsocketOverRealTLSServer(t *testing.T) {
 	}
 	client.Jar = jar
 
-	// wait for the server to be listening, then fetch the login page for a CSRF token in the same request, a second ready-check GET would issue a different CSRF cookie and desync the token from what the client jar sends
+	// the ready check is also the login page fetch, a second GET would get another CSRF cookie
 	var body []byte
 	deadline := time.Now().Add(3 * time.Second)
 	for {
@@ -398,7 +398,7 @@ func TestTerminalWebsocketOverRealTLSServer(t *testing.T) {
 		t.Fatalf("terminal authorize failed: status=%d body=%s", authResp.StatusCode, truncateBody(string(authBody)))
 	}
 
-	// a real TLS websocket handshake on the authenticated /ws/terminal route, over HTTP/1.1 like Chrome and Firefox open it while the server doesn't offer websockets over HTTP/2 (see TestRunTLSHTTP2WithoutWebsocketsOverIt)
+	// a TLS websocket handshake over HTTP/1.1, the way browsers open it (see TestRunTLSHTTP2WithoutWebsocketsOverIt)
 	dialer := websocket.Dialer{
 		Jar: jar,
 		TLSClientConfig: &tls.Config{

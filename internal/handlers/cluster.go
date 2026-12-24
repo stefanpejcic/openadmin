@@ -417,7 +417,7 @@ func (c *Cluster) HandleMove(w http.ResponseWriter, r *http.Request) {
 // HandleMoveFinish handles POST /server/cluster/move/{id}/{action}
 func (c *Cluster) HandleMoveFinish(w http.ResponseWriter, r *http.Request) {
 	var err error
-	msg := ""
+	var msg string
 	switch r.PathValue("action") {
 	case "finalize":
 		err = c.Manager.FinalizeMove(r.PathValue("id"))

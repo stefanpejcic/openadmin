@@ -1,8 +1,3 @@
-// This file implements the JSON REST API's plan-management surface:
-// GET/POST /api/plans and GET/PUT/PATCH/DELETE /api/plans/{plan_id}. Admins
-// and the "user" role may manage every plan; a reseller only lists and reads
-// the plans in their allowed_plans and can only change or delete one whose
-// accounts are all theirs (see mayAccessPlan in plans.go).
 package handlers
 
 import (
@@ -66,7 +61,7 @@ func jsonTruthyStringOr(data map[string]interface{}, key, fallback string) strin
 	}
 }
 
-// jsonStringOrNone renders a missing or null key as "None" like the Python f-string did
+// jsonStringOrNone turns a missing or null key into "None"
 func jsonStringOrNone(data map[string]interface{}, key string) string {
 	v, ok := data[key]
 	if !ok || v == nil {
@@ -195,7 +190,7 @@ func (p *APIPlans) handleCreate(w http.ResponseWriter, r *http.Request) {
 // ServeDetail handles GET/PUT/PATCH/DELETE /api/plans/{plan_id}. Wrap with (*APIAuth).RequireAPIAdminOrReseller.
 func (p *APIPlans) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	planIDStr := r.PathValue("plan_id")
-	// the original only routed numeric ids, anything else is a plain 404
+	// only numeric ids, anything else is a plain 404
 	if _, err := strconv.Atoi(planIDStr); err != nil {
 		http.NotFound(w, r)
 		return

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -128,7 +129,11 @@ func UsersBulkActions(plans []paneldb.RowMap, ips []string) []webtemplates.BulkA
 // bulkActions lists the plans the admin or reseller behind r may assign, same as the /users page
 func (u *Users) bulkActions(r *http.Request) []webtemplates.BulkAction {
 	plans, _ := paneldb.GetAllPlans(u.MySQL, resellerPlanScope(u.resellerScope(r)))
-	return u.withImunifyScan(r, UsersBulkActions(plans, serverPublicIPs()))
+	actions := UsersBulkActions(plans, serverPublicIPs())
+	if u.resellerScope(r) != "" {
+		actions = slices.DeleteFunc(actions, func(a webtemplates.BulkAction) bool { return a.Key == "ip" })
+	}
+	return u.withImunifyScan(r, actions)
 }
 
 // usersImunifyScanAction replays POST /security/imunify/{user}, which is admin only

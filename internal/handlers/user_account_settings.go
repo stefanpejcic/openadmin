@@ -1,12 +1,5 @@
-// This file implements the inline-edit account settings on the Users >
-// <username> Overview tab: Locale, Web server, Database type, Varnish
-// caching, and 2FA (disable only). Webserver/database-type switching
-// mirrors the native Go logic OpenPanel's own app uses (internal/modules/
-// docker/switch.go) -- stop old container, drop its data volume, start the
-// new one, persist the choice to the user's .env -- rather than an opencli
-// wrapper, since OpenPanel itself has no opencli command for either.
-// Varnish and 2FA-disable DO have opencli commands (user-varnish,
-// user-2fa) and just shell out to those.
+// opencli has no command for switching the webserver or database type, so it's done here like in OpenPanel's docker/switch.go
+
 package handlers
 
 import (

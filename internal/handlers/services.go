@@ -1,10 +1,3 @@
-// This file implements service status (docker + systemd), start/stop/
-// restart control, and the monitored-services config editor.
-// Deliberately out of scope for this pass (see the migration backlog):
-// per-service version-string CLI probes and per-service docker-compose
-// port lookups -- both are display-only, non-actionable detail, and each
-// service's unique parsing heuristic is its own dedicated, long-tail
-// piece of work.
 package handlers
 
 import (
@@ -44,7 +37,7 @@ var ServicesConfigPath = "/etc/openpanel/openadmin/config/services.json"
 // vars so tests can stub the commands that change things, read-only status checks stay real since they're harmless
 var controlServiceRun = realControlService
 
-// recreates a container from /root's compose with its dependents, a plain restart kept the old container and never reread .env, handled is false when the container or its dependents aren't in that file
+// a plain restart never reread .env, handled is false when the container isn't in /root's compose
 var recreateRootServiceRun = func(container string) (ok bool, msg string, handled bool) {
 	raw, err := os.ReadFile(LimitsComposePath)
 	if err != nil {
@@ -292,6 +285,29 @@ func fetchAllSystemdStatuses(names []string) map[string]bool {
 	return statuses
 }
 
+// systemdStatusesByName is keyed by the configured name, each cron/ssh alias lookup is a systemctl call so they run side by side
+func systemdStatusesByName(names []string) map[string]bool {
+	units := make([]string, len(names))
+	var wg sync.WaitGroup
+	for i, name := range names {
+		if _, ok := systemdUnitAliases[name]; !ok {
+			units[i] = systemdUnitFor(name)
+			continue
+		}
+		wg.Go(func() { units[i] = systemdUnitFor(name) })
+	}
+	wg.Wait()
+	active := systemdActiveRun(units)
+	statuses := make(map[string]bool, len(names))
+	for i, name := range names {
+		statuses[name] = active[units[i]]
+	}
+	return statuses
+}
+
+// swapped in tests
+var systemdActiveRun = fetchAllSystemdStatuses
+
 // getServiceStatusFromCache returns nil for "not yet initialized".
 func getServiceStatusFromCache(service map[string]interface{}, dockerCache, systemdCache map[string]bool, userCount int) *bool {
 	if service == nil {
@@ -339,13 +355,16 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 	for _, svc := range services {
 		if t, _ := svc["type"].(string); t != "docker" {
 			if name, ok := svc["real_name"].(string); ok {
-				systemdNames = append(systemdNames, systemdUnitFor(name))
+				systemdNames = append(systemdNames, name)
 			}
 		}
 	}
 
-	dockerCache := fetchAllDockerStatuses()
-	systemdCache := fetchAllSystemdStatuses(systemdNames)
+	var dockerCache, systemdCache map[string]bool
+	var wg sync.WaitGroup
+	wg.Go(func() { dockerCache = fetchAllDockerStatuses() })
+	wg.Go(func() { systemdCache = systemdStatusesByName(systemdNames) })
+	wg.Wait()
 	userCount, _, _ := paneldb.GetUserAndPlanCount(s.MySQL)
 
 	statuses := map[string]serviceStatusEntry{}
@@ -353,7 +372,13 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 		displayName, _ := svc["name"].(string)
 		realName, _ := svc["real_name"].(string)
 		serviceType, _ := svc["type"].(string)
-		status := getServiceStatusFromCache(svc, dockerCache, systemdCache, userCount)
+		var status *bool
+		if serviceType == "docker" {
+			status = getServiceStatusFromCache(svc, dockerCache, nil, userCount)
+		} else if svc != nil {
+			up := systemdCache[realName]
+			status = &up
+		}
 
 		statuses[displayName] = serviceStatusEntry{RealName: realName, Type: serviceType, Status: status}
 	}

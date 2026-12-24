@@ -1,8 +1,6 @@
 package cluster
 
-// Update downloads from the master: opencli update on a slave asks the master for the opencli and
-// OpenAdmin releases, the configuration archive and the version scripts before going to GitHub.
-// The master downloads each file once and keeps it for a few minutes, only the URLs below are allowed.
+// opencli update on a slave downloads through the master, which keeps each file for a few minutes and only serves the URLs below
 
 import (
 	"crypto/sha256"
@@ -22,8 +20,7 @@ import (
 // FileCacheDir holds the files the master downloaded for its slaves
 var FileCacheDir = "/var/cache/openadmin/files"
 
-// a "latest" link, the configuration archive and the update scripts change any time, the master keeps them
-// only for a minute so slaves updating together share one download; a versioned release never changes
+// a versioned release never changes, the rest is kept just long enough for slaves that update together
 var (
 	fileCacheTTL          = time.Minute
 	versionedFileCacheTTL = time.Hour

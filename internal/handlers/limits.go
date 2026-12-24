@@ -256,7 +256,6 @@ func limitsServiceRows(view []limitsGroup, containers map[string]string) []limit
 		r := &rows[i]
 		r.Groups = append(r.Groups, g.Name)
 		for _, f := range g.Rows {
-			f := f
 			switch {
 			case r.CPU == nil && (strings.HasSuffix(f.Label, "CPU") || strings.HasSuffix(f.Label, "CPUS")):
 				r.CPU = &f

@@ -289,7 +289,7 @@ func newBulkRequest(r *http.Request, call BulkCall) *http.Request {
 	req = req.WithContext(withoutSessionCache{r.Context()})
 	req.RemoteAddr = r.RemoteAddr
 	req.Host = r.Host
-	for _, k := range []string{"Cookie", "X-Forwarded-For", "X-Real-IP", "User-Agent", "Referer"} {
+	for _, k := range []string{"Cookie", "X-Forwarded-For", "CF-Connecting-IP", "X-Real-IP", "User-Agent", "Referer"} {
 		if v := r.Header.Get(k); v != "" {
 			req.Header.Set(k, v)
 		}
@@ -329,7 +329,7 @@ func bulkDispatch(sessions *auth.Manager, h http.Handler, r *http.Request, call 
 
 var bulkTagRE = regexp.MustCompile(`<[^>]*>`)
 
-// bulkDispatchResult reads the outcome the way a browser would see it: the flash the handler set, its JSON reply, or the status code, skipping the flashes that were already in the user's cookie
+// bulkDispatchResult reads the outcome from the new flash, the JSON reply or the status code
 func bulkDispatchResult(sessions *auth.Manager, rec *httptest.ResponseRecorder, oldFlashes int) BulkResult {
 	if strings.Contains(rec.Header().Get("Location"), "/login") {
 		return BulkResult{Message: "Not authenticated."}

@@ -1,6 +1,5 @@
-// This file implements the Server > Swap page: viewing current swap usage,
-// resizing/creating the swap file, and dropping (clearing) swap the same
-// way opencli's sentinel.sh does it (swapoff -a; swapon -a).
+// swap is cleared the same way sentinel does it, swapoff -a and swapon -a
+
 package handlers
 
 import (

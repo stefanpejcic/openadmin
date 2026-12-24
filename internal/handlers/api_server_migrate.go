@@ -1,9 +1,3 @@
-// This file implements the JSON REST API's server-migration route: kicking
-// off a background `opencli server-migrate` run and polling its progress,
-// both under the same GET/POST route (unlike the HTML pages, which split
-// these into /server/migrate and /server/migrate/status). Reuses the same
-// log/pid-file paths and background-process primitives as those HTML pages
-// (migrate.go).
 package handlers
 
 import (

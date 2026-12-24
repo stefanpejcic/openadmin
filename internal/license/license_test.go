@@ -111,7 +111,7 @@ func TestRequireEnterpriseGate(t *testing.T) {
 	})
 	valid := NewChecker("enterprise-test-key", "203.0.113.1")
 
-	invalid := &Checker{} // zero value -- never checked, Valid() reports false
+	invalid := &Checker{} // never checked, Valid() is false
 
 	handler := RequireEnterprise(valid, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

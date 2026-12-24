@@ -45,7 +45,7 @@ func loadSnuffleupagusRules() snuffleupagusRules {
 	return s
 }
 
-// saveSnuffleupagusRules checks a draft of the server rules before it replaces the live file, a mistake there would turn Snuffleupagus off for every account; slow is what opencli warns about, the rules are saved anyway
+// saveSnuffleupagusRules checks a draft first, a mistake in the live file turns Snuffleupagus off for every account
 func saveSnuffleupagusRules(content string) (errMsg, slow string, err error) {
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 	path := filepath.Join(spDir, spServerRules)

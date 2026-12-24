@@ -1,14 +1,5 @@
-// This file implements the "Online" column on /users: which hosting
-// accounts currently have a live login session in openpanel (the
-// customer-facing panel, a separate Go binary from this admin). Session
-// state was formerly (before openpanel's Python->Go port) mirrored into a
-// MySQL "active_sessions" table; that table is no longer written to and is
-// treated as legacy/dead by the rest of the OpenPanel codebase, so
-// consulting it here always reported everyone offline. Sessions now live
-// only in Redis, as "session:<user id>:<token>" hashes with a "username"
-// field, written by openpanel's logUserLogin on every login/autologin and
-// expired by Redis's own TTL -- see finishLoginSession/handleAutologin in
-// openpanel/internal/modules/account/login.go.
+// logins are only in Redis as session:<user id>:<token>, the active_sessions table in MySQL is dead
+
 package handlers
 
 import (

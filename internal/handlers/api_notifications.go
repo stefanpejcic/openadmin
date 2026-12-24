@@ -1,9 +1,5 @@
-// This file implements the JSON REST API's notifications surface (mirrors
-// the log-file-line model behind the HTML /notifications page in
-// notifications.go, but as its own independent read/write path so this
-// endpoint's line-numbering -- which must count every raw line, blank ones
-// included -- isn't affected by that page's blank-line-filtering behavior)
-// plus the per-user disk/inode quota listing.
+// the line numbers here count every raw line, blank ones too, unlike the /notifications page
+
 package handlers
 
 import (

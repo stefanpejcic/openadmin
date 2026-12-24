@@ -1,21 +1,5 @@
-// This file computes per-domain SSL certificate health for the /domains
-// list page (expired / expiring soon / missing / unreadable cert file), in
-// addition to the existing automatic/custom/none classification in
-// domains.go (readCaddyFileForDomain), which is left untouched.
-//
-// The authoritative source for *where a custom certificate actually lives*
-// is Caddy's own live admin API config (it resolves the tls_connection_policy
-// -> certificate_selection tag -> certificates.load_files path for us,
-// which is more trustworthy than guessing). That call is local but still a
-// network round trip, so it gets a hard 5s timeout and the result is cached
-// for 5 minutes so a slow/unreachable Caddy admin API can't slow down every
-// page load. If the call fails or times out, domain cert paths are instead
-// guessed from the on-disk naming convention opencli itself uses
-// (/etc/openpanel/caddy/ssl/<custom|acme-v02.api.letsencrypt.org-directory>/<domain>/...).
-//
-// Either way, once a candidate certificate path is known, it's read and
-// parsed locally (crypto/x509) to determine actual expiry -- Caddy's config
-// dump never contains that, live or not.
+// Caddy's admin API knows which certificate file a domain uses, when it doesn't answer the path is guessed from where opencli saves them
+
 package handlers
 
 import (

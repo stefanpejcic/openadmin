@@ -50,7 +50,7 @@ func TestApplyPanelSettings(t *testing.T) {
 			if got := applyPanelSettings(flag); got != c.applied {
 				t.Fatalf("applied = %v", got)
 			}
-			time.Sleep(60 * time.Millisecond)
+			panelReloadJobs.Wait()
 			if _, err := os.Stat(flag); (err == nil) != c.flag {
 				t.Fatalf("flag written = %v, want %v", err == nil, c.flag)
 			}
@@ -91,7 +91,7 @@ func TestApplyPanelSettingsPodmanBusy(t *testing.T) {
 			if !applyPanelSettings(flag) {
 				t.Fatal("a busy podman counted as an old openpanel")
 			}
-			time.Sleep(100 * time.Millisecond)
+			panelReloadJobs.Wait()
 			if _, err := os.Stat(flag); (err == nil) != c.flag {
 				t.Fatalf("flag written = %v, want %v", err == nil, c.flag)
 			}

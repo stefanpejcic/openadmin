@@ -1,8 +1,3 @@
-// This file implements the default .env editor for new user accounts
-// (with PHP-FPM/VARNISH grouping), autostart-service selection, the
-// docker-compose/.env template file editor (with a podman-compose-based
-// validation preview and a reset-from-GitHub action), and the per-user
-// files endpoint.
 package handlers
 
 import (
@@ -450,13 +445,13 @@ func latestPHPOption(options []phpVersionOption, phpVersionsData map[string]phpV
 	return ""
 }
 
-// matches the varnish port var on a webserver's ports line, either the nested ${PROXY_HTTP_PORT:-${HTTP_PORT}} until an account exists or the flat form opencli and OpenPanel write since podman-compose can't do nested vars
+// the varnish port on a ports line, nested before an account exists and flat after since podman-compose can't do nested vars
 var composePortLineRe = regexp.MustCompile(`\$\{PROXY_HTTP_PORT(:-\$\{HTTP_PORT\})?\}|\$\{HTTP_PORT\}`)
 
 // all webservers that use the varnish port var, WEB_SERVER can change later without saving Varnish again so they all stay in sync
 var defaultsComposeWebservers = []string{"openlitespeed", "litespeed", "openresty", "nginx", "apache"}
 
-// same as OpenPanel's SwapWebserverComposePort and opencli user/add.sh, between container_name and HTTPS_PORT of each webserver swap to PROXY_HTTP_PORT or HTTP_PORT so compose follows the VARNISH toggle too
+// same as OpenPanel's SwapWebserverComposePort, switches each webserver between PROXY_HTTP_PORT and HTTP_PORT
 func rewriteDefaultsComposeVarnishPort(content string, varnishEnabled bool) string {
 	replacement := "${HTTP_PORT}"
 	if varnishEnabled {

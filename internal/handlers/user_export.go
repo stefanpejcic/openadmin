@@ -1,12 +1,9 @@
-// This file implements the Users > <username> > Export tab's "Generate
-// full account backup" option: the same single-click whole-account backup
-// flow as OpenPanel's self-service Backup Wizard (opencli user-backup),
-// triggered here by an Administrator for a specific hosting account, plus
-// a delete option OpenPanel's own wizard doesn't have.
 package handlers
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -23,8 +20,62 @@ import (
 // userExportHomeRoot is injectable so tests don't touch the real /home.
 var userExportHomeRoot = "/home"
 
-func userExportBackupDir(context string) string {
-	return userExportHomeRoot + "/" + context + "/docker-data/volumes/" + context + "_html_data/_data/_backups"
+func userExportDataDir(context string) string {
+	return userExportHomeRoot + "/" + context + "/docker-data/volumes/" + context + "_html_data/_data"
+}
+
+// openUserExportDir opens the _backups folder, it's in the user's web files so a symlink there must not lead anywhere else
+func openUserExportDir(context string) (*os.Root, error) {
+	data, err := os.OpenRoot(userExportDataDir(context))
+	if err != nil {
+		return nil, err
+	}
+	defer data.Close()
+	return data.OpenRoot("_backups")
+}
+
+func createUserExportDir(context string) error {
+	if err := os.MkdirAll(userExportDataDir(context), 0755); err != nil {
+		return err
+	}
+	data, err := os.OpenRoot(userExportDataDir(context))
+	if err != nil {
+		return err
+	}
+	defer data.Close()
+	return data.MkdirAll("_backups", 0755)
+}
+
+type userExportTar struct {
+	name    string
+	modTime time.Time
+	size    int64
+}
+
+// userExportTars lists the finished and running backups, newest first
+func userExportTars(context string) []userExportTar {
+	root, err := openUserExportDir(context)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return nil
+	}
+	var tars []userExportTar
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".tar.gz") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		tars = append(tars, userExportTar{name: e.Name(), modTime: info.ModTime(), size: info.Size()})
+	}
+	sort.Slice(tars, func(i, j int) bool { return tars[i].modTime.After(tars[j].modTime) })
+	return tars
 }
 
 // userExportIsBackupInProgressRun is injectable for tests.
@@ -73,29 +124,9 @@ func userExportInProgressInfo(username, context string) (started, currentSize, i
 		}
 	}
 
-	dir := userExportBackupDir(context)
-	if entries, err := os.ReadDir(dir); err == nil {
-		type tarEntry struct {
-			name    string
-			modTime time.Time
-			size    int64
-		}
-		var tars []tarEntry
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".tar.gz") {
-				continue
-			}
-			info, err := e.Info()
-			if err != nil {
-				continue
-			}
-			tars = append(tars, tarEntry{name: e.Name(), modTime: info.ModTime(), size: info.Size()})
-		}
-		sort.Slice(tars, func(i, j int) bool { return tars[i].modTime.After(tars[j].modTime) })
-		if len(tars) > 0 {
-			inProgressFile = tars[0].name
-			currentSize = userExportFormatSize(float64(tars[0].size))
-		}
+	if tars := userExportTars(context); len(tars) > 0 {
+		inProgressFile = tars[0].name
+		currentSize = userExportFormatSize(float64(tars[0].size))
 	}
 	return started, currentSize, inProgressFile
 }
@@ -110,38 +141,12 @@ type userExportBackupFile struct {
 }
 
 func userExportListBackups(context, inProgressFile string) []userExportBackupFile {
-	dir := userExportBackupDir(context)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return []userExportBackupFile{}
-	}
-
-	type fileInfo struct {
-		entry   os.DirEntry
-		modTime time.Time
-	}
-	var files []fileInfo
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".tar.gz") {
-			continue
-		}
-		info, err := e.Info()
-		if err != nil {
-			continue
-		}
-		files = append(files, fileInfo{entry: e, modTime: info.ModTime()})
-	}
-	sort.Slice(files, func(i, j int) bool { return files[i].modTime.After(files[j].modTime) })
-
-	result := make([]userExportBackupFile, 0, len(files))
-	for _, f := range files {
-		info, err := f.entry.Info()
-		if err != nil {
-			continue
-		}
+	tars := userExportTars(context)
+	result := make([]userExportBackupFile, 0, len(tars))
+	for _, t := range tars {
 		result = append(result, userExportBackupFile{
-			Name: f.entry.Name(), SizeRaw: info.Size(), Size: userExportFormatSize(float64(info.Size())),
-			Mtime: info.ModTime().Format("2006-01-02 15:04:05"), InProgress: f.entry.Name() == inProgressFile,
+			Name: t.name, SizeRaw: t.size, Size: userExportFormatSize(float64(t.size)),
+			Mtime: t.modTime.Format("2006-01-02 15:04:05"), InProgress: t.name == inProgressFile,
 		})
 	}
 	return result
@@ -208,7 +213,7 @@ func (u *Users) ServeUserExportCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := os.MkdirAll(userExportBackupDir(userData.Context), 0755); err != nil {
+	if err := createUserExportDir(userData.Context); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Failed to start backup.")
 		return
 	}
@@ -242,21 +247,23 @@ func (u *Users) ServeUserExportDownload(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Invalid filename", http.StatusBadRequest)
 		return
 	}
-
-	dir := userExportBackupDir(userData.Context)
-	filePath := filepath.Join(dir, safeName)
-	resolvedDir, dirErr := filepath.Abs(dir)
-	resolvedFile, fileErr := filepath.Abs(filePath)
-	if dirErr != nil || fileErr != nil || !userExportIsWithin(resolvedFile, resolvedDir) {
+	if safeName == ".." {
 		http.Error(w, "Invalid file path", http.StatusBadRequest)
 		return
 	}
 
-	info, statErr := os.Stat(filePath)
-	if statErr != nil {
+	root, rootErr := openUserExportDir(userData.Context)
+	if rootErr != nil {
 		http.Error(w, "Backup file not found", http.StatusNotFound)
 		return
 	}
+	defer root.Close()
+	f, info, openErr := openRootFile(root, safeName)
+	if openErr != nil {
+		http.Error(w, "Backup file not found", http.StatusNotFound)
+		return
+	}
+	defer f.Close()
 
 	if userExportIsBackupInProgressRun(username) {
 		_, _, inProgressFile := userExportInProgressInfo(username, userData.Context)
@@ -267,13 +274,6 @@ func (u *Users) ServeUserExportDownload(w http.ResponseWriter, r *http.Request) 
 	}
 
 	logUserAction(username, clientIP(r), "Administrator "+currentUser.Username+" downloaded backup "+safeName+" for user "+username)
-
-	f, openErr := os.Open(filePath)
-	if openErr != nil {
-		http.Error(w, "Backup file not found", http.StatusNotFound)
-		return
-	}
-	defer f.Close()
 
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+safeName+"\"")
@@ -301,12 +301,7 @@ func (u *Users) ServeUserExportDelete(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "Invalid filename.")
 		return
 	}
-
-	dir := userExportBackupDir(userData.Context)
-	filePath := filepath.Join(dir, safeName)
-	resolvedDir, dirErr := filepath.Abs(dir)
-	resolvedFile, fileErr := filepath.Abs(filePath)
-	if dirErr != nil || fileErr != nil || !userExportIsWithin(resolvedFile, resolvedDir) {
+	if safeName == ".." {
 		writeJSONError(w, http.StatusBadRequest, "Invalid file path.")
 		return
 	}
@@ -319,8 +314,13 @@ func (u *Users) ServeUserExportDelete(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := os.Remove(filePath); err != nil {
-		if os.IsNotExist(err) {
+	root, err := openUserExportDir(userData.Context)
+	if err == nil {
+		defer root.Close()
+		err = root.Remove(safeName)
+	}
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
 			writeJSONError(w, http.StatusNotFound, "Backup file not found.")
 			return
 		}
@@ -330,12 +330,4 @@ func (u *Users) ServeUserExportDelete(w http.ResponseWriter, r *http.Request) {
 
 	logUserAction(username, clientIP(r), "Administrator "+currentUser.Username+" deleted backup "+safeName+" for user "+username)
 	writeJSON(w, map[string]bool{"success": true})
-}
-
-func userExportIsWithin(candidate, base string) bool {
-	rel, err := filepath.Rel(base, candidate)
-	if err != nil {
-		return false
-	}
-	return rel == "." || (!strings.HasPrefix(rel, "..") && rel != "..")
 }

@@ -1,6 +1,3 @@
-// This file implements the OpenPanel Docker image version rollback/update
-// flow, auto-update preference toggle, and the update-log listing feed for
-// the updates settings page.
 package handlers
 
 import (
@@ -135,8 +132,7 @@ var updatesComposeUpRun = func() error {
 }
 
 var updatesUpdateNowRun = func() error {
-	// --no-restart leaves the OpenPanel container up, OpenAdmin switches to the new version while we keep working
-	// opencli has its own limit, longer the more versions it goes over, this one is only for when opencli itself hangs
+	// --no-restart keeps the OpenPanel container up, the time limit is only for when opencli itself hangs
 	pid, err := startDetached("openpanel-update", UpdateNowLogPath, []string{"timeout", "6h", "opencli", "update", "--force", "--no-restart"})
 	if err != nil {
 		return err

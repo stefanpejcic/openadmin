@@ -1,6 +1,4 @@
-// Package webtemplates holds this application's html/template pages.
-// Templates are embedded into the binary via go:embed for the
-// single-static-binary deployment story.
+// Package webtemplates embeds and renders the html templates.
 package webtemplates
 
 import (
@@ -46,7 +44,7 @@ var funcMap = template.FuncMap{
 	"contains": strings.Contains,
 	"join":     strings.Join,
 	// html/template doesn't JS-escape custom attributes like x-show, so a title with a quote like "User account 'bob' created" would break the expression
-	"jsStr":      template.JSEscapeString,
+	"jsStr": template.JSEscapeString,
 	// jsStr for any type, so a non-string value interpolated into a JS string (an id, a path) is escaped too
 	"jsq":        func(v interface{}) string { return template.JSEscapeString(fmt.Sprint(v)) },
 	"add":        func(a, b int) int { return a + b },
@@ -366,7 +364,7 @@ var funcMap = template.FuncMap{
 		rounded := math.Round(kb*10) / 10
 		return strconv.FormatFloat(rounded, 'f', 1, 64)
 	},
-	// like Jinja truncate, leeway 5, cuts at the last space before length and adds ...
+	// cuts at the last space before length and adds ..., up to 5 characters over are left alone
 	"jinjaTruncate": func(s string, length int) string {
 		const end = "..."
 		const leeway = 5

@@ -1,9 +1,3 @@
-// This file implements the JSON REST API's Podman endpoints: the JSON
-// counterpart to podman.go's HTML /server/podman page (info/images/
-// volumes/networks/disk-usage, per-image pull/delete/check-update, the
-// bulk actions, and the Trivy-based vulnerability scan/details). Reuses
-// the exact same podman.go plumbing -- only the request/response shape
-// differs.
 package handlers
 
 import (

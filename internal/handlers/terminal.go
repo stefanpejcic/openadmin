@@ -1,6 +1,3 @@
-// This file implements the websocket-based PTY web terminal (a root
-// shell on the host, or an interactive `podman exec` shell into a
-// specific user's container).
 package handlers
 
 import (
@@ -39,7 +36,7 @@ var TerminalPTYCwd = "/root"
 // terminalDisableWatch is how often a live session rechecks the disable flag, a var so tests can speed it up
 var terminalDisableWatch = 5 * time.Second
 
-// watchTerminalDisabled force-closes conn if the disable flag shows up while the session is live, since the flag is usually created out of band (touch) with no handler to hook. Returns a stop func that waits for the watcher to exit.
+// watchTerminalDisabled closes a live session once the disable flag file shows up, the returned func stops the watcher
 func watchTerminalDisabled(conn *websocket.Conn) func() {
 	done := make(chan struct{})
 	exited := make(chan struct{})
@@ -83,7 +80,7 @@ func terminalSetCSP(w http.ResponseWriter) {
 // terminalNameRe guards the username/container path segments before they reach podman exec, so a value like "-flag" can't be read as an option
 var terminalNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// terminalDisabled reports whether the web terminal is off right now through the on-disk disable flag. Both the host and the per-container routes go through it now, the flag used to only guard the host route.
+// terminalDisabled is for both the host and the container terminal
 func (t *Terminal) terminalDisabled(w http.ResponseWriter, r *http.Request) bool {
 	if _, err := os.Stat(TerminalDisableFlagPath); err == nil {
 		http.Error(w, "Web Terminal access is disabled.", http.StatusForbidden)

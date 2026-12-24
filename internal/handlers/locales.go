@@ -1,5 +1,3 @@
-// This file implements installing, updating and deleting translation
-// locales (fetched from a GitHub repo listing) and setting the default one.
 package handlers
 
 import (

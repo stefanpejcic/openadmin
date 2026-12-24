@@ -1,5 +1,3 @@
-// This file implements the enable/disable module checklist and its
-// docker-compose service toggling side effects.
 package handlers
 
 import (

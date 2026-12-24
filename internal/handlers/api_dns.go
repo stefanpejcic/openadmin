@@ -1,10 +1,3 @@
-// This file implements the JSON REST API's DNS routes: viewing/replacing a
-// domain's raw BIND zone file, managing the DNS cluster's slave list and
-// checking a slave's reachability, and viewing/replacing the default
-// IPv4/IPv6 zone templates used for new domains. Each reuses the same
-// on-disk paths and podman/rndc/ssh plumbing as its HTML admin-page
-// equivalent (domains_dns_zones.go, dns_cluster.go, dns_templates.go) --
-// only the response shape differs.
 package handlers
 
 import (
@@ -129,7 +122,7 @@ func (a *APIDNS) ServeDomainDNSZone(w http.ResponseWriter, r *http.Request) {
 	}
 	content, err := os.ReadFile(bindFilePath)
 	if err != nil {
-		// the original doesn't catch a failed read here either, so it's a plain 500
+		// a failed read is a plain 500
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -249,7 +242,7 @@ func (a *APIDNS) ServeDNSCluster(w http.ResponseWriter, r *http.Request) {
 
 	extracted, err := extractDNSClusterConfig(DNSClusterConfigPath)
 	if err != nil {
-		// still 200, the original only swaps in an error dict and never changes the status
+		// still 200 with an error in the body
 		writeJSON(w, map[string]interface{}{"error": err.Error()})
 		return
 	}

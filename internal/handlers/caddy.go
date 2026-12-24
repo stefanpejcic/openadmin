@@ -1,5 +1,3 @@
-// This file implements the (nearly empty) Caddy settings page and its
-// /metrics reverse-proxy passthrough.
 package handlers
 
 import (

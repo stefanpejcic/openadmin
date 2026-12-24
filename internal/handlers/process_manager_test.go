@@ -117,7 +117,7 @@ func TestListAllProcessesCPUPercentRoundedToThreeDecimals(t *testing.T) {
 }
 
 func TestSortProcessesByNameAndDefault(t *testing.T) {
-	// same as the original sort_criteria, plain name is descending, Z to A
+	// plain name is descending, Z to A
 	list := []processInfo{
 		{PID: 1, Name: "a", CPUPercent: 5},
 		{PID: 2, Name: "b", CPUPercent: 10},

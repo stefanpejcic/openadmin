@@ -38,8 +38,6 @@ var systemDatabases = map[string]bool{
 	"phpmyadmin": true, "mariadb.sys": true, "lost+found": true,
 }
 
-var systemMongoDatabases = map[string]bool{"admin": true, "local": true, "config": true}
-
 // table data files, .frm covers every MariaDB table and .ibd every MySQL 8 InnoDB one
 var tableFileExts = map[string]bool{".frm": true, ".ibd": true, ".MYD": true, ".MAD": true}
 

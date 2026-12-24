@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -1283,7 +1284,9 @@ func TestNewServersGetTheNextFreeColor(t *testing.T) {
 
 func TestQueueDetailsStayOutOfTheMergedTable(t *testing.T) {
 	table := `<table id="email_queue"><thead><tr><th><input type="checkbox"></th><th>Queue ID</th><th>From</th></tr></thead><tbody>%s</tbody></table>`
-	row := func(id string) string { return `<tr><td><input type="checkbox"></td><td>` + id + `</td><td>a@b.c</td></tr>` }
+	row := func(id string) string {
+		return `<tr><td><input type="checkbox"></td><td>` + id + `</td><td>a@b.c</td></tr>`
+	}
 	local := `<html><main id="no_margin_for_iframe"><section><ul aria-label="Recipients"><li>x@gmail.com</li></ul></section>` + fmt.Sprintf(table, row("LOCAL1")) + `</main></html>`
 	remote := `<html><main id="no_margin_for_iframe"><div>no longer in the queue</div>` + fmt.Sprintf(table, row("REMOTE1")) + `</main></html>`
 	opts := testOpts
@@ -1433,5 +1436,29 @@ func TestSSOKeepsADisabledAccountDisabled(t *testing.T) {
 	u, err := db.UserByUsername("cluster_bob")
 	if err != nil || u.IsActive || u.Role != "admin" {
 		t.Fatalf("account should keep being disabled with the new role, got %+v %v", u, err)
+	}
+}
+
+func TestOnlyTheMasterMaySayWhoTheClientIs(t *testing.T) {
+	slave := &Manager{loaded: true, state: State{Role: RoleSlave}}
+	master, other := netip.MustParseAddr("198.51.100.1"), netip.MustParseAddr("198.51.100.2")
+	if slave.IsMasterAddr(master) {
+		t.Fatal("trusted before any signed call")
+	}
+	r := httptest.NewRequest(http.MethodPost, "/_cluster/rpc", nil)
+	r.RemoteAddr = "198.51.100.1:4444"
+	slave.rememberMaster(r)
+	if !slave.IsMasterAddr(master) || slave.IsMasterAddr(other) {
+		t.Fatal("only the caller of a signed request should be trusted")
+	}
+	slave.state.Role = ""
+	if slave.IsMasterAddr(master) {
+		t.Fatal("still trusted after leaving the cluster")
+	}
+
+	byURL := &Manager{loaded: true, state: State{Role: RoleSlave, MasterURL: "https://198.51.100.2:2087"}}
+	byURL.LearnMasterAddr()
+	if !byURL.IsMasterAddr(other) {
+		t.Fatal("address from the saved master url not learned")
 	}
 }

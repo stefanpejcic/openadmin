@@ -176,7 +176,7 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		RunningContainers: <-containers,
 		MailCount:         emailCount(),
 	}
-	if ClusterManager != nil && ClusterManager.IsMaster() {
+	if isMaster {
 		other := clusterCountsCache.get(otherMembersCounts)
 		data.UserCount += other.UserCount
 		data.PlanCount += other.PlanCount
@@ -412,12 +412,12 @@ func (d *Dashboard) serveAdminDashboardError(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// safeNextPath is next if it's a safe same-origin relative path like finalizeLogin checks, else ""
+// safeNextPath is next when it stays on this panel, else "", browsers read /\ and /<tab>/ as // too
 func safeNextPath(next string) string {
-	if next != "" && strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//") {
-		return next
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\\\t\r\n") {
+		return ""
 	}
-	return ""
+	return next
 }
 
 // the 3-step wizard that's the landing page after login until dismissed, resellers go straight to /dashboard
@@ -1179,7 +1179,7 @@ var diskUsagePseudoFstypes = map[string]bool{
 	"nsfs": true, "fuse.fuse-overlayfs": true, "ramfs": true,
 }
 
-// mounted filesystems minus pseudo fs and /snap, /boot, /etc/bind, /run, used is total minus free incl reserved and percent uses root-free space, /run also because systemd mounts ramfs credential dirs there
+// mounted filesystems without pseudo ones, /run is skipped too since systemd mounts credential dirs there
 func diskUsageSnapshot() []map[string]interface{} {
 	raw, err := os.ReadFile("/proc/mounts")
 	if err != nil {

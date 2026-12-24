@@ -1,7 +1,3 @@
-// This file implements reseller account management (mostly a
-// reseller-scoped counterpart to administrators.go, reusing several of
-// its helpers directly) plus the reseller's own self-service password
-// page.
 package handlers
 
 import (

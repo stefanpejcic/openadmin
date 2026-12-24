@@ -1,14 +1,5 @@
-// This file implements the per-domain GoAccess stats report viewer at
-// GET /domains/stats/<current_username>/<domain_name>. The report is a
-// pre-generated GoAccess HTML file meant to be served as a raw passthrough,
-// not a page wrapped in the usual chrome layer, so this handler writes the
-// file's bytes straight to the response instead of going through
-// webtemplates.Render/the chrome skeleton.
-//
-// Not implemented: response caching. This is purely a backend performance
-// concern (same bytes served either way, just re-read from disk each
-// request here instead of served from a short-lived in-memory/redis cache)
-// with no observable UI/UX difference, so it's out of scope.
+// the GoAccess report is a complete HTML page, so it's sent as is
+
 package handlers
 
 import (

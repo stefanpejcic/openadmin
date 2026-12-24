@@ -1,7 +1,5 @@
-// Restart on /services for the services that can apply their config
-// without going down: Caddy reloads, OpenPanel switches to a new process
-// next to the running one, BIND reloads its zones, CrowdSec and SSH reload.
-// Everything else, and these when they can't, are recreated as before.
+// Restart on /services reloads Caddy, OpenPanel, BIND, CrowdSec and SSH without downtime, the rest and any failed reload are recreated.
+
 package handlers
 
 import (

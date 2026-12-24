@@ -24,6 +24,7 @@ import (
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
 	"openadmin/internal/panelinfo"
+	"openadmin/internal/server"
 	"openadmin/internal/webtemplates"
 )
 
@@ -159,18 +160,18 @@ func (l *Login) finalizeLogin(w http.ResponseWriter, r *http.Request, user *admi
 	}
 
 	// RequireLogin only ever sets a same-origin relative next, so redirect straight to it
-	nextValid := next != "" && strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//")
+	next = safeNextPath(next)
 
 	// onboarding wins over next since nearly every login has one from RequireLogin, next is passed on to /onboarding so it's not lost
 	if !quickStartDismissed() {
 		target := "/onboarding"
-		if nextValid {
+		if next != "" {
 			target += "?next=" + url.QueryEscape(next)
 		}
 		http.Redirect(w, r, target, http.StatusSeeOther)
 		return
 	}
-	if nextValid {
+	if next != "" {
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
@@ -235,6 +236,29 @@ func (l *Login) ServeTwoFAPage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func validTOTP(user *admindb.User, code string) bool {
+	valid, _ := totp.ValidateCustom(strings.TrimSpace(code), user.TOTPSecret.String, time.Now(), totp.ValidateOpts{
+		Period:    30,
+		Skew:      1,
+		Digits:    otp.DigitsSix,
+		Algorithm: otp.AlgorithmSHA1,
+	})
+	return valid
+}
+
+// apiTOTPOK asks an API login for the 2FA code when the account has it on, and writes the error itself
+func apiTOTPOK(w http.ResponseWriter, user *admindb.User, code string) bool {
+	if !user.TOTPEnabled || validTOTP(user, code) {
+		return true
+	}
+	if code == "" {
+		writeJSONError(w, http.StatusUnauthorized, "This account has two-factor authentication, send the 6 digit code in the code field")
+	} else {
+		writeJSONError(w, http.StatusUnauthorized, "Invalid authentication code")
+	}
+	return false
+}
+
 // HandleTwoFASubmit handles POST /login/2fa.
 func (l *Login) HandleTwoFASubmit(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
@@ -250,14 +274,7 @@ func (l *Login) HandleTwoFASubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code := strings.TrimSpace(r.FormValue("code"))
-	valid, _ := totp.ValidateCustom(code, user.TOTPSecret.String, time.Now(), totp.ValidateOpts{
-		Period:    30,
-		Skew:      1,
-		Digits:    otp.DigitsSix,
-		Algorithm: otp.AlgorithmSHA1,
-	})
-
-	if !valid {
+	if !validTOTP(user, code) {
 		auth.AddFlash(w, r, l.Sessions, "Invalid authentication code. Please try again.", "danger")
 		l.ServeTwoFAPage(w, r)
 		return
@@ -472,17 +489,17 @@ func (l *Login) HandlePasskeyComplete(w http.ResponseWriter, r *http.Request) {
 	delete(l.failedAttempts, ip)
 	l.mu.Unlock()
 
-	nextValid := next != "" && strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//")
+	next = safeNextPath(next)
 
 	redirect := "/dashboard"
 	if user.Role != "reseller" {
 		switch {
 		case !quickStartDismissed():
 			redirect = "/onboarding"
-			if nextValid {
+			if next != "" {
 				redirect += "?next=" + url.QueryEscape(next)
 			}
-		case nextValid:
+		case next != "":
 			redirect = next
 		}
 	}
@@ -538,19 +555,7 @@ func (l *Login) HandleLogout(w http.ResponseWriter, r *http.Request) {
 
 // --- shared helpers ---
 
-func clientIP(r *http.Request) string {
-	if cf := r.Header.Get("CF-Connecting-IP"); cf != "" {
-		return cf
-	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		return strings.TrimSpace(strings.Split(xff, ",")[0])
-	}
-	host := r.RemoteAddr
-	if idx := strings.LastIndex(host, ":"); idx != -1 {
-		host = host[:idx]
-	}
-	return host
-}
+func clientIP(r *http.Request) string { return server.GetClientIP(r) }
 
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {

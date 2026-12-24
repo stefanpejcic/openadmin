@@ -1,5 +1,3 @@
-// This file implements the CorazaWAF status page and rule-set manager
-// fronting /etc/openpanel/caddy/coreruleset/rules/.
 package handlers
 
 import (

@@ -1,5 +1,3 @@
-// Reseller packages are named limit templates for reseller accounts, stored as one JSON file each so opencli can apply them with `opencli admin update <user> --plan=<name>`.
-// https://github.com/stefanpejcic/OpenPanel/discussions/1177
 package handlers
 
 import (

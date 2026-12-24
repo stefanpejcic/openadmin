@@ -1,5 +1,3 @@
-// This file implements the BIND zone file editor at /domains/dns and
-// /domains/dns/<domain_name>.
 package handlers
 
 import (

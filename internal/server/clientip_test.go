@@ -2,21 +2,24 @@ package server
 
 import (
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 )
 
 func TestGetClientIP(t *testing.T) {
-	cases := []struct {
-		name       string
-		setup      func(r *httptest.ResponseRecorder, remoteAddr string)
-		cf         string
-		xff        string
-		remoteAddr string
-		want       string
-	}{
-		{name: "cf header wins over xff and remote addr", cf: "1.1.1.1", xff: "2.2.2.2", remoteAddr: "3.3.3.3:1234", want: "1.1.1.1"},
-		{name: "xff first value wins over remote addr", xff: "2.2.2.2, 4.4.4.4", remoteAddr: "3.3.3.3:1234", want: "2.2.2.2"},
-		{name: "falls back to remote addr", remoteAddr: "3.3.3.3:1234", want: "3.3.3.3"},
+	TrustedProxy = func(a netip.Addr) bool { return a.String() == "198.51.100.1" }
+	t.Cleanup(func() { TrustedProxy = nil })
+	cases := []struct{ name, cf, xff, remoteAddr, want string }{
+		{"direct", "", "", "203.0.113.3:1234", "203.0.113.3"},
+		{"direct with faked headers", "1.1.1.1", "2.2.2.2", "203.0.113.3:1234", "203.0.113.3"},
+		{"direct ipv6", "", "2.2.2.2", "[2001:db8::1]:1234", "2001:db8::1"},
+		{"behind caddy", "", "203.0.113.9", "127.0.0.1:1234", "203.0.113.9"},
+		{"behind caddy, client faked the first hop", "1.1.1.1", "2.2.2.2, 203.0.113.9", "[::1]:1234", "203.0.113.9"},
+		{"cloudflare straight to the port", "203.0.113.9", "203.0.113.9", "172.64.1.1:1234", "203.0.113.9"},
+		{"cloudflare, then caddy", "203.0.113.9", "172.64.1.1", "127.0.0.1:1234", "203.0.113.9"},
+		{"cluster master", "", "203.0.113.9", "198.51.100.1:1234", "203.0.113.9"},
+		{"loopback without headers", "", "", "127.0.0.1:1234", "127.0.0.1"},
+		{"junk forwarded for", "", "<script>", "127.0.0.1:1234", "127.0.0.1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

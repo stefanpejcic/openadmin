@@ -1,5 +1,3 @@
-// This file implements the graceful/hard server reboot trigger and its
-// post-reboot status probe.
 package handlers
 
 import (

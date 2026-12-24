@@ -1,5 +1,3 @@
-// This file implements the "HOURLY LIMITS" feature: postfwd-based
-// per-domain/per-user email rate limiting.
 package handlers
 
 import (
@@ -110,8 +108,7 @@ var hupPostfwdRun = func() {
 	_ = cmd.Start()
 }
 
-// same rule as opencli email-ratelimit, by the mailbox that logged in since outsiders can fake the sender and use up the limit
-// rate() counts per attribute value and per rule id, so the first rule tags the request with the account and every domain of it uses the same limit_<user>_rate id to share one counter
+// counts by the mailbox that logged in, a sender can be faked, and all domains of a user share one limit_<user>_rate id
 func buildPostfwdRule(username string, limit int, domain string) string {
 	login := "sasl_username=~.+@" + domain + "$ ; protocol_state==RCPT"
 	n := strconv.Itoa(limit)

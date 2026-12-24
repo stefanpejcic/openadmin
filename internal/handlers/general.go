@@ -1,5 +1,3 @@
-// This file implements the domain/port/proxy/dev-mode general settings
-// page.
 package handlers
 
 import (

@@ -1,6 +1,3 @@
-// This file implements the JSON REST API's SSH-management routes: service
-// status/control, quick and raw sshd_config editing, and authorized_keys
-// management.
 package handlers
 
 import "net/http"

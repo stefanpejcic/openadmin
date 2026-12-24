@@ -12,18 +12,10 @@ import (
 // APIUI is apiUI for main.go
 func APIUI(next http.HandlerFunc) http.HandlerFunc { return apiUI(next) }
 
-// WithPathValue sets a path value the page's route had and the API route doesn't, like {action}
+// WithPathValue sets a path value the API route doesn't have, like {action}
 func WithPathValue(key, value string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.SetPathValue(key, value)
-		next(w, r)
-	}
-}
-
-// WithPathAlias copies one path value to the name the page's handler reads
-func WithPathAlias(from, to string, next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		r.SetPathValue(to, r.PathValue(from))
 		next(w, r)
 	}
 }

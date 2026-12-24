@@ -119,8 +119,7 @@ func (p applyPlan) script() string {
 	if len(steps) == 0 {
 		return ""
 	}
-	// delayed so the http response that triggered it still goes out
-	// podman leaves conmon in our unit when it sees INVOCATION_ID, systemd then kills it with the unit and OpenPanel goes down at its next reload
+	// delayed so the response still goes out, and without INVOCATION_ID or podman leaves conmon in our unit and systemd kills OpenPanel with it
 	return "unset INVOCATION_ID NOTIFY_SOCKET; sleep 2; " + strings.Join(steps, "; ")
 }
 

@@ -1,9 +1,3 @@
-// This file implements the JSON REST API's default-account-template
-// endpoints: the grouped .env editor and autostart-service selection, the
-// raw docker-compose.yml/.env template files (with a reset-from-GitHub
-// action), and the per-user compose/.env file editor. All reuse the same
-// on-disk paths and read/write helpers as the HTML /settings/defaults*
-// pages (defaults.go) -- only the request/response shape differs.
 package handlers
 
 import (

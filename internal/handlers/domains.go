@@ -1,10 +1,3 @@
-// This file implements listing domains (with SSL/status/WAF/HSTS
-// detection), adding a domain, and the feature-toggle actions
-// (waf/hsts/cloudflare/dns/suspend/unsuspend/delete). Deliberately out of scope for
-// this pass (see the migration backlog): the DNS zone editor, Caddyfile
-// editor, VirtualHosts editor, SSL certificate management page, access log
-// viewer, and GoAccess stats viewer -- each of those is its own substantial
-// file-editing page.
 package handlers
 
 import (
@@ -31,15 +24,6 @@ type Domains struct {
 
 // dir with each domain's Caddy conf
 var CaddyDomainsConfDir = "/etc/openpanel/caddy/domains"
-
-// readCaddyFileForDomain sniffs substrings in the domain's Caddy conf, it's not a real parse
-func readCaddyFileForDomain(domainURL string) (ssl, status, waf, hsts string, cloudflare bool) {
-	content, err := os.ReadFile(CaddyDomainsConfDir + "/" + domainURL + ".conf")
-	if err != nil {
-		return "none", "suspended", "none", "off", false
-	}
-	return parseCaddyFlags(string(content))
-}
 
 // domainConf is everything the /domains list reads from a domain's caddy conf, from a single read
 type domainConf struct {
@@ -336,8 +320,7 @@ var dnsAllowedActions = map[string]bool{
 	"check": true, "reload": true, "create": true, "delete": true, "default": true,
 }
 
-// hstsBlocker says why HSTS can't be turned on yet, "" when it can, same rules as OpenPanel's domains page:
-// browsers refuse to load the site at all once HSTS is cached and the cert breaks
+// hstsBlocker says why HSTS can't be turned on yet, once a browser has it cached a broken certificate blocks the whole site
 func hstsBlocker(domain, sslType string, cert domainSSLHealth) string {
 	switch {
 	case strings.HasSuffix(domain, ".onion"):
@@ -354,7 +337,6 @@ func hstsBlocker(domain, sslType string, cert domainSSLHealth) string {
 	return ""
 }
 
-// mirrors toggle_feature()
 func (d *Domains) HandleToggleFeature(w http.ResponseWriter, r *http.Request) {
 	feature := strings.ToLower(r.PathValue("feature"))
 	domainName := r.FormValue("domain_name")

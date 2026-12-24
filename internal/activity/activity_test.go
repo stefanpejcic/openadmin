@@ -65,9 +65,9 @@ func TestContextHolder(t *testing.T) {
 	SetActor(ctx, "api_admin")
 	Describe(ctx, "custom")
 	Fail(ctx)
-	user, action, skip, failed := Result(ctx)
-	if user != "api_admin" || action != "custom" || skip || !failed {
-		t.Fatalf("unexpected result: %q %q %v %v", user, action, skip, failed)
+	user, action, failed := Result(ctx)
+	if user != "api_admin" || action != "custom" || !failed {
+		t.Fatalf("unexpected result: %q %q %v", user, action, failed)
 	}
 	// no holder, nothing should panic
 	SetActor(context.Background(), "x")

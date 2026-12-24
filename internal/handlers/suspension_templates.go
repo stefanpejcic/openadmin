@@ -112,16 +112,6 @@ type domainSuspension struct {
 	Comment string
 }
 
-// readDomainSuspension reads the header lines opencli domains-suspend writes above the caddy block
-func readDomainSuspension(domainURL string) domainSuspension {
-	f, err := os.Open(filepath.Join(CaddyDomainsConfDir, domainURL+".conf"))
-	if err != nil {
-		return domainSuspension{}
-	}
-	defer f.Close()
-	return scanDomainSuspension(bufio.NewScanner(f))
-}
-
 func parseDomainSuspension(content string) domainSuspension {
 	return scanDomainSuspension(bufio.NewScanner(strings.NewReader(content)))
 }

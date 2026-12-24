@@ -1,10 +1,3 @@
-// This file implements the per-domain VirtualHost file editor at
-// /domains/vhost and /domains/vhost/<username>/<domain_name>. Structurally
-// similar to the DNS zone editor and Caddy file editor (domains_dns_zones.go,
-// domains_caddy_files.go), whose fileExists/podmanFireAndForgetRun helpers
-// this file reuses. The saved file is tested and reloaded by
-// webserver_apply.go, a config the webserver rejects is reverted; there is
-// no backup/restore-from-tmp-file banner like the Caddy editor has.
 package handlers
 
 import (
@@ -117,7 +110,7 @@ func (h *VHostFileEditor) ServeEditVHostFile(w http.ResponseWriter, r *http.Requ
 
 	var bindContent string
 	if fileExists(bindFilePath) {
-		content, err := os.ReadFile(bindFilePath)
+		content, err := readVolumeFile(bindFilePath)
 		if err == nil {
 			bindContent = string(content)
 		}

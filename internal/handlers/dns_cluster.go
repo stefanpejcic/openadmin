@@ -1,6 +1,3 @@
-// This file implements BIND DNS clustering (allow-transfer/also-notify
-// management in named.conf.options, rndc/SSH reachability checks against
-// slaves, and zone syncing to a new slave).
 package handlers
 
 import (
@@ -295,12 +292,6 @@ var dnsSSHRun = func(host string, timeout time.Duration, remoteCmd string) (code
 		return exitErr.ExitCode(), so.String(), se.String(), false, nil
 	}
 	return 0, so.String(), se.String(), false, runErr
-}
-
-// nothing calls this right now, the checks use dnsSSHRun inline
-func dnsSlaveReachableViaSSH(slaveIP string) bool {
-	code, _, _, timedOut, err := dnsSSHRun(slaveIP, 5*time.Second, "uname -a")
-	return !timedOut && err == nil && code == 0
 }
 
 // dnsDomainsAllRun is injectable; runs `opencli domains-all`.

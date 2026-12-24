@@ -1,6 +1,3 @@
-// This file implements FTP service status detection, the opencli-backed
-// account refresh endpoint, the account listing page with per-account
-// quotas, and the vsftpd.conf settings editor.
 package handlers
 
 import (

@@ -1,10 +1,4 @@
-// Password hashing compatible with Werkzeug's hash format, so existing hashes in users.db keep working without a forced reset.
-//
-// Format is "<method>$<salt>$<hash_hex>", with two methods in the wild:
-//   - "scrypt:n:r:p" (bare "scrypt" defaults n=32768, r=8, p=1), 64-byte key
-//   - "pbkdf2:hash_name:iterations" (bare "pbkdf2" defaults sha256/600000), key length is the hash's own size
-//
-// a "$6$" hash is glibc's SHA-512-crypt instead (what `opencli admin new`/`password` produce) and is verified separately since its salt is "$"-delimited from an optional rounds= prefix, not the shape above
+// Werkzeug's hash format, users.db has scrypt:n:r:p$salt$hex and pbkdf2:name:iterations$salt$hex, a "$6$" hash is SHA-512-crypt from opencli admin.
 package auth
 
 import (

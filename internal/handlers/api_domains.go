@@ -1,6 +1,3 @@
-// This file implements the JSON REST API's domain-management surface:
-// GET /api/domains, POST /api/domains/new, POST /api/domains/{action}/{domain},
-// and GET/POST /api/domains/docroot/{domain}.
 package handlers
 
 import (
@@ -19,7 +16,7 @@ type APIDomains struct {
 	MySQL *sql.DB
 }
 
-// apiRunCapture runs opencli and always returns stdout, stderr and exit code, like subprocess.run with capture_output
+// apiRunCapture always returns stdout, stderr and the exit code
 var apiRunCapture = func(args ...string) (stdout, stderr string, returncode int) {
 	cmd := exec.Command(args[0], args[1:]...)
 	var outBuf, errBuf bytes.Buffer

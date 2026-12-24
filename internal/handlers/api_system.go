@@ -1,7 +1,3 @@
-// This file implements the JSON REST API's host-introspection surface:
-// docker/podman info, the dedicated-IP-per-user listing, and the
-// system/cpu/memory/disk snapshots also used by the dashboard's live
-// resource-usage widgets.
 package handlers
 
 import (

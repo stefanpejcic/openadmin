@@ -1,14 +1,3 @@
-// This file implements the /server/podman page: podman info, table listings
-// for images/volumes/networks, and (for images) management -- per-image
-// delete/pull, plus page-wide "pull every missing stack image" / "delete
-// every unused image" bulk actions. The images table also cross-references
-// the new-user compose stack (podmanStackImages) so an image that stack
-// declares but hasn't been pulled into the shared store yet still shows up,
-// flagged as not-downloaded with a one-click Pull. All of these run
-// asynchronously with the browser polling ServePodmanImageActionStatus /
-// ServePodmanImagesBulkStatus, mirroring the services table's
-// pendingServiceActions pattern in services.go. Volumes/networks management
-// and compose actions beyond this are still out of scope -- display only.
 package handlers
 
 import (
@@ -862,7 +851,7 @@ func podmanSharedImageStoreRoot() string {
 	return imagestore
 }
 
-// swapped in tests, redoes install.sh's permission fix on the shared store since podman rewrites files like layers.json owner-only on every pull or delete and users' rootless podman then can't read it
+// podman makes files like layers.json owner-only on every pull or delete and then users can't read the shared store, swapped in tests
 var podmanFixSharedStorePermissionsRun = func(root string) {
 	if root == "" {
 		return
@@ -880,7 +869,7 @@ var podmanFixSharedStorePermissionsRun = func(root string) {
 	}
 }
 
-// swapped in tests, delete goes to --root <shared> first because of the read-only view, falls back to plain rmi on "image not known" for images only in root's store, and always fixes shared store permissions after
+// deletes from the shared store first, plain rmi is for images only in root's store, swapped in tests
 var podmanDeleteImageRun = func(id string) (string, error) {
 	root := podmanSharedImageStoreRoot()
 	var out string

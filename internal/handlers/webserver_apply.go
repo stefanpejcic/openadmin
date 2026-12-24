@@ -1,8 +1,5 @@
-// Applies a saved webserver config (main conf or a domain's vhost) the way
-// opencli's ReloadWebserver does: test the config inside the running
-// container, then reload it gracefully, so open connections and the other
-// sites keep working. A config that fails the test is not loaded, the
-// caller puts the previous file back.
+// Tests the saved config in the running container and reloads gracefully, so other sites stay up.
+
 package handlers
 
 import (
@@ -11,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -104,10 +102,16 @@ func webserverApply(userContext, ws string) (string, error) {
 
 // saveWebserverFile writes content to path and applies it, saved says whether the new file stayed on disk; a config the webserver rejects is reverted to the previous file
 func saveWebserverFile(path, content, userContext, ws string) (action string, saved bool, err error) {
-	old, readErr := os.ReadFile(path)
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return "", false, err
+	}
+	defer root.Close()
+	name := filepath.Base(path)
+	old, readErr := readRootFile(root, name)
 	existed := readErr == nil
 	// in place: the main conf is a single-file bind mount, a new inode would never reach the container
-	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+	if err := writeRootFile(root, name, []byte(content)); err != nil {
 		return "", false, err
 	}
 	action, err = webserverApplyRun(userContext, ws)
@@ -116,10 +120,10 @@ func saveWebserverFile(path, content, userContext, ws string) (action string, sa
 		return action, true, err
 	}
 	if !existed {
-		os.Remove(path)
+		root.Remove(name)
 		return "", false, err
 	}
-	if werr := os.WriteFile(path, old, 0644); werr != nil {
+	if werr := writeRootFile(root, name, old); werr != nil {
 		return "", true, fmt.Errorf("%v, and the previous file could not be put back: %v", err, werr)
 	}
 	return "", false, err

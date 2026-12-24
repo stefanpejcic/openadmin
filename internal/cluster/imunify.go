@@ -1,7 +1,6 @@
 package cluster
 
-// ImunifyAV's ignore lists: the one from its GUI lives in ImunifyAV's own database, ignored.txt holds regexes for its real-time scanner.
-// Both are merged instead of replaced, so paths a slave added itself stay and only ones that came from the master are removed again.
+// ImunifyAV's two ignore lists, its own database and ignored.txt, are merged so paths a slave added itself stay
 
 import (
 	"context"

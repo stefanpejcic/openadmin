@@ -1,6 +1,3 @@
-// This file implements the ConfigServer Firewall (CSF) iframe wrapper,
-// which shells out to csf.pl's own CGI-style web UI script and reinjects a
-// CSRF token into its raw HTML output.
 package handlers
 
 import (

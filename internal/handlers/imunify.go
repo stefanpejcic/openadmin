@@ -1,5 +1,3 @@
-// This file implements the ImunifyAV admin GUI: a reverse proxy fronting a
-// local PHP service on 127.0.0.1:9000.
 package handlers
 
 import (
@@ -327,7 +325,7 @@ func (im *Imunify) ServeImunifyPHP(w http.ResponseWriter, r *http.Request) {
 		invalidateImunifyUsers()
 		cluster.DropImunifyCache()
 	}
-	// copies upstream headers as is incl Content-Encoding even though body is already read and maybe decompressed, kept as the original did
+	// Content-Encoding is copied too even though the body may be decompressed already
 	for k, vv := range header {
 		for _, v := range vv {
 			w.Header().Add(k, v)

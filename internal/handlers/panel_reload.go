@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -52,17 +53,20 @@ func signalPanelReload() (string, error) {
 	return count, err
 }
 
+// tests wait for these
+var panelReloadJobs sync.WaitGroup
+
 // reloadPanel has OpenPanel start again with the saved settings next to the running one, users aren't interrupted, false when only a container restart can do it
 func reloadPanel(flag string) bool {
 	count, err := signalPanelReload()
 	if errors.Is(err, context.DeadlineExceeded) {
-		go retryPanelReload(flag)
+		panelReloadJobs.Go(func() { retryPanelReload(flag) })
 		return true
 	}
 	if err != nil {
 		return false
 	}
-	go watchPanelReload(count, flag)
+	panelReloadJobs.Go(func() { watchPanelReload(count, flag) })
 	return true
 }
 
