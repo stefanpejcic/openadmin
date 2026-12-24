@@ -248,3 +248,15 @@ func TestSummaryPageCountsOnlyAnsweredMailBlocklists(t *testing.T) {
 		}
 	}
 }
+
+func TestSummaryLoadCounts(t *testing.T) {
+	for _, c := range []struct {
+		load    float64
+		cpu, io int
+		want    bool
+	}{{9, 30, 0, true}, {52, 30, 3, false}, {52, 85, 0, true}, {52, 30, 40, true}} {
+		if got := summaryLoadCounts(c.load, 18, c.cpu, c.io); got != c.want {
+			t.Errorf("%+v: got %v", c, got)
+		}
+	}
+}

@@ -196,6 +196,11 @@ func summaryMalwareFor(db *sql.DB, day string) []summaryFinding {
 	return out
 }
 
+// summaryLoadCounts says whether a load is the server's own: over the number of cores it only counts when the CPU or the disk was busy too, an account at its plan limit raises the load without slowing anyone else
+func summaryLoadCounts(load float64, cores, cpu, io int) bool {
+	return load <= float64(cores) || cpu >= 80 || io >= 20
+}
+
 // summaryHealthFor is the day's peaks from sentinel's 5 minute snapshots
 func summaryHealthFor(day string) *summaryHealth {
 	f, err := os.Open(ResourceUsageSnapshotFile)
@@ -203,7 +208,7 @@ func summaryHealthFor(day string) *summaryHealth {
 		return nil
 	}
 	defer f.Close()
-	h := &summaryHealth{}
+	h := &summaryHealth{Cores: runtime.NumCPU()}
 	var peakLoad float64
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
@@ -218,6 +223,7 @@ func summaryHealthFor(day string) *summaryHealth {
 				M5 string `json:"5m"`
 			} `json:"load"`
 			CPU  int               `json:"cpu_pct"`
+			IO   int               `json:"io_pct"`
 			Mem  struct{ Pct int } `json:"mem"`
 			Disk int               `json:"disk_pct"`
 			Fail int               `json:"fail"`
@@ -230,7 +236,7 @@ func summaryHealthFor(day string) *summaryHealth {
 		if row.Fail > 0 {
 			h.FailedRuns++
 		}
-		if l, err := strconv.ParseFloat(row.Load.M5, 64); err == nil && l > peakLoad {
+		if l, err := strconv.ParseFloat(row.Load.M5, 64); err == nil && l > peakLoad && summaryLoadCounts(l, h.Cores, row.CPU, row.IO) {
 			peakLoad, h.PeakLoad, h.PeakLoadAt = l, row.Load.M5, at
 		}
 		if row.CPU > h.PeakCPU {
@@ -244,7 +250,9 @@ func summaryHealthFor(day string) *summaryHealth {
 	if h.Runs == 0 {
 		return nil
 	}
-	h.Cores = runtime.NumCPU()
+	if h.PeakLoad == "" {
+		h.PeakLoad, h.PeakLoadAt = "-", "-"
+	}
 	if h.Cores > 0 {
 		h.LoadPct = min(100, int(peakLoad*100/float64(h.Cores)))
 	}

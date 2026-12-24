@@ -330,6 +330,8 @@ func combineLoad(pages []combinedPage) map[string]any {
 		One  float64 `json:"load1min"`
 		Five float64 `json:"load5min"`
 		Fift float64 `json:"load15min"`
+		IO   float64 `json:"io_wait"`
+		Mem  float64 `json:"memory_wait"`
 	}
 	servers := []load{}
 	var total load
@@ -343,8 +345,10 @@ func combineLoad(pages []combinedPage) map[string]any {
 		total.One = max(total.One, l.One)
 		total.Five = max(total.Five, l.Five)
 		total.Fift = max(total.Fift, l.Fift)
+		total.IO = max(total.IO, l.IO)
+		total.Mem = max(total.Mem, l.Mem)
 	}
-	return map[string]any{"load1min": total.One, "load5min": total.Five, "load15min": total.Fift, "servers": servers}
+	return map[string]any{"load1min": total.One, "load5min": total.Five, "load15min": total.Fift, "io_wait": total.IO, "memory_wait": total.Mem, "servers": servers}
 }
 
 type diskLine struct {

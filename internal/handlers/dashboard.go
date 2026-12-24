@@ -1046,7 +1046,7 @@ func networkUsageSnapshot() map[string]interface{} {
 	return result
 }
 
-// loadUsageSnapshot reads the 1/5/15-minute load averages from /proc/loadavg.
+// loadUsageSnapshot reads the 1/5/15-minute load averages, and how much of the last minute went to waiting for the disk and memory.
 func loadUsageSnapshot() map[string]float64 {
 	raw, err := os.ReadFile("/proc/loadavg")
 	if err != nil {
@@ -1060,7 +1060,23 @@ func loadUsageSnapshot() map[string]float64 {
 		v, _ := strconv.ParseFloat(fields[i], 64)
 		return v
 	}
-	return map[string]float64{"load1min": get(0), "load5min": get(1), "load15min": get(2)}
+	return map[string]float64{"load1min": get(0), "load5min": get(1), "load15min": get(2),
+		"io_wait": pressureAvg60("/proc/pressure/io"), "memory_wait": pressureAvg60("/proc/pressure/memory")}
+}
+
+// pressureAvg60 is the share of the last minute in which something waited for this resource, 0 on kernels without it
+func pressureAvg60(path string) float64 {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if f := strings.Fields(line); len(f) > 2 && f[0] == "some" {
+			v, _ := strconv.ParseFloat(strings.TrimPrefix(f[2], "avg60="), 64)
+			return v
+		}
+	}
+	return 0
 }
 
 func readMemInfo() map[string]uint64 {

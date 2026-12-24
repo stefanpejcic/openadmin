@@ -20,13 +20,21 @@ function formatDiskSize(bytes) {
 // --- Disk Usage ---
 // warnings above the tabs, each check sets or clears its own key
 const usageWarnings = {};
+const usageNotes = {};
 let usageCores = 0;
-function setUsageWarning(key, text) {
+// total CPU of the last 30 seconds, one reading a second
+const cpuReadings = [];
+// a note explains a number that looks bad and isn't, the box is only yellow when there's a real warning in it
+function setUsageWarning(key, text, note = false) {
     if (text) usageWarnings[key] = text; else delete usageWarnings[key];
+    usageNotes[key] = note;
     const list = $('#usage_warnings_list').empty();
     const order = ['cpu', 'load', 'ram', 'swap', 'disk'];
     order.filter(k => usageWarnings[k]).forEach(k => list.append($('<p>').text(usageWarnings[k])));
-    $('#usage_warnings').toggleClass('hidden', list.children().length === 0);
+    const warn = Object.keys(usageWarnings).some(k => !usageNotes[k]);
+    $('#usage_warnings').toggleClass('hidden', list.children().length === 0)
+        .toggleClass('bg-yellow-50 text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500', warn)
+        .toggleClass('bg-gray-50 text-gray-700 dark:bg-gray-900 dark:text-gray-300', !warn);
 }
 
 function updateHomeUsage(data) {
@@ -293,6 +301,18 @@ function formatDecimal(num) {
     return parseFloat(num.toFixed(2)).toString();
 }
 
+// the load counts processes that run, wait for the CPU or wait for the disk, so the CPU and the disk say which one it is
+function loadWarning(l5, percent, cores, readings, ioWait, memoryWait) {
+    // the first seconds have too few readings to tell
+    if (percent < 90 || readings.length < 5) return ['', false];
+    const cpu = Math.round(readings.reduce((a, b) => a + b, 0) / readings.length);
+    const load = `Load average ${formatDecimal(l5)} is ${percent}% of the ${cores} CPU cores`;
+    if (cpu >= 80) return [`${load} and the CPU is ${cpu}% used, processes are waiting for CPU time.`, false];
+    if (memoryWait >= 10) return [`${load}, but the CPU is only ${cpu}% used. Processes are waiting for memory, check Memory & swap below.`, false];
+    if (ioWait >= 20) return [`${load}, but the CPU is only ${cpu}% used. Processes are waiting for the disk, check Disk IO below.`, false];
+    return [`${load}, but the CPU is only ${cpu}% used, so the server isn't overloaded. Many short processes or an account at its own CPU limit can raise the load like this.`, true];
+}
+
 function getServerLoad() {
     fetch('/json/load').then(res => res.json()).then(load => {
         const l1 = +load.load1min, l5 = +load.load5min, l15 = +load.load15min;
@@ -302,7 +322,8 @@ function getServerLoad() {
         updateLoadChart({ load1min: l1, load5min: l5, load15min: l15 });
         // 5 min average so a short spike doesn't warn
         const loadPercent = usageCores ? Math.round(l5 / usageCores * 100) : 0;
-        setUsageWarning('load', loadPercent >= 90 ? `Load average ${formatDecimal(l5)} is ${loadPercent}% of the ${usageCores} CPU cores, processes are waiting for CPU time.` : '');
+        const [text, note] = loadWarning(l5, loadPercent, usageCores, cpuReadings, +load.io_wait || 0, +load.memory_wait || 0);
+        setUsageWarning('load', text, note);
 
         // trend arrow, 1 min against 5 min
         const diff = l1 - l5;
@@ -324,10 +345,14 @@ function fetchCpuUsage() {
         let total = 0, count = 0;
         $.each(data, (core, usage) => {
             total += usage; count++;
-            container.append($('<span>').addClass('size-3 rounded-sm ' + coreShade(usage)).attr('title', `Core ${core}: ${usage.toFixed(1)}%`));
+            container.append($('<span>').addClass('h-6 rounded-sm ' + coreShade(usage)).attr('title', `Core ${core}: ${usage.toFixed(1)}%`));
         });
         const avg = count ? (total / count).toFixed(1) : 0;
         usageCores = count;
+        if (count) cpuReadings.push(total / count);
+        if (cpuReadings.length > 30) cpuReadings.shift();
+        // up to 32 cores fill one row, more go into even rows
+        container.css('grid-template-columns', `repeat(${count <= 32 ? count : Math.ceil(count / Math.ceil(count / 32))}, minmax(0, 1fr))`);
         container.attr('aria-label', `Per-core CPU load, ${count} cores, ${avg}% on average`);
         setUsageWarning('cpu', avg >= 90 ? `CPU is ${avg}% used. Check Processes for what's using it.` : '');
         $('#cpu_total').text(avg + '%');

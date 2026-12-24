@@ -41,6 +41,7 @@ func thresholdAdvice(v *notifThresholdView, h thresholdHost) {
 		} else {
 			v.Hint = fmt.Sprintf("Recommended: at least %d, 2× the %d CPU cores on this server.", rec, h.Cores)
 		}
+		v.Hint += " No email is sent when only accounts at their own CPU limit raise the load, that is shown in Notifications."
 		v.WarnBelow = rec
 		v.WarnLowText = fmt.Sprintf("Below %d, normal load on %d cores can trigger alerts.", rec, h.Cores)
 	case "cpu":
