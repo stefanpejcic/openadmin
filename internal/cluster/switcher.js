@@ -30,11 +30,32 @@
             body: JSON.stringify({ to: id })
         }).then(function (r) {
             if (!r.ok) { throw new Error('switch failed'); }
-            location.href = next || '/dashboard';
+            return typeof next === 'function' ? next() : next;
+        }).then(function (url) {
+            var here = location.pathname + location.search;
+            url = url || '/dashboard';
+            location.href = url;
+            // same address with a #tab only scrolls, the page has to load again from the other server
+            if (url.indexOf('#') !== -1 && url.split('#')[0] === here) { location.reload(); }
         }).catch(function () { alert('Could not switch server.'); });
     }
 
     window.clusterSwitchTo = switchTo;
+
+    // the page that is open now, on the server just switched to: without its filters if it refuses them, the dashboard if it doesn't have the page
+    function samePage() {
+        function has(url) {
+            return fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } }).then(function (r) {
+                return r.ok && new URL(r.url, location.href).pathname !== '/login';
+            }).catch(function () { return false; });
+        }
+        var path = location.pathname, full = path + location.search;
+        return has(full).then(function (ok) {
+            if (ok) { return full + location.hash; }
+            if (full === path) { return '/dashboard'; }
+            return has(path).then(function (ok) { return ok ? path : '/dashboard'; });
+        });
+    }
 
     // the search box lists users of every server as "name (server)", this opens one on its own server
     window.clusterGo = function (serverName, path) {
@@ -119,7 +140,7 @@
             if (s.unread) { sub += ' · ' + s.unread + ' unread'; }
             menu.appendChild(menuItem(s.name, function () {
                 if (s.id === state.active) { closeMenu(menu); return; }
-                switchTo(s.id);
+                switchTo(s.id, samePage);
             }, { active: s.id === state.active, level: statusLevel(s), sub: sub, paused: s.paused }));
         });
         menu.appendChild(css(document.createElement('div'), { height: '1px', margin: '.25rem 0', background: dark ? '#1f2937' : '#e5e7eb' }));
