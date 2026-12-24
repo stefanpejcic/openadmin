@@ -218,7 +218,7 @@ func TestServePHPPostSavesVersionIni(t *testing.T) {
 	p := &PHP{}
 	srv, client := newPHPTestServer(t, p)
 
-	resp, err := client.PostForm(srv.URL+"/settings/php", url.Values{"php84": {"opcache.enable=1"}})
+	resp, err := client.PostForm(srv.URL+"/settings/php", url.Values{"php84": {"opcache.enable=1\r\nmemory_limit=1G\r\n"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestServePHPPostSavesVersionIni(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(saved) != "opcache.enable=1" {
+	if string(saved) != "opcache.enable=1\nmemory_limit=1G\n" {
 		t.Fatalf("expected php84.ini saved, got %q", saved)
 	}
 }

@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -51,6 +53,52 @@ func TestApplyPanelSettings(t *testing.T) {
 			time.Sleep(60 * time.Millisecond)
 			if _, err := os.Stat(flag); (err == nil) != c.flag {
 				t.Fatalf("flag written = %v, want %v", err == nil, c.flag)
+			}
+		})
+	}
+}
+
+// podman blocked by an image build isn't a reason to ask for a restart
+func TestApplyPanelSettingsPodmanBusy(t *testing.T) {
+	origRun, origPoll, origWait := panelReloadPodman, panelReloadPoll, panelReloadWait
+	t.Cleanup(func() { panelReloadPodman, panelReloadPoll, panelReloadWait = origRun, origPoll, origWait })
+	panelReloadPoll = time.Millisecond
+
+	for name, c := range map[string]struct {
+		busy int
+		wait time.Duration
+		flag bool
+	}{
+		"free again": {4, time.Minute, false},
+		"stays busy": {1 << 30, 20 * time.Millisecond, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			panelReloadWait = c.wait
+			var mu sync.Mutex
+			calls, switches := 0, 0
+			panelReloadPodman = func(args ...string) (string, error) {
+				mu.Lock()
+				defer mu.Unlock()
+				if calls++; calls <= c.busy {
+					return "", context.DeadlineExceeded
+				}
+				if strings.HasSuffix(args[len(args)-1], "kill -HUP 1") {
+					switches++
+				}
+				return "ready " + strconv.Itoa(switches), nil
+			}
+			flag := filepath.Join(t.TempDir(), "openpanel_restart_needed")
+			if !applyPanelSettings(flag) {
+				t.Fatal("a busy podman counted as an old openpanel")
+			}
+			time.Sleep(100 * time.Millisecond)
+			if _, err := os.Stat(flag); (err == nil) != c.flag {
+				t.Fatalf("flag written = %v, want %v", err == nil, c.flag)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if !c.flag && switches != 1 {
+				t.Fatalf("asked for %d switches", switches)
 			}
 		})
 	}
