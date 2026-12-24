@@ -1239,6 +1239,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 		SummaryHealth: handlers.ClusterSummaryHealth(d.MySQL),
 		DashCounts:    handlers.ClusterDashCounts(d.MySQL),
 	}
+	cluster.DropFeaturesCache = handlers.DropFeaturesCache
 	clusterManager.RunBackground()
 	clusterManager.ResumeMoves()
 	handlers.ChromeClusterSwitcher = clusterManager.SwitcherTag

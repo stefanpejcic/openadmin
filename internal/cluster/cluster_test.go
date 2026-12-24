@@ -68,7 +68,7 @@ func TestDiffSkipsOtherGroupsAndMarksPinned(t *testing.T) {
 func TestApplyRefusesKeysOutsideTheAllowlist(t *testing.T) {
 	Dir = t.TempDir()
 	for _, key := range []string{"file:/root/.ssh/authorized_keys", "openpanel:LICENSE.key"} {
-		if err := applyChanges([]Change{{Key: key, New: "evil"}}); err == nil {
+		if err := applyChanges([]Change{{Key: key, New: "evil"}}, nil); err == nil {
 			t.Fatalf("applyChanges accepted %q", key)
 		}
 	}

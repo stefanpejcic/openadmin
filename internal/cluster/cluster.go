@@ -88,6 +88,8 @@ type State struct {
 	LastSyncAt    time.Time `json:"last_sync_at,omitempty"`
 	LastSyncMsg   string    `json:"last_sync_msg,omitempty"`
 	ClusterSize   int       `json:"cluster_size,omitempty"`
+	// entries of the merged lists that came from the master, only these are removed again
+	FromMaster map[string][]string `json:"from_master,omitempty"`
 }
 
 // Manager is the one cluster instance of this process

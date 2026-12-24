@@ -182,7 +182,7 @@ func (m *Manager) handleJoin(w http.ResponseWriter, r *http.Request) {
 		*s = State{
 			Role: RoleSlave, NodeID: resp.NodeID, NodeSecret: resp.Secret, MasterName: req.MasterName, MasterURL: req.MasterURL,
 			MasterSPKI: req.MasterSPKI, MasterTLSName: req.MasterTLSName, MasterPubHex: req.MasterPub,
-			Mode: mode, Groups: groups, Pinned: s.Pinned, LastRev: s.LastRev, LastSyncAt: s.LastSyncAt, LastSyncMsg: s.LastSyncMsg,
+			Mode: mode, Groups: groups, Pinned: s.Pinned, FromMaster: s.FromMaster, LastRev: s.LastRev, LastSyncAt: s.LastSyncAt, LastSyncMsg: s.LastSyncMsg,
 		}
 		return nil
 	})

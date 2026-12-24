@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/cluster"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/webtemplates"
 )
@@ -324,6 +325,7 @@ func (im *Imunify) ServeImunifyPHP(w http.ResponseWriter, r *http.Request) {
 	// the GUI does ignore/cleanup/restore over POST, so /websites counts may be stale now
 	if r.Method == http.MethodPost {
 		invalidateImunifyUsers()
+		cluster.DropImunifyCache()
 	}
 	// copies upstream headers as is incl Content-Encoding even though body is already read and maybe decompressed, kept as the original did
 	for k, vv := range header {

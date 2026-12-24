@@ -52,6 +52,9 @@ func dropOpenpanelFeaturesCache() {
 	}
 }
 
+// DropFeaturesCache is for cluster sync, which applies feature sets from the master
+func DropFeaturesCache() bool { return invalidateOpenpanelUserFeaturesCacheRun() }
+
 var featuresNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // invalidateOpenpanelUserFeaturesCacheRun is injectable so tests never touch a real redis socket. It scans for and deletes every cache entry matching featuresCacheKeyPatterns, so a feature-set edit here takes effect immediately instead of waiting out the cache's TTL. This is broad (every user/plan, not just ones using the edited feature set) since matching which cached entries are actually affected isn't worth the complexity for an action admins take rarely - returns whether it succeeded, used to decide whether a full restart flag is needed as a fallback.

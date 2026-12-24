@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -57,6 +56,7 @@ var (
 		"/etc/openpanel/openadmin/config/notifications.ini",
 		"/etc/openpanel/bind9/zone_template.txt",
 		"/etc/openpanel/bind9/zone_template_ipv6.txt",
+		imunifyPatternsPath,
 	}
 	// files that hold a key, they go with the secrets group and are masked in the diff
 	secretFileGlobs = []string{
@@ -73,6 +73,9 @@ func iniPath(file string) string {
 
 // classify says which group a key belongs to, "" means it never leaves this server, apply checks it too so a bad master can't write anywhere else
 func classify(key string) string {
+	if key == imunifyIgnoreKey {
+		return GroupCore
+	}
 	if path, ok := strings.CutPrefix(key, filePrefix); ok {
 		if filepath.Clean(path) != path {
 			return ""
@@ -142,6 +145,9 @@ func BuildSnapshot() (*Snapshot, error) {
 			values[filePrefix+path] = string(raw)
 		}
 	}
+	if v, ok := imunifyIgnoreValue(); ok {
+		values[imunifyIgnoreKey] = v
+	}
 	return &Snapshot{Rev: snapshotRev(values), Values: values}, nil
 }
 
@@ -206,6 +212,9 @@ func masked(changes []Change) []Change {
 			c.Old = fmt.Sprintf("(%d bytes)", len(c.Old))
 			c.New = fmt.Sprintf("(%d bytes)", len(c.New))
 		}
+		if c.Key == imunifyIgnoreKey {
+			c.Old, c.New = strings.ReplaceAll(c.Old, "\n", ", "), strings.ReplaceAll(c.New, "\n", ", ")
+		}
 	}
 	return changes
 }
@@ -253,13 +262,16 @@ func (m *Manager) PreviewPull(groups []string) ([]Change, error) {
 	if len(groups) == 0 {
 		groups = st.Groups
 	}
-	return masked(diff(local.Values, remote.Values, groups, st.Pinned)), nil
+	values, _ := mergeFromMaster(local.Values, remote.Values, st.FromMaster)
+	return masked(diff(local.Values, values, groups, st.Pinned)), nil
 }
 
 type SyncResult struct {
 	Applied int    `json:"applied"`
 	Skipped int    `json:"skipped"`
 	Message string `json:"message"`
+	// Services says which panels reload for it, "" when everything applied live
+	Services string `json:"services,omitempty"`
 }
 
 // Pull applies the master's settings here, pinned keys stay as they are
@@ -272,11 +284,13 @@ func (m *Manager) Pull(groups []string) (SyncResult, error) {
 	if err != nil {
 		return SyncResult{}, m.recordSync(st.LastRev, err)
 	}
+	DropImunifyCache()
 	local, err := BuildSnapshot()
 	if err != nil {
 		return SyncResult{}, m.recordSync(st.LastRev, err)
 	}
-	changes := diff(local.Values, remote.Values, groups, st.Pinned)
+	values, fromMaster := mergeFromMaster(local.Values, remote.Values, st.FromMaster)
+	changes := diff(local.Values, values, groups, st.Pinned)
 	res := SyncResult{}
 	var apply []Change
 	for _, c := range changes {
@@ -286,19 +300,38 @@ func (m *Manager) Pull(groups []string) (SyncResult, error) {
 			apply = append(apply, c)
 		}
 	}
+	res.Applied = len(apply)
+	rev, listFailed := followRev(remote.Rev), ""
 	if len(apply) > 0 {
-		if err := applyChanges(apply); err != nil {
+		var ie imunifyError
+		if err := applyChanges(apply, st.FromMaster); errors.As(err, &ie) {
+			res.Applied--
+			rev, listFailed = "", ", "+ie.Error()
+		} else if err != nil {
 			return SyncResult{}, m.recordSync(st.LastRev, err)
 		}
-		restartServices()
+		res.Services = planApply(apply).run()
 	}
-	res.Applied = len(apply)
-	res.Message = fmt.Sprintf("%d setting(s) applied, %d pinned and kept", res.Applied, res.Skipped)
+	if _, ok := local.Values[imunifyIgnoreKey]; !ok && imunifyInstalled() {
+		// ImunifyAV didn't answer, follow mode tries again
+		rev = ""
+	}
+	res.Message = fmt.Sprintf("%d setting(s) applied, %d pinned and kept", res.Applied, res.Skipped) + listFailed
 	if res.Applied > 0 {
 		Notify("Settings synced from the master", res.Message+".", "info")
 	}
 	_ = m.update(func(s *State) error {
-		s.LastRev, s.LastSyncAt, s.LastSyncMsg = remote.Rev, time.Now(), res.Message
+		s.LastRev, s.LastSyncAt, s.LastSyncMsg = rev, time.Now(), res.Message
+		owned := map[string][]string{}
+		for k, v := range s.FromMaster {
+			owned[k] = v
+		}
+		for k, v := range fromMaster {
+			if !hasString(s.Pinned, k) && (k != imunifyIgnoreKey || listFailed == "") {
+				owned[k] = v
+			}
+		}
+		s.FromMaster = owned
 		return nil
 	})
 	return res, nil
@@ -316,7 +349,7 @@ func (m *Manager) recordSync(rev string, cause error) error {
 func backupDir() string { return filepath.Join(Dir, "backups") }
 
 // backup copies every file a change touches, a file that didn't exist yet is listed so rollback removes it
-func backup(paths []string) error {
+func backup(paths []string, ignored *imunifyBackup, before map[string][]string) error {
 	dir := filepath.Join(backupDir(), time.Now().Format("20060102-150405.000"))
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -342,6 +375,14 @@ func backup(paths []string) error {
 	if err := writeJSONFile(filepath.Join(dir, "missing.json"), missing); err != nil {
 		return err
 	}
+	if err := writeJSONFile(filepath.Join(dir, fromMasterName), before); err != nil {
+		return err
+	}
+	if ignored != nil {
+		if err := writeJSONFile(filepath.Join(dir, imunifyBackupName), ignored); err != nil {
+			return err
+		}
+	}
 	entries, err := os.ReadDir(backupDir())
 	if err == nil && len(entries) > keepBackup {
 		for _, e := range entries[:len(entries)-keepBackup] {
@@ -351,11 +392,17 @@ func backup(paths []string) error {
 	return nil
 }
 
-func applyChanges(changes []Change) error {
+// applyChanges writes the changes, before is what the master owned in the merged lists until now, undo needs it
+func applyChanges(changes []Change, before map[string][]string) error {
 	touched := map[string]bool{}
+	var ignored *imunifyBackup
 	for _, c := range changes {
 		if classify(c.Key) == "" {
 			return fmt.Errorf("refusing to sync %q", c.Key)
+		}
+		if c.Key == imunifyIgnoreKey {
+			ignored = &imunifyBackup{Old: c.Old, New: c.New}
+			continue
 		}
 		if path, ok := strings.CutPrefix(c.Key, filePrefix); ok {
 			touched[path] = true
@@ -368,12 +415,15 @@ func applyChanges(changes []Change) error {
 	for p := range touched {
 		paths = append(paths, p)
 	}
-	if err := backup(paths); err != nil {
+	if err := backup(paths, ignored, before); err != nil {
 		return fmt.Errorf("could not back up current settings: %w", err)
 	}
 
 	loaded := map[string]config.Data{}
 	for _, c := range changes {
+		if c.Key == imunifyIgnoreKey {
+			continue
+		}
 		if path, ok := strings.CutPrefix(c.Key, filePrefix); ok {
 			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 				return err
@@ -395,14 +445,24 @@ func applyChanges(changes []Change) error {
 			return err
 		}
 	}
+	// last, so a stopped ImunifyAV doesn't keep the other settings from applying
+	if ignored != nil {
+		if err := changeImunifyIgnored(ignored.Old, ignored.New); err != nil {
+			return imunifyError{err}
+		}
+	}
 	return nil
 }
 
-// Rollback restores the newest backup
-func (m *Manager) Rollback() (string, error) {
+// Rollback restores the newest backup and says which panels reload for it
+func (m *Manager) Rollback() (name, services string, err error) {
 	entries, err := os.ReadDir(backupDir())
 	if err != nil || len(entries) == 0 {
-		return "", errors.New("there is no backup to restore")
+		return "", "", errors.New("there is no backup to restore")
+	}
+	before, err := BuildSnapshot()
+	if err != nil {
+		return "", "", err
 	}
 	latest := filepath.Join(backupDir(), entries[len(entries)-1].Name())
 	root := filepath.Join(latest, "files")
@@ -417,7 +477,7 @@ func (m *Manager) Rollback() (string, error) {
 		return os.WriteFile(strings.TrimPrefix(p, root), raw, 0644)
 	})
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", err
+		return "", "", err
 	}
 	if raw, err := os.ReadFile(filepath.Join(latest, "missing.json")); err == nil {
 		var missing []string
@@ -428,31 +488,28 @@ func (m *Manager) Rollback() (string, error) {
 			}
 		}
 	}
+	listErr := undoImunifyIgnored(latest)
+	var fromMaster map[string][]string
+	raw, ownedErr := os.ReadFile(filepath.Join(latest, fromMasterName))
+	if ownedErr == nil {
+		ownedErr = json.Unmarshal(raw, &fromMaster)
+	}
 	if err := os.RemoveAll(latest); err != nil {
-		return "", err
+		return "", "", err
 	}
 	_ = m.update(func(s *State) error {
 		s.LastRev, s.LastSyncAt, s.LastSyncMsg = "", time.Now(), "last sync undone"
+		// backups from before 2.0.41 don't have it
+		if ownedErr == nil {
+			s.FromMaster = fromMaster
+		}
 		return nil
 	})
-	restartServices()
-	return filepath.Base(latest), nil
-}
-
-// restartServices runs detached and delayed so the http response that triggered it still goes out
-func restartServices() {
-	// a restart can hang with the container stuck in "Stopping", then it's removed and brought up again
-	script := `sleep 2; timeout 15 podman exec openpanel sh -c '[ -s "/run/openpanel.handover.$(cut -d" " -f22 /proc/1/stat)" ] && kill -HUP 1' >/dev/null 2>&1 || timeout 90 podman restart openpanel >/dev/null 2>&1 || { timeout 60 podman rm -f openpanel >/dev/null 2>&1; cd /root && timeout 180 podman-compose up -d openpanel >/dev/null 2>&1; }; pid=$(systemctl show -p MainPID --value admin); if [ "$pid" != 0 ] && [ "$(cat /run/openadmin.handover 2>/dev/null)" = "$pid" ]; then kill -HUP "$pid"; else systemctl restart admin; fi`
-	if path, err := exec.LookPath("systemd-run"); err == nil {
-		unit := fmt.Sprintf("openadmin-cluster-restart-%d", time.Now().UnixNano())
-		if exec.Command(path, "--unit="+unit, "--collect", "--quiet", "/bin/bash", "-c", script).Run() == nil {
-			return
-		}
+	after, err := BuildSnapshot()
+	if err != nil {
+		return "", "", err
 	}
-	cmd := exec.Command("/bin/bash", "-c", script)
-	if cmd.Start() == nil {
-		go cmd.Wait()
-	}
+	return filepath.Base(latest), planApply(snapshotChanges(before.Values, after.Values)).run(), listErr
 }
 
 // UnsyncedCount is how many shared values changed on the master since the last push
@@ -535,7 +592,7 @@ func (m *Manager) RunBackground() {
 			case RoleSlave:
 				if st.Mode == ModeFollow && time.Since(lastFollow) >= followPoll {
 					lastFollow = time.Now()
-					if remote, err := m.fetchMasterSnapshot(); err == nil && remote.Rev != st.LastRev {
+					if remote, err := m.fetchMasterSnapshot(); err == nil && followRev(remote.Rev) != st.LastRev {
 						_, _ = m.Pull(nil)
 					}
 				}

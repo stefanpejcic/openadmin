@@ -273,7 +273,7 @@ func (c *Cluster) HandleSync(w http.ResponseWriter, r *http.Request) {
 	ok, failed := c.Manager.PushSettings(ids, syncGroups(r))
 	var parts []string
 	for name, res := range ok {
-		parts = append(parts, name+": "+res.Message)
+		parts = append(parts, name+": "+res.Message+"."+servicesNote(res.Services))
 	}
 	sort.Strings(parts)
 	if len(failed) > 0 {
@@ -304,6 +304,14 @@ func (c *Cluster) ServeDiff(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]interface{}{"changes": changes})
 }
 
+// servicesNote is the end of a sync message, empty when nothing had to reload
+func servicesNote(services string) string {
+	if services == "" {
+		return ""
+	}
+	return " " + services + "."
+}
+
 // HandlePull handles POST /server/cluster/pull, the slave's "Sync from master"
 func (c *Cluster) HandlePull(w http.ResponseWriter, r *http.Request) {
 	res, err := c.Manager.Pull(syncGroups(r))
@@ -311,11 +319,7 @@ func (c *Cluster) HandlePull(w http.ResponseWriter, r *http.Request) {
 		c.flashBack(w, r, "Sync failed: "+err.Error(), "error")
 		return
 	}
-	suffix := ""
-	if res.Applied > 0 {
-		suffix = " OpenPanel is reloading and OpenAdmin restarting."
-	}
-	c.flashBack(w, r, res.Message+"."+suffix, "success")
+	c.flashBack(w, r, res.Message+"."+servicesNote(res.Services), "success")
 }
 
 // HandleSlaveSettings handles POST /server/cluster/settings
@@ -335,12 +339,12 @@ func (c *Cluster) HandleSlaveSettings(w http.ResponseWriter, r *http.Request) {
 
 // HandleRollback handles POST /server/cluster/rollback
 func (c *Cluster) HandleRollback(w http.ResponseWriter, r *http.Request) {
-	name, err := c.Manager.Rollback()
+	name, services, err := c.Manager.Rollback()
 	if err != nil {
 		c.flashBack(w, r, err.Error(), "error")
 		return
 	}
-	c.flashBack(w, r, fmt.Sprintf("Settings restored from backup %s. OpenPanel is reloading and OpenAdmin restarting.", name), "success")
+	c.flashBack(w, r, fmt.Sprintf("Settings restored from backup %s.", name)+servicesNote(services), "success")
 }
 
 // HandleLeave handles POST /server/cluster/leave
