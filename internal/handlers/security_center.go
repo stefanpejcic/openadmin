@@ -47,10 +47,14 @@ const securityCenterTTL = 10 * time.Minute
 var SecurityCenterCachePath = "/var/cache/openadmin/security-center.json"
 
 var securityStatusRun = func(ctx context.Context, idle bool) (string, error) {
+	return securityStatusCommand(ctx, idle)
+}
+
+func securityStatusCommand(ctx context.Context, idle bool, extra ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	var stdout, stderr bytes.Buffer
-	name, args := lowPrio(idle, "opencli", "security", "status", "--json")
+	name, args := lowPrio(idle, "opencli", append([]string{"security", "status", "--json"}, extra...)...)
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -121,7 +125,10 @@ func refreshSecurityStatus(manual bool) {
 	}
 	secCache.running, secCache.manual = true, manual
 	secCache.Unlock()
+	started := time.Now()
 	go func() {
+		// a setting saved while this ran may have been read before the change
+		defer func() { recheckSecurity(secTouchedSince(started)...) }()
 		// OpenAdmin's own checks run next to the opencli one
 		extra := make(chan []secLayer, 1)
 		go func() {
@@ -147,10 +154,7 @@ func refreshSecurityStatus(manual bool) {
 			return
 		}
 		secCache.report, secCache.err = &rep, ""
-		if b, err := json.Marshal(&rep); err == nil {
-			_ = os.MkdirAll(filepath.Dir(SecurityCenterCachePath), 0o700)
-			_ = os.WriteFile(SecurityCenterCachePath, b, 0o600)
-		}
+		secSaveReport(&rep)
 	}()
 }
 
@@ -219,21 +223,27 @@ var secExtraLayers = func(ctx context.Context) []secLayer {
 		logins.State = "off"
 	}
 	out = append(out, logins)
-	out = append(out, secPanelUpdatesLayer())
-	out = append(out, secServiceImageLayers()...)
+	if secWants(ctx, "panel_updates") {
+		out = append(out, secPanelUpdatesLayer())
+	}
+	if secWants(ctx, "image_mailserver", "image_roundcube", "image_phpmyadmin") {
+		out = append(out, secServiceImageLayers()...)
+	}
 	if names, err := ftpPsRun(); err == nil && strings.TrimSpace(names) != "" {
 		if raw, err := os.ReadFile(FTPConfPath); err == nil {
 			out = append(out, secFTPLayer(string(raw)))
 		}
 	}
 	out = append(out, secHiddenFilesLayer(readTemplateFiles([]string{"docker_nginx_domain", "docker_openresty_domain", "docker_apache_domain"})))
-	if l, ok := secCloudflareLayer(ctx, secDomainCloudflareOnly()); ok {
-		out = append(out, l)
+	if secWants(ctx, "cloudflare") {
+		if l, ok := secCloudflareLayer(ctx, secDomainCloudflareOnly()); ok {
+			out = append(out, l)
+		}
 	}
 	if st, err := readRateLimitStatus(); err == nil && len(st.Domains) > 0 {
 		out = append(out, secRateLimitLayer(st, sentinelOn("ratelimit")))
 	}
-	if SecurityClusterManager != nil {
+	if SecurityClusterManager != nil && secWants(ctx, "cluster") {
 		if l, ok := secClusterLayer(SecurityClusterManager.State(), SecurityClusterManager.Health, SecurityClusterManager.PreviewPull); ok {
 			out = append(out, l)
 		}
@@ -256,8 +266,10 @@ var secExtraLayers = func(ctx context.Context) []secLayer {
 	}
 	out = append(out, pw)
 	// the queue check only matters on a server that has mailboxes
-	if l, ok := secMailPTR(ctx); ok {
-		out = append(out, l)
+	if secWants(ctx, "ptr") {
+		if l, ok := secMailPTR(ctx); ok {
+			out = append(out, l)
+		}
 	}
 	if emailAccountsCount() > 0 {
 		if env, err := parseEnvFile(); err == nil {
@@ -424,10 +436,7 @@ func refreshSecurityPTR(ctx context.Context) *secReport {
 		rep.Layers = append(rep.Layers, l)
 	}
 	secCache.report = rep
-	if b, err := json.Marshal(rep); err == nil {
-		_ = os.MkdirAll(filepath.Dir(SecurityCenterCachePath), 0o700)
-		_ = os.WriteFile(SecurityCenterCachePath, b, 0o600)
-	}
+	secSaveReport(rep)
 	return rep
 }
 
@@ -856,7 +865,10 @@ func WarmSecurityCenter(delay time.Duration) {
 		secCache.Unlock()
 		if stale {
 			refreshSecurityStatus(false)
+			return
 		}
+		// an update or a reboot restarts OpenAdmin, the saved result still has the old versions
+		recheckSecurity("panel_updates", "os", "os_updates")
 	}()
 }
 
@@ -875,7 +887,12 @@ type SecRow struct {
 	Docs string
 	// Status is what the admin sees: ok, todo, optional or unknown
 	Status, Label string
+	// Button turns the protection on or off right on the page
+	Button *SecButton
 }
+
+// SecButton posts Value as the action to Href
+type SecButton struct{ Href, Value, Label string }
 
 // SecStage groups rows by where in the request path they act
 type SecStage struct {
@@ -948,7 +965,7 @@ var secRecOK = map[string]string{
 	"default_php":      "No action needed. The default is set in [Defaults](/settings/defaults#default-php).",
 	"eol_php":          "No action needed.",
 	"wp_vulns":         "No action needed. Scans are listed on the [Websites](/websites) page.",
-	"realtime_scan":    "No action needed. Manage it on the [ImunifyAV](/security/imunify/) page.",
+	"realtime_scan":    "No action needed.",
 	"malware_scan":     "No action needed.",
 	"mail_filter":      "No action needed. Mail services are set in [Email settings](/emails/settings).",
 	"mail_fail2ban":    "No action needed. Mail services are set in [Email settings](/emails/settings).",
@@ -995,7 +1012,7 @@ var secDocs = map[string]string{
 	"cloudflare":      "/docs/articles/domains/cloudflare-with-openpanel/",
 	"ssl":             "/docs/articles/domains/ssl-troubleshooting-guide/",
 	"eol_php":         "/docs/articles/user-experience/how-to-remove-old-php-versions/",
-	"realtime_scan":   "/docs/articles/security/setup-imunifyav/",
+	"realtime_scan":   "/docs/opencli/malware-realtime/",
 	"panel_logins":    "/docs/articles/dev-experience/rate_limiting_for_openpanel/",
 	"panel_updates":   "/docs/articles/install-update/how-to-enable-auto-update-openpanel/",
 	"kernel":          "/docs/articles/security/kernel-livepatch/",
@@ -1063,6 +1080,8 @@ func (s *SecurityCenter) ServeSecurityCenter(w http.ResponseWriter, r *http.Requ
 		http.Redirect(w, r, "/security/center", http.StatusSeeOther)
 		return
 	}
+	// a setting saved a moment ago is checked again before the page is shown
+	current := waitSecurityRecheck(secRecheckWait)
 	secCache.Lock()
 	rep, at, running, manual, errText := secCache.report, secCache.at, secCache.running, secCache.manual, secCache.err
 	secCache.Unlock()
@@ -1075,13 +1094,13 @@ func (s *SecurityCenter) ServeSecurityCenter(w http.ResponseWriter, r *http.Requ
 		Chrome:    buildChrome(r, "Security center"),
 		CSRFToken: csrf.Token(r),
 		Flashes:   auth.PopFlashes(w, r, s.Sessions),
-		Checking:  running && (manual || rep == nil),
+		Checking:  running && (manual || rep == nil) || !current,
 		Updating:  running && !manual && rep != nil,
 		Error:     errText,
 	}
 	// a re-check with results already on screen is a toast like on other pages, the first check gets the big spinner
 	if data.Checking && rep != nil {
-		data.Flashes = append(data.Flashes, auth.Flash{Category: "info", Message: "Checking all security features. The page reloads when the check is complete."})
+		data.Flashes = append(data.Flashes, auth.Flash{Category: "info", Message: secCheckingNote(current) + " The page reloads when the check is complete."})
 	}
 	if rep != nil {
 		with, total := s.admin2FA()
@@ -2346,20 +2365,33 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 		*r = SecRow{ID: r.ID, State: r.State, Stage: "inside", Name: "Real-time file scanning", Tool: "ImunifyAV, ClamAV or maldet",
 			Does: "Scans new and modified PHP and JavaScript files as they are written, and quarantines malware.",
 			Why:  "An uploaded web shell can be used within minutes, while a scheduled scan may not detect it for weeks.",
-			Rec:  "Enable with [ImunifyAV](/security/imunify/). Each new file adds a short scan. Use ClamAV only on servers with at least 4 GB of memory."}
-		if noSites {
-			r.Optional = true
-			r.Rec = secNoSitesRec + " " + r.Rec
-		}
+			Rec:  "Keep it enabled. Each new file adds a short scan."}
 		switch r.State {
 		case "on":
 			r.Now = "Enabled, using " + f.str("scanner") + "."
 			r.Act = fmt.Sprintf("%s checked, %s found, %s quarantined.", secPlural(f.num("scanned"), "file", "files"), thousands(f.num("detections")), thousands(f.num("quarantined")))
+			r.Button = &SecButton{"/security/realtime", "disable", "Turn off"}
 		case "off":
 			r.Now = "Disabled. New files are only checked by scheduled scans."
-			r.Rec += " To enable, run: opencli malware-realtime enable"
+			scanner := secRealtimeScanners[f.str("scanner")]
+			_, known := f["available"]
+			if known && len(f.list("available")) == 0 {
+				r.Now += " No scanner is installed."
+				r.Rec = "Install [ImunifyAV](/security/imunify/) first, then turn on real-time scanning here."
+				break
+			}
+			r.Button = &SecButton{"/security/realtime", "enable", "Turn on"}
+			r.Rec = "Turn it on with the button below."
+			if scanner != "" {
+				r.Rec = "Turn it on with the button below. It uses " + scanner + ", which is already installed."
+			}
+			r.Rec += " Each new file adds a short scan."
 		default:
 			r.Now = "Not supported by the installed opencli version."
+		}
+		if noSites {
+			r.Optional = true
+			r.Rec = secNoSitesRec + " " + r.Rec
 		}
 	})
 	if row, ok := malwareScanRow(by); ok {

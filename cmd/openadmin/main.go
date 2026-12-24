@@ -1108,6 +1108,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /security/center", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeSecurityCenter))
 	mux.HandleFunc("GET /security/center/system", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeSystemSummary))
 	mux.HandleFunc("POST /security/center", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeSecurityCenter))
+	mux.HandleFunc("POST /security/realtime", auth.RequireAdmin(sessions, authOpts, securityCenter.ServeRealtimeScan))
 	mux.HandleFunc("GET /security/firewall", auth.RequireAdmin(sessions, authOpts, firewall.ServeFirewallSettings))
 	mux.HandleFunc("GET /security/smtp-restrictions", auth.RequireAdmin(sessions, authOpts, smtpRestrictions.ServeSMTPRestrictions))
 	mux.HandleFunc("POST /security/smtp-restrictions", auth.RequireAdmin(sessions, authOpts, smtpRestrictions.HandleSMTPRestrictions))
@@ -1294,6 +1295,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	)
 
 	var handler http.Handler = handlers.NotFoundHandler(mux)
+	handler = handlers.SecurityRecheckMiddleware(handler)
 	handler = handlers.ActivityMiddleware(handler)
 	handler = handlers.RecoverMiddleware(handler)
 	handler = auth.ValidateSessionIPMiddleware(sessions, authOpts)(handler)
