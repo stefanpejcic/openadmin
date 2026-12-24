@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -23,6 +24,8 @@ import (
 
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
+	"openadmin/internal/config"
+	"openadmin/internal/iplookup"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/webtemplates"
 )
@@ -833,8 +836,6 @@ func readEnvFile(context string) map[string]string {
 	return out
 }
 
-var countryLookupClient = &http.Client{Timeout: 2 * time.Second}
-
 // an ip's country doesn't change, so each one is looked up once a day and a failed lookup is retried after 10 minutes
 var countryCodeCache struct {
 	mu sync.Mutex
@@ -850,38 +851,23 @@ func countryCodeForIP(ip string) string {
 	if ip == "" {
 		return ""
 	}
+	// a changed service in Settings > OpenPanel is asked right away
+	service := config.Load(OpenpanelSettingsConfigPath).Get("PANEL", iplookup.CountryKey, "")
+	key := service + " " + ip
 	countryCodeCache.mu.Lock()
-	e, hit := countryCodeCache.m[ip]
+	e, hit := countryCodeCache.m[key]
 	countryCodeCache.mu.Unlock()
 	if hit && (time.Since(e.at) < 10*time.Minute || (e.code != "" && time.Since(e.at) < 24*time.Hour)) {
 		return e.code
 	}
-	code := lookupCountryCode(ip)
+	code := iplookup.Country(context.Background(), service, ip)
 	countryCodeCache.mu.Lock()
 	if countryCodeCache.m == nil {
 		countryCodeCache.m = map[string]countryCodeEntry{}
 	}
-	countryCodeCache.m[ip] = countryCodeEntry{code: code, at: time.Now()}
+	countryCodeCache.m[key] = countryCodeEntry{code: code, at: time.Now()}
 	countryCodeCache.mu.Unlock()
 	return code
-}
-
-func lookupCountryCode(ip string) string {
-	resp, err := countryLookupClient.Get("https://api.country.is/" + ip)
-	if err != nil {
-		return ""
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return ""
-	}
-	var data struct {
-		Country string `json:"country"`
-	}
-	if json.NewDecoder(resp.Body).Decode(&data) != nil {
-		return ""
-	}
-	return data.Country
 }
 
 // ServeDetail handles GET /users/{username}.
@@ -960,7 +946,7 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	features, _ := FeaturesForSet(featuresPath)
 
-	// the slow parts shell out to podman or opencli, sample the cgroup for 200ms or ask country.is, so they run side by side
+	// the slow parts shell out to podman or opencli, sample the cgroup for 200ms or ask for the country, so they run side by side
 	var (
 		services     []composeServiceView
 		serviceState userServiceState

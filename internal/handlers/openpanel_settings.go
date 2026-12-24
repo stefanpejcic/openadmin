@@ -14,6 +14,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
+	"openadmin/internal/iplookup"
 	"openadmin/internal/license"
 	"openadmin/internal/webtemplates"
 )
@@ -59,6 +60,7 @@ var openpanelStringFields = []string{
 	"filemanager_buttons_style", "filemanager_edit_extensions",
 	"filemanager_image_extensions", "filemanager_archives_extensions",
 	"logout_url",
+	"public_ip_url", "country_url",
 	"captcha_provider", "recaptcha_site_key", "recaptcha_secret_key",
 	"turnstile_site_key", "turnstile_secret_key", "custom_captcha_site_key",
 	"applications_dashboard_items",
@@ -81,6 +83,7 @@ const (
 	openpanelSingleLine
 	openpanelOptionList // space-separated, each from options, at least one
 	openpanelTemplateDir
+	openpanelServiceURL // empty means our service
 )
 
 type openpanelRule struct {
@@ -151,6 +154,8 @@ var openpanelValidValues = map[string]openpanelRule{
 	"ai_base_url":                     {kind: openpanelSingleLine},
 	"ai_api_key":                      {kind: openpanelSingleLine},
 	"logout_url":                      {kind: openpanelSingleLine},
+	"public_ip_url":                   {kind: openpanelServiceURL},
+	"country_url":                     {kind: openpanelServiceURL},
 	"template":                        {kind: openpanelTemplateDir},
 	"allow_user_theme":                {kind: openpanelEnum, options: []string{"yes", "no"}},
 }
@@ -190,6 +195,13 @@ func validateOpenpanelValue(key, value string) (normalized string, ok bool, errM
 	case openpanelSingleLine:
 		// the config is key=value per line, a newline would break the file
 		return strings.Join(strings.Fields(value), " "), true, ""
+
+	case openpanelServiceURL:
+		address := strings.TrimSpace(value)
+		if address != "" && !iplookup.ValidURL(address) {
+			return "", false, fmt.Sprintf("Error: '%s' must be a full address that starts with http:// or https:// for %s.", value, key)
+		}
+		return address, true, ""
 
 	case openpanelTemplateDir:
 		name := strings.TrimSpace(value)
@@ -253,7 +265,7 @@ func openpanelSectionForKey(key string) string {
 	if strings.HasPrefix(key, "filemanager_") || key == "autopurge_trash" {
 		return "FILES"
 	}
-	if key == "terminal_timeout" || key == "menu_style" || key == "template" || key == "allow_user_theme" || key == "applications_dashboard_items" || key == "hidden_docker_apps" {
+	if key == "terminal_timeout" || key == "menu_style" || key == "template" || key == "allow_user_theme" || key == "applications_dashboard_items" || key == "hidden_docker_apps" || key == iplookup.IPKey || key == iplookup.CountryKey {
 		return "PANEL"
 	}
 	switch key {
@@ -447,6 +459,8 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 		"OpenpanelRAMMB":     int(openpanelRAMGB * 1024),
 		"OpenpanelRAM":       formatLimit(openpanelRAMGB) + " GB",
 		"MySQLCustomVersion": mysqlCustomVersion(),
+		"DefaultIPURL":       iplookup.DefaultIPURL,
+		"DefaultCountryURL":  iplookup.DefaultCountryURL,
 		"SiteCount":          totalSites(defaultsSiteTypesRun(o.MySQL)),
 		"ConfigData":         configData,
 		"PanelThemes":        panelThemes,
@@ -486,4 +500,9 @@ func mysqlCustomVersion() string {
 		return v
 	}
 	return ""
+}
+
+// ServeServerCountry is the country of the server's own IP, for the flag preview in the tooltip
+func ServeServerCountry(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]string{"country": countryCodeForIP(chromeSite.PublicIP)})
 }

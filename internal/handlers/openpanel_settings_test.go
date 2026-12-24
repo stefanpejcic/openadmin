@@ -169,6 +169,8 @@ func TestOpenpanelSectionForKey(t *testing.T) {
 		"filemanager_upload_size":      "FILES",
 		"autopurge_trash":              "FILES",
 		"terminal_timeout":             "PANEL",
+		"public_ip_url":                "PANEL",
+		"country_url":                  "PANEL",
 		"menu_style":                   "PANEL",
 		"template":                     "PANEL",
 		"applications_dashboard_items": "PANEL",
@@ -753,5 +755,20 @@ func TestDockerSocketSetting(t *testing.T) {
 	}
 	if s := openpanelSectionForKey("docker_socket"); s != "DOCKER" {
 		t.Fatalf("docker_socket goes in [DOCKER], got %s", s)
+	}
+}
+
+func TestValidateOpenpanelServiceURL(t *testing.T) {
+	for _, key := range []string{"public_ip_url", "country_url"} {
+		for in, want := range map[string]string{"": "", " https://ip.example.com ": "https://ip.example.com", "http://10.0.0.5:8080/{ip}/country?t=1": "http://10.0.0.5:8080/{ip}/country?t=1"} {
+			if v, ok, msg := validateOpenpanelValue(key, in); !ok || v != want {
+				t.Errorf("%s %q: got %q %v %q", key, in, v, ok, msg)
+			}
+		}
+		for _, in := range []string{"ip.example.com", "ftp://ip.example.com", "https://", "javascript:alert(1)", "https://a.b/\nkey=1"} {
+			if _, ok, _ := validateOpenpanelValue(key, in); ok {
+				t.Errorf("%s accepted %q", key, in)
+			}
+		}
 	}
 }

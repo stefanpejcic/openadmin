@@ -37,7 +37,7 @@ var (
 		"openpanel:DEFAULT.dir": true, "openpanel:DEFAULT.brand_name": true, "openpanel:DEFAULT.logo": true, "openpanel:DEFAULT.favicon": true,
 		"openpanel:DEFAULT.logout_url": true, "openpanel:DEFAULT.enabled_modules": true,
 		"openpanel:PANEL.autoupdate": true, "openpanel:PANEL.autopatch": true, "openpanel:PANEL.template": true,
-		"openpanel:PANEL.screenshots": true, "openpanel:PANEL.favicons": true, "openpanel:PANEL.temporary_links": true, "openpanel:PANEL.favorites_items": true,
+		"openpanel:PANEL.screenshots": true, "openpanel:PANEL.favicons": true, "openpanel:PANEL.temporary_links": true, "openpanel:PANEL.public_ip_url": true, "openpanel:PANEL.country_url": true, "openpanel:PANEL.favorites_items": true,
 		"openpanel:PANEL.terminal_timeout": true, "openpanel:PANEL.menu_style": true, "openpanel:PANEL.applications_dashboard_items": true,
 	}
 	iniSecretSections = map[string]map[string]bool{

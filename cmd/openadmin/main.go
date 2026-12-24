@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
@@ -25,6 +26,7 @@ import (
 	"openadmin/internal/cluster"
 	"openadmin/internal/config"
 	"openadmin/internal/handlers"
+	"openadmin/internal/iplookup"
 	"openadmin/internal/license"
 	"openadmin/internal/mysqldb"
 	"openadmin/internal/server"
@@ -1074,6 +1076,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /settings/open-panel", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeOpenpanelSettings))
 	mux.HandleFunc("POST /settings/open-panel", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeOpenpanelSettings))
 	mux.HandleFunc("GET /brand/{file}", auth.RequireAdmin(sessions, authOpts, handlers.ServeBrandFile))
+	mux.HandleFunc("GET /settings/open-panel/country", auth.RequireAdmin(sessions, authOpts, handlers.ServeServerCountry))
 	mux.HandleFunc("GET /settings/open-panel/theme-screenshot/{theme}", auth.RequireAdmin(sessions, authOpts, handlers.ServeThemeScreenshot))
 	mux.HandleFunc("POST /settings/open-panel/themes/install", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeInstallTheme))
 	mux.HandleFunc("POST /settings/open-panel/themes/uninstall", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeUninstallTheme))
@@ -1368,8 +1371,11 @@ func osHostname() string {
 	return h
 }
 
-// detectPublicIP dials a UDP "connection" to learn the local address, it asks no outside service
+// detectPublicIP asks the IP services, and when none answers dials a UDP "connection" to learn the local address
 func detectPublicIP() string {
+	if ip := iplookup.PublicIP(context.Background(), config.Openpanel().Get("PANEL", iplookup.IPKey, "")); ip != "" {
+		return ip
+	}
 	conn, err := net.Dial("udp", "8.8.8.8:80")
 	if err != nil {
 		return "Unknown"
