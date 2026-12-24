@@ -3088,26 +3088,30 @@
                 "method": "GET",
                 "path": "/api/settings/general",
                 "auth": "RequireAPIAdmin",
-                "description": "Returns the current general server settings: the user-panel and admin-panel ports, the reverse-proxy backend, the forced admin domain, and whether dev mode is on.",
+                "description": "Returns the current general server settings: the user-panel and admin-panel ports, the reverse-proxy backend, the forced admin domain, whether dev mode is on, whether usage stats are collected, and whether anonymous totals are shared with the OpenPanel project.",
                 "response": {
                     "port": "2083",
                     "admin_port": "2087",
                     "proxy": "openpanel",
                     "force_domain": "panel.example.com",
-                    "dev_mode": "off"
+                    "dev_mode": "off",
+                    "usage_stats": "off",
+                    "usage_stats_share": "off"
                 }
             },
             {
                 "method": "POST",
                 "path": "/api/settings/general",
                 "auth": "RequireAPIAdmin",
-                "description": "Updates general server settings (domain, ports, proxy backend, dev mode); applies only the values that changed, writes OpenPanel/OpenAdmin restart-needed flag files as appropriate, and reports which settings were changed.",
+                "description": "Updates general server settings (domain, ports, proxy backend, dev mode, usage stats and sharing them); applies only the values that changed, writes OpenPanel/OpenAdmin restart-needed flag files as appropriate, and reports which settings were changed.",
                 "body": {
                     "force_domain": "panel.example.com",
                     "2087_port": "2087",
                     "2083_port": "2083",
                     "openpanel_proxy": "openpanel",
-                    "dev_mode": "off"
+                    "dev_mode": "off",
+                    "usage_stats": "off",
+                    "usage_stats_share": "off"
                 },
                 "response": {
                     "success": true,

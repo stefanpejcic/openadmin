@@ -405,6 +405,12 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /settings/notifications":                   func(r *http.Request) string { return "Changed notification settings" },
 
 	// settings
+	"POST /dashboard/usage-consent": func(r *http.Request) string {
+		if r.FormValue("share") == "on" {
+			return "Turned on sharing of usage totals"
+		}
+		return "Declined sharing of usage totals"
+	},
 	"POST /settings/caddy":              func(r *http.Request) string { return "Changed Caddy settings" },
 	"POST /settings/php":                func(r *http.Request) string { return "Changed PHP settings" },
 	"POST /php/{value}":                 func(r *http.Request) string { return actJoin("Changed PHP", actPath(r, "value")) },

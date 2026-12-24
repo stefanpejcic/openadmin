@@ -84,6 +84,8 @@ type dashboardPageData struct {
 	UsageStale *usageStaleNote
 	// an outdated OS can point to moving the server, not on a cluster master or with more than 10 accounts
 	OSMoveHint bool
+	// the admin hasn't said yet if usage totals may be shared
+	AskUsageShare bool
 }
 
 // onboardingPageData is the 3-step wizard shown after login until it's dismissed
@@ -190,13 +192,15 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		writeJSON(w, data)
 		return
 	}
+	chrome := buildChrome(r, "Dashboard")
 	webtemplates.Render(w, "dashboard.html", dashboardPageData{
-		Chrome:             buildChrome(r, "Dashboard"),
+		Chrome:             chrome,
 		dashboardAdminData: data,
 		Flashes:            auth.PopFlashes(w, r, d.Sessions),
 		Layout:             d.layout(r),
 		UsageStale:         resourceUsageStale(time.Now()),
 		OSMoveHint:         osMoveHint,
+		AskUsageShare:      chrome.IsAdmin && !chrome.TourShow && askUsageShare(),
 	})
 }
 

@@ -278,6 +278,36 @@
         </div>
     </div>
 
+    {{$panelErrors := false}}{{range .}}{{if .Day.PanelErrors}}{{$panelErrors = true}}{{end}}{{end}}
+    {{if $panelErrors}}
+    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+
+    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+        <div>
+            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Panel errors</h2>
+            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">OpenPanel pages and API calls that failed with a 5xx error that day, and who ran into them. A * stands for a domain, file or id.</p>
+        </div>
+        <div class="lg:col-span-2 space-y-6" id="summary-panel-errors">
+            {{range .}}{{$sd := .}}{{with .Day.PanelErrors}}
+            <div class="space-y-3">
+                {{if $multi}}<h3 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-50"><span class="inline-block size-2.5 rounded-xs {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</h3>{{end}}
+                <p class="text-sm text-gray-900 dark:text-gray-50">{{.TotalLabel}}.</p>
+                <ul role="list" class="divide-y divide-gray-200 rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+                    {{range .Pages}}
+                    <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                        <span class="min-w-0"><span class="block truncate font-mono text-xs text-gray-900 dark:text-gray-50" title="{{.Method}} {{.Path}}">{{.Method}} {{.Path}}</span>{{if .Users}}<span class="block truncate text-xs text-gray-500 dark:text-gray-500">{{.UsersLabel}}</span>{{end}}</span>
+                        <span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.Status}} · {{.CountLabel}}× · last at {{.Last}}</span>
+                    </li>
+                    {{end}}
+                </ul>
+                {{if .MorePages}}<p class="text-xs text-gray-500 dark:text-gray-500">and {{.MorePages}} more</p>{{end}}
+                <p class="text-sm"><a href="{{.Link}}" class="text-blue-500 hover:underline hover:underline-offset-4">Open the OpenPanel error log</a></p>
+            </div>
+            {{end}}{{end}}
+        </div>
+    </div>
+    {{end}}
+
     {{$backup := false}}{{range .}}{{if .Day.Backup}}{{$backup = true}}{{end}}{{end}}
     {{if $backup}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
@@ -384,6 +414,38 @@
                 {{end}}{{end}}
             </ul>
             {{end}}
+        </div>
+    </div>
+    {{end}}
+
+    {{$usage := false}}{{range .}}{{if .Day.Usage}}{{$usage = true}}{{end}}{{end}}
+    {{if $usage}}
+    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+
+    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+        <div>
+            <h2 id="module-usage" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Module usage</h2>
+            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">What users opened in their panel that day. Your own visits with Login as user aren't counted.</p>
+        </div>
+        <div class="lg:col-span-2 space-y-6">
+            {{range .}}{{$sd := .}}{{with .Day.Usage}}
+            <div class="space-y-3">
+                {{if $multi}}<h3 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-50"><span class="inline-block size-2.5 rounded-xs {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</h3>{{end}}
+                <p class="text-sm text-gray-900 dark:text-gray-50">{{.Active}} {{if eq .Active 1}}user was{{else}}users were{{end}} active{{if .OptedOut}}<span class="text-gray-500 dark:text-gray-500">, {{.OptedOut}} opted out</span>{{end}}.</p>
+                {{if .Features}}
+                <table class="w-full text-sm">
+                    <thead><tr class="border-b border-gray-200 text-left text-xs text-gray-500 dark:border-gray-800 dark:text-gray-500">
+                        <th scope="col" class="py-2 pr-4 font-medium">Module</th><th scope="col" class="py-2 pr-4 text-right font-medium">Users</th><th scope="col" class="py-2 text-right font-medium">Changes made</th>
+                    </tr></thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                        {{range .Features}}<tr class="tabular-nums text-gray-900 dark:text-gray-50"><td class="py-2 pr-4">{{.Title}}</td><td class="py-2 pr-4 text-right">{{.Users}}</td><td class="py-2 text-right">{{.Writes}}</td></tr>
+                        {{end}}
+                    </tbody>
+                </table>
+                {{end}}
+                {{if .Failing}}<p class="text-xs text-yellow-700 dark:text-yellow-500">Failed requests: {{range $i, $f := .Failing}}{{if $i}}, {{end}}{{$f.Title}} ({{$f.Errors}}){{end}}.</p>{{end}}
+            </div>
+            {{end}}{{end}}
         </div>
     </div>
     {{end}}

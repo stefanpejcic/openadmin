@@ -137,6 +137,7 @@
                     <div class="flex flex-col gap-1">
                         <span class="font-medium text-gray-900 dark:text-gray-50">{{index . "title"}}</span>
                         <span class="hidden sm:inline text-xs text-gray-500 dark:text-gray-500">{{index . "description"}}</span>
+                        {{if and .status .usage}}<span x-show="!enabled" x-cloak role="status" class="flex items-start gap-1.5 whitespace-normal text-xs text-yellow-700 dark:text-yellow-500"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><span>{{.usage}}</span></span>{{end}}
                     </div>
                 </td>
               <td class="p-4 text-sm text-gray-900 dark:text-gray-50">

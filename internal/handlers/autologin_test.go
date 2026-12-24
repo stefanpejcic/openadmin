@@ -164,6 +164,9 @@ func TestServeLoginTokenRedirectsWithLink(t *testing.T) {
 	if !strings.Contains(got, "admin_port=2087") {
 		t.Fatalf("expected admin_port in link, got %s", got)
 	}
+	if !strings.Contains(got, "support=1") {
+		t.Fatalf("the panel can't tell it's an admin, got %s", got)
+	}
 	if !strings.Contains(got, "username=testuser") {
 		t.Fatalf("expected username in link, got %s", got)
 	}
@@ -204,6 +207,9 @@ func TestServeLoginTokenImpersonateModeAndHTTPS(t *testing.T) {
 	got := string(body)
 	if !strings.Contains(got, "https://panel.example.com:2083") {
 		t.Fatalf("expected https scheme with custom domain, got %s", got)
+	}
+	if !strings.Contains(got, "support=1") {
+		t.Fatalf("the panel can't tell it's an admin, got %s", got)
 	}
 	if !strings.Contains(got, "impersonate=yes") {
 		t.Fatalf("expected impersonate=yes when config says 'yes', got %s", got)

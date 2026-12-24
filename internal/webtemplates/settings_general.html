@@ -236,6 +236,53 @@
     </div>
 </div>
 
+<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
+
+<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3 pb-6" x-data="{ usagestats: {{if eq .UsageStats "on"}}true{{else}}false{{end}}, share: {{if eq .UsageShare "on"}}true{{else}}false{{end}}, report: '', loading: false,
+        preview() {
+            if (this.report) { this.report = ''; return; }
+            this.loading = true;
+            fetch('/settings/general/usage-report', { credentials: 'same-origin' }).then(r => r.text()).catch(() => 'The report could not be loaded.').then(t => { this.report = t.trim(); this.loading = false; });
+        } }">
+    <div>
+        <h2 id="usage-stats" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Usage stats</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">See which modules your users open.</p>
+    </div>
+    <div class="lg:col-span-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
+            <div class="col-span-full">
+
+            <label for="usage_stats" class="text-sm font-medium text-gray-900 dark:text-gray-50">Count module usage</label>
+
+    <div class="relative mt-2 flex w-full flex-grow items-center space-x-3">
+        <label class="inline-flex cursor-pointer">
+            <input type="checkbox" role="switch" id="usage_stats" class="peer sr-only" x-model="usagestats"{{if eq .UsageStats "on"}} checked{{end}}>
+            <span class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+        </label>
+        <span class="text-sm text-gray-900 dark:text-gray-50" x-text="usagestats ? 'Enabled' : 'Disabled'"></span>
+        <input type="hidden" name="usage_stats" :value="usagestats ? 'on' : 'off'">
+    </div>
+    <p class="mt-2 max-w-2xl text-xs text-gray-500 dark:text-gray-500">Counts per user and module how often it was opened, changed something or failed. No URLs, IP addresses or content, and visits you make with Login as user aren't counted. The counts stay on this server for 90 days and users can opt out under Account > Privacy.</p>
+    {{with .UsageOptedOut}}<p class="mt-2 max-w-2xl text-xs text-gray-500 dark:text-gray-500">{{len .}} {{if eq (len .) 1}}user has{{else}}users have{{end}} opted out: {{join . ", "}}.</p>{{end}}
+    <div x-show="usagestats" x-cloak class="mt-6">
+        <label for="usage_stats_share" class="text-sm font-medium text-gray-900 dark:text-gray-50">Share anonymous totals with the OpenPanel project</label>
+        <div class="relative mt-2 flex w-full flex-grow items-center space-x-3">
+            <label class="inline-flex cursor-pointer">
+                <input type="checkbox" role="switch" id="usage_stats_share" class="peer sr-only" x-model="share"{{if eq .UsageShare "on"}} checked{{end}}>
+                <span class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+            </label>
+            <span class="text-sm text-gray-900 dark:text-gray-50" x-text="share ? 'Enabled' : 'Disabled'"></span>
+            <input type="hidden" name="usage_stats_share" :value="share ? 'on' : 'off'">
+        </div>
+        <p class="mt-2 max-w-2xl text-xs text-gray-500 dark:text-gray-500">Shows the project which modules are worth working on. Sends one report a day with totals per module, the panel version, the edition and a random ID. No usernames, domains, hostname, IP address or license key are in it.</p>
+        <button type="button" @click="preview()" :disabled="loading" :aria-expanded="(report !== '').toString()" aria-controls="usage-report-preview" class="mt-2 text-xs text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500" x-text="loading ? 'Loading' : report ? 'Hide the report' : 'See yesterday\'s report'"></button>
+        <pre id="usage-report-preview" x-show="report" x-cloak x-text="report" class="mt-2 max-h-52 overflow-y-auto rounded-md bg-gray-50 p-3 font-mono text-xs text-gray-900 dark:bg-gray-900 dark:text-gray-50"></pre>
+    </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 </form>
 
 

@@ -337,6 +337,14 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 		return
 	}
 
+	owner := ""
+	if currentUser.Role == "reseller" {
+		owner = currentUser.Username
+	}
+	// only accounts this set applies to, a reseller's own copy goes for their users
+	addUsageWarnings(f.MySQL, allFeatures, func(a usageAccount) bool {
+		return a.featureSet == plan && FeatureSetPathForPlan(plan, a.owner) == configFilePath && (owner == "" || a.owner == owner)
+	})
 	webtemplates.Render(w, "settings_features_plan.html", mergeChrome(map[string]interface{}{
 		"Plan":     plan,
 		"Features": allFeatures,

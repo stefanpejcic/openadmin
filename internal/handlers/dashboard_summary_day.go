@@ -38,6 +38,15 @@ type summaryDay struct {
 	WAF *summaryWAF
 	// sentinel's blocklist check of the server IP that day, nil when it didn't run (no mail server, relay host, no mailboxes)
 	RBL *summaryRBL
+	// what accounts opened that day, nil when usage stats were off
+	Usage *summaryUsage
+	// requests OpenPanel answered with a 5xx that day, nil when there were none
+	PanelErrors *summaryPanelErrors
+}
+
+// empty is a day nothing was recorded for
+func (d *summaryDay) empty() bool {
+	return d.Health == nil && d.Mail == nil && len(d.Problems) == 0 && len(d.Malware) == 0 && d.Backup == nil && len(d.Speeds) == 0 && d.WAF == nil && d.RBL == nil && d.Usage == nil && d.PanelErrors == nil
 }
 
 type summaryHealth struct {
@@ -113,9 +122,9 @@ func loadSummaryDay(db *sql.DB, day string) *summaryDay {
 	if err != nil {
 		return nil
 	}
-	out := &summaryDay{Health: summaryHealthFor(day), Mail: summaryMailFor(d), Malware: summaryMalwareFor(db, day), Backup: summaryBackupFor(day), Speeds: summarySpeedsFor(db, day), WAF: summaryWAFFor(db, day), RBL: summaryRBLFor(day)}
+	out := &summaryDay{Health: summaryHealthFor(day), Mail: summaryMailFor(d), Malware: summaryMalwareFor(db, day), Backup: summaryBackupFor(day), Speeds: summarySpeedsFor(db, day), WAF: summaryWAFFor(db, day), RBL: summaryRBLFor(day), Usage: summaryUsageFor(db, d), PanelErrors: summaryPanelErrorsFor(day, 8)}
 	out.Problems, out.MoreProblems = summaryProblemsFor(day, 8)
-	if out.Health == nil && out.Mail == nil && len(out.Problems) == 0 && len(out.Malware) == 0 && out.Backup == nil && len(out.Speeds) == 0 && out.WAF == nil && out.RBL == nil {
+	if out.empty() {
 		return nil
 	}
 	return out
@@ -440,7 +449,7 @@ func summaryServerDays(db *sql.DB, userID int64, day, hostname string) []summary
 	var mu sync.Mutex
 	ClusterManager.CallAllData("summary_health", day, func(id, name string, raw json.RawMessage) {
 		var d summaryDay
-		if json.Unmarshal(raw, &d) != nil || (d.Health == nil && d.Mail == nil && len(d.Problems) == 0 && len(d.Malware) == 0 && d.Backup == nil && len(d.Speeds) == 0 && d.WAF == nil && d.RBL == nil) {
+		if json.Unmarshal(raw, &d) != nil || d.empty() {
 			return
 		}
 		if d.WAF != nil {
@@ -456,6 +465,9 @@ func summaryServerDays(db *sql.DB, userID int64, day, hostname string) []summary
 			if d.Speeds[i].Link != "" {
 				d.Speeds[i].Link = ClusterManager.OpenLink(userID, id, d.Speeds[i].Link)
 			}
+		}
+		if d.PanelErrors != nil {
+			d.PanelErrors.Link = ClusterManager.OpenLink(userID, id, d.PanelErrors.Link)
 		}
 		if d.Backup != nil {
 			d.Backup.Link = ClusterManager.OpenLink(userID, id, d.Backup.Link)

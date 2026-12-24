@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"database/sql"
 	"net/http"
 	"openadmin/internal/bootstrap"
 	"os"
@@ -17,6 +18,7 @@ import (
 // General bundles the /settings/general handler.
 type General struct {
 	Sessions *auth.Manager
+	MySQL    *sql.DB
 	// read once at startup on purpose, after toggling dev mode the page keeps the old value until OpenAdmin restarts, the restart flag only asks for it
 	DevMode bool
 }
@@ -180,6 +182,14 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 			openadminRestartNeeded = true
 		}
 
+		if saveUsageStats(r.PostFormValue("usage_stats")) {
+			changes = append(changes, "usage_stats")
+			openpanelChanged = true
+		}
+		if saveUsageShare(r.PostFormValue("usage_stats"), r.PostFormValue("usage_stats_share")) {
+			changes = append(changes, "usage_stats_share")
+		}
+
 		openadminPortCurrentValue, _ := strconv.Atoi(generalOpenadminPort())
 		if adminPort != openadminPortCurrentValue {
 			generalSetAdminPortRun(strconv.Itoa(adminPort))
@@ -234,6 +244,8 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 		"ForceDomainIsDomain": isDomain(forceDomain),
 		"SSLCurrentSetting":   generalSSLStatus(forceDomain),
 		"DevMode":             devModeStr,
+		"UsageStats":          usageStatsValue(),
+		"UsageShare":          usageShareValue(),
 	}
 	if ClusterManager != nil {
 		if st := ClusterManager.State(); st.Role == cluster.RoleSlave {
@@ -246,6 +258,7 @@ func (g *General) ServeGeneral(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	data["UsageOptedOut"] = usageOptOuts(g.MySQL)
 	data["Flashes"] = auth.PopFlashes(w, r, g.Sessions)
 	merged := mergeChrome(data, r, "General Settings")
 	// mergeChrome's site-wide DevMode bool would overwrite this page's on/off value
