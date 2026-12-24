@@ -171,6 +171,10 @@ func TestOpenpanelSectionForKey(t *testing.T) {
 		"terminal_timeout":             "PANEL",
 		"public_ip_url":                "PANEL",
 		"country_url":                  "PANEL",
+		"screenshots":                  "PANEL",
+		"favicons":                     "PANEL",
+		"temporary_links":              "PANEL",
+		"eol_url":                      "PANEL",
 		"menu_style":                   "PANEL",
 		"template":                     "PANEL",
 		"applications_dashboard_items": "PANEL",
@@ -650,9 +654,16 @@ func TestOpenpanelSettingsFormFieldsMatchHandler(t *testing.T) {
 	}
 	var posted []string
 	for _, m := range regexp.MustCompile(`\bname="([^"]+)"`).FindAllStringSubmatch(string(raw), -1) {
-		// install_theme and theme post to their own endpoints, wp profile rows go through saveWPProfilesForm, logo uploads become logo urls in saveBrandUpload
-		if m[1] != "csrf_token" && m[1] != "install_theme" && m[1] != "theme" && !strings.Contains(m[1], "wp_profile_") && !strings.HasSuffix(m[1], "_file") {
+		// install_theme and theme post to their own endpoints, wp profile rows go through saveWPProfilesForm, privacy_ and usage_stats through savePrivacyForm, logo uploads become logo urls in saveBrandUpload
+		if m[1] != "csrf_token" && m[1] != "install_theme" && m[1] != "theme" && !strings.Contains(m[1], "wp_profile_") && !strings.HasSuffix(m[1], "_file") && !strings.HasPrefix(m[1], "privacy_") && !strings.HasPrefix(m[1], "usage_stats") {
 			posted = append(posted, m[1])
+		}
+	}
+	// the address fields of the services under Privacy
+	posted = slices.DeleteFunc(posted, func(k string) bool { return k == "{{.Key}}" })
+	for _, s := range privacyServices {
+		if s.Default != "" {
+			posted = append(posted, s.Key)
 		}
 	}
 	handled := slices.Concat(openpanelIntFields, openpanelStringFields, openpanelFileFields, []string{"password_breach_check"})
@@ -759,7 +770,7 @@ func TestDockerSocketSetting(t *testing.T) {
 }
 
 func TestValidateOpenpanelServiceURL(t *testing.T) {
-	for _, key := range []string{"public_ip_url", "country_url"} {
+	for _, key := range []string{"public_ip_url", "country_url", "screenshots", "favicons", "temporary_links", "eol_url"} {
 		for in, want := range map[string]string{"": "", " https://ip.example.com ": "https://ip.example.com", "http://10.0.0.5:8080/{ip}/country?t=1": "http://10.0.0.5:8080/{ip}/country?t=1"} {
 			if v, ok, msg := validateOpenpanelValue(key, in); !ok || v != want {
 				t.Errorf("%s %q: got %q %v %q", key, in, v, ok, msg)

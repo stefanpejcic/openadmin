@@ -30,6 +30,7 @@
     </div>
 
     <div class="px-4 py-6 sm:px-6 lg:px-8">
+    {{template "section_menu"}}
         <div class="max-w-7xl space-y-6">
 
             {{if not .Status.Running}}
@@ -58,7 +59,7 @@
             </div>
             {{end}}
 
-            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <dl id="overview" data-section="Overview" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
                     <dt class="text-sm text-gray-500 dark:text-gray-400">Detection</dt>
                     <dd class="mt-2 flex items-center gap-2">{{if .Status.Running}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Running</span>{{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Stopped</span>{{end}}{{if .Status.Version}}<span class="text-xs text-gray-500">v{{.Status.Version}}</span>{{end}}</dd>
@@ -83,7 +84,7 @@
                 <input type="hidden" name="action" value="sharing"/>
                 <input type="hidden" name="sharing" value="{{if .Status.Sharing}}off{{else}}on{{end}}"/>
                 <div>
-                    <h2 class="flex items-center gap-2 text-sm font-semibold">Report attackers to CrowdSec {{if .Status.Sharing}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">On</span>{{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-700 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-300 dark:ring-gray-400/20">Off</span>{{end}}</h2>
+                    <h2 id="sharing" data-section="Report attackers" class="flex items-center gap-2 text-sm font-semibold">Report attackers to CrowdSec {{if .Status.Sharing}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">On</span>{{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-700 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-300 dark:ring-gray-400/20">Off</span>{{end}}</h2>
                     <p class="mt-1 max-w-3xl text-xs text-gray-500 dark:text-gray-400">When on, the IP address, attack type and time of each detection on this server are sent to CrowdSec. Website content, visitors and logs are never sent. CrowdSec gives a smaller community blocklist to servers that don't report.</p>
                 </div>
                 <button type="submit" class="inline-flex items-center whitespace-nowrap rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 shrink-0">{{if .Status.Sharing}}Turn off{{else}}Turn on{{end}}</button>
@@ -92,7 +93,7 @@
             <section class="space-y-3">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                        <h2 class="text-base font-semibold">Blocked now</h2>
+                        <h2 id="blocked" class="text-base font-semibold">Blocked now</h2>
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">IP addresses blocked because of what they did on this server, or blocked by hand. The community blocklist is not listed here.</p>
                     </div>
                     <form method="post" action="/security/crowdsec" class="flex flex-wrap items-center gap-2">
@@ -150,7 +151,7 @@
 
             <section class="space-y-3">
                 <div>
-                    <h2 class="text-base font-semibold">Recent detections</h2>
+                    <h2 id="detections" class="text-base font-semibold">Recent detections</h2>
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">The last 25 attacks CrowdSec noticed on this server.</p>
                 </div>
                 <div class="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800">

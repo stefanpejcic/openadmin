@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -32,6 +33,12 @@ const (
 )
 
 var quotedChunkRe = regexp.MustCompile(`"([^"]*)"`)
+
+// dnsModuleOff is true when the admin turned the DNS module off, DNS records aren't looked up then
+func dnsModuleOff() bool {
+	mods, ok := enabledModulesCache.get(ModulesConfigFilePath, parseEnabledModules)
+	return ok && mods != nil && !slices.Contains(mods, "dns")
+}
 
 // lookupTXT is swapped in tests so they never hit real DNS
 var lookupTXT = func(ctx context.Context, name string) []string {
@@ -234,6 +241,7 @@ func securityPTR(refresh bool) (deliverabilityPTR, bool) {
 
 type deliverabilityPageData struct {
 	webtemplates.Chrome
+	DNSOff    bool
 	CSRFToken string
 	Flashes   []auth.Flash
 }
@@ -241,6 +249,11 @@ type deliverabilityPageData struct {
 // ServeDeliverability handles GET /emails/deliverability, the rows come from ?output=json so the page itself opens right away
 func (e *Emails) ServeDeliverability(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("output") == "json" {
+		if dnsModuleOff() {
+			w.WriteHeader(http.StatusForbidden)
+			writeJSON(w, map[string]string{"error": "The DNS module is off, so DNS records aren't checked."})
+			return
+		}
 		scope := scopeFor(r, e.MySQL)
 		refresh := r.URL.Query().Get("refresh") != ""
 		cached := filterRows(scope, e.allDeliverability(refresh), func(d deliverabilityRow) bool { return scope.AllowsDomain(d.Domain) })
@@ -261,6 +274,7 @@ func (e *Emails) ServeDeliverability(w http.ResponseWriter, r *http.Request) {
 	}
 	webtemplates.Render(w, "emails_deliverability.html", deliverabilityPageData{
 		Chrome:    buildChrome(r, "Email deliverability"),
+		DNSOff:    dnsModuleOff(),
 		CSRFToken: csrf.Token(r),
 		Flashes:   auth.PopFlashes(w, r, e.Sessions),
 	})

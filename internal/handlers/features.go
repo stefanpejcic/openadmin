@@ -348,6 +348,7 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 	webtemplates.Render(w, "settings_features_plan.html", mergeChrome(map[string]interface{}{
 		"Plan":     plan,
 		"Features": allFeatures,
+		"Groups":   groupModules(allFeatures),
 		"Flashes":  auth.PopFlashes(w, r, f.Sessions),
 	}, r, "Feature manager"))
 }

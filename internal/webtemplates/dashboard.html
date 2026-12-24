@@ -210,7 +210,7 @@
     </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="{{asset "/static/vendor/chartjs/chart.umd.min.js"}}"></script>
 <script src="{{asset "/static/dist/js/charts.js"}}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -784,7 +784,9 @@ const renderNewsItems = (items) => {
 
     </div>
 
+{{template "usage_notice_widget" .}}
 </dl>
+{{template "usage_notice_dialog" .}}
 
 
 
@@ -798,7 +800,7 @@ const renderNewsItems = (items) => {
 </div>
 
 {{if not .IsReseller}}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script src="{{asset "/static/vendor/sortablejs/Sortable.min.js"}}"></script>
 <script>
 // dashboard layout saved on the admin's account: widget order, width, collapsed widgets and the header buttons
 (function () {
@@ -807,8 +809,8 @@ const renderNewsItems = (items) => {
     var grid = document.getElementById('dashboard-widgets');
     if (!grid) { return; }
     // default arrangement, a saved order or width replaces it
-    var DEFAULT_ORDER = ['usage', 'tasks', 'cluster', 'activity', 'info', 'news'];
-    var DEFAULT_SIZE = { tasks: 1, usage: 2, cluster: 1, activity: 1, info: 1, news: 1 };
+    var DEFAULT_ORDER = ['usage', 'tasks', 'cluster', 'activity', 'info', 'news', 'improve'];
+    var DEFAULT_SIZE = { tasks: 1, usage: 2, cluster: 1, activity: 1, info: 1, news: 1, improve: 3 };
     var DEFAULT_COLLAPSED = {};
     function isCollapsed(id) { return id in layout.collapsed ? !!layout.collapsed[id] : !!DEFAULT_COLLAPSED[id]; }
     // widgets with their own collapse button
@@ -915,7 +917,8 @@ const renderNewsItems = (items) => {
     }
 
     function apply() {
-        (layout.order.length ? layout.order : DEFAULT_ORDER).forEach(function (id) {
+        // a widget the saved order doesn't know yet goes last
+        layout.order.concat(DEFAULT_ORDER.filter(function (id) { return layout.order.indexOf(id) < 0; })).forEach(function (id) {
             var w = grid.querySelector(':scope > [data-widget="' + id + '"]');
             if (w) { grid.appendChild(w); }
         });
@@ -1119,36 +1122,17 @@ const renderNewsItems = (items) => {
 })();
 </script>
 {{end}}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+<script src="{{asset "/static/vendor/moment/moment.min.js"}}"></script>
 
 <script src="/static/pages/dashboard.js" defer="defer"></script>
 <script>
-    // endoflife.date maps the os-release name to a product and release, cached a day per release in the browser
-    var EOL_PRODUCTS = [
-        [/^Ubuntu (\d+\.\d+)/, 'ubuntu'],
-        [/^Debian GNU\/Linux (\d+)/, 'debian'],
-        [/^AlmaLinux (\d+)/, 'almalinux'],
-        [/^Rocky Linux (\d+)/, 'rocky-linux'],
-        [/^CentOS Stream (\d+)/, 'centos-stream'],
-        [/^CentOS Linux (\d+)/, 'centos'],
-        [/^Red Hat Enterprise Linux[^\d]*(\d+)/, 'rhel'],
-    ];
-    function checkOSEol(osName, local) {
+    // the server shown on the page looks up when its own OS stops getting updates
+    function checkOSEol(osName, base, local) {
         var box = document.getElementById('system-os-eol');
         box.classList.add('hidden');
-        var name = String(osName || ''), product = '', cycle = '';
-        EOL_PRODUCTS.some(function (p) { var m = name.match(p[0]); if (m) { product = p[1]; cycle = m[1]; } return !!m; });
-        if (!product) return;
-        var key = 'eol:' + product + ':' + cycle, cached = null;
-        try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
-        var got = cached && Date.now() - cached.at < 86400000
-            ? Promise.resolve(cached.data)
-            : fetch('https://endoflife.date/api/' + product + '/' + encodeURIComponent(cycle) + '.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-                if (d) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data: d })); } catch (e) {} }
-                return d;
-            });
-        got.then(function (d) {
-            if (!d || typeof d.eol !== 'string') return;
+        var name = String(osName || '');
+        fetch(base + '/json/os-eol').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            if (!d || !d.eol) return;
             var eol = new Date(d.eol + 'T00:00:00'), days = Math.round((eol - new Date()) / 86400000);
             var label = name.replace(/\s*\(.*\)\s*$/, '');
             var level = days < 0 ? 'error' : days < 183 ? 'warning' : '';
@@ -1207,7 +1191,7 @@ const renderNewsItems = (items) => {
             document.getElementById('system-uptime').textContent = formatUptime(data.uptime);
             document.getElementById('system-processes').textContent = data.running_processes;
             document.getElementById('system-packages').textContent = data.package_updates;
-            checkOSEol(data.os, !node);
+            checkOSEol(data.os, base, !node);
             showSecurityBadges(!node);
             // 2.0.22 has the security fixes, anything older gets the update nudge
             var minVersion = [2, 0, 22];
@@ -1299,22 +1283,6 @@ function isNewerVersion(current, latest) {
     return false;
 }
 </script>
-
-    {{if .AskUsageShare}}
-    <form id="usage-consent" method="post" action="/dashboard/usage-consent" role="dialog" aria-labelledby="usage-consent-title" aria-describedby="usage-consent-text" class="fixed bottom-4 right-4 z-40 rounded-md border border-gray-200 bg-white p-6 shadow-lg dark:border-gray-900 dark:bg-raised" style="width:min(26rem,calc(100vw - 2rem))">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <h2 id="usage-consent-title" class="text-base font-semibold text-gray-900 dark:text-gray-50">Share usage stats with OpenPanel?</h2>
-        <div id="usage-consent-text" class="mt-2 space-y-2 text-sm text-gray-500 dark:text-gray-500">
-            <p>If you agree, this server counts which modules your users open and sends the totals once a day. It helps the project decide what to improve.</p>
-            <p>The report also has the panel version, edition and a random ID, but no usernames, domains, hostname or license key. Your users can opt out under Account > Privacy.</p>
-        </div>
-        <a href="https://openpanel.com/docs/admin/settings/general/#share-usage-stats-with-the-openpanel-project" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">See what is sent</a>
-        <div class="mt-4 flex justify-end gap-2">
-            <button type="submit" name="share" value="off" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Don't share</button>
-            <button type="submit" name="share" value="on" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Share totals</button>
-        </div>
-    </form>
-    {{end}}
 
     </main>
 

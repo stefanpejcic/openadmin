@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"openadmin/internal/config"
+	"openadmin/internal/iplookup"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,6 +36,61 @@ var allowedFilePrefixes = []string{
 	"https://raw.githubusercontent.com/stefanpejcic/OpenPanel/refs/heads/main/UPDATES/",
 }
 
+// public data the master looks up once for all its slaves, support dates, domain suffixes and versions of images
+var allowedDataPrefixes = []string{
+	"https://api.openpanel.com/eol/",
+	"https://api.openpanel.com/publicsuffix/",
+	"https://api.openpanel.com/cloudflare-ips/",
+	"https://api.openpanel.com/php-versions/",
+	"https://api.openpanel.com/vulnerability/",
+	"https://ip.openpanel.com/countrycode/",
+	"https://api.country.is/",
+}
+
+var hubTagsRe = regexp.MustCompile(`^https://hub\.docker\.com/v2/repositories/[a-z0-9._-]+/[a-z0-9._-]+/tags/?\?[a-z0-9_=&]+$`)
+
+const mcrTagsURL = "https://mcr.microsoft.com/v2/dotnet/sdk/tags/list"
+
+const (
+	dataCacheTTL     = time.Hour
+	dataFetchTimeout = 10 * time.Second
+)
+
+// allowedDataURL: the master's own settings decide, so a slave can't make it ask an address its admin didn't set
+func allowedDataURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.User != nil || u.Fragment != "" || strings.Contains(u.Path, "..") || len(raw) > 512 {
+		return false
+	}
+	panel := config.Load(config.OpenpanelConfigPath)
+	if raw == mcrTagsURL || hubTagsRe.MatchString(raw) {
+		return !iplookup.Off(panel.Get("PANEL", "image_versions", ""))
+	}
+	for prefix, key := range map[string]string{"https://api.openpanel.com/publicsuffix/": "suffix_list", "https://api.openpanel.com/cloudflare-ips/": "cloudflare_ranges"} {
+		if strings.HasPrefix(raw, prefix) && iplookup.Off(panel.Get("PANEL", key, "")) {
+			return false
+		}
+	}
+	if u.RawQuery == "" {
+		for _, p := range allowedDataPrefixes {
+			if strings.HasPrefix(raw, p) {
+				return true
+			}
+		}
+	}
+	for _, key := range []string{iplookup.CountryKey, "eol_url"} {
+		base, _, _ := strings.Cut(iplookup.Clean(panel.Get("PANEL", key, "")), "{ip}")
+		b, err := url.Parse(base)
+		if err != nil || !iplookup.ValidURL(base) || b.Scheme != u.Scheme || b.Host != u.Host {
+			continue
+		}
+		if strings.HasPrefix(raw, base) {
+			return true
+		}
+	}
+	return false
+}
+
 // ErrFileNotFound: the file doesn't exist upstream, like the update script of a version that has none
 var ErrFileNotFound = errors.New("not found")
 
@@ -53,6 +110,9 @@ func allowedFileURL(raw string) bool {
 // fileDownload fetches url into dest, swapped in tests
 var fileDownload = func(raw, dest string) error {
 	c := &http.Client{Timeout: 30 * time.Minute}
+	if !allowedFileURL(raw) {
+		c.Timeout = dataFetchTimeout
+	}
 	resp, err := c.Get(raw)
 	if err != nil {
 		return err
@@ -86,6 +146,8 @@ func cachedFile(raw string) (string, error) {
 	ttl := fileCacheTTL
 	if versionedFileRe.MatchString(raw) {
 		ttl = versionedFileCacheTTL
+	} else if !allowedFileURL(raw) {
+		ttl = dataCacheTTL
 	}
 	if st, err := os.Stat(path); err == nil && time.Since(st.ModTime()) < ttl {
 		return path, nil
@@ -121,7 +183,7 @@ func (m *Manager) handleFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw := r.URL.Query().Get("url")
-	if !allowedFileURL(raw) {
+	if !allowedFileURL(raw) && !allowedDataURL(raw) {
 		http.Error(w, "this file can't be fetched through the master", http.StatusBadRequest)
 		return
 	}
@@ -141,7 +203,7 @@ func (m *Manager) handleFile(w http.ResponseWriter, r *http.Request) {
 
 // FileFromMaster downloads url through the master into dest, run on a slave; with dest "" it only checks the file exists
 func FileFromMaster(raw, dest string) error {
-	if !allowedFileURL(raw) {
+	if !allowedFileURL(raw) && !allowedDataURL(raw) {
 		return errors.New("this file can't be fetched through the master")
 	}
 	resp, err := cliManager().slaveGet("/_cluster/file?url="+url.QueryEscape(raw), time.Hour)
@@ -174,4 +236,20 @@ func FileFromMaster(raw, dest string) error {
 		return err
 	}
 	return os.Rename(tmp, dest)
+}
+
+// MasterGet is the master's copy of public data, run on a slave; ErrNotSlave anywhere else
+func MasterGet(raw string, timeout time.Duration) ([]byte, error) {
+	if !allowedDataURL(raw) {
+		return nil, errors.New("this address can't be fetched through the master")
+	}
+	resp, err := cliManager().slaveGet("/_cluster/file?url="+url.QueryEscape(raw), timeout)
+	if err != nil {
+		if strings.HasSuffix(err.Error(), "master answered: not found") {
+			return nil, ErrFileNotFound
+		}
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 }

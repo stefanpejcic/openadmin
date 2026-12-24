@@ -13,13 +13,42 @@
 
 <div x-data="{
     searchQuery: '',
-    toggleAll: null,
-    applyToAll(state) {
-        this.toggleAll = state;
-        document.querySelectorAll('[data-row]').forEach(el => {
-            Alpine.$data(el).enabled = state;
+    areaFilter: '',
+    shown: -1,
+    areaCounts: {},
+    onCounts: {},
+    matchTotal: -1,
+    init() {
+        this.$watch('searchQuery', () => this.applyFilters());
+        this.$watch('areaFilter', v => { this.applyFilters(); history.replaceState(null, '', v ? '#area-' + v : location.pathname + location.search) });
+        if (location.hash.startsWith('#area-')) this.areaFilter = location.hash.slice(6);
+        this.$nextTick(() => { this.applyFilters(); this.countOn(); });
+    },
+    // counts follow the search but not the picked area, so the menu shows where the matches are
+    applyFilters() {
+        const q = this.searchQuery.toLowerCase(), counts = {};
+        let total = 0, shown = 0;
+        document.querySelectorAll('section[data-area]').forEach(sec => {
+            let n = 0;
+            sec.querySelectorAll('[data-row]').forEach(row => { row.hidden = !!q && !row.dataset.search.includes(q); if (!row.hidden) n++; });
+            counts[sec.dataset.area] = n;
+            total += n;
+            const inArea = this.areaFilter === '' || sec.dataset.area === this.areaFilter;
+            sec.hidden = n === 0 || !inArea;
+            if (inArea) shown += n;
         });
-    }
+        this.areaCounts = counts; this.matchTotal = total; this.shown = shown;
+    },
+    countOn() {
+        const on = {};
+        document.querySelectorAll('section[data-area]').forEach(sec => { on[sec.dataset.area] = sec.querySelectorAll('button[role=switch][aria-checked=true]').length; });
+        this.onCounts = on;
+    },
+    setRows(rows, state) {
+        rows.forEach(el => { if (!el.hidden && !el.hasAttribute('data-locked')) Alpine.$data(el).enabled = state; });
+        this.$dispatch('op-unsaved');
+    },
+    applyToAll(state) { this.setRows(document.querySelectorAll('section[data-area]:not([hidden]) [data-row]'), state); }
 }">
     <div x-data="{ showSection: false }" class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
@@ -64,11 +93,8 @@
     </div>
 
 
-<div class="">
-  <div class="space-y-3">
-    <div class="px-4 pt-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-x-6">
-                <div class="flex w-full flex-col gap-2 sm:w-fit sm:flex-row sm:items-center">
-                    <div class="relative w-full sm:max-w-[250px] sm:[&>input]:h-[30px]">
+<div class="flex flex-col gap-2 border-b border-gray-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8 dark:border-gray-800">
+    <div class="relative w-full sm:max-w-[250px] sm:[&>input]:h-[30px]">
     <input id="tour-features-search" x-model="searchQuery"  class="relative block w-full appearance-none rounded-md border px-2.5 py-1.5 outline-none transition sm:text-sm border-gray-300 dark:border-gray-800 text-gray-900 dark:text-gray-50 placeholder-gray-400 dark:placeholder-gray-500 bg-white dark:bg-gray-950 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:dark:border-gray-700 disabled:dark:bg-gray-800 disabled:dark:text-gray-500 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-700/30 focus:border-blue-500 dark:focus:border-blue-700 [&::--webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden pl-8 shadow-xs" placeholder="Search features…" aria-label="Search features…" type="search" @input="searchQuery = $event.target.value.trim()">
 
                         <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600">
@@ -79,98 +105,74 @@
                             </svg>
                         </div>
                     </div>
-                </div>
-
-<div class="flex flex-wrap gap-3 sm:justify-end">
-
-
-<div id="tour-bulk-features" class="flex items-center gap-2">
-  <button type="button" @click="applyToAll(true)" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Enable all</button>
-  <button type="button" @click="applyToAll(false)" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Disable all</button>
-</div>
-
-</div>
-
+    <div id="tour-bulk-features" class="flex items-center gap-2">
+        <button type="button" @click="applyToAll(true)" :disabled="shown === 0" class="disabled:cursor-not-allowed disabled:opacity-50 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60" x-text="(searchQuery || areaFilter) && shown > 0 ? 'Enable ' + shown + ' shown' : 'Enable all'">Enable all</button>
+        <button type="button" @click="applyToAll(false)" :disabled="shown === 0" class="disabled:cursor-not-allowed disabled:opacity-50 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60" x-text="(searchQuery || areaFilter) && shown > 0 ? 'Disable ' + shown + ' shown' : 'Disable all'">Disable all</button>
     </div>
+</div>
 
-    <div class="relative overflow-y-auto pb-4">
-        <table id="tour-features-grid" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
-          <thead>
-              <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
-              <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Status</th>
-
-              <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Name</th>
-
-              <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Type</th>
-              <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Page</th>
-              <th scope="col" id="tour-features-module-col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Module</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-
-            {{$root := .}}
-            {{range .Features}}
-            {{$type := lower (index . "type")}}
-            {{$isEnterprise := eq $type "enterprise"}}
-            {{$disableToggle := and $isEnterprise (ne $root.LicenseType "Enterprise")}}
-            <tr x-data="{ enabled: {{if index . "status"}}true{{else}}false{{end}} }"
-                x-effect="if (typeof toggleAll === 'boolean') enabled = toggleAll"
-                data-row
-                data-title="{{index . "title"}}"
-                data-description="{{index . "description"}}"
-                x-show="searchQuery === '' || ($el.dataset.title || '').toLowerCase().includes(searchQuery.toLowerCase()) || ($el.dataset.description || '').toLowerCase().includes(searchQuery.toLowerCase())"
-                class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60">
-
-              <td class="p-4 text-sm">
-                {{/* a button switch like the theme toggle; the hidden checkbox carries the value in the form */}}
-                {{if $disableToggle}}
-                <button type="button" role="switch" :aria-checked="enabled.toString()" disabled aria-label="{{index . "title"}} (needs an Enterprise license)" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 aria-checked:bg-blue-500 aria-checked:[&>span]:translate-x-4 dark:bg-gray-950 dark:ring-gray-800 dark:aria-checked:bg-blue-500 dark:aria-checked:ring-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></button>
-                {{else}}
-                <button type="button" role="switch" :aria-checked="enabled.toString()" @click="enabled = !enabled" aria-label="{{index . "title"}}" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 aria-checked:bg-blue-500 aria-checked:[&>span]:translate-x-4 dark:bg-gray-950 dark:ring-gray-800 dark:aria-checked:bg-blue-500 dark:aria-checked:ring-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></button>
+<style>@media (min-width:80rem){.features-split{grid-template-columns:var(--side-nav) minmax(0,1fr)}}</style>
+{{$root := .}}
+<div class="features-split grid grid-cols-1">
+        <nav aria-label="Feature areas" class="side-nav hidden xl:block">
+            <div class="side-nav-in">
+                <button type="button" @click="areaFilter = ''" :aria-pressed="(areaFilter === '').toString()" class="side-link">
+                    <span class="flex min-w-0 items-center gap-2"><svg class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H21ZM11 13H4V19H11V13ZM20 13H13V19H20V13ZM11 5H4V11H11V5ZM20 5H13V11H20V5Z"/></svg><span class="truncate">All features</span></span>
+                    <span class="side-count" x-text="matchTotal < 0 ? {{len .Features}} : matchTotal">{{len .Features}}</span>
+                </button>
+                {{range .Groups}}
+                <button type="button" @click="areaFilter = '{{.Key}}'" :aria-pressed="(areaFilter === '{{.Key}}').toString()" :class="areaCounts['{{.Key}}'] === 0 && areaFilter !== '{{.Key}}' ? 'opacity-50' : ''" class="side-link">
+                    <span class="flex min-w-0 items-center gap-2">{{.Icon}}<span class="truncate">{{.Name}}</span></span>
+                    <span class="side-count" x-text="areaCounts['{{.Key}}'] ?? {{len .Features}}">{{len .Features}}</span>
+                </button>
                 {{end}}
-                <input type="checkbox" x-model="enabled" hidden name="{{index . "name"}}" value="{{index . "name"}}"{{if index . "status"}} checked{{end}}>
-              </td>
+            </div>
+        </nav>
 
-
-
-                <td class="p-4 text-sm relative whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 text-left">
-                    <div class="flex flex-col gap-1">
-                        <span class="font-medium text-gray-900 dark:text-gray-50">{{index . "title"}}</span>
-                        <span class="hidden sm:inline text-xs text-gray-500 dark:text-gray-500">{{index . "description"}}</span>
+    <div id="tour-features-grid" class="divide-y divide-gray-200 dark:divide-gray-800">
+        {{range .Groups}}
+        <section id="area-{{.Key}}" aria-labelledby="area-{{.Key}}-title" class="scroll-mt-4" data-area="{{.Key}}">
+                <header class="flex items-center justify-between gap-4 bg-gray-50 px-4 py-3 sm:px-6 lg:px-8 dark:bg-gray-900/60">
+                    <div class="flex items-center gap-3">
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-gray-600 ring-1 ring-gray-200 dark:bg-gray-950 dark:text-gray-400 dark:ring-gray-800 [&>svg]:size-4">{{.Icon}}</span>
+                        <div>
+                            <h2 id="area-{{.Key}}-title" class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{.Name}}</h2>
+                            <p class="text-xs text-gray-500 dark:text-gray-500"><span x-text="onCounts['{{.Key}}'] ?? 0"></span> of <span>{{len .Features}}</span> enabled</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 text-xs">
+                        <button type="button" @click="setRows($el.closest('section').querySelectorAll('[data-row]'), true)" aria-label="Turn on every feature in {{.Name}}" class="rounded-md px-2 py-1 font-medium text-gray-600 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Enable all</button>
+                        <button type="button" @click="setRows($el.closest('section').querySelectorAll('[data-row]'), false)" aria-label="Turn off every feature in {{.Name}}" class="rounded-md px-2 py-1 font-medium text-gray-600 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Disable all</button>
+                    </div>
+                </header>
+            <ul class="divide-y divide-gray-200 dark:divide-gray-800">
+                {{range .Features}}
+                {{$type := ""}}{{with .type}}{{$type = lower .}}{{end}}
+                {{$disableToggle := and (eq $type "enterprise") (ne $root.LicenseType "Enterprise")}}
+                <li x-data="{ enabled: {{if .status}}true{{else}}false{{end}} }" x-init="$watch('enabled', () => $nextTick(() => countOn()))" data-row{{if $disableToggle}} data-locked="true"{{end}}
+                    data-search="{{lower (printf "%s %s %s" .title .link .description)}}"
+                    class="flex items-center gap-4 px-4 py-2.5 hover:bg-gray-50 sm:px-6 lg:px-8 dark:hover:bg-gray-900/60">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-sm font-medium text-gray-900 dark:text-gray-50">{{sentenceCase .title}}</h3>
+                            {{if eq $type "beta"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20">Beta</span>
+                            {{else if $disableToggle}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-600/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20">Enterprise</span>
+                            {{else if eq $type "enterprise"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20">Enterprise</span>{{end}}
+                            {{if not .module_enabled}}<a title="This module is disabled. Enable it in Settings → Modules, or this feature will have no effect." href="/settings/modules" class="rounded-md outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20">Module disabled</span><span class="sr-only">, enable it in Settings → Modules or this feature has no effect</span></a>{{end}}
+                        </div>
+                        <p class="mt-0.5 max-w-3xl text-xs text-gray-500 sm:line-clamp-1 dark:text-gray-500" title="{{.link}}{{if and .link .description}} · {{end}}{{.description}}">{{with .link}}<span class="font-mono">{{.}}</span>{{end}}{{if and .link .description}} · {{end}}{{.description}}</p>
                         {{if and .status .usage}}<span x-show="!enabled" x-cloak role="status" class="flex items-start gap-1.5 whitespace-normal text-xs text-yellow-700 dark:text-yellow-500"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><span>{{.usage}}</span></span>{{end}}
                     </div>
-                </td>
-              <td class="p-4 text-sm text-gray-900 dark:text-gray-50">
-                {{if eq $type "beta"}}
-<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20">Beta</span>
-                {{else if eq $type "enterprise"}}
-                        {{if eq $root.LicenseType "Enterprise"}}
-<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20">Enterprise</span>
-                        {{else}}
-<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-600/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20">Enterprise</span>
-                        {{end}}
-                {{else if eq $type "community"}}
-<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Community</span>
-                {{else}}
-<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-600/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20 capitalize">{{$type}}</span>
+                    {{/* a button switch like the theme toggle, the hidden checkbox carries the value in the form */}}
+                    {{if $disableToggle}}<button type="button" role="switch" :aria-checked="enabled.toString()" disabled aria-label="{{index . "title"}} (needs an Enterprise license)" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 aria-checked:bg-blue-500 aria-checked:[&>span]:translate-x-4 dark:bg-gray-950 dark:ring-gray-800 dark:aria-checked:bg-blue-500 dark:aria-checked:ring-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></button>{{else}}<button type="button" role="switch" :aria-checked="enabled.toString()" @click="enabled = !enabled" aria-label="{{index . "title"}}" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 aria-checked:bg-blue-500 aria-checked:[&>span]:translate-x-4 dark:bg-gray-950 dark:ring-gray-800 dark:aria-checked:bg-blue-500 dark:aria-checked:ring-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></button>{{end}}
+                    <input type="checkbox" x-model="enabled" hidden name="{{index . "name"}}" value="{{index . "name"}}"{{if index . "status"}} checked{{end}}>
+                </li>
                 {{end}}
-              </td>
-              <td class="p-4 text-sm text-gray-600 dark:text-gray-400">{{index . "link"}}</td>
-              <td class="p-4 text-sm text-gray-900 dark:text-gray-50">
-                {{if index . "module_enabled"}}
-<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Enabled</span>
-                {{else}}
-                <a title="This module is disabled. Enable it in Settings → Modules, or this feature will have no effect." href="/settings/modules" class="rounded-md outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20">Module disabled</span><span class="sr-only">, enable it in Settings → Modules or this feature has no effect</span></a>
-                  {{end}}
-              </td>
-
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
-
+            </ul>
+        </section>
+        {{end}}
+        <p x-show="shown === 0" x-cloak class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No matching features.</p>
     </div>
-  </div>
 </div>
 </form>
 </div>

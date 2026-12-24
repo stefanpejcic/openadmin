@@ -1,9 +1,12 @@
 package handlers
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"openadmin/internal/config"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/webtemplates"
 )
@@ -140,4 +143,29 @@ func TestBulkActionIconsExist(t *testing.T) {
 	check("websites", WebsitesBulkActions(true, true))
 	check("ratelimit", RateLimitBulkActions())
 	check("domain-limits", EmailDomainLimitsBulkActions())
+}
+
+func TestCloudflareOnlyNeedsTheRanges(t *testing.T) {
+	origPath, origRun := config.OpenpanelConfigPath, cloudflareRun
+	t.Cleanup(func() { config.OpenpanelConfigPath, cloudflareRun = origPath, origRun })
+	config.OpenpanelConfigPath = filepath.Join(t.TempDir(), "openpanel.config")
+	if err := os.WriteFile(config.OpenpanelConfigPath, []byte("[PANEL]\ncloudflare_ranges=off\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var ran []string
+	cloudflareRun = func(args ...string) (string, error) {
+		ran = append(ran, args[0])
+		return "Disabled: /etc/openpanel/caddy/domains/a.com.conf\n", nil
+	}
+	if got := cloudflareBulk("enable", []string{"a.com"}); got[0].OK || !strings.Contains(got[0].Message, "turned off") || len(ran) != 0 {
+		t.Errorf("enabled without ranges: %+v, ran %v", got, ran)
+	}
+	if got := cloudflareBulk("disable", []string{"a.com"}); !got[0].OK {
+		t.Errorf("lifting it must still work: %+v", got)
+	}
+	for _, a := range DomainsBulkActions(nil) {
+		if a.Key == "cloudflare" && (len(a.Input.Options) != 1 || a.Input.Options[0].Value != "off") {
+			t.Errorf("bulk still offers to restrict: %+v", a.Input.Options)
+		}
+	}
 }

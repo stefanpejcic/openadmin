@@ -188,7 +188,7 @@
                             <div class="flex items-center gap-3">
                                 {{/* light bg in both themes so dark favicons don't vanish in dark mode */}}
                                 <span class="flex size-7 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-50">
-                                    <img class="size-4 rounded-full" src="{{$root.FaviconBase}}{{.SiteName}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+                                    {{if $root.FaviconBase}}<img class="size-4 rounded-full" src="{{$root.FaviconBase}}{{.SiteName}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{else}}<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4 text-gray-400"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>{{end}}
                                 </span>
                                 <div>
                                     <a href="http://{{.SiteName}}" target="_blank" rel="noopener" class="font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">{{.SiteName}}</a>

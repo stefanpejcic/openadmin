@@ -94,7 +94,7 @@ type attentionDomain struct {
 }
 
 // Favicon is the website's icon, same source as the websites table
-func (d attentionDomain) Favicon() string { return faviconBase() + d.Name }
+func (d attentionDomain) Favicon() string { return faviconURL(d.Name) }
 
 var (
 	attentionHolesRe = regexp.MustCompile(`(\d+) known security hole`)
@@ -296,7 +296,7 @@ type summarySite struct {
 }
 
 // Favicon is the site's icon from the same favicons url as the websites table
-func (s summarySite) Favicon() string { return faviconBase() + s.Name }
+func (s summarySite) Favicon() string { return faviconURL(s.Name) }
 
 // serverSummary is every account's daily summary for one day added up
 type serverSummary struct {

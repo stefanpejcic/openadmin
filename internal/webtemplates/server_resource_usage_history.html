@@ -71,12 +71,14 @@
   <div id="content-area" class="space-y-6">
 
     <!-- ── LINE VIEW ── -->
-    <div id="view-line" class="{{if ne .View "line"}}hidden{{end}} space-y-4 p-4 sm:p-6 lg:p-8">
+    <div id="view-line" class="{{if ne .View "line"}}hidden{{end}}"><div class="p-4 sm:p-6 lg:p-8">
+      {{template "section_menu"}}
+      <div class="section-body space-y-4">
 
       <!-- CPU + Load chart -->
       <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
         <div class="flex items-start justify-between gap-4 mb-3">
-          <div><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">CPU &amp; load average</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">CPU use in percent, with the 1 and 5 minute load average.</p></div>
+          <div><h2 id="cpu" class="text-sm font-semibold text-gray-900 dark:text-gray-50">CPU &amp; load average</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">CPU use in percent, with the 1 and 5 minute load average.</p></div>
           <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500">
             <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-blue-500 inline-block rounded"></span>CPU %</span>
             <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-orange-500 inline-block rounded"></span>1m load</span>
@@ -89,7 +91,7 @@
       <!-- Memory + Swap chart -->
       <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
         <div class="flex items-start justify-between gap-4 mb-3">
-          <div><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Memory &amp; swap</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">RAM and swap in use, in percent of the total.</p></div>
+          <div><h2 id="memory" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Memory &amp; swap</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">RAM and swap in use, in percent of the total.</p></div>
           <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500">
             <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-violet-500 inline-block rounded"></span>RAM %</span>
             <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-pink-500 inline-block rounded"></span>Swap %</span>
@@ -101,11 +103,11 @@
       <!-- Disk + Web connections chart -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
-          <div class="mb-3"><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Disk usage</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Space used on the root disk, in percent.</p></div>
+          <div class="mb-3"><h2 id="disk" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Disk usage</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Space used on the root disk, in percent.</p></div>
           <div style="position:relative;height:160px"><canvas id="chart-disk"></canvas></div>
         </div>
         <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
-          <div class="mb-3"><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Web connections</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Open connections to the web server.</p></div>
+          <div class="mb-3"><h2 id="connections" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Web connections</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Open connections to the web server.</p></div>
           <div style="position:relative;height:160px"><canvas id="chart-conn"></canvas></div>
         </div>
       </div>
@@ -113,7 +115,7 @@
       <!-- Check results over time -->
       <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
         <div class="flex items-start justify-between gap-4 mb-3">
-          <div><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Health checks</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Checks that passed, warned or failed at each snapshot.</p></div>
+          <div><h2 id="checks" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Health checks</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Checks that passed, warned or failed at each snapshot.</p></div>
           <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500">
             <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-emerald-500 inline-block rounded"></span>Pass</span>
             <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-yellow-500 inline-block rounded"></span>Warn</span>
@@ -124,6 +126,8 @@
       </div>
     </div>
 
+      </div>
+    </div>
     <!-- ── GRID VIEW ── -->
     <div id="view-grid" class="{{if ne .View "grid"}}hidden{{end}}" x-data="snapshotTable()" x-init="init()">
       <div class="space-y-3">
@@ -304,7 +308,7 @@
 </div>
 
 <!-- Chart.js CDN -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="{{asset "/static/vendor/chartjs/chart.umd.min.js"}}"></script>
 <script src="{{asset "/static/dist/js/charts.js"}}"></script>
 
 <script>

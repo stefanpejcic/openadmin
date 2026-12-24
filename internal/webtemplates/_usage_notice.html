@@ -1,0 +1,62 @@
+{{/* sharing usage totals is on by default, the last widget on the dashboard says so until an administrator answers */}}
+{{define "usage_notice_widget"}}
+{{if .UsageNotice}}
+    <div id="usage-consent" data-widget="improve">
+        <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Help us improve OpenPanel</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">This server sends anonymous usage data once a week.</p></div></div>
+        <form method="post" action="/dashboard/usage-consent" class="flex flex-wrap items-center justify-between gap-4">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="min-w-0 text-sm text-gray-500 dark:text-gray-500">
+                <p>It shows us what is used and what to improve. No usernames, domains, email or IP addresses are included.</p>
+                <a href="https://openpanel.com/docs/articles/security/outside-services/#usage-stats" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">See what is sent<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" aria-haspopup="dialog" onclick="document.getElementById('usage-consent-dialog').showModal()" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Customize</button>
+                <button type="submit" name="share" value="off" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Turn off</button>
+                <button type="submit" name="share" value="on" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">OK</button>
+            </div>
+        </form>
+    </div>
+{{end}}
+{{end}}
+
+{{define "usage_notice_dialog"}}
+{{with .UsageNotice}}
+<dialog id="usage-consent-dialog" aria-labelledby="usage-consent-dialog-title" class="rounded-md border border-gray-200 bg-white p-0 text-left shadow-lg dark:border-gray-900 dark:bg-raised" style="margin:auto;width:min(32rem,calc(100vw - 2rem));max-height:calc(100vh - 2rem)">
+    <form method="post" action="/dashboard/usage-consent" class="flex flex-col p-6" style="max-height:calc(100vh - 2.25rem)">
+        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+        <h2 id="usage-consent-dialog-title" class="text-base font-semibold text-gray-900 dark:text-gray-50">OpenPanel services</h2>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Choose what this server sends to us. All other services are in <a class="text-blue-500 hover:underline dark:text-blue-500" href="/settings/open-panel#privacy">Privacy settings</a>.</p>
+        <ul id="usage-consent-options" class="mt-3 min-h-0 flex-1 divide-y divide-gray-200 overflow-y-auto border-y border-gray-200 pr-2 dark:divide-gray-800 dark:border-gray-800">
+            <li class="flex items-start justify-between gap-4 py-3">
+                <div class="min-w-0">
+                    <label class="text-sm font-medium text-gray-900 dark:text-gray-50" for="notice_usage_stats_share">Anonymous usage stats</label>
+                    {{template "privacy_facts" .Facts.usage}}
+                </div>
+                <label class="inline-flex shrink-0 cursor-pointer">
+                    <input type="checkbox" role="switch" id="notice_usage_stats_share" name="usage_stats_share" value="on" class="peer sr-only" checked>
+                    <span class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+                </label>
+            </li>
+            {{range .PrivacyServices}}
+            <li class="flex items-start justify-between gap-4 py-3">
+                <div class="min-w-0">
+                    <label class="text-sm font-medium text-gray-900 dark:text-gray-50" for="notice_privacy_{{.Key}}">{{.Name}}</label>
+                    {{template "privacy_facts" .}}
+                </div>
+                <label class="inline-flex shrink-0 cursor-pointer">
+                    <input type="checkbox" role="switch" id="notice_privacy_{{.Key}}" name="privacy_{{.Key}}" value="yes" class="peer sr-only"{{if .Enabled}} checked{{end}}>
+                    <input type="hidden" name="shown" value="{{.Key}}">
+                    <span class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+                </label>
+            </li>
+            {{end}}
+        </ul>
+        <div class="mt-4 flex flex-wrap justify-end gap-2">
+            <button type="button" onclick="this.closest('dialog').close()" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Cancel</button>
+            <button type="button" onclick="document.querySelectorAll('#usage-consent-options input[type=checkbox]').forEach(function (el) { el.checked = false; })" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Turn off all</button>
+            <button type="submit" name="share" value="custom" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Save choices</button>
+        </div>
+    </form>
+</dialog>
+{{end}}
+{{end}}

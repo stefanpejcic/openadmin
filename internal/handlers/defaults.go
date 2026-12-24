@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/extdata"
 	"openadmin/internal/podman"
 	"openadmin/internal/webtemplates"
 )
@@ -147,17 +149,11 @@ type phpVersionStatus struct {
 
 // swapped in tests, only a timeout falls back to an empty map, other errors go up and become a 500 on purpose
 var defaultsPHPWatchRun = func() (map[string]phpVersionStatus, error) {
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Get("https://api.openpanel.com/php-versions/")
+	body, err := extdata.Get(context.Background(), "https://api.openpanel.com/php-versions/", 3*time.Second)
 	if err != nil {
-		if netErr, ok := err.(interface{ Timeout() bool }); ok && netErr.Timeout() {
-			return map[string]phpVersionStatus{}, nil
+		if netErr, ok := err.(interface{ Timeout() bool }); ok && !netErr.Timeout() {
+			return nil, err
 		}
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
 		return map[string]phpVersionStatus{}, nil
 	}
 
@@ -175,7 +171,7 @@ var defaultsPHPWatchRun = func() (map[string]phpVersionStatus, error) {
 			EOLDate              string `json:"eolDate"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+	if err := json.Unmarshal(body, &parsed); err != nil {
 		return nil, err
 	}
 
@@ -433,6 +429,21 @@ func buildPHPVersionOptions(current string, phpVersionsData map[string]phpVersio
 		options = append(options, phpVersionOption{Version: v, Label: label, Selected: selected})
 	}
 	return options
+}
+
+// phpSupportDates is the end of bug fixes and of security fixes per version, for the warning under the default version
+func phpSupportDates(data map[string]phpVersionStatus) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for v, st := range data {
+		if len(st.EOLDate) >= 10 {
+			support := ""
+			if len(st.ActiveSupportEndDate) >= 10 {
+				support = st.ActiveSupportEndDate[:10]
+			}
+			out[v] = map[string]string{"eol": st.EOLDate[:10], "support": support}
+		}
+	}
+	return out
 }
 
 // latestPHPOption is the installed version php.watch marks as latest, empty when that one isn't installed
@@ -721,6 +732,7 @@ func (d *Defaults) ServeDefaults(w http.ResponseWriter, r *http.Request) {
 		"VarnishEnabled":       varnishEnabled,
 		"PHPVersionOptions":    phpOptions,
 		"LatestPHPVersion":     latestPHPOption(phpOptions, phpVersionsData),
+		"PHPSupport":           phpSupportDates(phpVersionsData),
 		"AvailableServices":    availableServices,
 		// template.JS or the escaper quotes the array again, JSON.parse gives a string and new Set splits it into characters
 		"ActiveServicesJSON": htmltemplate.JS(activeJSON),

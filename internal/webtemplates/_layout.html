@@ -59,12 +59,39 @@
     </style>
     <script>(function(){const sidebarState=sessionStorage.getItem('sidebarOpen');const isMobile=window.innerWidth<768;let isOpen=!isMobile&&sidebarState!=='false';if(isOpen){document.documentElement.classList.add('sidebar-open');}else{document.documentElement.classList.remove('sidebar-open');}})();</script>
     <style>#sidebar{display:none;width:16rem}#header,#no_margin_for_iframe{margin-left:0;transition:margin .15s cubic-bezier(0.16,1,0.3,1)}.sidebar-open #sidebar{display:block}.sidebar-open #header,.sidebar-open #no_margin_for_iframe{margin-left:16rem}@media (max-width:767px){.sidebar-open #header,.sidebar-open #no_margin_for_iframe{margin-left:0}.sidebar-open body::after{content:'';position:fixed;inset:0;z-index:40;background:rgb(3 7 18/.4)}} html.sidebar-open button[onclick="toggleSidebar()"] {cursor: w-resize;} html:not(.sidebar-open) button[onclick="toggleSidebar()"] {cursor: e-resize;}</style>
+    <!-- the menu on the left inside a page: sections of long pages, Modules, Security center and a user -->
+    <style>
+    :root{--side-nav:16rem}
+    .side-nav{padding:1.5rem 1rem;border-right:1px solid var(--color-gray-200)}
+    .side-nav-in{position:sticky;top:5.5rem;max-height:calc(100vh - 7rem);overflow-y:auto;margin:-.25rem;padding:.25rem}
+    .side-nav-in>*+*,.side-nav ul>*+*{margin-top:.125rem}
+    .side-link{display:flex;width:100%;align-items:center;gap:.5rem;border-radius:.375rem;padding:.375rem .625rem;text-align:left;font-size:.875rem;line-height:1.25rem;color:var(--color-gray-600);transition:background-color .1s,color .1s}
+    .side-link[hidden]{display:none}
+    .side-link svg{width:1rem;height:1rem;flex:none;color:var(--color-gray-400)}
+    .side-link:hover,.side-link:is([aria-current],[aria-pressed="true"],[aria-selected="true"]){background:var(--color-gray-100);color:var(--color-gray-900)}
+    .side-link:is([aria-current],[aria-pressed="true"],[aria-selected="true"]){font-weight:500}
+    .side-link:focus-visible{outline:2px solid var(--color-blue-500);outline-offset:1px}
+    .side-link .side-count{margin-left:auto;flex:none;font-size:.75rem;font-weight:400;font-variant-numeric:tabular-nums;color:var(--color-gray-400)}
+    .side-link.side-danger[aria-current]{color:var(--color-red-600)}
+    .dark .side-nav{border-color:var(--color-gray-800)}
+    .dark .side-link{color:var(--color-gray-400)}
+    .dark .side-link:hover,.dark .side-link:is([aria-current],[aria-pressed="true"],[aria-selected="true"]){background:var(--color-gray-900);color:var(--color-gray-50)}
+    .dark .side-link .side-count{color:var(--color-gray-600)}
+    .dark .side-link.side-danger[aria-current]{color:var(--color-red-500)}
+    /* hidden would stop the menu from staying in view */
+    div:has(>main .side-nav){overflow:clip}
+    </style>
     <!-- closed sidebar on desktop shrinks to an icon rail, groups open as a flyout on hover -->
     <style>
+    #rail-search{display:none}
     @media (min-width:768px){
     html:not(.sidebar-open) #sidebar{display:block;width:4rem}
     html:not(.sidebar-open) #header,html:not(.sidebar-open) #no_margin_for_iframe{margin-left:4rem}
-    html:not(.sidebar-open) #sidebar :is([data-nav-text],[data-nav-chevron],[data-nav-label],#sidebar-search-box,#logo_brand_name){display:none!important}
+    html:not(.sidebar-open) #sidebar :is([data-nav-text],[data-nav-chevron],[data-nav-label],#logo_brand_name){display:none!important}
+    /* names are tagged by a script after the menu, these hide them already on the first paint */
+    html:not(.sidebar-open) #sidebar [data-sidebar="menu"]>li>:is(a,button){font-size:0}
+    html:not(.sidebar-open) #sidebar [data-sidebar="menu"]>li>button>svg:last-child,html:not(.sidebar-open) #sidebar [data-sidebar="menu"]>li:not(:has(*)){display:none!important}
+    html:not(.sidebar-open) #sidebar [data-sidebar="menu"]>li:not(.rail-open)>ul{display:none!important}
     html:not(.sidebar-open) #sidebar [data-sidebar="header"]>div{justify-content:center}
     html:not(.sidebar-open) #sidebar [data-sidebar="header"]{padding-left:.5rem;padding-right:.5rem}
     html:not(.sidebar-open) #sidebar [data-sidebar="content"]{scrollbar-width:none}
@@ -86,6 +113,11 @@
     html:not(.sidebar-open) #sidebar [data-sidebar="footer"]>[x-data]{position:relative}
     html:not(.sidebar-open) #sidebar #popup-menu{position:absolute;left:calc(100% + .75rem);bottom:0;z-index:60}
     html:not(.sidebar-open) #sidebar #user-btn-info{justify-content:center}
+    html:not(.sidebar-open) #sidebar #rail-search{display:flex}
+    html:not(.sidebar-open) #sidebar #sidebar-search-box{align-items:center;padding-bottom:.375rem}
+    html:not(.sidebar-open) #sidebar #sidebar-search-box>[data-rail-panel]{display:none}
+    html:not(.sidebar-open) #sidebar #sidebar-search-box.rail-open>[data-rail-panel]{display:block;position:fixed;left:calc(4rem + .25rem);z-index:60;width:18rem;padding:.375rem;border:1px solid var(--color-gray-200);border-radius:.375rem;background:var(--color-white);box-shadow:0 10px 24px -12px rgb(0 0 0 / .25)}
+    html:not(.sidebar-open) #sidebar.dark #sidebar-search-box.rail-open>[data-rail-panel],html.dark:not(.sidebar-open) #sidebar #sidebar-search-box.rail-open>[data-rail-panel]{border-color:var(--color-gray-800);background:var(--color-gray-950)}
     #rail-tip{position:fixed;z-index:70;transform:translateY(-50%);pointer-events:none;white-space:nowrap;border-radius:.375rem;padding:.25rem .5rem;font-size:.75rem;background:var(--color-gray-900);color:#fff}
     .dark #rail-tip{background:var(--color-gray-100);color:var(--color-gray-900)}
     }
@@ -119,8 +151,9 @@
                     {{/* pulled up 1px so it sits on the same line as the top bar's bottom border, which is inside its 64px */}}<div class="" style="margin-top:-1px"><div class="mx-auto flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500 my-0 py-0"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div></div>
 
                     <div data-sidebar="content" class="flex flex-1 flex-col gap-2 overflow-y-auto">
-                        <div id="sidebar-search-box" data-sidebar="group" class="relative flex w-full min-w-0 flex-col p-2">
-                            <div data-sidebar="group-content" class="w-full text-sm">
+                        <div id="sidebar-search-box" data-rail-group data-sidebar="group" class="relative flex w-full min-w-0 flex-col p-2">
+                            <button type="button" id="rail-search" aria-label="Search" class="size-10 items-center justify-center rounded-md text-gray-900 transition hover:bg-gray-200/50 dark:text-gray-400 hover:dark:bg-gray-900 hover:dark:text-gray-50 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="shrink-0" aria-hidden="true"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"/></svg></button>
+                            <div data-rail-panel data-sidebar="group-content" class="w-full text-sm">
                                 <form x-data="searchDropdown()" x-init="init()" @click.away="closeDropdown()" action="./" method="get" autocomplete="off" novalidate="">
                                   <div class="relative w-full [&>input]:sm:py-1.5">
                                     <input type="search" x-model="query" @input.debounce.300ms="handleInput()" id="searchInput" aria-label="Search pages, users and websites" class="relative block w-full appearance-none rounded-md border px-2.5 py-2 shadow-xs outline-none transition sm:text-sm border-gray-300 dark:border-gray-800 text-gray-900 dark:text-gray-50 placeholder-gray-400 dark:placeholder-gray-500 bg-white dark:bg-gray-950 focus:ring-2 focus:ring-blue-200 focus:dark:ring-blue-700/30 focus:border-blue-500 focus:dark:border-blue-700 pl-8" placeholder="Search…">
@@ -129,7 +162,7 @@
                                         <path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"/>
                                       </svg>
                                     </div>
-                                    <ul x-show="dropdownOpen" x-transition:enter="transition duration-150 ease-snappy" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition duration-100 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" role="listbox" aria-label="Search results" class="absolute mt-1 min-w-48 overflow-hidden z-50 rounded-md border border-gray-200 bg-white p-1 text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950 text-gray-900 dark:text-gray-50" style="top: 100%; width: 100%; right: 0px; overflow-x: hidden; overflow-y: overlay; max-height: 90vh;" id="filteredDropdown">
+                                    <ul x-cloak x-show="dropdownOpen" x-transition:enter="transition duration-150 ease-snappy" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition duration-100 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" role="listbox" aria-label="Search results" class="absolute mt-1 min-w-48 overflow-hidden z-50 rounded-md border border-gray-200 bg-white p-1 text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950 text-gray-900 dark:text-gray-50" style="top: 100%; width: 100%; right: 0px; overflow-x: hidden; overflow-y: overlay; max-height: 90vh;" id="filteredDropdown">
                                       <template x-for="item in filteredItems" :key="item.id">
                                         <li :role="item.heading ? 'presentation' : 'option'" :class="item.heading ? 'px-2 pt-2 pb-1 text-xs font-medium text-gray-500 dark:text-gray-500' : 'rounded px-2 py-1.5 text-sm transition-colors hover:bg-gray-100 focus-within:bg-gray-100 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900'">
                                           <template x-if="item.heading"><span x-text="item.heading"></span></template>
@@ -148,7 +181,7 @@
                             <ul data-sidebar="menu" class="flex w-full min-w-0 flex-col gap-1 space-y-1">
                                 <li><a data-active="{{if or (hasPrefix .CurrentPath "/dashboard") (eq .CurrentPath "/")}}true{{else}}false{{end}}" class="flex items-center justify-between rounded-md p-2 text-base transition hover:bg-gray-200/50 sm:text-sm hover:dark:bg-gray-900 text-gray-900 dark:text-gray-400 hover:dark:text-gray-50 data-[active=true]:text-blue-600 data-[active=true]:dark:text-blue-500 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/dashboard"><span class="flex items-center gap-x-2.5"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" class="remixicon size-[18px] shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M21 20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V9.48907C3 9.18048 3.14247 8.88917 3.38606 8.69972L11.3861 2.47749C11.7472 2.19663 12.2528 2.19663 12.6139 2.47749L20.6139 8.69972C20.8575 8.88917 21 9.18048 21 9.48907V20ZM19 19V9.97815L12 4.53371L5 9.97815V19H19Z"/></svg>Dashboard</span></a></li>
                                 {{if not .IsReseller}}
-                                <li><a id="tour-notifications-link" data-active="{{if hasPrefix .CurrentPath "/notifications"}}true{{else}}false{{end}}" class="flex items-center justify-between rounded-md p-2 text-base transition hover:bg-gray-200/50 sm:text-sm hover:dark:bg-gray-900 text-gray-900 dark:text-gray-400 hover:dark:text-gray-50 data-[active=true]:text-blue-600 data-[active=true]:dark:text-blue-500 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/notifications"><span class="flex items-center gap-x-2.5"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M13.3414 4C13.1203 4.62556 13 5.29873 13 6H5V20H19V12C19.7013 12 20.3744 11.8797 21 11.6586V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V5C3 4.44772 3.44772 4 4 4H13.3414ZM19 8C20.1046 8 21 7.10457 21 6C21 4.89543 20.1046 4 19 4C17.8954 4 17 4.89543 17 6C17 7.10457 17.8954 8 19 8ZM19 10C16.7909 10 15 8.20914 15 6C15 3.79086 16.7909 2 19 2C21.2091 2 23 3.79086 23 6C23 8.20914 21.2091 10 19 10Z"/></svg>Notifications</span>{{if .UnreadNotifications}}<span class="inline-flex size-5 items-center justify-center rounded bg-blue-100 text-sm font-medium text-blue-600 sm:text-xs dark:bg-blue-500/10 dark:text-blue-500">{{if gt .UnreadNotifications 30}}20+{{else}}{{.UnreadNotifications}}{{end}}</span>{{end}}</a></li>
+                                <li><a id="tour-notifications-link" data-active="{{if hasPrefix .CurrentPath "/notifications"}}true{{else}}false{{end}}" class="flex items-center justify-between rounded-md p-2 text-base transition hover:bg-gray-200/50 sm:text-sm hover:dark:bg-gray-900 text-gray-900 dark:text-gray-400 hover:dark:text-gray-50 data-[active=true]:text-blue-600 data-[active=true]:dark:text-blue-500 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/notifications"><span class="flex items-center gap-x-2.5"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M13.3414 4C13.1203 4.62556 13 5.29873 13 6H5V20H19V12C19.7013 12 20.3744 11.8797 21 11.6586V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V5C3 4.44772 3.44772 4 4 4H13.3414ZM19 8C20.1046 8 21 7.10457 21 6C21 4.89543 20.1046 4 19 4C17.8954 4 17 4.89543 17 6C17 7.10457 17.8954 8 19 8ZM19 10C16.7909 10 15 8.20914 15 6C15 3.79086 16.7909 2 19 2C21.2091 2 23 3.79086 23 6C23 8.20914 21.2091 10 19 10Z"/></svg>Notifications</span>{{if .UnreadNotifications}}<span data-nav-badge class="inline-flex size-5 items-center justify-center rounded bg-blue-100 text-sm font-medium text-blue-600 sm:text-xs dark:bg-blue-500/10 dark:text-blue-500">{{if gt .UnreadNotifications 30}}20+{{else}}{{.UnreadNotifications}}{{end}}</span>{{end}}</a></li>
                                 <li id="tour-recent-menu" x-data="{ open: true, active: false }" class="relative"><button @click="open = !open" class="flex w-full items-center justify-between gap-x-2.5 rounded-md p-2 text-base text-gray-900 transition hover:bg-gray-200/50 sm:text-sm dark:text-gray-400 hover:dark:bg-gray-900 hover:dark:text-gray-50 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500 cursor-pointer"><div class="flex items-center gap-2.5"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M5.82843 6.99955L8.36396 9.53509L6.94975 10.9493L2 5.99955L6.94975 1.0498L8.36396 2.46402L5.82843 4.99955H13C17.4183 4.99955 21 8.58127 21 12.9996C21 17.4178 17.4183 20.9996 13 20.9996H4V18.9996H13C16.3137 18.9996 19 16.3133 19 12.9996C19 9.68584 16.3137 6.99955 13 6.99955H5.82843Z"/></svg> Recent</div><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon rotate-0 size-5 shrink-0 transform text-gray-400 transition-transform duration-150 ease-in-out dark:text-gray-600 rotate-180" :class="{ 'rotate-180': open }"><path d="M12 16L6 10H18L12 16Z"></path></svg></button><ul x-show="open || active" x-transition:enter="transition-opacity duration-150 ease-accordion" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity duration-100 ease-accordion" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="relative space-y-1 border-l border-transparent"><div id="recent-list" data-empty="No recent pages" class="relative z-40 overflow-hidden min-w-48 text-gray-900 will-change-[transform,opacity]"></div></ul></li>
                                 <script>function saveRecentPage(){const M=5,r=document.title?.trim();if(!r)return;const p=r.split(']'),t=p.length>1?p.slice(-1)[0].trim():r;if(!t||t.toLowerCase()==='untitled')return;const u=window.location.pathname+window.location.search+window.location.hash;let a=JSON.parse(localStorage.getItem("recent_pages")||"[]"),e=a.find(i=>i.url===u);if(!e||!e.pinned){a=a.filter(i=>i.url!==u||i.pinned);a.unshift({title:t,url:u,pinned:false})}localStorage.setItem("recent_pages",JSON.stringify([...a.filter(i=>i.pinned),...a.filter(i=>!i.pinned).slice(0,M)]))}saveRecentPage();</script>
                                 <script>function loadRecentPages(){const l=document.getElementById('recent-list');l.innerHTML='';let r=JSON.parse(localStorage.getItem("recent_pages")||"[]");const b=document.createElement('span');b.className='absolute inset-y-0 left-4 w-px bg-gray-300 dark:bg-gray-800';l.appendChild(b);r.forEach((item)=>{const li=document.createElement('li');li.className='relative flex gap-2 rounded py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50';const a=document.createElement('a');a.href=item.url;a.textContent=item.title;const btn=document.createElement('button');btn.innerHTML=item.pinned?'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M22.3126 10.1753L20.8984 11.5895L20.1913 10.8824L15.9486 15.125L15.2415 18.6606L13.8273 20.0748L9.58466 15.8321L4.63492 20.7819L3.2207 19.3677L8.17045 14.4179L3.92781 10.1753L5.34202 8.76107L8.87756 8.05396L13.1202 3.81132L12.4131 3.10422L13.8273 1.69L22.3126 10.1753Z"/></svg>':'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M13.8273 1.69L22.3126 10.1753L20.8984 11.5895L20.1913 10.8824L15.9486 15.125L15.2415 18.6606L13.8273 20.0748L9.58466 15.8321L4.63492 20.7819L3.2207 19.3677L8.17045 14.4179L3.92781 10.1753L5.34202 8.76107L8.87756 8.05396L13.1202 3.81132L12.4131 3.10422L13.8273 1.69ZM14.5344 5.22554L9.86358 9.89637L7.0417 10.4607L13.5418 16.9609L14.1062 14.139L18.7771 9.46818L14.5344 5.22554Z"/></svg>';btn.className='ml-auto';btn.title=item.pinned?'Unpin':'Pin';btn.style.cssText='background:none;border:none;cursor:pointer';btn.addEventListener('click',(e)=>{e.preventDefault();e.stopPropagation();item.pinned=!item.pinned;localStorage.setItem("recent_pages",JSON.stringify(r));loadRecentPages()});li.appendChild(a);li.appendChild(btn);l.appendChild(li)})}loadRecentPages();</script>
@@ -1008,8 +1041,10 @@
             if (current !== li) close();
             current = li;
             li.classList.add('rail-open');
-            const ul = li.querySelector(':scope > ul'), r = li.getBoundingClientRect();
+            const ul = li.querySelector(':scope > ul, :scope > [data-rail-panel]'), r = li.getBoundingClientRect();
             ul.style.top = Math.max(8, Math.min(r.top, window.innerHeight - ul.offsetHeight - 8)) + 'px';
+            // ready to type, unless something on the page is already being typed in
+            if (ul.matches('[data-rail-panel]') && !document.activeElement?.closest('main input, main textarea, main select, main [contenteditable]')) ul.querySelector('input')?.focus();
         };
         const hideTip = () => { if (tip) tip.hidden = true; };
         side.addEventListener('mouseover', (e) => {
@@ -1029,8 +1064,10 @@
             if (side.contains(e.relatedTarget) && e.relatedTarget.closest('[data-rail-group]') === current) return;
             hideTip();
             clearTimeout(timer);
-            timer = setTimeout(close, 250);
+            // stays open while there is a search in it
+            timer = setTimeout(() => { if (!current?.querySelector('input')?.value) close(); }, 250);
         });
+        side.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
         // touch has no hover, a tap on the group icon toggles its flyout
         side.addEventListener('click', (e) => {
             if (!rail()) return;

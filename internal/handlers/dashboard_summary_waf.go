@@ -55,7 +55,7 @@ func (d summaryWAFDomain) CountLabel() string { return commaNum(d.Count) }
 func (ip summaryWAFIP) CountLabel() string    { return commaNum(ip.Count) }
 
 // Favicon is the website's icon, same source as the websites table
-func (d summaryWAFDomain) Favicon() string { return faviconBase() + d.Name }
+func (d summaryWAFDomain) Favicon() string { return faviconURL(d.Name) }
 
 var (
 	wafRuleRe = regexp.MustCompile(`\[id "(\d+)"\].*?\[msg "((?:[^"\\]|\\.)*)"\]`)

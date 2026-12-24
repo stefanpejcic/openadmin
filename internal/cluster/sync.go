@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"openadmin/internal/config"
+	"openadmin/internal/iplookup"
 )
 
 const (
@@ -37,7 +39,7 @@ var (
 		"openpanel:DEFAULT.dir": true, "openpanel:DEFAULT.brand_name": true, "openpanel:DEFAULT.logo": true, "openpanel:DEFAULT.favicon": true,
 		"openpanel:DEFAULT.logout_url": true, "openpanel:DEFAULT.enabled_modules": true,
 		"openpanel:PANEL.autoupdate": true, "openpanel:PANEL.autopatch": true, "openpanel:PANEL.template": true,
-		"openpanel:PANEL.screenshots": true, "openpanel:PANEL.favicons": true, "openpanel:PANEL.temporary_links": true, "openpanel:PANEL.public_ip_url": true, "openpanel:PANEL.country_url": true, "openpanel:PANEL.favorites_items": true,
+		"openpanel:PANEL.screenshots": true, "openpanel:PANEL.favicons": true, "openpanel:PANEL.temporary_links": true, "openpanel:PANEL.public_ip_url": true, "openpanel:PANEL.country_url": true, "openpanel:PANEL.eol_url": true, "openpanel:PANEL.pagespeed_check": true, "openpanel:PANEL.vulnerability_check": true, "openpanel:PANEL.image_versions": true, "openpanel:PANEL.suffix_list": true, "openpanel:PANEL.cloudflare_ranges": true, "openpanel:PANEL.usage_stats": true, "openpanel:PANEL.usage_stats_share": true, "openpanel:PANEL.favorites_items": true,
 		"openpanel:PANEL.terminal_timeout": true, "openpanel:PANEL.menu_style": true, "openpanel:PANEL.applications_dashboard_items": true,
 	}
 	iniSecretSections = map[string]map[string]bool{
@@ -245,7 +247,27 @@ func (m *Manager) fetchMasterSnapshot() (*Snapshot, error) {
 	if err := json.Unmarshal(body, &snap); err != nil {
 		return nil, errors.New("master sent an unreadable snapshot")
 	}
+	m.ownPublicIP(snap.Values)
 	return &snap, nil
+}
+
+// ownPublicIP: a master that doesn't ask a service has its own address in the setting, here it has to be this server's
+func (m *Manager) ownPublicIP(values map[string]string) {
+	const key = "openpanel:PANEL." + iplookup.IPKey
+	if v := values[key]; iplookup.FixedIP(v) == "" && !iplookup.Off(v) {
+		return
+	}
+	own := iplookup.FixedIP(config.Load(config.OpenpanelConfigPath).Get("PANEL", iplookup.IPKey, ""))
+	if own == "" {
+		if ip := net.ParseIP(m.PublicIP); ip != nil && ip.IsGlobalUnicast() && !ip.IsPrivate() {
+			own = ip.String()
+		}
+	}
+	if own == "" {
+		delete(values, key)
+		return
+	}
+	values[key] = own
 }
 
 // PreviewPull shows what a sync from the master would change on this slave

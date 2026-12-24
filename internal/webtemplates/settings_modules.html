@@ -16,7 +16,6 @@
 
 <div x-data="{
     searchQuery: '',
-    toggleAll: null,
     filterType: '',
     stateFilter: '',
     areaFilter: '',
@@ -26,7 +25,6 @@
     showPlugins: false,
     clearFilters() { this.searchQuery = ''; this.filterType = ''; this.stateFilter = ''; this.areaFilter = ''; },
     applyToAll(state) {
-        this.toggleAll = state;
         this.$dispatch('modules-dirty');
         document.querySelectorAll('section[data-area]:not([hidden]) [data-row]:not([data-locked]):not([hidden])').forEach(el => {
             Alpine.$data(el).enabled = state;
@@ -87,7 +85,7 @@
                 </div>
 
                 <div class="flex flex-none items-center gap-2">
-                  <button type="button" @click="showPlugins = !showPlugins" :aria-expanded="showPlugins.toString()" aria-controls="plugin-store" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-2 text-center text-sm font-medium shadow-xs transition-all duration-100 ease-in-out border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Add plugin{{with .AvailablePlugins}} <span class="text-xs tabular-nums text-gray-500">{{len .}}</span>{{end}}</button>
+                  <button type="button" @click="showPlugins = !showPlugins" :aria-expanded="showPlugins.toString()" aria-controls="plugin-store" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-center text-xs font-medium shadow-xs transition-all duration-100 ease-in-out border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Add plugin{{with .AvailablePlugins}} <span class="text-xs tabular-nums text-gray-500">{{len .}}</span>{{end}}</button>
                   <button id="tour-save-modules-btn" type="submit"
                   class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save changes</button>
                 </div>
@@ -157,17 +155,18 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 xl:grid-cols-[16rem_minmax(0,1fr)]">
-        <nav aria-label="Module areas" class="hidden border-r border-gray-200 px-4 py-6 xl:block dark:border-gray-800">
-            <div class="space-y-0.5 text-sm">
-                <button type="button" @click="areaFilter = ''" :aria-pressed="(areaFilter === '').toString()" class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-gray-600 hover:bg-gray-100 hover:text-gray-900 aria-pressed:bg-gray-100 aria-pressed:font-medium aria-pressed:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-900 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+    <style>@media (min-width:80rem){.modules-split{grid-template-columns:var(--side-nav) minmax(0,1fr)}}</style>
+    <div class="grid grid-cols-1 modules-split">
+        <nav aria-label="Module areas" class="side-nav hidden xl:block">
+            <div class="side-nav-in">
+                <button type="button" @click="areaFilter = ''" :aria-pressed="(areaFilter === '').toString()" class="side-link">
                     <span class="flex min-w-0 items-center gap-2"><svg class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H21ZM11 13H4V19H11V13ZM20 13H13V19H20V13ZM11 5H4V11H11V5ZM20 5H13V11H20V5Z"/></svg><span class="truncate">All modules</span></span>
-                    <span class="text-xs tabular-nums text-gray-400 dark:text-gray-600" x-text="matchTotal < 0 ? {{len .Features}} : matchTotal">{{len .Features}}</span>
+                    <span class="side-count" x-text="matchTotal < 0 ? {{len .Features}} : matchTotal">{{len .Features}}</span>
                 </button>
                 {{range .Groups}}
-                <button type="button" @click="areaFilter = '{{.Key}}'" :aria-pressed="(areaFilter === '{{.Key}}').toString()" :class="areaCounts['{{.Key}}'] === 0 && areaFilter !== '{{.Key}}' ? 'opacity-50' : ''" class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-gray-600 hover:bg-gray-100 hover:text-gray-900 aria-pressed:bg-gray-100 aria-pressed:font-medium aria-pressed:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-900 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                    <span class="flex min-w-0 items-center gap-2 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-gray-400">{{.Icon}}<span class="truncate">{{.Name}}</span></span>
-                    <span class="text-xs tabular-nums text-gray-400 dark:text-gray-600" x-text="areaCounts['{{.Key}}'] ?? {{len .Features}}">{{len .Features}}</span>
+                <button type="button" @click="areaFilter = '{{.Key}}'" :aria-pressed="(areaFilter === '{{.Key}}').toString()" :class="areaCounts['{{.Key}}'] === 0 && areaFilter !== '{{.Key}}' ? 'opacity-50' : ''" class="side-link">
+                    <span class="flex min-w-0 items-center gap-2">{{.Icon}}<span class="truncate">{{.Name}}</span></span>
+                    <span class="side-count" x-text="areaCounts['{{.Key}}'] ?? {{len .Features}}">{{len .Features}}</span>
                 </button>
                 {{end}}
             </div>
@@ -206,7 +205,6 @@
                     {{$isEnterprise := eq $type "enterprise"}}
                     {{$disableToggle := and $isEnterprise (ne $.LicenseType "Enterprise")}}
                     <li x-data="{ enabled: {{if .status}}true{{else}}false{{end}} }"
-                        x-effect="if (typeof toggleAll === 'boolean' && !$el.hasAttribute('data-locked')) enabled = toggleAll"
                         data-row
                         data-type="{{$type}}" data-search="{{lower (printf "%s %s %s" .title .link .description)}}"
                         {{if $disableToggle}} data-locked="true" {{end}}
@@ -221,7 +219,7 @@
                                 {{end}}
                                 {{if .help_link}}<a href="{{.help_link}}" target="_blank" rel="noopener" title="Documentation" class="inline-flex size-5 items-center justify-center rounded text-gray-400 transition hover:text-blue-500 dark:text-gray-600 dark:hover:text-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="sr-only">Documentation for {{sentenceCase .title}}</span><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true" class="remixicon size-3.5 shrink-0"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"></path></svg></a>{{end}}
                             </div>
-                            <p class="mt-0.5 max-w-3xl text-xs text-gray-500 sm:line-clamp-1 dark:text-gray-500" title="{{.link}}{{if .description}} · {{.description}}{{end}}"><span class="font-mono">{{if .link}}{{.link}}{{else}}—{{end}}</span>{{if .description}} · {{.description}}{{end}}</p>
+                            <p class="mt-0.5 max-w-3xl text-xs text-gray-500 sm:line-clamp-1 dark:text-gray-500" title="{{.link}}{{if and .link .description}} · {{end}}{{.description}}">{{with .link}}<span class="font-mono">{{.}}</span>{{end}}{{if and .link .description}} · {{end}}{{.description}}</p>
                             {{if eq $type "plugin"}}
                             <div class="mt-1.5 flex flex-wrap items-center gap-2">
                                 {{if .update_version}}<button type="submit" formaction="/settings/modules/plugins/update" formmethod="post" formnovalidate name="plugin" value="{{.name}}" class="inline-flex items-center justify-center rounded-md border border-transparent bg-black px-2.5 py-1 text-xs font-medium text-white shadow-xs transition hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Update to {{.update_version}}</button>{{end}}

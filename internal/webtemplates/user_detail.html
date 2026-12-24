@@ -236,7 +236,8 @@
         </header>
     </div>
 
-    <nav class="flex w-full overflow-x-auto border-b border-gray-200 px-4 sm:hidden dark:border-gray-800" aria-label="User sections">
+    <style>@media (min-width: 768px) { .op-usertabs { display: none; } }</style>
+    <nav class="flex w-full overflow-x-auto border-b border-gray-200 px-4 op-usertabs dark:border-gray-800" aria-label="User sections">
         <div style="position: relative;">
             <ul role="tablist" class="flex items-center justify-start gap-1 whitespace-nowrap">
                 <li class="flex" role="presentation">
@@ -514,7 +515,7 @@
 </script>
 
    <div class="relative w-full text-left">
-      <div class="min-h-[70vh] grid-cols-12 divide-y divide-gray-200 dark:divide-gray-800 md:grid md:divide-x md:divide-y-0">
+      <div class="op-usersplit min-h-[70vh] grid-cols-12 divide-y divide-gray-200 dark:divide-gray-800 md:grid md:divide-x md:divide-y-0">
 
 <style>
 /* on tablets the account menu is icons only, the name shows on hover */
@@ -523,43 +524,49 @@
   .op-usernav a { justify-content: center; }
   .op-usernav { padding-left: 0.5rem; padding-right: 0.5rem; }
 }
+@media (max-width: 767.98px) { .op-usernav { display: none; } }
+.op-usernav nav > div + div { margin-top: 1rem; }
+@media (min-width: 1024px) {
+  .op-usersplit { grid-template-columns: var(--side-nav) minmax(0, 1fr); }
+  .op-usersplit > .op-usernav, .op-usersplit > .op-usercontent { grid-column: auto; }
+}
 @media (min-width: 768px) and (max-width: 1023.98px) {
   .op-usernav { grid-column: span 1 / span 1; }
   .op-usercontent { grid-column: span 11 / span 11; }
 }
 </style>
-         <div class="op-usernav hidden sm:flex divide-y divide-gray-200 px-4 py-6 dark:divide-gray-800 md:col-span-2">
-            <nav aria-label="core navigation links" class="flex flex-1 flex-col space-y-4">
+         <div class="op-usernav side-nav md:col-span-2">
+            <nav aria-label="core navigation links" class="side-nav-in">
                <div>
                   <span class="op-nav-heading block px-2 pb-1 text-xs font-medium text-gray-500 dark:text-gray-500">Containers</span>
-                  <ul class="mt-1 space-y-0.5">
+                  <ul class="mt-1">
                      <li>
-                        <a title="Overview" href="#stats" @click.prevent="activeTab = 'stats'; window.location.hash = 'stats'" :aria-current="activeTab === 'stats' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 12H5V21H3V12ZM19 8H21V21H19V8ZM11 2H13V21H11V2Z"/></svg>
+                        <a title="Overview" href="#stats" @click.prevent="activeTab = 'stats'; window.location.hash = 'stats'" :aria-current="activeTab === 'stats' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 12H5V21H3V12ZM19 8H21V21H19V8ZM11 2H13V21H11V2Z"/></svg>
                            <span class="op-nav-label">Overview</span>
                         </a>
                      </li>
                      <li>
-                        <a title="Services" href="#services" @click.prevent="activeTab = 'services'; window.location.hash = 'services'" :aria-current="activeTab === 'services' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM16.5 7.5L14 14L7.5 16.5L10 10L16.5 7.5ZM12 13C12.5523 13 13 12.5523 13 12C13 11.4477 12.5523 11 12 11C11.4477 11 11 11.4477 11 12C11 12.5523 11.4477 13 12 13Z"/></svg>
+                        <a title="Services" href="#services" @click.prevent="activeTab = 'services'; window.location.hash = 'services'" :aria-current="activeTab === 'services' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM16.5 7.5L14 14L7.5 16.5L10 10L16.5 7.5ZM12 13C12.5523 13 13 12.5523 13 12C13 11.4477 12.5523 11 12 11C11.4477 11 11 11.4477 11 12C11 12.5523 11.4477 13 12 13Z"/></svg>
                            <span class="op-nav-label">Services</span>
                         </a>
                      </li>
                      <li>
-                        <a title="Storage" href="#storage" @click.prevent="activeTab = 'storage'; loadDiskUsage(); window.location.hash = 'storage'" :aria-current="activeTab === 'storage' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M4 8H20V5H4V8ZM14 19V10H10V19H14ZM16 19H20V10H16V19ZM8 19V10H4V19H8ZM3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3Z"/></svg>
+                        <a title="Storage" href="#storage" @click.prevent="activeTab = 'storage'; loadDiskUsage(); window.location.hash = 'storage'" :aria-current="activeTab === 'storage' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M4 8H20V5H4V8ZM14 19V10H10V19H14ZM16 19H20V10H16V19ZM8 19V10H4V19H8ZM3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3Z"/></svg>
                            <span class="op-nav-label">Storage</span>
                         </a>
                      </li>
                      <li>
-                        <a title="Volumes" href="#volumes" @click.prevent="activeTab = 'volumes'; loadVolumes(); window.location.hash = 'volumes'" :aria-current="activeTab === 'volumes' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3H19C19.5523 3 20 3.44772 20 4V20C20 20.5523 19.5523 21 19 21H5C4.44772 21 4 20.5523 4 20V4C4 3.44772 4.44772 3 5 3ZM6 5V19H18V5H6ZM7 15H17V17H7V15ZM8 7H16V9H8V7Z"/></svg>
+                        <a title="Volumes" href="#volumes" @click.prevent="activeTab = 'volumes'; loadVolumes(); window.location.hash = 'volumes'" :aria-current="activeTab === 'volumes' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3H19C19.5523 3 20 3.44772 20 4V20C20 20.5523 19.5523 21 19 21H5C4.44772 21 4 20.5523 4 20V4C4 3.44772 4.44772 3 5 3ZM6 5V19H18V5H6ZM7 15H17V17H7V15ZM8 7H16V9H8V7Z"/></svg>
                            <span class="op-nav-label">Volumes</span>
                         </a>
                      </li>
                      <li>
-                        <a title="Networks" href="#networks" @click.prevent="activeTab = 'networks'; loadNetworks(); window.location.hash = 'networks'" :aria-current="activeTab === 'networks' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 18V20H17V22H7V20H11V18H5C4.44772 18 4 17.5523 4 17V3C4 2.44772 4.44772 2 5 2H19C19.5523 2 20 2.44772 20 3V17C20 17.5523 19.5523 18 19 18H13ZM6 4V16H18V4H6ZM8 6H16V8H8V6ZM8 10H16V12H8V10Z"/></svg>
+                        <a title="Networks" href="#networks" @click.prevent="activeTab = 'networks'; loadNetworks(); window.location.hash = 'networks'" :aria-current="activeTab === 'networks' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 18V20H17V22H7V20H11V18H5C4.44772 18 4 17.5523 4 17V3C4 2.44772 4.44772 2 5 2H19C19.5523 2 20 2.44772 20 3V17C20 17.5523 19.5523 18 19 18H13ZM6 4V16H18V4H6ZM8 6H16V8H8V6ZM8 10H16V12H8V10Z"/></svg>
                            <span class="op-nav-label">Networks</span>
                         </a>
                      </li>
@@ -567,45 +574,45 @@
                </div>
                <div>
                   <span class="op-nav-heading block px-2 pb-1 text-xs font-medium text-gray-500 dark:text-gray-500">Account</span>
-                  <ul class="mt-1 space-y-0.5">
+                  <ul class="mt-1">
                      {{if contains .Username "SUSPENDED_"}}
                      <li>
                         <form method="POST" action="/user/unsuspend/{{lastSegment .Username "_"}}">
                            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-                           <button class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 w-full" type="submit"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16.3944 12.0001L10 7.7371V16.263L16.3944 12.0001ZM19.376 12.4161L8.77735 19.4818C8.54759 19.635 8.23715 19.5729 8.08397 19.3432C8.02922 19.261 8 19.1645 8 19.0658V4.93433C8 4.65818 8.22386 4.43433 8.5 4.43433C8.59871 4.43433 8.69522 4.46355 8.77735 4.5183L19.376 11.584C19.6057 11.7372 19.6678 12.0477 19.5146 12.2774C19.478 12.3323 19.4309 12.3795 19.376 12.4161Z"/></svg>Unsuspend</button>
+                           <button class="side-link" type="submit"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16.3944 12.0001L10 7.7371V16.263L16.3944 12.0001ZM19.376 12.4161L8.77735 19.4818C8.54759 19.635 8.23715 19.5729 8.08397 19.3432C8.02922 19.261 8 19.1645 8 19.0658V4.93433C8 4.65818 8.22386 4.43433 8.5 4.43433C8.59871 4.43433 8.69522 4.46355 8.77735 4.5183L19.376 11.584C19.6057 11.7372 19.6678 12.0477 19.5146 12.2774C19.478 12.3323 19.4309 12.3795 19.376 12.4161Z"/></svg>Unsuspend</button>
                         </form>
                      </li>
                      <li>
-                        <a title="Permissions" href="#permissions" @click.prevent="activeTab = 'permissions'; window.location.hash = 'permissions'" :aria-current="activeTab === 'permissions' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M19 10H20C20.5523 10 21 10.4477 21 11V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V11C3 10.4477 3.44772 10 4 10H5V9C5 5.13401 8.13401 2 12 2C15.866 2 19 5.13401 19 9V10ZM5 12V20H19V12H5ZM11 14H13V18H11V14ZM17 10V9C17 6.23858 14.7614 4 12 4C9.23858 4 7 6.23858 7 9V10H17Z"/></svg>
+                        <a title="Permissions" href="#permissions" @click.prevent="activeTab = 'permissions'; window.location.hash = 'permissions'" :aria-current="activeTab === 'permissions' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M19 10H20C20.5523 10 21 10.4477 21 11V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V11C3 10.4477 3.44772 10 4 10H5V9C5 5.13401 8.13401 2 12 2C15.866 2 19 5.13401 19 9V10ZM5 12V20H19V12H5ZM11 14H13V18H11V14ZM17 10V9C17 6.23858 14.7614 4 12 4C9.23858 4 7 6.23858 7 9V10H17Z"/></svg>
                            <span class="op-nav-label">Permissions</span>
                         </a>
                      </li>
                      {{else}}
                      <li>
-                        <a title="Permissions" href="#permissions" @click.prevent="activeTab = 'permissions'; window.location.hash = 'permissions'" :aria-current="activeTab === 'permissions' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M19 10H20C20.5523 10 21 10.4477 21 11V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V11C3 10.4477 3.44772 10 4 10H5V9C5 5.13401 8.13401 2 12 2C15.866 2 19 5.13401 19 9V10ZM5 12V20H19V12H5ZM11 14H13V18H11V14ZM17 10V9C17 6.23858 14.7614 4 12 4C9.23858 4 7 6.23858 7 9V10H17Z"/></svg>
+                        <a title="Permissions" href="#permissions" @click.prevent="activeTab = 'permissions'; window.location.hash = 'permissions'" :aria-current="activeTab === 'permissions' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M19 10H20C20.5523 10 21 10.4477 21 11V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V11C3 10.4477 3.44772 10 4 10H5V9C5 5.13401 8.13401 2 12 2C15.866 2 19 5.13401 19 9V10ZM5 12V20H19V12H5ZM11 14H13V18H11V14ZM17 10V9C17 6.23858 14.7614 4 12 4C9.23858 4 7 6.23858 7 9V10H17Z"/></svg>
                            <span class="op-nav-label">Permissions</span>
                         </a>
                      </li>
                      {{if eq .LicenseType "Enterprise"}}
                      <li>
-                        <a title="Export" href="#export" @click.prevent="activeTab = 'export'; window.location.hash = 'export'" :aria-current="activeTab === 'export' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 10H18L12 16L6 10H11V3H13V10ZM4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19Z"/></svg>
+                        <a title="Export" href="#export" @click.prevent="activeTab = 'export'; window.location.hash = 'export'" :aria-current="activeTab === 'export' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 10H18L12 16L6 10H11V3H13V10ZM4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19Z"/></svg>
                            <span class="op-nav-label">Export</span>
                         </a>
                      </li>
                      {{end}}
                      <li>
-                        <a title="Suspend" href="#suspend" @click.prevent="activeTab = 'suspend'; window.location.hash = 'suspend'" :aria-current="activeTab === 'suspend' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5H8V19H6V5ZM16 5H18V19H16V5Z"/></svg>
+                        <a title="Suspend" href="#suspend" @click.prevent="activeTab = 'suspend'; window.location.hash = 'suspend'" :aria-current="activeTab === 'suspend' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5H8V19H6V5ZM16 5H18V19H16V5Z"/></svg>
                            <span class="op-nav-label">Suspend</span>
                         </a>
                      </li>
                      {{end}}
                      <li>
-                        <a title="Delete" href="#delete" @click.prevent="activeTab = 'delete'; window.location.hash = 'delete'" :aria-current="activeTab === 'delete' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-red-600 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-red-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 11H11V17H9V11ZM13 11H15V17H13V11ZM9 4V6H15V4H9Z"/></svg>
+                        <a title="Delete" href="#delete" @click.prevent="activeTab = 'delete'; window.location.hash = 'delete'" :aria-current="activeTab === 'delete' ? 'page' : null" class="side-link side-danger">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 11H11V17H9V11ZM13 11H15V17H13V11ZM9 4V6H15V4H9Z"/></svg>
                            <span class="op-nav-label">Delete</span>
                         </a>
                      </li>
@@ -615,24 +622,24 @@
 
                <div>
                   <span class="op-nav-heading block px-2 pb-1 text-xs font-medium text-gray-500 dark:text-gray-500">Statistics</span>
-                  <ul class="mt-1 space-y-0.5">
+                  <ul class="mt-1">
                      <li>
-                        <a title="Resource usage" href="#usage" @click.prevent="activeTab = 'usage'; window.location.hash = 'usage'" :aria-current="activeTab === 'usage' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3V19H21V21H3V3H5ZM20.2929 6.29289L21.7071 7.70711L16 13.4142L13 10.415L8.70711 14.7071L7.29289 13.2929L13 7.58579L16 10.585L20.2929 6.29289Z"/></svg>
+                        <a title="Resource usage" href="#usage" @click.prevent="activeTab = 'usage'; window.location.hash = 'usage'" :aria-current="activeTab === 'usage' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3V19H21V21H3V3H5ZM20.2929 6.29289L21.7071 7.70711L16 13.4142L13 10.415L8.70711 14.7071L7.29289 13.2929L13 7.58579L16 10.585L20.2929 6.29289Z"/></svg>
                            <span class="op-nav-label">Resource usage</span>
                         </a>
                      </li>
 
                      <li>
-                        <a title="Activity Log" href="#activity" @click.prevent="$store.activityStore.fetchLogs(); activeTab = 'activity'; window.location.hash = 'activity'" :aria-current="activeTab === 'activity' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M19 22H5C3.34315 22 2 20.6569 2 19V3C2 2.44772 2.44772 2 3 2H17C17.5523 2 18 2.44772 18 3V15H22V19C22 20.6569 20.6569 22 19 22ZM18 17V19C18 19.5523 18.4477 20 19 20C19.5523 20 20 19.5523 20 19V17H18ZM16 20V4H4V19C4 19.5523 4.44772 20 5 20H16ZM6 7H14V9H6V7ZM6 11H14V13H6V11ZM6 15H11V17H6V15Z"/></svg>
+                        <a title="Activity Log" href="#activity" @click.prevent="$store.activityStore.fetchLogs(); activeTab = 'activity'; window.location.hash = 'activity'" :aria-current="activeTab === 'activity' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M19 22H5C3.34315 22 2 20.6569 2 19V3C2 2.44772 2.44772 2 3 2H17C17.5523 2 18 2.44772 18 3V15H22V19C22 20.6569 20.6569 22 19 22ZM18 17V19C18 19.5523 18.4477 20 19 20C19.5523 20 20 19.5523 20 19V17H18ZM16 20V4H4V19C4 19.5523 4.44772 20 5 20H16ZM6 7H14V9H6V7ZM6 11H14V13H6V11ZM6 15H11V17H6V15Z"/></svg>
                            <span class="op-nav-label">Activity Log</span>
                         </a>
                      </li>
 
                      <li>
-                        <a title="Login Log" href="#logins" @click.prevent="$store.loginsStore.fetchloginLogs(); activeTab = 'logins'; window.location.hash = 'logins'" :aria-current="activeTab === 'logins' ? 'page' : null" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-[current=page]:bg-gray-100 aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M4 15H6V20H18V4H6V9H4V3C4 2.44772 4.44772 2 5 2H19C19.5523 2 20 2.44772 20 3V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V15ZM10 11V8L15 12L10 16V13H2V11H10Z"/></svg>
+                        <a title="Login Log" href="#logins" @click.prevent="$store.loginsStore.fetchloginLogs(); activeTab = 'logins'; window.location.hash = 'logins'" :aria-current="activeTab === 'logins' ? 'page' : null" class="side-link">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M4 15H6V20H18V4H6V9H4V3C4 2.44772 4.44772 2 5 2H19C19.5523 2 20 2.44772 20 3V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V15ZM10 11V8L15 12L10 16V13H2V11H10Z"/></svg>
                            <span class="op-nav-label">Login Log</span>
                         </a>
                      </li>

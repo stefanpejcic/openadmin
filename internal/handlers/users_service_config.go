@@ -171,7 +171,7 @@ func serviceEnvRows(env, snippet string) []envRow {
 		v, ok := values[k]
 		row := envRow{Key: k, Value: v, ReadOnly: readonly[k], Missing: !ok}
 		if repo, isTag := repos[k]; isTag && !row.ReadOnly {
-			if _, hub := hubRepoPath(repo); hub {
+			if _, hub := hubRepoPath(repo); hub && !imageVersionsOff() {
 				row.Repo = repo
 			}
 		}

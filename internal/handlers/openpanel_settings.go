@@ -60,7 +60,7 @@ var openpanelStringFields = []string{
 	"filemanager_buttons_style", "filemanager_edit_extensions",
 	"filemanager_image_extensions", "filemanager_archives_extensions",
 	"logout_url",
-	"public_ip_url", "country_url",
+	"public_ip_url", "country_url", "screenshots", "favicons", "temporary_links", "eol_url", "pagespeed_check",
 	"captcha_provider", "recaptcha_site_key", "recaptcha_secret_key",
 	"turnstile_site_key", "turnstile_secret_key", "custom_captcha_site_key",
 	"applications_dashboard_items",
@@ -156,6 +156,11 @@ var openpanelValidValues = map[string]openpanelRule{
 	"logout_url":                      {kind: openpanelSingleLine},
 	"public_ip_url":                   {kind: openpanelServiceURL},
 	"country_url":                     {kind: openpanelServiceURL},
+	"screenshots":                     {kind: openpanelServiceURL},
+	"favicons":                        {kind: openpanelServiceURL},
+	"temporary_links":                 {kind: openpanelServiceURL},
+	"eol_url":                         {kind: openpanelServiceURL},
+	"pagespeed_check":                 {kind: openpanelEnum, options: []string{"yes", "key", "no"}},
 	"template":                        {kind: openpanelTemplateDir},
 	"allow_user_theme":                {kind: openpanelEnum, options: []string{"yes", "no"}},
 }
@@ -198,6 +203,12 @@ func validateOpenpanelValue(key, value string) (normalized string, ok bool, errM
 
 	case openpanelServiceURL:
 		address := strings.TrimSpace(value)
+		if key == iplookup.IPKey && iplookup.FixedIP(address) != "" {
+			return iplookup.FixedIP(address), true, ""
+		}
+		if key == "screenshots" && address == "local" {
+			return address, true, ""
+		}
 		if address != "" && !iplookup.ValidURL(address) {
 			return "", false, fmt.Sprintf("Error: '%s' must be a full address that starts with http:// or https:// for %s.", value, key)
 		}
@@ -265,7 +276,7 @@ func openpanelSectionForKey(key string) string {
 	if strings.HasPrefix(key, "filemanager_") || key == "autopurge_trash" {
 		return "FILES"
 	}
-	if key == "terminal_timeout" || key == "menu_style" || key == "template" || key == "allow_user_theme" || key == "applications_dashboard_items" || key == "hidden_docker_apps" || key == iplookup.IPKey || key == iplookup.CountryKey {
+	if key == "terminal_timeout" || key == "menu_style" || key == "template" || key == "allow_user_theme" || key == "applications_dashboard_items" || key == "hidden_docker_apps" || key == iplookup.IPKey || key == iplookup.CountryKey || key == "screenshots" || key == "favicons" || key == "temporary_links" || key == "eol_url" || key == "pagespeed_check" {
 		return "PANEL"
 	}
 	switch key {
@@ -361,6 +372,8 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 			}
 			configData.Set(openpanelSectionForKey(key), key, value)
 		}
+
+		errorMessages = append(errorMessages, savePrivacyForm(r, config.Load(OpenpanelSettingsConfigPath), configData)...)
 
 		// an uploaded logo wins over whatever url is in the text field
 		for _, key := range brandUploadKeys {
@@ -459,8 +472,13 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 		"OpenpanelRAMMB":     int(openpanelRAMGB * 1024),
 		"OpenpanelRAM":       formatLimit(openpanelRAMGB) + " GB",
 		"MySQLCustomVersion": mysqlCustomVersion(),
-		"DefaultIPURL":       iplookup.DefaultIPURL,
-		"DefaultCountryURL":  iplookup.DefaultCountryURL,
+		"PrivacyServices":    privacyRows(configData),
+		"Facts":              otherServiceFacts,
+		"UsageStats":         usageStatsValue(),
+		"UsageShare":         usageShareValue(),
+		"UsageOptedOut":      usageOptOuts(o.MySQL),
+		"PageSpeedCheck":     pageSpeedCheck(configData),
+		"RBLCheck":           rblSetting(),
 		"SiteCount":          totalSites(defaultsSiteTypesRun(o.MySQL)),
 		"ConfigData":         configData,
 		"PanelThemes":        panelThemes,
@@ -500,6 +518,17 @@ func mysqlCustomVersion() string {
 		return v
 	}
 	return ""
+}
+
+// pageSpeedCheck is yes, key (only websites with an API key) or no, a missing setting is yes
+func pageSpeedCheck(cfg config.Data) string {
+	switch v := cfg.Get("PANEL", "pagespeed_check", ""); {
+	case v == "key":
+		return v
+	case iplookup.Off(v):
+		return "no"
+	}
+	return "yes"
 }
 
 // ServeServerCountry is the country of the server's own IP, for the flag preview in the tooltip

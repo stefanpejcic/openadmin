@@ -25,6 +25,7 @@
 
 
 <div dir="ltr" data-orientation="horizontal" class="px-4 py-6 sm:px-6 lg:px-8">
+    {{template "section_menu"}}
 <div class="max-w-7xl">
     <div class="space-y-10">
         <section aria-labelledby="status">
@@ -94,8 +95,7 @@
                                 <div id="certData"></div>
 
 <script type="module">
-  import * as asn1js from "https://esm.sh/asn1js@3.0.4";
-  import * as pkijs from "https://esm.sh/pkijs@3.0.4";
+  import { asn1js, pkijs } from "{{asset "/static/vendor/pkijs/pkijs.min.js"}}";
 
   const pre = document.getElementById('certCode').textContent;
 
@@ -135,7 +135,8 @@
       return date.toLocaleString();
     }
 
-    const serialHex = Array.from(cert.serialNumber.valueBlock.valueHex)
+    // valueHex is an ArrayBuffer, Array.from on it alone gives []
+    const serialHex = Array.from(new Uint8Array(cert.serialNumber.valueBlock.valueHex))
       .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 
     const now = new Date();
@@ -332,7 +333,7 @@
                 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
 
                     <div>
-                        <h2 id="custom" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Configure custom SSL</h2>
+                        <h2 id="custom" data-section="Custom SSL" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Configure custom SSL</h2>
                         <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Paste the certificate and private key content to use for this domain.</p>
                     </div>
 

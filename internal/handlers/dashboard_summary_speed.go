@@ -22,7 +22,7 @@ type summarySpeed struct {
 }
 
 // Favicon is the website's icon, same source as the websites table
-func (s summarySpeed) Favicon() string { return faviconBase() + s.Name }
+func (s summarySpeed) Favicon() string { return faviconURL(s.Name) }
 
 // DesktopColor and MobileColor, red under 70, yellow under 90
 func (s summarySpeed) DesktopColor() string { return speedTextColor(s.Desktop) }

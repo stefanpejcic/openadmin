@@ -31,6 +31,7 @@
     </div>
 
   <div class="px-4 py-6 sm:px-6 lg:px-8">
+    {{template "section_menu"}}
 <div class="max-w-7xl">
 
 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
@@ -490,37 +491,27 @@
 
 
 <script>
-// endoflife.date says when a php release stops getting fixes, cached a day per release in the browser
+// when a php release stops getting fixes, the server already has the dates
+const phpSupport = {{toJSON .PHPSupport}} || {};
 function phpEol(initial) {
     return {
         v: initial, level: '', title: '', text: '',
         check() {
             this.level = '';
             const m = String(this.v || '').match(/(\d+\.\d+)/);
-            if (!m) return;
-            const cycle = m[1], key = 'eol:php:' + cycle;
-            let cached = null;
-            try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
-            const got = cached && Date.now() - cached.at < 86400000
-                ? Promise.resolve(cached.data)
-                : fetch('https://endoflife.date/api/php/' + cycle + '.json').then(r => r.ok ? r.json() : null).then(d => {
-                    if (d) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data: d })); } catch (e) {} }
-                    return d;
-                });
-            got.then(d => {
-                if (!d || typeof d.eol !== 'string' || cycle !== (String(this.v).match(/(\d+\.\d+)/) || [])[1]) return;
-                const now = new Date(), eol = new Date(d.eol + 'T00:00:00'), days = Math.round((eol - now) / 86400000);
-                const activeOver = typeof d.support === 'string' && new Date(d.support + 'T00:00:00') < now;
-                if (days < 0) {
-                    this.level = 'error';
-                    this.title = 'PHP ' + cycle + ' no longer gets security fixes';
-                    this.text = 'Support ended on ' + d.eol + '. New domains would start on an unsupported version, pick a newer one as the default.';
-                } else if (days < 183 || activeOver) {
-                    this.level = 'warning';
-                    this.title = days < 183 ? 'PHP ' + cycle + ' stops getting security fixes in ' + days + ' days' : 'PHP ' + cycle + ' only gets security fixes now';
-                    this.text = 'Security support ends on ' + d.eol + '. A newer version is a better default for new domains.';
-                }
-            }).catch(() => {});
+            const cycle = m && m[1], d = cycle && phpSupport[cycle];
+            if (!d) return;
+            const now = new Date(), eol = new Date(d.eol + 'T00:00:00'), days = Math.round((eol - now) / 86400000);
+            const activeOver = d.support && new Date(d.support + 'T00:00:00') < now;
+            if (days < 0) {
+                this.level = 'error';
+                this.title = 'PHP ' + cycle + ' no longer gets security fixes';
+                this.text = 'Support ended on ' + d.eol + '. New domains would start on an unsupported version, pick a newer one as the default.';
+            } else if (days < 183 || activeOver) {
+                this.level = 'warning';
+                this.title = days < 183 ? 'PHP ' + cycle + ' stops getting security fixes in ' + days + ' days' : 'PHP ' + cycle + ' only gets security fixes now';
+                this.text = 'Security support ends on ' + d.eol + '. A newer version is a better default for new domains.';
+            }
         },
     };
 }

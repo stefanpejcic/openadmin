@@ -236,7 +236,7 @@ func TestSecurityCenterRendersAfterRefresh(t *testing.T) {
 	w = httptest.NewRecorder()
 	s.ServeSecurityCenter(w, httptest.NewRequest(http.MethodGet, "/security/center", nil))
 	body := w.Body.String()
-	for _, want := range []string{"Security center", "Web application firewall", "200 IP addresses on the deny list", `href="/security/waf/domains"`, "Security tools", "Needs attention", "Malware scanner", " ago"} {
+	for _, want := range []string{"Security center", "Web application firewall", "200 IP addresses on the deny list", `href="/security/waf/domains"`, "Needs attention", "Malware scanner", " ago"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page is missing %q", want)
 		}

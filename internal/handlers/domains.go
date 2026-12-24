@@ -12,6 +12,7 @@ import (
 
 	"openadmin/internal/activity"
 	"openadmin/internal/auth"
+	"openadmin/internal/extdata"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/webtemplates"
 )
@@ -75,6 +76,14 @@ func parseCaddyFlags(s string) (ssl, status, waf, hsts string, cloudflare bool) 
 	return ssl, status, waf, hsts, cloudflareOnlyRe.MatchString(s)
 }
 
+// cloudflareOff is the reason Cloudflare-only can't be enabled, empty when it can
+func cloudflareOff() string {
+	if extdata.Off("cloudflare_ranges") {
+		return "Cloudflare IP ranges are turned off in Settings > OpenPanel > Privacy, turn them on to restrict domains to Cloudflare."
+	}
+	return ""
+}
+
 // cloudflareRun is a var so tests can skip the real opencli call
 var cloudflareRun = func(args ...string) (string, error) {
 	out, err := exec.Command("opencli", append([]string{"domains-cloudflare"}, args...)...).CombinedOutput()
@@ -84,6 +93,12 @@ var cloudflareRun = func(args ...string) (string, error) {
 // cloudflareBulk enables or disables several domains in one opencli call, opencli prints an Enabled:/Disabled: line per domain it changed
 func cloudflareBulk(action string, items []string) []BulkResult {
 	results := make([]BulkResult, len(items))
+	if why := cloudflareOff(); why != "" && action == "enable" {
+		for i, item := range items {
+			results[i] = BulkResult{Item: item, Message: why}
+		}
+		return results
+	}
 	var domains []string
 	for i, item := range items {
 		results[i].Item = item
@@ -377,6 +392,12 @@ func (d *Domains) HandleToggleFeature(w http.ResponseWriter, r *http.Request) {
 		action = "disable"
 		if r.FormValue("cloudflare_action") == "enable" {
 			action = "enable"
+			if why := cloudflareOff(); why != "" {
+				activity.Fail(r.Context())
+				_ = auth.AddFlash(w, r, d.Sessions, "Error: "+why, "error")
+				http.Redirect(w, r, "/domains", http.StatusSeeOther)
+				return
+			}
 		}
 		cliArgs = []string{"opencli", "domains-cloudflare", action, domain}
 		// the script prints errors to stdout, so stderr is usually empty

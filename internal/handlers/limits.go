@@ -209,7 +209,7 @@ func (l *Limits) ServeLimits(w http.ResponseWriter, r *http.Request) {
 			}
 			for ri := range view[gi].Rows {
 				if repo, ok := repos[view[gi].Rows[ri].FieldName]; ok {
-					if _, hub := hubRepoPath(repo); hub {
+					if _, hub := hubRepoPath(repo); hub && !imageVersionsOff() {
 						view[gi].Rows[ri].TagRepo = repo
 					}
 				}

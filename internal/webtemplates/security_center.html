@@ -5,32 +5,17 @@
 
 <style>
 /* areas on the left, all their checks stacked on the right; these colours and tracks aren't in the prebuilt output.css */
-/* the 4rem top bar is sticky too, so the area list sticks right under it */
 /* overflow:hidden would make this wrapper the scroll box and the sticky area list would never move */
 .sc-shell{overflow:clip}
 .sc-split{display:grid;grid-template-columns:minmax(0,1fr)}
-.sc-nav{padding:1.5rem 1rem;border-bottom:1px solid rgb(229 231 235)}
-.dark .sc-nav{border-color:rgb(31 41 55)}
+@media (max-width:1023.98px){.sc-nav{border-right:0;border-bottom:1px solid var(--color-gray-200)}.sc-nav .side-nav-in{position:static;max-height:none}}
 /* no padding on the column so the check dividers run full width like on /settings/modules */
 .sc-main{min-width:0;--sc-x:1rem}
 @media (min-width:640px){.sc-main{--sc-x:1.5rem}}
 .sc-pane{border-bottom:1px solid rgb(229 231 235);scroll-margin-top:4rem}
 .dark .sc-pane{border-color:rgb(31 41 55)}
 .sc-pane>.sc-head{padding:1.5rem var(--sc-x) 1.25rem}
-@media (min-width:1024px){.sc-split{grid-template-columns:16rem minmax(0,1fr)}.sc-nav{border-bottom:0;border-right:1px solid rgb(229 231 235)}.dark .sc-nav{border-color:rgb(31 41 55)}.sc-main{--sc-x:2rem}.sc-nav{position:sticky;top:4rem;align-self:start;max-height:calc(100svh - 4rem);overflow-y:auto}}
-.sc-box{min-width:0}
-.sc-sh{padding:1rem .625rem .25rem;font-size:.75rem;font-weight:500;color:rgb(107 114 128)}
-.sc-box:first-child .sc-sh{padding-top:0}
-/* same look as the area list on /settings/modules */
-.sc-li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;padding:.375rem .625rem;border-radius:.375rem;text-align:left;font-size:.875rem;color:rgb(75 85 99)}
-.dark .sc-li{color:rgb(156 163 175)}
-.sc-li:hover,.sc-li[aria-selected="true"]{background:rgb(243 244 246);color:rgb(17 24 39)}
-.dark .sc-li:hover,.dark .sc-li[aria-selected="true"]{background:rgb(17 24 39);color:rgb(249 250 251)}
-.sc-li[aria-selected="true"]{font-weight:500}
-.sc-li:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px}
-.sc-li>span:first-child>svg{width:1rem;height:1rem;flex:none;color:rgb(156 163 175)}
-.sc-num{font-size:.75rem;font-variant-numeric:tabular-nums;color:rgb(156 163 175)}
-.dark .sc-num{color:rgb(75 85 99)}
+@media (min-width:1024px){.sc-split{grid-template-columns:var(--side-nav) minmax(0,1fr)}.sc-main{--sc-x:2rem}}
 .sc-ic{display:inline-flex;flex:none;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border-radius:.5rem;background:rgb(243 244 246);color:rgb(55 65 81)}
 .dark .sc-ic{background:rgb(31 41 55);color:rgb(209 213 219)}
 .sc-ic svg{width:1.15rem;height:1.15rem}
@@ -40,7 +25,7 @@
 /* page buttons sit right of the title and wrap under it on phones */
 .sc-pages{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;max-width:50%}
 @media (max-width:639px){.sc-head{flex-wrap:wrap}.sc-pages{max-width:none;justify-content:flex-start}}
-.sc-lab{flex:none;font-size:.75rem;font-weight:500;white-space:nowrap;color:rgb(107 114 128)}
+.sc-lab{margin-left:auto;flex:none;font-size:.75rem;font-weight:500;white-space:nowrap;color:rgb(107 114 128)}
 .sc-t-risk .sc-lab{color:rgb(220 38 38)}.dark .sc-t-risk .sc-lab{color:rgb(248 113 113)}
 .sc-t-todo .sc-lab{color:rgb(180 83 9)}.dark .sc-t-todo .sc-lab{color:rgb(251 191 36)}
 .sc-btn{display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem;font-weight:500;padding:.3rem .65rem;border-radius:.375rem;border:1px solid rgb(209 213 219);color:rgb(17 24 39)}
@@ -147,17 +132,14 @@
 
     {{if .Sections}}
     <div class="sc-split">
-        <nav class="sc-nav" aria-label="Security areas"><div role="listbox" aria-label="Security areas" class="space-y-0.5" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)">
+        <nav class="sc-nav side-nav" aria-label="Security areas"><div role="listbox" aria-label="Security areas" class="side-nav-in" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)">
             {{range $sec := .Sections}}
-            <div class="sc-box" x-show="[{{range $i, $g := $sec.Groups}}{{if $i}},{{end}}'{{$g.Tone}}'{{end}}].some(t => visible(t))">
-                <p class="sc-sh">{{$sec.Title}}</p>
                 {{range $sec.Groups}}
-                <button type="button" role="option" data-g="{{.ID}}" data-tone="{{.Tone}}" title="{{.Sub}}" x-show="visible('{{.Tone}}')" @click="pick('{{.ID}}')" :aria-selected="(sel==='{{.ID}}').toString()" :tabindex="sel==='{{.ID}}' ? 0 : -1" class="sc-li sc-t-{{.Tone}}">
+                <button type="button" role="option" data-g="{{.ID}}" data-tone="{{.Tone}}" title="{{.Sub}}" x-show="visible('{{.Tone}}')" @click="pick('{{.ID}}')" :aria-selected="(sel==='{{.ID}}').toString()" :tabindex="sel==='{{.ID}}' ? 0 : -1" class="side-link sc-t-{{.Tone}}">
                     <span class="flex min-w-0 items-center gap-2">{{.Icon}}<span class="truncate">{{.Name}}</span></span>
-                    {{if or (eq .Tone "risk") (eq .Tone "todo")}}<span class="sc-lab">{{.Label}}</span>{{else}}<span class="sc-num">{{len .Rows}}</span>{{end}}
+                    {{if or (eq .Tone "risk") (eq .Tone "todo")}}<span class="sc-lab">{{.Label}}</span>{{else}}<span class="side-count">{{len .Rows}}</span>{{end}}
                 </button>
                 {{end}}
-            </div>
             {{end}}
         </div></nav>
 

@@ -42,6 +42,7 @@
 
 
 <div class="px-4 py-6 sm:px-6 lg:px-8">
+    {{template "section_menu"}}
 <div class="max-w-7xl">
 
 
@@ -241,7 +242,7 @@
         <div id="tip-op-6" role="tooltip" class="absolute z-10 invisible inline-block w-max max-w-60 opacity-0 transition-opacity duration-150 tooltip rounded-md bg-gray-900 px-2.5 py-1.5 text-left text-sm font-normal text-gray-50 shadow-md dark:bg-gray-50 dark:text-gray-900">Select avatar type to be displayed in OpenPanel:
 
 <div class="flex items-center gap-2 mt-2">
-            <img src="https://www.gravatar.com/avatar/57216cb1950b67c4ee31dee26589f802?s=150&d=identicon" class="flex size-8 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-xs text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300"> - Gravatar
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-emerald-600 dark:border-gray-800 dark:bg-gray-900" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 4 4" fill="currentColor"><path d="M1 0h2v1H1zM0 1h1v2H0zM3 1h1v2H3zM1 3h2v1H1zM1.5 1.5h1v1h-1z"/></svg></span> - Gravatar, the MD5 hash of the user's email is sent to gravatar.com
 </div>
 <div class="flex items-center gap-2">
 <span class="flex size-8 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-xs text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300" aria-hidden="true">S</span>  - Letter
@@ -1397,7 +1398,7 @@
 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
     <div>
         <h2 id="integrations" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Integrations</h2>
-        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">API keys and addresses of outside services.</p>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">API keys of outside services. Their addresses are under <a class="text-blue-500 hover:underline dark:text-blue-500" href="#privacy">Privacy</a>.</p>
     </div>
     <div class="lg:col-span-2">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
@@ -1408,21 +1409,122 @@
                 {{if gt .SiteCount 10}}<p x-show="!v.trim()" x-cloak class="mt-1 text-xs text-yellow-700 dark:text-yellow-500">There are {{.SiteCount}} sites on this server but no PageSpeed API key, so their PageSpeed data can't be fetched reliably. Recommended: set a key.</p>{{end}}
             </div>
 
-            <div class="col-span-full sm:col-span-3">
-                <div class="flex items-center gap-1"><label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="public_ip_url">Public IP service</label><button type="button" data-tooltip-target="tip-op-public-ip-url" aria-describedby="tip-op-public-ip-url" aria-label="About Public IP service" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-5"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 15H13V17H11V15ZM13 13.3551V14H11V12.5C11 11.9477 11.4477 11.5 12 11.5C12.8284 11.5 13.5 10.8284 13.5 10C13.5 9.17157 12.8284 8.5 12 8.5C11.2723 8.5 10.6656 9.01823 10.5288 9.70577L8.56731 9.31346C8.88637 7.70919 10.302 6.5 12 6.5C13.933 6.5 15.5 8.067 15.5 10C15.5 11.5855 14.4457 12.9248 13 13.3551Z"/></svg></button><div id="tip-op-public-ip-url" role="tooltip" class="absolute z-10 invisible inline-block w-max max-w-60 opacity-0 transition-opacity duration-150 tooltip rounded-md bg-gray-900 px-2.5 py-1.5 text-left text-sm font-normal text-gray-50 shadow-md dark:bg-gray-50 dark:text-gray-900">Service that tells this server its public IP address, used for example for DNS records of new domains. If it does not answer within 1 second, ip.openpanel.com and then ifconfig.me are asked.</div></div>
-                <div class="relative w-full mt-2"><input class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm" id="public_ip_url" name="public_ip_url" placeholder="{{.DefaultIPURL}}" value="{{.ConfigData.Get "PANEL" "public_ip_url" ""}}" type="text"></div>
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">Must return only the IP address. <a class="text-blue-500 hover:underline dark:text-blue-500" href="https://openpanel.com/docs/articles/dev-experience/selfhosted-ip-and-country-api/" target="_blank" rel="noopener">How to self-host it</a></p>
-            </div>
-
-            <div class="col-span-full sm:col-span-3">
-                <div class="flex items-center gap-1"><label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="country_url">Country lookup service</label><button type="button" data-tooltip-target="tip-op-country-url" aria-describedby="tip-op-country-url" aria-label="About Country lookup service" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-5"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 15H13V17H11V15ZM13 13.3551V14H11V12.5C11 11.9477 11.4477 11.5 12 11.5C12.8284 11.5 13.5 10.8284 13.5 10C13.5 9.17157 12.8284 8.5 12 8.5C11.2723 8.5 10.6656 9.01823 10.5288 9.70577L8.56731 9.31346C8.88637 7.70919 10.302 6.5 12 6.5C13.933 6.5 15.5 8.067 15.5 10C15.5 11.5855 14.4457 12.9248 13 13.3551Z"/></svg></button><div id="tip-op-country-url" role="tooltip" class="absolute z-10 invisible inline-block w-max max-w-60 opacity-0 transition-opacity duration-150 tooltip rounded-md bg-gray-900 px-2.5 py-1.5 text-left text-sm font-normal text-gray-50 shadow-md dark:bg-gray-50 dark:text-gray-900">Service that tells the country of an IP address, used for the last login and login notifications. If it does not answer within 1 second, ip.openpanel.com and then country.is are asked.</div></div>
-                <div class="relative w-full mt-2"><input class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm" id="country_url" name="country_url" placeholder="{{.DefaultCountryURL}}" value="{{.ConfigData.Get "PANEL" "country_url" ""}}" type="text"></div>
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">The IP address is added at the end, or in place of <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">{ip}</code>. <a class="text-blue-500 hover:underline dark:text-blue-500" href="https://openpanel.com/docs/articles/dev-experience/selfhosted-ip-and-country-api/" target="_blank" rel="noopener">How to self-host it</a></p>
-            </div>
-
         </div>
     </div>
 </div>
+
+
+<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
+
+
+<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div>
+        <h2 id="privacy" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Privacy</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Outside services this server uses and what they receive. Nothing is sent to a service that is off. <a class="text-blue-500 hover:underline dark:text-blue-500" href="https://openpanel.com/docs/articles/security/outside-services/" target="_blank" rel="noopener">All services and how to turn them off</a></p>
+    </div>
+    <div class="lg:col-span-2">
+        <button type="button" id="privacy_all_off" onclick="privacyAllOff()" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Turn off all optional services</button>
+        <p id="privacy_all_off_note" class="mt-2 hidden text-xs text-yellow-700 dark:text-yellow-500" role="status">Everything below that sends data is off, and so are Gravatar and the Have I Been Pwned check. Save to apply.</p>
+        <ul class="mt-2 divide-y divide-gray-200 dark:divide-gray-800">
+                {{range .PrivacyServices}}
+                <li class="flex items-start justify-between gap-4 py-3" x-data="{ on: {{.Enabled}} }">
+                    <div class="min-w-0 flex-1">
+                        <label class="text-sm font-medium text-gray-900 dark:text-gray-50" for="privacy_{{.Key}}_switch">{{.Name}}</label>
+                        {{template "privacy_facts" .}}
+                        {{if .Default}}
+                        <div class="mt-2 max-w-xl"{{if ne .Key "public_ip_url"}} x-show="on"{{if not .Enabled}} x-cloak{{end}}{{end}}>
+                            <label for="{{.Key}}" class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Use your own service<span class="sr-only"> for {{.Name}}</span></label>
+                            <input class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm" id="{{.Key}}" name="{{.Key}}" aria-describedby="{{.Key}}_hint" placeholder="{{.Default}}" value="{{.Address}}" type="text">
+                            <p id="{{.Key}}_hint" class="mt-1 text-xs text-gray-500 dark:text-gray-500">Empty is the default. {{with .Hint}}{{.}} {{end}}<a class="text-blue-500 hover:underline dark:text-blue-500" href="{{.Guide}}" target="_blank" rel="noopener">How to</a></p>
+                        </div>
+                        {{end}}
+                    </div>
+                    <label class="inline-flex shrink-0 cursor-pointer">
+                        <input type="checkbox" role="switch" id="privacy_{{.Key}}_switch" data-privacy-switch class="peer sr-only" x-model="on">
+                        <span class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+                    </label>
+                    <input type="hidden" name="privacy_{{.Key}}" :value="on ? 'yes' : 'no'">
+                </li>
+                {{end}}
+                <li class="flex items-start justify-between gap-4 py-3" x-data="{ on: {{eq .RBLCheck "yes"}} }">
+                    <div class="min-w-0">
+                        <label class="text-sm font-medium text-gray-900 dark:text-gray-50" for="privacy_rbl_switch">Mail blocklists</label>
+                        {{template "privacy_facts" .Facts.rbl}}
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Change the lists in <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">/etc/openpanel/openadmin/config/rbl.txt</code></p>
+                    </div>
+                    <label class="inline-flex shrink-0 cursor-pointer">
+                        <input type="checkbox" role="switch" id="privacy_rbl_switch" data-privacy-switch class="peer sr-only" x-model="on">
+                        <span class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+                    </label>
+                    <input type="hidden" name="privacy_rbl" :value="on ? 'yes' : 'no'">
+                </li>
+                <li class="flex items-start justify-between gap-4 py-3">
+                    <div class="min-w-0">
+                        <label class="text-sm font-medium text-gray-900 dark:text-gray-50" for="pagespeed_check">Google PageSpeed</label>
+                        {{template "privacy_facts" .Facts.pagespeed}}
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Set the API key under <a class="text-blue-500 hover:underline dark:text-blue-500" href="#integrations">Integrations</a>.</p>
+                    </div>
+                    <div class="shrink-0"><select id="pagespeed_check" name="pagespeed_check" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full">
+                        <option value="yes" {{if eq .PageSpeedCheck "yes"}}selected{{end}}>All websites</option>
+                        <option value="key" {{if eq .PageSpeedCheck "key"}}selected{{end}}>Only with an API key</option>
+                        <option value="no" {{if eq .PageSpeedCheck "no"}}selected{{end}}>Off</option>
+                    </select></div>
+                </li>
+        </ul>
+        <div id="usage-stats" class="mt-6 scroll-mt-10" x-data="{ usagestats: {{if eq .UsageStats "on"}}true{{else}}false{{end}}, share: {{if eq .UsageShare "on"}}true{{else}}false{{end}}, report: '', loading: false,
+        preview() {
+            if (this.report) { this.report = ''; return; }
+            this.loading = true;
+            fetch('/settings/general/usage-report', { credentials: 'same-origin' }).then(r => r.text()).catch(() => 'The report could not be loaded.').then(t => { this.report = t.trim(); this.loading = false; });
+        } }">
+            <label for="usage_stats" class="text-sm font-medium text-gray-900 dark:text-gray-50">Count module usage</label>
+
+    <div class="relative mt-2 flex w-full flex-grow items-center space-x-3">
+        <label class="inline-flex cursor-pointer">
+            <input type="checkbox" role="switch" id="usage_stats" class="peer sr-only" x-model="usagestats"{{if eq .UsageStats "on"}} checked{{end}}>
+            <span class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+        </label>
+        <span class="text-sm text-gray-900 dark:text-gray-50" x-text="usagestats ? 'Enabled' : 'Disabled'"></span>
+        <input type="hidden" name="usage_stats" :value="usagestats ? 'on' : 'off'">
+    </div>
+    <p class="mt-2 max-w-2xl text-xs text-gray-500 dark:text-gray-500">Counts per user and module how often it was opened, changed something or failed. No URLs, IP addresses or content, and visits you make with Login as user aren't counted. The counts stay on this server for 90 days and users can opt out under Account > Privacy.</p>
+    {{with .UsageOptedOut}}<p class="mt-2 max-w-2xl text-xs text-gray-500 dark:text-gray-500">{{len .}} {{if eq (len .) 1}}user has{{else}}users have{{end}} opted out: {{join . ", "}}.</p>{{end}}
+    <div x-show="usagestats" x-cloak class="mt-6">
+        <label for="usage_stats_share" class="text-sm font-medium text-gray-900 dark:text-gray-50">Share anonymous totals with the OpenPanel project</label>
+        <div class="relative mt-2 flex w-full flex-grow items-center space-x-3">
+            <label class="inline-flex cursor-pointer">
+                <input type="checkbox" role="switch" id="usage_stats_share" data-privacy-switch class="peer sr-only" x-model="share"{{if eq .UsageShare "on"}} checked{{end}}>
+                <span class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+            </label>
+            <span class="text-sm text-gray-900 dark:text-gray-50" x-text="share ? 'Enabled' : 'Disabled'"></span>
+            <input type="hidden" name="usage_stats_share" :value="share ? 'on' : 'off'">
+        </div>
+        {{template "privacy_facts" .Facts.usage}}
+        <button type="button" @click="preview()" :disabled="loading" :aria-expanded="(report !== '').toString()" aria-controls="usage-report-preview" class="mt-2 text-xs text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500" x-text="loading ? 'Loading' : report ? 'Hide the report' : 'See the next report'"></button>
+        <pre id="usage-report-preview" x-show="report" x-cloak x-text="report" class="mt-2 max-h-52 overflow-y-auto rounded-md bg-gray-50 p-3 font-mono text-xs text-gray-900 dark:bg-gray-900 dark:text-gray-50"></pre>
+    </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// only flips the switches, nothing changes until the form is saved
+function privacyAllOff() {
+    document.querySelectorAll('[data-privacy-switch], #password_breach_check_switch').forEach(function (el) {
+        if (!el.checked) return;
+        el.checked = false;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    var set = function (id, value) {
+        var el = document.getElementById(id);
+        el.value = value;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    set('pagespeed_check', 'no');
+    if (document.getElementById('avatar_type').value === 'gravatar') set('avatar_type', 'letter');
+    document.getElementById('privacy_all_off_note').classList.remove('hidden');
+}
+</script>
 
 
 <script>

@@ -406,10 +406,13 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 
 	// settings
 	"POST /dashboard/usage-consent": func(r *http.Request) string {
-		if r.FormValue("share") == "on" {
-			return "Turned on sharing of usage totals"
+		switch r.FormValue("share") {
+		case "on":
+			return "Kept sharing of usage totals on"
+		case "custom":
+			return "Chose which outside services are used"
 		}
-		return "Declined sharing of usage totals"
+		return "Turned off sharing of usage totals"
 	},
 	"POST /settings/caddy":              func(r *http.Request) string { return "Changed Caddy settings" },
 	"POST /settings/php":                func(r *http.Request) string { return "Changed PHP settings" },

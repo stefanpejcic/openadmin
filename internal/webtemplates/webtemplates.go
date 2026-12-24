@@ -20,6 +20,8 @@ import (
 	"sync"
 	"time"
 
+	"openadmin/internal/config"
+	"openadmin/internal/iplookup"
 	"openadmin/static"
 )
 
@@ -40,6 +42,10 @@ func codeCommands(s string) template.HTML {
 }
 
 var funcMap = template.FuncMap{
+	// serviceOff is true when the admin turned an outside service off in Settings > OpenPanel > Privacy
+	"serviceOff": func(key string) bool {
+		return iplookup.Off(config.Load(config.OpenpanelConfigPath).Get("PANEL", key, ""))
+	},
 	"asset":    assetURL,
 	"contains": strings.Contains,
 	"join":     strings.Join,

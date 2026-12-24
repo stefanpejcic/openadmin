@@ -181,6 +181,10 @@ func DomainsBulkActions(phpVersions []string) []webtemplates.BulkAction {
 	for _, v := range phpVersions {
 		phpOpts = append(phpOpts, webtemplates.BulkOption{Value: v, Label: "PHP " + v})
 	}
+	cfOpts := onOffOptions("Restrict to Cloudflare", "Unrestrict")
+	if cloudflareOff() != "" {
+		cfOpts = cfOpts[1:]
+	}
 	return []webtemplates.BulkAction{
 		{Key: "php", Icon: "code", Label: "Change PHP version", Confirm: "Set the PHP version for the selected domains:",
 			Input: &webtemplates.BulkInput{Type: "select", Options: phpOpts}},
@@ -191,7 +195,7 @@ func DomainsBulkActions(phpVersions []string) []webtemplates.BulkAction {
 		{Key: "ratelimit", Icon: "clock", Label: "Rate limit", Confirm: "Rate limit for the selected domains, custom limits are set on the Rate limiting page:",
 			Input: &webtemplates.BulkInput{Type: "select", Options: []webtemplates.BulkOption{{Value: "default", Label: "Server default"}, {Value: "off", Label: "No limits"}}}},
 		{Key: "cloudflare", Icon: "cloud", Label: "Cloudflare", Confirm: "Cloudflare-only access for the selected domains, restricted domains not proxied through Cloudflare return 403 to visitors:",
-			Input: &webtemplates.BulkInput{Type: "select", Options: onOffOptions("Restrict to Cloudflare", "Unrestrict")}},
+			Input: &webtemplates.BulkInput{Type: "select", Options: cfOpts}},
 		{Key: "suspend", Icon: "pause", Label: "Suspend", Confirm: "Suspend the selected domains, users can't unsuspend them. Reason:",
 			Input: &webtemplates.BulkInput{Type: "select", Options: suspensionReasonOptions()}},
 		{Key: "unsuspend", Icon: "play", Label: "Unsuspend", Confirm: "Unsuspend the selected domains?"},

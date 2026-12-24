@@ -14,6 +14,7 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/config"
 	"openadmin/internal/webtemplates"
 )
 
@@ -22,12 +23,13 @@ func scratchUsage(t *testing.T, on bool) (*Modules, sqlmock.Sqlmock) {
 	t.Helper()
 	withScratchModulesPaths(t)
 	dir := t.TempDir()
-	origDir, origHome, origSaved, origShare := UsageStatsDir, usageStatsHomeDir, savedUsageStatsRun, savedUsageShareRun
+	origDir, origReport, origHome, origSaved, origShare := UsageStatsDir, UsageReportDir, usageStatsHomeDir, savedUsageStatsRun, savedUsageShareRun
 	t.Cleanup(func() {
-		UsageStatsDir, usageStatsHomeDir, savedUsageStatsRun, savedUsageShareRun = origDir, origHome, origSaved, origShare
+		UsageStatsDir, UsageReportDir, usageStatsHomeDir, savedUsageStatsRun, savedUsageShareRun = origDir, origReport, origHome, origSaved, origShare
 	})
 	savedUsageShareRun = func() string { return "off" }
 	UsageStatsDir, usageStatsHomeDir = filepath.Join(dir, "usage"), filepath.Join(dir, "home")
+	UsageReportDir = filepath.Join(dir, "report")
 	savedUsageStatsRun = func() bool { return on }
 	os.MkdirAll(UsageStatsDir, 0o755)
 	os.MkdirAll(filepath.Join(usageStatsHomeDir, "ana"), 0o755)
@@ -84,6 +86,17 @@ func TestUsageReportAddsUpDays(t *testing.T) {
 	// a page that only crashed was never used
 	if ftp := u.Features[1]; ftp.Errors != 4 || len(ftp.Users) != 0 {
 		t.Fatalf("ftp %+v", ftp)
+	}
+}
+
+// the panel owns the folder, a link in it must not make root read something else
+func TestUsageDayIsNotReadThroughALink(t *testing.T) {
+	scratchUsage(t, true)
+	other := filepath.Join(t.TempDir(), "other.json")
+	os.WriteFile(other, []byte(`{"dns":{"1":{"session":[3,1,0]}}}`), 0o600)
+	os.Symlink(other, filepath.Join(UsageStatsDir, "2026-12-01.json"))
+	if d, _ := readUsageDay("2026-12-01"); d != nil {
+		t.Errorf("read through a link: %v", d)
 	}
 }
 
@@ -202,53 +215,111 @@ func TestSaveUsageShare(t *testing.T) {
 	}
 }
 
-func TestUsageConsent(t *testing.T) {
-	scratchUsage(t, false)
-	origStats, origShare, origFlag := setUsageStatsRun, setUsageShareRun, GeneralOpenpanelRestartFlagPath
-	t.Cleanup(func() {
-		setUsageStatsRun, setUsageShareRun, GeneralOpenpanelRestartFlagPath = origStats, origShare, origFlag
-	})
-	GeneralOpenpanelRestartFlagPath = filepath.Join(t.TempDir(), "restart")
+func TestUsageNotice(t *testing.T) {
+	scratchUsage(t, true)
+	origShare, origSeen := setUsageShareRun, UsageNoticeSeenFile
+	t.Cleanup(func() { setUsageShareRun, UsageNoticeSeenFile = origShare, origSeen })
+	if err := os.MkdirAll(UsageReportDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	idFile := filepath.Join(UsageReportDir, "install_id")
 	for _, c := range []struct {
-		answer, stats, wantStats, wantShare string
-		code                                int
+		answer, wantShare string
+		code              int
+		seen, id          bool
 	}{
-		{"on", "off", "on", "on", 303},
-		{"on", "on", "on", "on", 303},
-		{"off", "off", "off", "off", 303},
-		{"off", "on", "on", "off", 303},
-		{"", "off", "off", "", 400},
-		{"yes", "off", "off", "", 400},
+		{"on", "on", 303, true, true},
+		{"off", "off", 303, true, false},
+		{"", "on", 400, false, true},
+		{"yes", "on", 400, false, true},
 	} {
-		stats, share := c.stats, ""
-		savedUsageStatsRun = func() bool { return stats == "on" }
+		share := "on"
 		savedUsageShareRun = func() string { return share }
-		setUsageStatsRun = func(v string) { stats = v }
 		setUsageShareRun = func(v string) { share = v }
-		if !askUsageShare() {
-			t.Fatal("not asked before the first answer")
+		UsageNoticeSeenFile = filepath.Join(t.TempDir(), "seen")
+		if err := os.WriteFile(idFile, []byte("id"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if !showUsageNotice() {
+			t.Fatal("no notice before the first answer")
 		}
 		req := httptest.NewRequest("POST", "/dashboard/usage-consent", strings.NewReader("share="+c.answer))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		(&General{Sessions: auth.NewManager("test-secret", false)}).HandleUsageConsent(rec, req)
-		if rec.Code != c.code || stats != c.wantStats || share != c.wantShare {
-			t.Errorf("%+v: %d stats %q share %q", c, rec.Code, stats, share)
+		if rec.Code != c.code || share != c.wantShare {
+			t.Errorf("%+v: %d share %q", c, rec.Code, share)
 		}
-		if askUsageShare() != (c.wantShare == "") {
-			t.Errorf("%+v: asked again: %v", c, askUsageShare())
+		if showUsageNotice() == c.seen {
+			t.Errorf("%+v: notice shown again: %v", c, showUsageNotice())
 		}
+		if _, err := os.Stat(idFile); (err == nil) != c.id {
+			t.Errorf("%+v: random ID kept: %v", c, err == nil)
+		}
+	}
+	// nothing to say on a server that doesn't share
+	savedUsageShareRun = func() string { return "" }
+	UsageNoticeSeenFile = filepath.Join(t.TempDir(), "seen")
+	if showUsageNotice() {
+		t.Error("notice without sharing")
 	}
 }
 
-func TestDashboardShowsUsageConsent(t *testing.T) {
-	for _, ask := range []bool{true, false} {
-		out, err := webtemplates.RenderToString("dashboard.html", dashboardPageData{AskUsageShare: ask})
+func TestUsageNoticeCustomize(t *testing.T) {
+	scratchUsage(t, true)
+	dir := t.TempDir()
+	oldConf, oldSeen, oldNotif, oldIP, oldFlag := OpenpanelSettingsConfigPath, UsageNoticeSeenFile, NotificationsConfigPath, chromeSite.PublicIP, OpenpanelSettingsRestartFlagPath
+	t.Cleanup(func() {
+		panelReloadJobs.Wait()
+		OpenpanelSettingsConfigPath, UsageNoticeSeenFile, NotificationsConfigPath, chromeSite.PublicIP, OpenpanelSettingsRestartFlagPath = oldConf, oldSeen, oldNotif, oldIP, oldFlag
+	})
+	OpenpanelSettingsConfigPath, UsageNoticeSeenFile = filepath.Join(dir, "openpanel.config"), filepath.Join(dir, "seen")
+	NotificationsConfigPath, OpenpanelSettingsRestartFlagPath = filepath.Join(dir, "notifications.ini"), filepath.Join(dir, "flag")
+	chromeSite.PublicIP = "185.7.32.109"
+	os.WriteFile(NotificationsConfigPath, []byte("[DEFAULT]\nrbl=no\n"), 0o600)
+	os.WriteFile(OpenpanelSettingsConfigPath, []byte("[PANEL]\nusage_stats=on\nusage_stats_share=on\npublic_ip_url=https://ip.openpanel.com\ncountry_url=https://geo.example.com/\neol_url=https://api.openpanel.com/eol/\nimage_versions=yes\npagespeed_check=key\n[USERS]\nusername=kept\npassword_breach_check=yes\n"), 0o600)
+	// the public IP lookup sends nothing, Docker Hub, an own country service and mail blocklists aren't ours, they stay as they are
+	req := httptest.NewRequest("POST", "/dashboard/usage-consent", strings.NewReader("share=custom&shown=public_ip_url&shown=eol_url&shown=suffix_list&shown=image_versions&privacy_suffix_list=yes&privacy_rbl=no"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	(&General{Sessions: auth.NewManager("test-secret", false)}).HandleUsageConsent(rec, req)
+	cfg := config.Load(OpenpanelSettingsConfigPath)
+	for key, want := range map[string]string{"country_url": "https://geo.example.com/", "eol_url": "off", "public_ip_url": "https://ip.openpanel.com", "image_versions": "yes", "suffix_list": "", "vulnerability_check": "", "usage_stats": "on", "usage_stats_share": "off", "pagespeed_check": "key"} {
+		if got := cfg.Get("PANEL", key, ""); got != want {
+			t.Errorf("%s: got %q, want %q", key, got, want)
+		}
+	}
+	if rec.Code != 303 || rec.Header().Get("Location") != "/dashboard" || cfg.Get("USERS", "username", "") != "kept" || cfg.Get("USERS", "password_breach_check", "") != "yes" {
+		t.Errorf("%d %v", rec.Code, cfg)
+	}
+	if _, err := os.Stat(UsageNoticeSeenFile); err != nil {
+		t.Error("the notice would come back")
+	}
+}
+
+func TestDashboardShowsUsageNotice(t *testing.T) {
+	for _, show := range []bool{true, false} {
+		var data dashboardPageData
+		if show {
+			data.UsageNotice = &usageNotice{PrivacyServices: ourServices(config.Data{}), Facts: otherServiceFacts}
+		}
+		out, err := webtemplates.RenderToString("dashboard.html", data)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(out, `id="usage-consent"`) != ask {
-			t.Errorf("ask %v", ask)
+		if strings.Contains(out, `id="usage-consent"`) != show {
+			t.Errorf("show %v", show)
+		}
+		for _, field := range []string{"usage_stats_share", "privacy_country_url", "privacy_screenshots", "privacy_temporary_links", "privacy_vulnerability_check", "privacy_eol_url"} {
+			if strings.Contains(out, `name="`+field+`"`) != show {
+				t.Errorf("show %v: field %s", show, field)
+			}
+		}
+		// services of others and those that get nothing are only in Settings
+		for _, field := range []string{"privacy_public_ip_url", "privacy_suffix_list", "privacy_cloudflare_ranges", "privacy_favicons", "privacy_image_versions", "privacy_rbl", "password_breach_check", "gravatar", "pagespeed_check"} {
+			if strings.Contains(out, `name="`+field+`"`) {
+				t.Errorf("show %v: field %s", show, field)
+			}
 		}
 	}
 }

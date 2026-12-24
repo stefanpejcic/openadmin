@@ -21,6 +21,8 @@ import (
 	"openadmin/internal/activity"
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
+	"openadmin/internal/extdata"
+	"openadmin/internal/iplookup"
 	"openadmin/internal/webtemplates"
 )
 
@@ -468,10 +470,20 @@ type websitesPageData struct {
 // faviconBase is the favicons url from openpanel.config that the site name gets appended to, same as the user panel's /sites
 var faviconBaseCache fileCache[string]
 
+func faviconURL(site string) string {
+	if base := faviconBase(); base != "" {
+		return base + site
+	}
+	return ""
+}
+
 func faviconBase() string {
 	base, _ := faviconBaseCache.get(config.OpenpanelConfigPath, func(path string) string {
 		return strings.TrimSpace(config.Load(path).Get("PANEL", "favicons", ""))
 	})
+	if iplookup.Off(base) {
+		return ""
+	}
 	if base == "" || base == "local" {
 		return "https://www.google.com/s2/favicons?domain="
 	}
@@ -710,6 +722,12 @@ func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var cmd, label string
+	if extdata.Off(check + "_check") {
+		activity.Fail(r.Context())
+		_ = auth.AddFlash(w, r, ws.Sessions, "This check is turned off in Settings > OpenPanel > Privacy.", "error")
+		http.Redirect(w, r, "/websites", http.StatusSeeOther)
+		return
+	}
 	switch check {
 	case "pagespeed":
 		cmd, label = "websites-pagespeed", "PageSpeed check"

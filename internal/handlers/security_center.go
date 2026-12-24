@@ -11,6 +11,7 @@ import (
 	"html"
 	"html/template"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -235,8 +236,13 @@ var secExtraLayers = func(ctx context.Context) []secLayer {
 		}
 	}
 	out = append(out, secHiddenFilesLayer(readTemplateFiles([]string{"docker_nginx_domain", "docker_openresty_domain", "docker_apache_domain"})))
-	if secWants(ctx, "cloudflare") {
-		if l, ok := secCloudflareLayer(ctx, secDomainCloudflareOnly()); ok {
+	if secWants(ctx, "cloudflare") && !dnsModuleOff() {
+		domains := secDomainCloudflareOnly()
+		// it can't be enabled then, so only domains that have it matter
+		if cloudflareOff() != "" {
+			maps.DeleteFunc(domains, func(_ string, only bool) bool { return !only })
+		}
+		if l, ok := secCloudflareLayer(ctx, domains); ok {
 			out = append(out, l)
 		}
 	}
@@ -266,7 +272,7 @@ var secExtraLayers = func(ctx context.Context) []secLayer {
 	}
 	out = append(out, pw)
 	// the queue check only matters on a server that has mailboxes
-	if secWants(ctx, "ptr") {
+	if secWants(ctx, "ptr") && !dnsModuleOff() {
 		if l, ok := secMailPTR(ctx); ok {
 			out = append(out, l)
 		}

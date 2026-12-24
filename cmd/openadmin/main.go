@@ -366,7 +366,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	phpSettings := &handlers.PHP{Sessions: sessions, MySQL: d.MySQL}
 	migrate := &handlers.Migrate{Sessions: sessions}
 	customCode := &handlers.CustomCode{Sessions: sessions, LicenseChecker: d.LicenseChecker}
-	general := &handlers.General{Sessions: sessions, MySQL: d.MySQL, DevMode: d.DevMode}
+	general := &handlers.General{Sessions: sessions, DevMode: d.DevMode}
 	locales := &handlers.Locales{Sessions: sessions, PublicIP: d.PublicIP}
 	modules := &handlers.Modules{Sessions: sessions, MySQL: d.MySQL}
 	updates := &handlers.Updates{Sessions: sessions, PanelVersion: d.PanelVersion}
@@ -807,6 +807,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/websites/{check}", apiAdmin(websites.HandleCheck))
 	mux.HandleFunc("GET /onboarding", auth.RequireLogin(sessions, authOpts, dash.ServeOnboardingPage))
 	mux.HandleFunc("GET /json/system", auth.RequireLogin(sessions, authOpts, dash.ServeSystemInfo))
+	mux.HandleFunc("GET /json/os-eol", auth.RequireLogin(sessions, authOpts, dash.ServeOSEOL))
 	mux.HandleFunc("GET /json/{resource}", auth.RequireLogin(sessions, authOpts, dash.ServeResourceUsage))
 	mux.HandleFunc("GET /json/user_activity_status", auth.RequireLogin(sessions, authOpts, dash.ServeUserActivityStatus))
 	mux.HandleFunc("GET /json/combined_activity", auth.RequireLogin(sessions, authOpts, dash.ServeCombinedActivity))

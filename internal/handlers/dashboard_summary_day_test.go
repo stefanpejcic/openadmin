@@ -57,7 +57,7 @@ func TestLoadSummaryDay(t *testing.T) {
 
 func TestSummaryPageRendersServerHealthAndMail(t *testing.T) {
 	one := &summaryDay{Health: &summaryHealth{PeakLoad: "12.50", PeakLoadAt: "14:05", Runs: 2, Cores: 4, LoadPct: 100, PeakCPU: 75}, Problems: []summaryProblem{{Title: "MySQL is down", Severity: "critical", Count: 1}},
-		Mail: &summaryMail{Received: 110, Bounced: 54, BouncePct: 22, Link: "/emails/data/2026-Nov-12.html"},
+		Mail:  &summaryMail{Received: 110, Bounced: 54, BouncePct: 22, Link: "/emails/data/2026-Nov-12.html"},
 		Usage: &summaryUsage{Active: 1, OptedOut: 2, Features: []summaryFeatureUse{{Title: "File Manager", Users: 1, Writes: 4}}, Failing: []summaryFeatureUse{{Title: "Webmail (Roundcube)", Errors: 3}}}}
 	two := &summaryDay{Mail: &summaryMail{Received: 7, Link: "/emails/data/2026-Nov-12.html"},
 		Backup: &summaryBackup{Ran: true, Finished: true, Started: "03:00", Duration: "12m 4s", Accounts: 3, Done: 2, Size: "4.1 GB", Contents: "files, 2 databases", Schedule: "Daily", Link: "/_cluster/open?node=n2&path=backups",

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"openadmin/internal/auth"
@@ -22,8 +24,10 @@ import (
 
 // vars for tests
 var (
-	UsageStatsDir      = "/etc/openpanel/openpanel/usage"
-	usageStatsHomeDir  = "/home/"
+	UsageStatsDir     = "/etc/openpanel/openpanel/usage"
+	usageStatsHomeDir = "/home/"
+	// what opencli usage-report remembers, the panel can't write here
+	UsageReportDir     = "/etc/openpanel/openadmin/usage-report"
 	setUsageStatsRun   = func(value string) { _ = exec.Command("opencli", "config", "update", "usage_stats", value).Run() }
 	savedUsageStatsRun = func() bool {
 		return config.Load(config.OpenpanelConfigPath).Get("PANEL", "usage_stats", "off") == "on"
@@ -83,27 +87,101 @@ func saveUsageShare(stats, share string) bool {
 	return true
 }
 
-// askUsageShare is true until the admin answers the dashboard's consent window
-func askUsageShare() bool { return savedUsageShareRun() == "" }
+// UsageNoticeSeenFile exists once an administrator answered the notice on the dashboard
+var UsageNoticeSeenFile = "/etc/openpanel/openadmin/config/usage_notice_seen"
 
-// HandleUsageConsent handles POST /dashboard/usage-consent, a yes also turns on the counting
+// showUsageNotice: sharing is on by default, so the dashboard says it until an administrator answers
+func showUsageNotice() bool {
+	if _, err := os.Stat(UsageNoticeSeenFile); err == nil {
+		return false
+	}
+	return usageShareValue() == "on"
+}
+
+// usageNotice is the notice with the current choices, Customize shows them
+type usageNotice struct {
+	PrivacyServices []privacyService
+	Facts           map[string]serviceFacts
+}
+
+// usageNoticeFor: resellers never see it, it lists only what is sent to us, other services are in Settings > OpenPanel > Privacy
+func usageNoticeFor(admin bool) *usageNotice {
+	if !admin || !showUsageNotice() {
+		return nil
+	}
+	return &usageNotice{PrivacyServices: ourServices(loadOpenpanelConfigStripped(OpenpanelSettingsConfigPath)), Facts: otherServiceFacts}
+}
+
+// saveUsageNotice saves what was chosen under Customize, services that weren't in the form stay as they are
+func saveUsageNotice(r *http.Request) []string {
+	// savePrivacyForm looks in both
+	post := func(field, value string) { r.PostForm.Set(field, value); r.Form.Set(field, value) }
+	before, cfg := config.Load(OpenpanelSettingsConfigPath), config.Load(OpenpanelSettingsConfigPath)
+	ours := ourServices(loadOpenpanelConfigStripped(OpenpanelSettingsConfigPath))
+	for _, s := range privacyServices {
+		field := "privacy_" + s.Key
+		if !slices.Contains(r.PostForm["shown"], s.Key) || !slices.ContainsFunc(ours, func(o privacyService) bool { return o.Key == s.Key }) {
+			r.PostForm.Del(field)
+			r.Form.Del(field)
+			continue
+		}
+		// an unchecked box isn't in the form
+		if r.PostFormValue(field) != "yes" {
+			post(field, "no")
+		}
+	}
+	r.PostForm.Del("privacy_rbl")
+	r.Form.Del("privacy_rbl")
+	post("usage_stats", usageStatsValue())
+	errs := savePrivacyForm(r, before, cfg)
+	if err := config.Save(OpenpanelSettingsConfigPath, cfg); err != nil {
+		return append(errs, "Error saving configuration file.")
+	}
+	applyPanelSettings(OpenpanelSettingsRestartFlagPath)
+	return errs
+}
+
+// forgetUsageID removes the random ID, turned on again this is a new, unrelated server
+func forgetUsageID() {
+	_ = os.Remove(filepath.Join(UsageReportDir, "install_id"))
+	_ = os.Remove(filepath.Join(UsageReportDir, "sent"))
+}
+
+// HandleUsageConsent handles POST /dashboard/usage-consent, the answer to the notice
 func (g *General) HandleUsageConsent(w http.ResponseWriter, r *http.Request) {
 	share := r.PostFormValue("share")
-	if share != "on" && share != "off" {
-		http.Error(w, "share has to be on or off", http.StatusBadRequest)
+	if share != "on" && share != "off" && share != "custom" {
+		http.Error(w, "share has to be on, off or custom", http.StatusBadRequest)
 		return
 	}
-	if share == "on" && saveUsageStats("on") {
-		applyPanelSettings(GeneralOpenpanelRestartFlagPath)
+	if share == "custom" {
+		errs := saveUsageNotice(r)
+		for _, e := range errs {
+			_ = auth.AddFlash(w, r, g.Sessions, e, "error")
+		}
+		if len(errs) == 0 {
+			if err := os.WriteFile(UsageNoticeSeenFile, nil, 0o600); err != nil {
+				log.Printf("usage stats: %v", err)
+			}
+			_ = auth.AddFlash(w, r, g.Sessions, "Your choices are saved. You can change them in Settings > OpenPanel > Privacy.", "success")
+		}
+		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+		return
 	}
-	setUsageShareRun(share)
-	switch {
-	case savedUsageShareRun() != share || (share == "on" && !usageStatsOn()):
-		auth.AddFlash(w, r, g.Sessions, "Your choice could not be saved. Try again or change it in Settings > General.", "error")
-	case share == "on":
-		auth.AddFlash(w, r, g.Sessions, "Sharing is on. You can turn it off in Settings > General.", "success")
-	default:
-		auth.AddFlash(w, r, g.Sessions, "Nothing will be shared. You can turn it on later in Settings > General.", "success")
+	if share == "off" {
+		setUsageShareRun(share)
+		forgetUsageID()
+	}
+	if usageShareValue() != share {
+		_ = auth.AddFlash(w, r, g.Sessions, "Your choice could not be saved. Try again or change it in Settings > OpenPanel > Privacy.", "error")
+		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+		return
+	}
+	if err := os.WriteFile(UsageNoticeSeenFile, nil, 0o600); err != nil {
+		log.Printf("usage stats: %v", err)
+	}
+	if share == "off" {
+		_ = auth.AddFlash(w, r, g.Sessions, "Nothing will be shared. You can turn it on again in Settings > OpenPanel > Privacy.", "success")
 	}
 	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 }
@@ -128,7 +206,7 @@ var usageDays fileCache[usageDay]
 
 func readUsageDay(date string) (usageDay, bool) {
 	return usageDays.get(filepath.Join(UsageStatsDir, date+".json"), func(path string) usageDay {
-		raw, err := os.ReadFile(path)
+		raw, err := readPanelFile(path)
 		if err != nil {
 			return nil
 		}
@@ -139,6 +217,19 @@ func readUsageDay(date string) (usageDay, bool) {
 		}
 		return d
 	})
+}
+
+// readPanelFile doesn't follow links, the panel owns that folder and this runs as root
+func readPanelFile(path string) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", path)
+	}
+	return io.ReadAll(io.LimitReader(f, 64<<20))
 }
 
 type usageAccount struct {

@@ -380,17 +380,9 @@ window.TOUR_STEPS = [
         path: '/features/default',
         element: '#tour-features-grid',
         title: 'Features',
-        description: 'Turn each feature on or off individually for this feature set.',
+        description: 'Turn each feature on or off individually for this feature set. A feature marked Module disabled has no effect until its module is turned on.',
         side: 'top',
         align: 'start'
-    },
-    {
-        path: '/features/default',
-        element: '#tour-features-module-col',
-        title: 'Module',
-        description: 'Modules need to be active for features to work - this column shows which module each feature depends on.',
-        side: 'bottom',
-        align: 'end'
     },
     {
         path: '/features/default',

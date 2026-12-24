@@ -28,6 +28,7 @@
 
 
 <div class="px-4 py-6 sm:px-6 lg:px-8">
+    {{template "section_menu"}}
 <div class="max-w-7xl">
     <div>
         <section>
@@ -100,7 +101,7 @@
 
               <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
                   <div>
-                      <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Accounts</h2>
+                      <h2 id="accounts" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Accounts</h2>
                       <p class="mt-2 text-sm/6 text-gray-500 dark:text-gray-500">Total email accounts on the server.</p>
                   </div>
                   <div class="lg:col-span-2">
@@ -121,7 +122,7 @@
 
 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
     <div>
-                      <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Webmail</h2>
+                      <h2 id="webmail" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Webmail</h2>
                       <p class="mt-2 text-sm/6 text-gray-500 dark:text-gray-500">Configure the webmail software.</p>
     </div>
     <div class="lg:col-span-2">
@@ -287,7 +288,7 @@
 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3" x-data="emailStorage('{{.EmailStorageLocation}}', {{.Emails}})">
 
     <div>
-        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Storage</h2>
+        <h2 id="storage" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Storage</h2>
 
         <p class="mt-2 text-sm/6 text-gray-500 dark:text-gray-500">Configure email storage location.</p>
     </div>
@@ -369,7 +370,7 @@ function emailStorage(current, count) {
 
               <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
                   <div>
-                      <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Services</h2>
+                      <h2 id="mail-services" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Services</h2>
                       <p class="mt-2 text-sm/6 text-gray-500 dark:text-gray-500">Services in the mail server stack.</p>
                   </div>
                   <div class="lg:col-span-2">
@@ -561,7 +562,7 @@ function emailStorage(current, count) {
 
               <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
                   <div>
-                      <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Relay hosts</h2>
+                      <h2 id="relay" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Relay hosts</h2>
                       <p class="mt-2 text-sm/6 text-gray-500 dark:text-gray-500">An SMTP relay service (aka relay host / smarthost) is an MTA that relays (forwards) mail on behalf of third parties (it does not manage the mail domains).</p>
                   </div>
 

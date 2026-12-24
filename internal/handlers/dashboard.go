@@ -24,6 +24,7 @@ import (
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
+	"openadmin/internal/extdata"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/webtemplates"
 )
@@ -84,8 +85,8 @@ type dashboardPageData struct {
 	UsageStale *usageStaleNote
 	// an outdated OS can point to moving the server, not on a cluster master or with more than 10 accounts
 	OSMoveHint bool
-	// the admin hasn't said yet if usage totals may be shared
-	AskUsageShare bool
+	// sharing usage totals is on and no administrator has answered the notice yet
+	UsageNotice *usageNotice
 }
 
 // onboardingPageData is the 3-step wizard shown after login until it's dismissed
@@ -200,7 +201,7 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		Layout:             d.layout(r),
 		UsageStale:         resourceUsageStale(time.Now()),
 		OSMoveHint:         osMoveHint,
-		AskUsageShare:      chrome.IsAdmin && !chrome.TourShow && askUsageShare(),
+		UsageNotice:        usageNoticeFor(!chrome.IsReseller && !chrome.TourShow),
 	})
 }
 
@@ -734,6 +735,13 @@ func countUpdateLines(output, skipPrefix string) int {
 		n++
 	}
 	return n
+}
+
+var osEOLCache = ttlCache[extdata.EOL]{ttl: 10 * time.Minute}
+
+// ServeOSEOL handles GET /json/os-eol, when this server's OS stops getting security updates, empty when it isn't known
+func (d *Dashboard) ServeOSEOL(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, osEOLCache.get(func() extdata.EOL { return extdata.OSEOL(context.Background(), osPrettyName()) }))
 }
 
 // ServeSystemInfo handles GET /json/system.

@@ -44,7 +44,10 @@
     </div>
     {{end}}
 
-    <dl class="grid grid-cols-1 gap-4 px-4 pt-3 sm:grid-cols-3 sm:px-6 lg:px-8">
+    <div>
+    {{template "section_menu"}}
+    <div class="section-flush space-y-6">
+    <dl id="overview" data-section="Overview" class="grid grid-cols-1 gap-4 px-4 pt-3 sm:grid-cols-3 sm:px-6 lg:px-8">
         <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
             <dt class="text-sm text-gray-500 dark:text-gray-500">Blocked</dt>
             <dd class="mt-1 text-lg font-semibold tabular-nums text-red-600 dark:text-red-500" data-cluster-sum="wafl-blocked">{{.Report.Blocked}}</dd>
@@ -60,7 +63,7 @@
     </dl>
 
     {{if ne .Kind "domain"}}
-    <section id="waf-domains" class="scroll-mt-4">
+    <section id="waf-domains" data-section="Domains" class="scroll-mt-4">
         <h2 class="px-4 pb-3 text-sm font-semibold text-gray-900 sm:px-6 lg:px-8 dark:text-gray-50">Domains hit the most</h2>
         <div class="relative overflow-x-auto">
         <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
@@ -93,7 +96,7 @@
     </section>
     {{end}}
 
-    <section id="waf-rules" class="scroll-mt-4">
+    <section id="waf-rules" data-section="Rules" class="scroll-mt-4">
         <div class="px-4 pb-3 sm:px-6 lg:px-8">
             <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Rules triggered</h2>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Rules behind actual blocks first. Disable one if it keeps blocking normal visitors.</p>
@@ -155,7 +158,7 @@
         </div>
     </section>
 
-    <section id="waf-ips" class="scroll-mt-4">
+    <section id="waf-ips" data-section="IP addresses" class="scroll-mt-4">
         <h2 class="px-4 pb-3 text-sm font-semibold text-gray-900 sm:px-6 lg:px-8 dark:text-gray-50">Top IP addresses</h2>
         <div class="relative overflow-x-auto">
         <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
@@ -181,7 +184,7 @@
         </div>
     </section>
 
-    <section id="waf-events" class="scroll-mt-4">
+    <section id="waf-events" data-section="Latest requests" class="scroll-mt-4">
         <h2 class="px-4 pb-3 text-sm font-semibold text-gray-900 sm:px-6 lg:px-8 dark:text-gray-50">Latest requests</h2>
         <div class="relative overflow-x-auto">
         <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
@@ -214,6 +217,8 @@
         </table>
         </div>
     </section>
+    </div>
+    </div>
 
 </div>
 

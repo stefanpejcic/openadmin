@@ -13,7 +13,7 @@ const customCodeDir = "/etc/openpanel/openpanel/custom_code/"
 var (
 	// OpenPanel reads its config when it starts, except these: opencli uses them, or they're read again on every change
 	panelIgnoresKeys = map[string]bool{
-		"openpanel:PANEL.autoupdate": true, "openpanel:PANEL.autopatch": true,
+		"openpanel:PANEL.autoupdate": true, "openpanel:PANEL.autopatch": true, "openpanel:PANEL.usage_stats_share": true,
 		"openpanel:SECURITY.blacklist_useragents": true, "openpanel:SECURITY.email_plaintext_passwords": true,
 		"openpanel:USERS.permit_subdomain_sharing": true, "openpanel:USERS.email_track_days": true,
 		"openpanel:DOCKER.max_ram": true, "openpanel:DOCKER.max_cpu": true,

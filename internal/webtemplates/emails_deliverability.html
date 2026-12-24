@@ -11,6 +11,12 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
+{{if .DNSOff}}
+    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+        <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Email deliverability</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-500">The DNS module is off, so DNS records of domains aren't checked. Turn on DNS in <a href="/settings/modules" class="text-blue-500 hover:underline hover:underline-offset-4">Modules</a> to use this page.</p>
+    </div>
+{{else}}
 <div x-data="deliverabilityPage" x-init="load(false)">
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
@@ -112,6 +118,7 @@
         </div>
     </div>
 </div>
+{{end}}
 
 <script>
 document.addEventListener('alpine:init', () => {

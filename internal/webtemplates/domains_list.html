@@ -1014,6 +1014,7 @@ function domainRowMatches(row, query) {
         });
         menu.querySelectorAll('input[name="domain_name"]').forEach(i => { i.value = domain; });
         cloudflare.querySelector('input[name="cloudflare_action"]').value = cf ? 'disable' : 'enable';
+        if (!cf && {{serviceOff "cloudflare_ranges"}}) cloudflare.closest('li').classList.add('hidden');
         cloudflare.querySelector('button').textContent = cf ? 'Unrestrict from Cloudflare' : 'Restrict to Cloudflare';
         cloudflare.dataset.confirm = cf ? '' : `Only Cloudflare IPs will be able to reach ${domain}, make sure the domain is proxied through Cloudflare or visitors will get a 403. Continue?`;
 

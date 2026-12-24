@@ -24,6 +24,7 @@
     {{template "waf_subnav" .}}
 
   <div class="px-4 py-6 sm:px-6 lg:px-8">
+    {{template "section_menu"}}
 <div class="max-w-7xl">
 
     <dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -137,7 +138,7 @@
             <p class="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 {{if eq .State "on"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">On</span> {{len .List}} CVEs covered on {{.Domains}} domain{{if ne .Domains 1}}s{{end}}{{if .Version}} <span class="text-gray-500 dark:text-gray-500">· version {{.Version}}</span>{{end}}
                 {{else if eq .State "off"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20">Off</span> Only the OWASP rules protect against known plugin vulnerabilities.
-                {{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20">Not downloaded</span> The rules are downloaded when the WAF is enabled and once a day after that.{{end}}
+                {{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20">Not downloaded</span> The rules are downloaded when a domain gets the WordPress app profile, and once a day after that.{{end}}
             </p>
             {{if .List}}
             <div class="max-h-96 overflow-auto">
