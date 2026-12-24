@@ -43,7 +43,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const streamEl = document.getElementById('stream');
     const pid = "{{.PID}}";
 
-    const eventSource = new EventSource(`/server/processes/${pid}/strace?output=stream`);
     let controller = new AbortController();
 
     fetch(`/server/processes/${pid}/strace?output=stream`, { signal: controller.signal })

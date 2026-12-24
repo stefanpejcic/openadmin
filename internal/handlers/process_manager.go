@@ -367,7 +367,7 @@ func (p *ProcessManager) streamStrace(w http.ResponseWriter, r *http.Request, pi
 	}()
 	defer close(done)
 
-	// plain lines with no SSE framing, the page reads it via fetch, its EventSource is never read and just starts a wasted second strace, left for now
+	// plain lines with no SSE framing, the page reads it via fetch
 	w.Header().Set("Content-Type", "text/event-stream;charset=utf-8")
 	longStream(w, 30*time.Minute)
 	scanner := bufio.NewScanner(stdout)
