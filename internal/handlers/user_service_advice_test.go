@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAdviseUserServices(t *testing.T) {
@@ -56,6 +57,21 @@ func TestAdviseUserServices(t *testing.T) {
 	// podman unreachable: skip the running based checks instead of guessing
 	if got := adviseUserServices("bob", userServiceState{WebServer: "nginx", DomainPHP: map[string]string{"a.com": "8.3"}, Services: []string{"nginx", "backup"}}); len(got) != 0 {
 		t.Fatalf("expected no advice without running state, got %q", got)
+	}
+}
+
+func TestNoBackupAdviceForNewAccount(t *testing.T) {
+	st := userServiceState{Services: []string{"backup"}, Running: map[string]bool{}}
+	for registered, want := range map[string]int{
+		time.Now().Add(-47 * time.Hour).Format("2006-01-02T15:04:05Z"): 0,
+		time.Now().Add(-49 * time.Hour).Format("2006-01-02T15:04:05Z"): 1,
+		"":        1,
+		"garbage": 1,
+	} {
+		st.NewAccount = isNewAccount(registered)
+		if got := adviseUserServices("bob", st); len(got) != want {
+			t.Fatalf("registered %q: %d messages, want %d: %q", registered, len(got), want, got)
+		}
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // UserHomeBase / UserCoreUsersDir are where a user's .env, vhosts and per-account markers live
@@ -16,6 +17,8 @@ var (
 	UserHomeBase     = "/home"
 	UserCoreUsersDir = "/etc/openpanel/openpanel/core/users"
 )
+
+const newAccountFor = 48 * time.Hour
 
 var phpFPMNameRe = regexp.MustCompile(`^php-fpm-(\d+\.\d+)$`)
 
@@ -27,6 +30,14 @@ type userServiceState struct {
 	Services     []string
 	Running      map[string]bool
 	AdminBackups bool
+	// NewAccount is on for the first 48 hours, nobody has set up backups yet
+	NewAccount bool
+}
+
+// isNewAccount is false when the date can't be read, so the advice still shows
+func isNewAccount(registered string) bool {
+	t, ok := parsePanelTime(registered)
+	return ok && time.Since(t) < newAccountFor
 }
 
 func readUserEnvValue(path, key string) string {
@@ -149,7 +160,7 @@ func adviseUserServices(username string, st userServiceState) []string {
 		}
 	}
 
-	if !st.AdminBackups && has["backup"] && st.Running != nil && !st.Running["backup"] {
+	if !st.AdminBackups && !st.NewAccount && has["backup"] && st.Running != nil && !st.Running["backup"] {
 		out = append(out, "Backups aren't configured for this user: the backup service isn't running and backups aren't admin-configured.")
 	}
 	return out

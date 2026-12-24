@@ -1100,7 +1100,7 @@ func (s *SecurityCenter) ServeSecurityCenter(w http.ResponseWriter, r *http.Requ
 	}
 	// a re-check with results already on screen is a toast like on other pages, the first check gets the big spinner
 	if data.Checking && rep != nil {
-		data.Flashes = append(data.Flashes, auth.Flash{Category: "info", Message: secCheckingNote(current) + " The page reloads when the check is complete."})
+		data.Flashes = append(data.Flashes, auth.Flash{Category: "info", Message: secCheckingNote(current || running && manual) + " The page reloads when the check is complete."})
 	}
 	if rep != nil {
 		with, total := s.admin2FA()

@@ -1225,3 +1225,34 @@ func TestSecDocsKeysAreRows(t *testing.T) {
 		t.Errorf("ptr docs: %q", r.Docs)
 	}
 }
+
+func TestCheckAgainNoteWhileASettingIsChecked(t *testing.T) {
+	resetSecCache(t)
+	origWait := secRecheckWait
+	secRecheckWait = time.Millisecond
+	done := make(chan struct{})
+	secRecheck.Lock()
+	secRecheck.done = done
+	secRecheck.Unlock()
+	t.Cleanup(func() {
+		secRecheckWait = origWait
+		secRecheck.Lock()
+		secRecheck.done = nil
+		secRecheck.Unlock()
+		close(done)
+	})
+	for _, full := range []bool{false, true} {
+		secCache.Lock()
+		secCache.report, secCache.at = &secReport{Layers: []secLayer{{ID: "waf", State: "on"}}}, time.Now()
+		secCache.running, secCache.manual = full, full
+		secCache.Unlock()
+		w := httptest.NewRecorder()
+		(&SecurityCenter{Sessions: auth.NewManager("test-secret", false)}).ServeSecurityCenter(w, httptest.NewRequest(http.MethodGet, "/security/center", nil))
+		if got := strings.Contains(w.Body.String(), "Checking all security features."); got != full {
+			t.Errorf("full check %v: all features note shown %v", full, got)
+		}
+	}
+	secCache.Lock()
+	secCache.running, secCache.manual = false, false
+	secCache.Unlock()
+}

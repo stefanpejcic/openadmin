@@ -973,6 +973,7 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	wg.Go(func() {
 		services = composeServicesForUser(u.MySQL, username)
 		serviceState = userServiceStateRun(u.MySQL, username, services)
+		serviceState.NewAccount = isNewAccount(userData.RegisteredDate.String)
 	})
 	wg.Go(func() { live, liveOK = readUserSlice(userData.Context) })
 	wg.Go(func() { defaultPHP = defaultPHPVersionFor(username) })
