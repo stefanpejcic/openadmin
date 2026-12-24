@@ -84,7 +84,7 @@
                         for (const p of ps) { if (p.getBoundingClientRect().top <= 120) cur = p; else break }
                         this.sel = cur.id.slice(5)
                     },
-                    items() { return [...this.$root.querySelectorAll('.sc-li')].filter(b => this.visible(b.dataset.tone)) },
+                    items() { return [...this.$root.querySelectorAll('[role=option]')].filter(b => this.visible(b.dataset.tone)) },
                     move(d) { const l = this.items(), i = l.findIndex(b => b.dataset.g === this.sel), n = l[i + d]; if (n) { this.pick(n.dataset.g); n.focus() } },
                     filter(f) { this.show = f; this.$nextTick(() => { const l = this.items(); if (l.length && !l.some(b => b.dataset.g === this.sel)) this.sel = l[0].dataset.g; this.spy() }) } }"
           @scroll.window.throttle.50ms="spy()"
