@@ -4,6 +4,7 @@ import (
 	"crypto/md5"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -847,8 +848,11 @@ func unmuteNotifications(title string) {
 			lines[i], changed = string(out), true
 		}
 	}
-	if changed {
-		writeNotificationLines(lines)
+	if !changed {
+		return
+	}
+	if err := writeNotificationLines(lines); err != nil {
+		log.Printf("unmute %q: %v", title, err)
 	}
 }
 
