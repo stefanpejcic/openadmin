@@ -139,9 +139,8 @@ document.addEventListener('keydown', function (e) {
     // the list on the left follows the scroll like on Security center, clicking a row scrolls to it
     document.addEventListener('DOMContentLoaded', function () {
         var list = document.querySelector('.nt-list'), rows = Array.from(document.querySelectorAll('tr[data-n]')), items = Array.from(document.querySelectorAll('article[data-n]')), sel = -1, held = 0;
-        // after a delete or snooze the page loads again, stay where it was
-        document.addEventListener('submit', function () { try { sessionStorage.setItem('nt-y', scrollY); } catch (e) { } });
-        try { var at = sessionStorage.getItem('nt-y'); sessionStorage.removeItem('nt-y'); if (at) scrollTo(0, +at); } catch (e) { }
+        // always start at the top, the browser would go back to where it was after a reload
+        history.scrollRestoration = 'manual';
         if (!rows.length) return;
         function select(i) {
             if (i === sel) return;
