@@ -494,7 +494,7 @@
                 "method": "POST",
                 "path": "/api/domains/{seg2}/{seg3}",
                 "auth": "RequireAPIAdmin",
-                "description": "Manual dispatcher for two-segment /api/domains/* POST routes. Based on the seg2/seg3 values it delegates to: setting a domain's docroot (seg2='docroot'), saving the DNS zone file (seg3='dns'), saving the Caddy config (seg3='caddy'), managing SSL (seg3='ssl'), or -- as the default/fallback case -- a domain lifecycle action (suspend/unsuspend/delete) where seg2 is the action and seg3 is the domain, invoking 'opencli domains-<action> <domain>'.",
+                "description": "Manual dispatcher for two-segment /api/domains/* POST routes. Based on the seg2/seg3 values it delegates to: setting a domain's docroot (seg2='docroot'), saving the DNS zone file (seg3='dns'), saving the Caddy config (seg3='caddy'), managing SSL (seg3='ssl'), or -- as the default/fallback case -- a domain lifecycle action (suspend/unsuspend/delete) where seg2 is the action and seg3 is the domain, invoking 'opencli domains-<action> <domain>'. Suspend takes an optional body with template, comment and services, any of web, mail and ftp, without services only the website is suspended.",
                 "body": {
                     "docroot": "/var/www/html/example.com"
                 },
