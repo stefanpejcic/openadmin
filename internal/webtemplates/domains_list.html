@@ -564,10 +564,10 @@ function userSearch() {
 
             <td x-show="columns.requests" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-left">
                 {{with index $root.Traffic $domainURL}}
-                {{if $root.IsAdmin}}<a href="/domains/log/{{$domainURL}}" aria-label="{{.Total}} requests to {{$domainURL}} in 24 hours, open access log" class="inline-flex items-center gap-3 rounded outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{else}}<span class="inline-flex items-center gap-3">{{end}}
+                {{if not $root.IsReseller}}<a href="/domains/log/{{$domainURL}}" aria-label="{{.Total}} requests to {{$domainURL}} in 24 hours, open access log" class="inline-flex items-center gap-3 rounded outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{else}}<span class="inline-flex items-center gap-3">{{end}}
                     <svg viewBox="0 0 96 24" width="96" height="24" aria-hidden="true" class="shrink-0" data-traffic="{{.Counts}}" data-from="{{.From}}"><path d="M0 23.5h95" stroke="currentColor" opacity=".25"/><path d="{{.Bars}}" fill="#3b82f6"/><path d="{{.Failed}}" fill="#ef4444"/></svg>
-                    <span class="tabular-nums {{if $root.IsAdmin}}text-blue-500 hover:underline hover:underline-offset-4{{else}}text-gray-900 dark:text-gray-50{{end}}" title="{{.Total}} requests{{if .Errors}}, {{.Errors}} with a server error (5xx){{end}}">{{.Short}}</span>
-                {{if $root.IsAdmin}}</a>{{else}}</span>{{end}}
+                    <span class="tabular-nums {{if not $root.IsReseller}}text-blue-500 hover:underline hover:underline-offset-4{{else}}text-gray-900 dark:text-gray-50{{end}}" title="{{.Total}} requests{{if .Errors}}, {{.Errors}} with a server error (5xx){{end}}">{{.Short}}</span>
+                {{if not $root.IsReseller}}</a>{{else}}</span>{{end}}
                 {{else}}<span class="text-gray-400 dark:text-gray-600" title="Not counted yet">—</span>{{end}}
             </td>
 
