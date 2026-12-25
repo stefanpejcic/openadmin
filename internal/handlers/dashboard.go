@@ -81,6 +81,8 @@ type dashboardPageData struct {
 	Traffic *summaryTrafficView
 	// top of the last 24 hours on the dashboard, admins only
 	BusiestDomains []busyDomain
+	// Urgent takes the place of the message under Welcome, nil when nothing is wrong
+	Urgent *urgentProblem
 	// day picker: the shown day, previous/next and the days that have a summary
 	Nav *summaryNav
 	// the admin's saved widget order, sizes, collapsed widgets and header buttons, "null" when never changed
@@ -205,6 +207,7 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		Layout:             d.layout(r),
 		UsageStale:         resourceUsageStale(time.Now()),
 		OSMoveHint:         osMoveHint,
+		Urgent:             urgentNotification(time.Now()),
 		BusiestDomains:     busiestDomains(d.MySQL, 5, time.Now()),
 		UsageNotice:        usageNoticeFor(!chrome.IsReseller && !chrome.TourShow),
 	})

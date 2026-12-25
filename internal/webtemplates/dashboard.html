@@ -51,7 +51,14 @@
                     </span>
                     <span x-show="tourDismissed" x-text="message"></span>
                 </p>
-                {{else}}
+                {{else if .Urgent}}{{with .Urgent}}
+                <p id="dashboard-urgent" class="flex min-w-0 items-center gap-2 text-sm">
+                    <span class="size-2 shrink-0 rounded-full {{if .Critical}}bg-red-500{{else}}bg-orange-500{{end}}" aria-hidden="true"></span>
+                    <span class="min-w-0 truncate text-gray-500" title="{{.Title}}: {{.Text}}"><span class="font-medium text-gray-900 dark:text-gray-50">{{.Title}}</span> {{.Text}}</span>
+                    <a href="{{.LinkHref}}" class="shrink-0 text-blue-500 hover:underline hover:underline-offset-4">{{.LinkText}}</a>
+                    {{if .More}}<a href="/notifications" class="shrink-0 text-gray-500 hover:underline hover:underline-offset-4">+{{.More}} more</a>{{end}}
+                </p>
+                {{end}}{{else}}
                 <p class="truncate text-sm text-gray-500 dark:text-gray-500" x-text="message"></p>
                 {{end}}
             </div>
