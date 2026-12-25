@@ -453,6 +453,8 @@ html[data-dashboard] { overflow-y: scroll; }
 #tour-resource-usage [data-usage-item] + [data-usage-item]::before { content: ""; position: absolute; left: -2.5px; top: 25%; height: 50%; width: 1px; background: var(--color-gray-300); transition: opacity 150ms; }
 .dark #tour-resource-usage [data-usage-item]::before { background: var(--color-gray-700); }
 #tour-resource-usage [data-usage-item]:is(:hover, :has([data-open]))::before, #tour-resource-usage [data-usage-item]:is(:hover, :has([data-open])) + [data-usage-item]::before { opacity: 0; }
+/* above everything on the page while the card is open, the terminal and sticky parts covered it */
+#header:has([data-usage-card]:not(.invisible)) { z-index: 45; }
 /* one card as wide as the bar, the padding keeps the mouse inside on the way to it, on phones the bar is at the bottom and it opens upwards */
 [data-usage-card] { top: 100%; left: 0; right: 0; padding-top: 0.625rem; }
 @media (max-width: 767.98px) {

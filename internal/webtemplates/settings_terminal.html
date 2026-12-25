@@ -93,8 +93,8 @@
       if (!ov) {
         ov = document.createElement('div');
         ov.id = 'term-auth';
-        ov.className = 'absolute inset-0 z-20 flex items-center justify-center bg-white p-4 dark:bg-gray-950';
-        ov.innerHTML = `<form class="w-full max-w-sm">
+        ov.className = 'absolute inset-0 z-20 flex items-center justify-center bg-white/50 p-4 backdrop-blur-[2px] dark:bg-black/50';
+        ov.innerHTML = `<form class="w-full max-w-sm rounded-md border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
             <label for="term-auth-pw" class="block text-sm font-medium text-gray-900 dark:text-gray-50">Password</label>
             <div class="mt-2 flex gap-2">
               <input id="term-auth-pw" type="password" autocomplete="current-password" required aria-describedby="term-auth-err" class="block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30">
@@ -109,9 +109,20 @@
       const err = ov.querySelector('#term-auth-err');
       if (message) { err.textContent = message; err.classList.remove('hidden'); } else { err.classList.add('hidden'); }
       ov.style.display = 'flex';
+      terminalEl.inert = true;
+      if (!statusSeen) showLocked();
       ov.querySelector('#term-auth-pw').focus();
     }
-    function hideAuthPrompt() { const ov = document.getElementById('term-auth'); if (ov) ov.style.display = 'none'; }
+    function hideAuthPrompt() { const ov = document.getElementById('term-auth'); if (ov) ov.style.display = 'none'; terminalEl.inert = false; }
+    // only a picture of a shell behind the password form, nothing runs before it's entered and connecting clears it
+    function showLocked() {
+      const ps = '\x1b[32mroot@' + location.hostname.split('.')[0] + '\x1b[0m:\x1b[34m~\x1b[0m# ';
+      const dirs = ['.', '..', '.cache', '.config', '.ssh', 'backups', 'logs', 'scripts'], files = ['.bashrc', '.env', '.profile', 'docker-compose.yml', 'notes.txt'];
+      term.reset();
+      term.write([ps + 'ls -la', 'total ' + (dirs.length + files.length) * 4,
+        ...dirs.map(d => 'drwxr-xr-x 2 root root 4096 Jan  1 00:00 \x1b[34m' + d + '\x1b[0m'),
+        ...files.map(f => '-rw-r--r-- 1 root root 1024 Jan  1 00:00 ' + f), ps].join('\r\n'));
+    }
     async function submitAuth() {
       const pw = document.getElementById('term-auth-pw');
       const body = new URLSearchParams(); body.set('password', pw.value);
