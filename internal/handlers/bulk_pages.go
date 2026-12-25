@@ -40,6 +40,9 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 		s := scopeFor(r, domains.MySQL)
 		serveBulkDispatchOrdered(sessions, mux, w, r, RateLimitBulkActions(), rateLimitBulkRoute, nil, scopedBatch(s, s.AllowsDomain, rateLimitBulkBatch))
 	}))
+	mux.HandleFunc("POST /domains/log/bulk", auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
+		serveBulkDispatchOrdered(sessions, mux, w, r, AccessLogsBulkActions(), accessLogsBulkRoute, nil, accessLogsBulkBatch)
+	}))
 	admin("POST /services/bulk", ServicesBulkActions, servicesBulkRoute)
 	admin("POST /server/processes/bulk", ProcessesBulkActions, processesBulkRoute)
 	admin("POST /tasks/bulk", ProcessesBulkActions, processesBulkRoute)

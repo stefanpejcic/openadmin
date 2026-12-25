@@ -937,6 +937,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /domains/log", auth.RequireAdmin(sessions, authOpts, accessLogs.ServeAccessLog))
 	mux.HandleFunc("GET /domains/log/", auth.RequireAdmin(sessions, authOpts, accessLogs.ServeAccessLog))
 	mux.HandleFunc("GET /domains/log/{domain_name}", auth.RequireAdmin(sessions, authOpts, accessLogs.ServeAccessLog))
+	mux.HandleFunc("POST /domains/log/{domain_name}", auth.RequireAdmin(sessions, authOpts, accessLogs.HandleClear))
+	mux.HandleFunc("GET /domains/log/{domain_name}/raw", auth.RequireAdmin(sessions, authOpts, accessLogs.ServeRaw))
 	mux.HandleFunc("GET /domains/stats/{current_username}/{domain_name}", auth.RequireAdmin(sessions, authOpts, goAccessStats.ServeStats))
 	mux.HandleFunc("GET /domains/ratelimit", auth.RequireLogin(sessions, authOpts, rateLimit.ServeRateLimit))
 	mux.HandleFunc("POST /domains/ratelimit", auth.RequireLogin(sessions, authOpts, rateLimit.ServeRateLimit))

@@ -9,333 +9,216 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<!-- page header -->
-<div aria-label="Select Domain Log Header">
-
-    <div x-data="{ showSection: false }" class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
-        <header>
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div class="grow">
-                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Domain logs for <span class="punycode">{{.DomainName}}</span></h1>
-                    <p class="text-sm text-gray-500 dark:text-gray-500">Raw webserver access log for this domain.</p>
-                    {{if .FilterQuery}}<p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Only requests{{with .FilterStatus}} with status <span class="font-medium text-gray-900 dark:text-gray-50">{{.}}</span>{{end}}{{with .FilterIP}} from <span class="font-medium text-gray-900 dark:text-gray-50">{{.}}</span>{{end}}. <a href="/domains/log/{{.DomainName}}" class="text-blue-500 hover:underline hover:underline-offset-4">Show all requests</a></p>{{end}}
-                </div>
-                <div class="flex flex-none items-center gap-2">
-    <p class="text-sm text-gray-500 dark:text-gray-500">
-        {{if lt .TotalLines .TotalAllowedLinesForShowAll}}
-        <label for="showAllCheckbox" class="inline-flex cursor-pointer items-center gap-3"><input type="checkbox" role="switch" id="showAllCheckbox" class="peer sr-only" {{if .ShowAll}}checked{{end}}><span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span><span class="text-sm text-gray-900 dark:text-gray-50">Show all {{.TotalLines}} rows</span></label>
-        {{end}}
-    </p>
-                </div>
+{{$log := .Log}}
+<div x-data="accessLog()">
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+            <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Access log of <span class="punycode">{{.DomainName}}</span></h1>
+            <p class="truncate font-mono text-xs text-gray-500">{{$log.File}}</p>
+            {{if $log.Period}}<p class="mt-1 text-xs tabular-nums text-gray-500">{{$log.Period}}</p>{{end}}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            {{if or $log.HasPrevious $log.Day $log.Older}}
+            <div class="inline-flex w-fit rounded-md border border-gray-300 p-0.5 dark:border-gray-700" role="group" aria-label="Log">
+                <a href="/domains/log/{{.DomainName}}" {{if not $log.Day}}aria-current="true"{{end}} class="inline-flex items-center whitespace-nowrap rounded px-2 py-1 text-xs font-medium outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if not $log.Day}}bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-50{{else}}text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50{{end}}">Current log</a>
+                {{if or $log.HasPrevious (eq $log.Day "previous")}}<a href="/domains/log/{{.DomainName}}?day=previous" {{if eq $log.Day "previous"}}aria-current="true"{{end}} class="inline-flex items-center whitespace-nowrap rounded px-2 py-1 text-xs font-medium outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if eq $log.Day "previous"}}bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-50{{else}}text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50{{end}}">Previous log</a>{{end}}
             </div>
-        </header>
-    </div>
-
-
-
-    <div class="mt-2 gap-2 sm:mt-0 sm:flex">
-
-<script>
-    // Script to handle toggling the "Show all activity" checkbox
-    const showAllCheckbox = document.getElementById('showAllCheckbox');
-
-    showAllCheckbox.addEventListener('change', () => {
-        const urlSearchParams = new URLSearchParams(window.location.search);
-        if (showAllCheckbox.checked)
-        {
-            urlSearchParams.set('show_all', 'true');
-            urlSearchParams.delete('page');// Remove the show_all parameter
-        }
-        else
-        {
-            urlSearchParams.delete('show_all');// Remove the show_all parameter
-        }
-        // Update the URL with the new query parameters
-        window.location.search = urlSearchParams.toString();
-    });
-
-
-</script>
-
-    </div>
+            {{if $log.Older}}
+            <select aria-label="Older log" onchange="location.href = '/domains/log/{{.DomainName}}?day=' + encodeURIComponent(this.value)" class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs font-medium text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-50">
+                <option value="" disabled {{if or (not $log.Day) (eq $log.Day "previous")}}selected{{end}}>Older logs</option>
+                {{range $log.Older}}<option value="{{.Name}}" {{if eq .Name $log.Day}}selected{{end}}>{{.Label}}</option>{{end}}
+            </select>
+            {{end}}
+            {{end}}
+            {{if $log.Total}}<a href="/domains/log/{{.DomainName}}/raw{{if $log.Day}}?day={{$log.Day}}{{end}}" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Download</a>{{end}}
+            <form method="POST" action="/domains/log/{{.DomainName}}" data-confirm="{{if $log.Day}}Delete all older logs of {{.DomainName}}? Statistics can't include those days anymore.{{else}}Empty the current log of {{.DomainName}}? The user doesn't see these requests anymore and the usage on Rate limiting starts over.{{end}}">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <input type="hidden" name="action" value="{{if $log.Day}}older{{else}}current{{end}}">
+                {{if $log.Total}}<button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">{{if $log.Day}}Delete older logs{{else}}Empty log{{end}}</button>{{end}}
+            </form>
+        </div>
+    </header>
 </div>
-<!-- END page header -->
 
-
-<section aria-label="Records Table" x-data="{
-    searchQuery: '',
-    columns: {
-        timestamp: true,
-        level: false,
-        logger: false,
-        message: false,
-        client_ip: true,
-        method: true,
-        uri: true,
-        status: true,
-        size: false,
-        duration: false
-    },
-    init() {
-        // Load saved column visibility from sessionStorage if available
-        const savedColumns = sessionStorage.getItem('columns');
-        if (savedColumns) {
-            this.columns = JSON.parse(savedColumns);
-        }
-    },
-    saveColumns() {
-        // Save the current column visibility to sessionStorage
-        sessionStorage.setItem('columns', JSON.stringify(this.columns));
-    }
-}">
-    <div class="flex flex-col justify-between gap-2 px-4 py-3 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-        <div class="relative w-full sm:w-64 [&>input]:py-1.5">
-            <input aria-label="Search log…"
-                x-model="searchQuery"
-                class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-1.5 pl-8 text-sm"
-                placeholder="Search log…"
-                type="search"
-            />
+{{if not $log.Total}}
+<div class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
+    <p class="text-sm text-gray-500">{{if $log.Day}}This log is empty.{{else}}No requests since the log was last rotated.{{end}}</p>
+    {{if and $log.HasPrevious (not $log.Day)}}<a href="{{$log.PreviousURL}}" class="text-sm text-blue-500 hover:underline hover:underline-offset-4">Look in the previous log</a>{{end}}
+</div>
+{{else}}
+<div class="flex flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <form method="GET" action="/domains/log/{{.DomainName}}" role="search" class="relative w-full sm:w-64">
+            <input type="search" name="q" value="{{$log.Search}}" aria-label="Search the log" placeholder="Search IP, path, user agent…" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-1.5 pl-8 text-sm">
             <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600">
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0">
-                    <path
-                        d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"
-                    ></path>
-                </svg>
-            </div>
-        </div>
-
-        <!-- Dropdown for Column Visibility -->
-        <div class="relative">
-            <button id="dropdownToggleButton" data-dropdown-toggle="dropdownToggle" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" type="button">Show columns<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"></path></svg></button>
-
-            <!-- Dropdown menu -->
-            <div id="dropdownToggle" class="overflow-y-auto overscroll-contain hidden w-72 z-50 rounded-md border border-gray-200 bg-white p-1 text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">
-                <ul aria-labelledby="dropdownToggleButton">
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Timestamp</span>
-                                        <input type="checkbox" role="switch" x-model="columns.timestamp" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Level</span>
-                                        <input type="checkbox" role="switch" x-model="columns.level" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Logger</span>
-                                        <input type="checkbox" role="switch" x-model="columns.logger" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Message</span>
-                                        <input type="checkbox" role="switch" x-model="columns.message" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Client IP</span>
-                                        <input type="checkbox" role="switch" x-model="columns.client_ip" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-
-
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Method</span>
-                                        <input type="checkbox" role="switch" x-model="columns.method" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>URI</span>
-                                        <input type="checkbox" role="switch" x-model="columns.uri" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Status</span>
-                                        <input type="checkbox" role="switch" x-model="columns.status" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Size</span>
-                                        <input type="checkbox" role="switch" x-model="columns.size" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-                    <li>
-                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
-                                        <span>Duration</span>
-                                        <input type="checkbox" role="switch" x-model="columns.duration" x-on:change="saveColumns" class="peer sr-only">
-                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
-                                    </label>
-                                </li>
-
-
-
-                </ul>
-            </div>
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"></path></svg>
+                </div>
+            {{with $log.Status}}<input type="hidden" name="status" value="{{.}}">{{end}}
+            {{with $log.IP}}<input type="hidden" name="ip" value="{{.}}">{{end}}
+            {{with $log.Day}}<input type="hidden" name="day" value="{{.}}">{{end}}
+            <input type="hidden" name="view" value="raw" :disabled="view !== 'raw'" {{if ne $log.View "raw"}}disabled{{end}}>
+        </form>
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by status">
+            <a href="{{$log.URL 1 ""}}" data-keep-view {{if not $log.Status}}aria-current="true"{{end}} class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1.5 text-xs font-medium outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if not $log.Status}}border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-500/10 dark:text-blue-400{{else}}border-gray-300 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900{{end}}">All <span class="tabular-nums text-gray-500">{{index $log.Counts ""}}</span></a>
+            {{range $c := (splitSpace "2 3 4 5 429")}}
+            {{$n := index $log.Counts $c}}{{$on := eq $log.Status $c}}
+            {{if or $n $on}}<a href="{{if $on}}{{$log.URL 1 ""}}{{else}}{{$log.URL 1 $c}}{{end}}" data-keep-view title="{{if eq $c "2"}}Success{{else if eq $c "3"}}Redirect{{else if eq $c "4"}}Client error{{else if eq $c "5"}}Server error{{else}}Blocked by the rate limit{{end}}" {{if $on}}aria-current="true"{{end}} class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1.5 text-xs font-medium outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if $on}}border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-500/10 dark:text-blue-400{{else}}border-gray-300 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900{{end}}"><span class="size-1.5 rounded-full {{if eq $c "2"}}bg-emerald-500{{else if eq $c "3"}}bg-blue-500{{else if eq $c "4"}}bg-yellow-500{{else}}bg-red-500{{end}}" aria-hidden="true"></span>{{$c}}{{if ne $c "429"}}xx{{end}} <span class="tabular-nums text-gray-500">{{$n}}</span></a>{{end}}
+            {{end}}
+            {{if and $log.Exact (ne $log.Status "429")}}<a href="{{$log.URL 1 ""}}" data-keep-view aria-label="Remove status filter" class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1.5 text-xs font-medium outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-500/10 dark:text-blue-400">{{$log.Status}} ✕</a>{{end}}
+            {{if $log.IP}}<a href="/domains/log/{{.DomainName}}?{{if $log.Day}}day={{$log.Day}}&amp;{{end}}status={{$log.Status}}" data-keep-view aria-label="Remove IP filter" class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1.5 text-xs font-medium outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-500/10 dark:text-blue-400">{{$log.IP}} ✕</a>{{end}}
         </div>
     </div>
-
-    <div class="overflow-x-auto">
-        <div class="w-full overflow-auto whitespace-nowrap border-t border-gray-200 dark:border-gray-800">
-            <table id="databases-table" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
-                <thead class="">
-                    <tr class="border-b border-gray-200 dark:border-gray-800 sm:[&_th:first-child]:pl-6 sm:[&_th:last-child]:pr-6 lg:[&_th:first-child]:pl-8 lg:[&_th:last-child]:pr-8">
-                        <th x-show="columns.timestamp" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Timestamp</th>
-                        <th x-show="columns.level" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Level</th>
-                        <th x-show="columns.logger" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Logger</th>
-                        <th x-show="columns.message" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Message</th>
-                        <th x-show="columns.client_ip" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Client IP</th>
-                        <th x-show="columns.method" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Method</th>
-                        <th x-show="columns.uri" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">URI</th>
-                        <th x-show="columns.status" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Status</th>
-                        <th x-show="columns.size" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Size</th>
-                        <th x-show="columns.duration" scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Duration</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-                    {{$domainName := .DomainName}}
-                    {{range .JSONLogs}}
-                    <tr x-show="searchQuery === '' || $el.textContent.toLowerCase().includes(searchQuery.toLowerCase())" class="domain_row sm:[&_td:first-child]:pl-6 sm:[&_td:last-child]:pr-6 lg:[&_td:first-child]:pl-8 lg:[&_td:last-child]:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60">
-                        <td x-show="columns.timestamp" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums timestamp" data-ts="{{.ts}}">{{.ts}}</td>
-                        <td x-show="columns.level" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{.level}}</td>
-                        <td x-show="columns.logger" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{.logger}}</td>
-                        <td x-show="columns.message" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{.msg}}</td>
-                        <td x-show="columns.client_ip" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{.request.client_ip}}</td>
-                        <td x-show="columns.method" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{.request.method}}</td>
-                        <td x-show="columns.uri" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><a href="http://{{$domainName}}{{.request.uri}}" target="_blank" rel="noopener" class="hover:underline hover:underline-offset-4">{{.request.uri}}</a></td>
-                        <td x-show="columns.status" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">
-                            {{$status := printf "%v" .status}}
-                            {{if hasPrefix $status "2"}}
-                            <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">{{.status}}</span>
-                            {{else if hasPrefix $status "3"}}
-                            <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20">{{.status}}</span>
-                            {{else if hasPrefix $status "4"}}
-                            <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20">{{.status}}</span>
-                            {{else if hasPrefix $status "5"}}
-                            <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">{{.status}}</span>
-                            {{else}}
-                            <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-600/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20">{{.status}}</span>
-                            {{end}}
-                        </td>
-                        <td x-show="columns.size" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.size}}</td>
-                        <td x-show="columns.duration" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.duration}}</td>
-                    </tr>
-                    {{else}}
-                    <tr><td colspan="10" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No requests in the current log match this filter.</td></tr>
-                    {{end}}
-                </tbody>
-            </table>
-        </div>
+    <div class="inline-flex w-fit rounded-md border border-gray-300 p-0.5 dark:border-gray-700" role="group" aria-label="View">
+        <button type="button" @click="setView('formatted')" :aria-pressed="(view === 'formatted').toString()" :class="view === 'formatted' ? 'bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-50' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50'" class="inline-flex items-center whitespace-nowrap rounded px-2 py-1 text-xs font-medium outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 cursor-pointer">Formatted</button>
+        <button type="button" @click="setView('raw')" :aria-pressed="(view === 'raw').toString()" :class="view === 'raw' ? 'bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-50' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50'" class="inline-flex items-center whitespace-nowrap rounded px-2 py-1 text-xs font-medium outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 cursor-pointer">Raw</button>
     </div>
-</section>
+</div>
 
+{{if $log.Rows}}
+<div x-show="view === 'formatted'" {{if eq $log.View "raw"}}x-cloak{{end}} class="overflow-x-auto">
+    <table class="w-full caption-bottom border-t border-gray-200 dark:border-gray-800">
+        <thead><tr>
+            <th scope="col" class="border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "client_sort_header" (dict "Label" "Time (UTC)" "Key" "ts")}}</th>
+            <th scope="col" class="border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Client IP</th>
+            <th scope="col" class="border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Request</th>
+            <th scope="col" class="border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "client_sort_header" (dict "Label" "Status" "Key" "status")}}</th>
+            <th scope="col" class="border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-right text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "client_sort_header" (dict "Label" "Size" "Key" "size")}}</th>
+            <th scope="col" class="border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-right text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "client_sort_header" (dict "Label" "Duration" "Key" "duration")}}</th>
+            <th scope="col" class="border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-right text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50"><span class="sr-only">Details</span></th>
+        </tr></thead>
+        <tbody x-ref="rows" @click="toggle($event)" class="divide-y divide-gray-200 dark:divide-gray-800">
+            {{range $log.Rows}}
+            <tr class="al-row cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-900/60" data-i="{{.Index}}" data-ts="{{.TS}}" data-status="{{.Status}}" data-size="{{.Size}}" data-duration="{{.Duration}}">
+                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums"><span class="text-gray-500">{{.Day}}</span> <span class="font-mono text-xs text-gray-900 dark:text-gray-50">{{.Clock}}</span></td>
+                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 font-mono text-xs">{{.IP}}</td>
+                <td class="max-w-md px-4 py-2.5"><div class="flex min-w-0 items-center gap-2"><span class="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">{{.Method}}</span><span class="truncate font-mono text-xs text-gray-900 dark:text-gray-50" title="{{.Path}}">{{.Path}}</span></div></td>
+                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><span class="inline-flex items-center whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium tabular-nums ring-1 ring-inset {{if eq .Tone "2"}}bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20{{else if eq .Tone "3"}}bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20{{else if eq .Tone "4"}}bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20{{else if eq .Tone "5"}}bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20{{else}}bg-gray-50 text-gray-900 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20{{end}}">{{.Status}}</span></td>
+                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right font-mono text-xs tabular-nums">{{.SizeText}}</td>
+                <td class="px-4 py-2.5 text-right whitespace-nowrap font-mono text-xs tabular-nums {{if .Slow}}font-medium text-red-600 dark:text-red-500{{else}}text-gray-600 dark:text-gray-400{{end}}"{{if .Slow}} title="Took 5 seconds or more"{{end}}>{{.DurationText}}{{if .Slow}} slow{{end}}</td>
+                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right"><button type="button" class="al-chev inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800/80 dark:hover:text-gray-50" aria-expanded="false" aria-label="Show details"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4 transition-transform"><path d="M11.9997 13.1714L16.9495 8.22168L18.3637 9.63589L11.9997 15.9999L5.63574 9.63589L7.04996 8.22168L11.9997 13.1714Z"></path></svg></button></td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
 
+<div x-show="view === 'raw'" {{if ne $log.View "raw"}}x-cloak{{end}} class="px-4 sm:px-6 lg:px-8">
+    <div class="mb-2 flex items-center justify-between gap-4 text-xs text-gray-500">
+        <span><span class="tabular-nums">{{len $log.Rows}}</span> lines, <span x-text="sortKey ? 'in table order' : 'newest first'"></span></span>
+        <button type="button" @click="copy(raw.join('\n') + '\n')" class="cursor-pointer rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Copy</button>
+    </div>
+    <pre class="overflow-auto rounded-md bg-gray-950 p-4 font-mono text-xs leading-5 text-gray-50 dark:ring-1 dark:ring-gray-800" style="max-height:36rem" tabindex="0" aria-label="Raw log lines" x-text="raw.join('\n')"></pre>
+</div>
+{{else}}
+<div class="flex flex-col items-center justify-center gap-3 border-t border-gray-200 px-4 py-12 text-center dark:border-gray-800">
+    <p class="text-sm text-gray-500">No requests in {{if $log.Day}}this{{else}}the current{{end}} log match this filter.</p>
+    <p class="flex items-center gap-4 text-sm">
+        {{if and $log.HasPrevious (not $log.Day)}}<a href="{{$log.PreviousURL}}" data-keep-view class="text-blue-500 hover:underline hover:underline-offset-4">Look in the previous log</a>{{end}}
+        <a href="/domains/log/{{.DomainName}}{{if $log.Day}}?day={{$log.Day}}{{end}}" data-keep-view class="text-blue-500 hover:underline hover:underline-offset-4">Show all requests</a>
+    </p>
+</div>
+{{end}}
+
+<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-gray-500 dark:text-gray-500 sm:px-6 lg:px-8">
+    <div class="flex flex-wrap items-center gap-4">
+        {{if $log.Rows}}<p class="tabular-nums">Showing <span class="font-medium text-gray-900 dark:text-gray-50">{{$log.From}}–{{$log.To}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{$log.Matched}}</span>{{if $log.Any}} ({{$log.Total}} in the log){{end}}</p>{{end}}
+        {{if $log.CanShowAll}}<button type="button" @click="showAll({{not $log.ShowAll}})" class="cursor-pointer rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{if $log.ShowAll}}Show pages{{else}}Show all {{$log.Matched}}{{end}}</button>{{end}}
+        {{if $log.Broken}}<span>{{$log.Broken}} unreadable line{{if ne $log.Broken 1}}s{{end}} left out</span>{{end}}
+    </div>
+    {{if gt $log.TotalPages 1}}
+    <nav aria-label="Pagination" class="flex items-center gap-2">
+        {{if gt $log.Page 1}}<a href="{{$log.URL (sub $log.Page 1) $log.Status}}" data-keep-view class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Previous</a>{{end}}
+        <span class="tabular-nums">Page <span class="font-medium text-gray-900 dark:text-gray-50">{{$log.Page}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{$log.TotalPages}}</span></span>
+        {{if lt $log.Page $log.TotalPages}}<a href="{{$log.URL (add $log.Page 1) $log.Status}}" data-keep-view class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Next</a>{{end}}
+    </nav>
+    {{end}}
+</div>
+{{end}}
+
+<template id="al-detail-tpl"><tr class="al-detail bg-gray-50 dark:bg-gray-900/40"><td colspan="7" class="px-4 py-4 sm:px-6 lg:px-8">
+    <dl class="space-y-3 text-xs">
+        <div class="min-w-0"><dt class="text-gray-500">URL</dt><dd class="mt-0.5 break-all"><a class="font-mono text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50" data-f="url" target="_blank" rel="noopener noreferrer"></a></dd></div>
+        <div class="min-w-0"><dt class="text-gray-500">User agent</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="ua"></dd></div>
+        <div class="min-w-0"><dt class="text-gray-500">Referrer</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="ref"></dd></div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div><dt class="text-gray-500">Client IP</dt><dd class="mt-0.5 font-mono text-gray-900 dark:text-gray-50"><span data-f="ip"></span> <a data-f="onlyip" class="font-sans text-blue-500 hover:underline hover:underline-offset-4">Only this IP</a></dd></div>
+            <div><dt class="text-gray-500">Time</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="stamp"></dd></div><div><dt class="text-gray-500">Protocol</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="proto"></dd></div><div><dt class="text-gray-500">TLS</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="tls"></dd></div><div><dt class="text-gray-500">Response</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="resp"></dd></div><div><dt class="text-gray-500">Content type</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="ctype"></dd></div><div><dt class="text-gray-500">Served by</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="server"></dd></div><div><dt class="text-gray-500">Log level</dt><dd class="mt-0.5 break-all font-mono text-gray-900 dark:text-gray-50" data-f="level"></dd></div>
+        </div>
+    </dl>
+    <div class="mt-4 mb-1 flex items-center justify-between gap-4 text-xs text-gray-500"><span>Raw line</span><button type="button" data-f="copyraw" class="cursor-pointer rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Copy line</button></div>
+    <pre class="overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-gray-950 p-3 font-mono text-xs text-gray-50 dark:ring-1 dark:ring-gray-800" data-f="raw"></pre>
+</td></tr></template>
+</div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Get all table cells with class 'timestamp'
-        const timestampElements = document.querySelectorAll('.timestamp');
-
-        timestampElements.forEach(function(element) {
-            // Get the timestamp from the data attribute (it should be in seconds)
-            const timestamp = parseFloat(element.getAttribute('data-ts'));
-
-            // Ensure the timestamp is valid and convert to milliseconds
-            if (!isNaN(timestamp)) {
-                // Convert the timestamp from seconds to milliseconds
-                const date = new Date(timestamp * 1000);  // Multiply by 1000 to convert to milliseconds
-
-                // Check if the conversion resulted in a valid date
-                if (!isNaN(date.getTime())) {
-                    // Format the date to a human-readable format (YYYY-MM-DD HH:MM:SS)
-                    const formattedDate = date.toISOString().slice(0, 19).replace('T', ' ');
-
-                    // Update the element with the formatted date
-                    element.innerText = formattedDate;
-                } else {
-                    element.innerText = 'Invalid Date';
-                }
-            } else {
-                element.innerText = 'Invalid Timestamp';
-            }
-        });
-    });
+const accessLogRows = {{toJSON $log.Details}} || [];
+function accessLog() {
+    return {
+        view: {{toJSON $log.View}} === 'raw' ? 'raw' : 'formatted',
+        raw: [], sortKey: '', sortDir: 'desc',
+        init() { this.fillRaw(); },
+        rows() { return this.$refs.rows ? [...this.$refs.rows.querySelectorAll('tr.al-row')] : []; },
+        // same order as the table
+        fillRaw() { if (this.view === 'raw') this.raw = this.rows().map(r => accessLogRows[r.dataset.i].raw); },
+        sortBy(key) {
+            this.sortDir = this.sortKey === key && this.sortDir === 'desc' ? 'asc' : 'desc';
+            this.sortKey = key;
+            this.close();
+            const f = this.sortDir === 'asc' ? 1 : -1;
+            this.rows().sort((a, b) => (a.dataset[key] - b.dataset[key]) * f).forEach(r => this.$refs.rows.appendChild(r));
+        },
+        setView(v) {
+            this.view = v;
+            this.close();
+            this.fillRaw();
+            const set = u => { if (v === 'raw') u.searchParams.set('view', 'raw'); else u.searchParams.delete('view'); return u; };
+            history.replaceState(null, '', set(new URL(location.href)));
+            document.querySelectorAll('a[data-keep-view]').forEach(a => { const u = set(new URL(a.href)); a.setAttribute('href', u.pathname + u.search); });
+        },
+        showAll(on) {
+            const u = new URL(location.href);
+            u.searchParams.delete('page');
+            if (on) u.searchParams.set('show_all', 'true'); else u.searchParams.delete('show_all');
+            location.href = u.href;
+        },
+        mark(row, open) {
+            const b = row.querySelector('.al-chev');
+            row.toggleAttribute('data-open', open);
+            b.setAttribute('aria-expanded', open);
+            b.setAttribute('aria-label', open ? 'Hide details' : 'Show details');
+            b.firstElementChild.classList.toggle('rotate-180', open);
+        },
+        close() {
+            if (!this.$refs.rows) return;
+            this.$refs.rows.querySelectorAll('tr.al-detail').forEach(d => d.remove());
+            this.rows().filter(r => r.hasAttribute('data-open')).forEach(r => this.mark(r, false));
+        },
+        toggle(e) {
+            const row = e.target.closest('tr.al-row');
+            if (!row || String(getSelection())) return;
+            const was = row.hasAttribute('data-open');
+            this.close();
+            if (was) return;
+            const d = accessLogRows[row.dataset.i];
+            const tr = document.getElementById('al-detail-tpl').content.firstElementChild.cloneNode(true);
+            const f = k => tr.querySelector('[data-f="' + k + '"]');
+            for (const k of ['ua', 'ref', 'ip', 'stamp', 'proto', 'tls', 'resp', 'ctype', 'server', 'level', 'raw']) f(k).textContent = d[k] || '—';
+            f('url').href = f('url').textContent = d.url;
+            const u = new URL(location.href);
+            u.searchParams.set('ip', d.ip);
+            u.searchParams.delete('page');
+            f('onlyip').href = u.pathname + u.search;
+            f('copyraw').addEventListener('click', () => this.copy(d.raw));
+            row.after(tr);
+            this.mark(row, true);
+        },
+        copy(text) {
+            navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard.', 'success'), () => showToast('Could not copy, the browser blocked clipboard access.', 'error'));
+        },
+    };
+}
 </script>
-
-
-<!-- pagination -->
-<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-gray-500 dark:text-gray-500 sm:px-6 lg:px-8">
-    <p class="tabular-nums">Showing <span class="font-medium text-gray-900 dark:text-gray-50">{{if .JSONLogs}}{{add (mul .ItemsPerPage (add .CurrentPage -1)) 1}}–{{if gt (mul .ItemsPerPage .CurrentPage) .TotalLines}}{{.TotalLines}}{{else}}{{mul .ItemsPerPage .CurrentPage}}{{end}}{{else}}0{{end}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalLines}}</span></p>
-    <nav aria-label="Pagination">
-        <ul class="flex items-center gap-1">
-            {{if gt .CurrentPage 1}}
-                <li>
-                    <a href="/domains/log/{{.DomainName}}?page={{add .CurrentPage -1}}{{$.FilterQuery}}" aria-label="Previous page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 size-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"></path></svg></a>
-                </li>
-            {{end}}
-
-            {{$window := 2}}
-            {{$start := sub .CurrentPage $window}}
-            {{if lt $start 1}}{{$start = 1}}{{end}}
-            {{$end := add .CurrentPage $window}}
-            {{if gt $end .TotalPages}}{{$end = .TotalPages}}{{end}}
-
-            {{if gt $start 1}}
-                <li>
-                    <a href="/domains/log/{{.DomainName}}?page=1{{$.FilterQuery}}" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq .CurrentPage 1}} aria-current="page"{{end}}>1</a>
-                </li>
-                {{if gt $start 2}}
-                    <li><span class="px-1" aria-hidden="true">&hellip;</span></li>
-                {{end}}
-            {{end}}
-
-            {{range $p := seq $start $end}}
-                <li>
-                    <a href="/domains/log/{{$domainName}}?page={{$p}}{{$.FilterQuery}}" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq $p $.CurrentPage}} aria-current="page"{{end}}>{{$p}}</a>
-                </li>
-            {{end}}
-
-            {{if lt $end .TotalPages}}
-                {{if lt $end (sub .TotalPages 1)}}
-                    <li><span class="px-1" aria-hidden="true">&hellip;</span></li>
-                {{end}}
-                <li>
-                    <a href="/domains/log/{{.DomainName}}?page={{.TotalPages}}{{$.FilterQuery}}" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq .CurrentPage .TotalPages}} aria-current="page"{{end}}>{{.TotalPages}}</a>
-                </li>
-            {{end}}
-
-            {{if lt .CurrentPage .TotalPages}}
-                <li>
-                    <a href="/domains/log/{{.DomainName}}?page={{add .CurrentPage 1}}{{$.FilterQuery}}" aria-label="Next page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 size-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"></path></svg></a>
-                </li>
-            {{end}}
-        </ul>
-    </nav>
-</div>
-<!-- END pagination -->
-
-
-
-
     </main>
     {{template "chrome_after_main" .}}
     </div>

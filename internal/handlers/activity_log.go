@@ -278,6 +278,12 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 		}
 		return "POST " + r.URL.Path
 	},
+	"POST /domains/log/{domain_name}": func(r *http.Request) string {
+		if r.PostFormValue("action") == "current" {
+			return actJoin("Emptied the access log of domain", quoted(actPath(r, "domain_name")))
+		}
+		return actJoin("Deleted older access logs of domain", quoted(actPath(r, "domain_name")))
+	},
 	"POST /domains/zone-templates":  func(r *http.Request) string { return "Edited DNS zone templates" },
 	"POST /domains/file-templates":  func(r *http.Request) string { return "Edited domain file templates" },
 	"POST /domains/vhost-templates": func(r *http.Request) string { return "Edited VirtualHost templates" },

@@ -120,16 +120,14 @@ func (a *APIDomainStats) ServeDomainAccessLog(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// a bad line is a 500 with the parse error like json.loads was, not skipped
-	lines := strings.Split(strings.TrimRight(string(content), "\n"), "\n")
+	// broken lines and the zero bytes caddy could leave at the start are skipped
+	lines := strings.Split(string(content), "\n")
 	jsonLogs := make([]map[string]interface{}, 0, len(lines))
 	for _, line := range lines {
 		var entry map[string]interface{}
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "Error reading log file: "+err.Error())
-			return
+		if json.Unmarshal([]byte(strings.TrimLeft(line, "\x00")), &entry) == nil && entry != nil {
+			jsonLogs = append(jsonLogs, entry)
 		}
-		jsonLogs = append(jsonLogs, entry)
 	}
 	for i, j := 0, len(jsonLogs)-1; i < j; i, j = i+1, j-1 {
 		jsonLogs[i], jsonLogs[j] = jsonLogs[j], jsonLogs[i]

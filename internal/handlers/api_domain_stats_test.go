@@ -313,10 +313,10 @@ func TestAPIDomainAccessLogReturnsReversedPaginatedEntries(t *testing.T) {
 	}
 }
 
-func TestAPIDomainAccessLogMalformedLineReturns500(t *testing.T) {
+func TestAPIDomainAccessLogSkipsBrokenLines(t *testing.T) {
 	dir := withScratchAccessLogsDir(t)
 	os.MkdirAll(filepath.Join(dir, "example.com"), 0755)
-	os.WriteFile(filepath.Join(dir, "example.com", "access.log"), []byte("not json\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "example.com", "access.log"), []byte("\x00\x00{\"ts\":1,\"status\":200}\nnot json\n"), 0644)
 
 	a := &APIDomainStats{}
 	srv, client := newAPIDomainStatsTestServer(t, a)
@@ -327,10 +327,10 @@ func TestAPIDomainAccessLogMalformedLineReturns500(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d: %s", resp.StatusCode, body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
 	}
-	if !strings.Contains(string(body), "Error reading log file:") {
+	if !strings.Contains(string(body), `"total_lines":1`) {
 		t.Fatalf("unexpected body: %s", body)
 	}
 }

@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"bytes"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -53,6 +56,7 @@ func newAccessLogsTestServer(t *testing.T, h *AccessLogs) (*httptest.Server, *ht
 	mux.HandleFunc("GET /domains/log", h.ServeAccessLog)
 	mux.HandleFunc("GET /domains/log/", h.ServeAccessLog)
 	mux.HandleFunc("GET /domains/log/{domain_name}", h.ServeAccessLog)
+	mux.HandleFunc("GET /domains/log/{domain_name}/raw", h.ServeRaw)
 	// stand-in for where the invalid domain flash redirects, not the real domains page
 	mux.HandleFunc("GET /domains", func(w http.ResponseWriter, r *http.Request) {
 		for _, f := range auth.PopFlashes(w, r, sessions) {
@@ -159,7 +163,7 @@ func TestAccessLogsMissingFileRedirectsWithFlash(t *testing.T) {
 	}
 }
 
-func TestAccessLogsEmptyFileRedirectsWithFlash(t *testing.T) {
+func TestAccessLogsEmptyFile(t *testing.T) {
 	dir := withScratchAccessLogsDir(t)
 	mysqlDB, _, err := sqlmock.New()
 	if err != nil {
@@ -179,8 +183,8 @@ func TestAccessLogsEmptyFileRedirectsWithFlash(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(body), "Log file for domain example.com is empty.") {
-		t.Fatalf("expected empty-file flash, got %s", truncate(string(body)))
+	if !strings.Contains(string(body), "No requests since the log was last rotated.") {
+		t.Fatalf("expected the empty message, got %s", truncate(string(body)))
 	}
 }
 
@@ -225,31 +229,91 @@ func TestAccessLogsRendersEntriesMostRecentFirst(t *testing.T) {
 	}
 }
 
-func TestAccessLogsMalformedLineRedirectsWithFlash(t *testing.T) {
+func TestAccessLogsSkipsZerosAndBrokenLines(t *testing.T) {
 	dir := withScratchAccessLogsDir(t)
 	mysqlDB, _, err := sqlmock.New()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer mysqlDB.Close()
-
 	os.MkdirAll(filepath.Join(dir, "example.com"), 0755)
-	os.WriteFile(filepath.Join(dir, "example.com", "access.log"), []byte("not json\n"), 0644)
+	// bigger than the read buffer, like the hole copytruncate leaves
+	hole := strings.Repeat("\x00", 600*1024)
+	os.WriteFile(filepath.Join(dir, "example.com", "access.log"), []byte(hole+`{"ts":1.0,"status":200,"request":{"client_ip":"1.2.3.4","method":"GET","uri":"/after-hole"}}`+"\nnot json\n"+`{"ts":2.0,"status":404,"request":{"client_ip":"1.2.3.4","method":"GET","uri":"@evil.com/"}}`+"\n"), 0644)
 
-	h := &AccessLogs{MySQL: mysqlDB}
-	srv, client := newAccessLogsTestServer(t, h)
-
+	srv, client := newAccessLogsTestServer(t, &AccessLogs{MySQL: mysqlDB})
 	resp, err := client.Get(srv.URL + "/domains/log/example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.Request.URL.Path != "/domains/log" {
-		t.Fatalf("expected redirect to /domains/log, ended at %q", resp.Request.URL.Path)
+	got := string(body)
+	for _, want := range []string{"/after-hole", "1 unreadable line left out", `"url":"http://example.com/@evil.com/"`, "</html>"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("page is missing %q", want)
+		}
 	}
-	if !strings.Contains(string(body), "Error reading log file:") {
-		t.Fatalf("expected error-reading flash, got %s", truncate(string(body)))
+}
+
+func TestAccessLogsPreviousAndClear(t *testing.T) {
+	dir := withScratchAccessLogsDir(t)
+	mysqlDB, _, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mysqlDB.Close()
+	d := filepath.Join(dir, "example.com")
+	os.MkdirAll(d, 0755)
+	line := `{"ts":%d,"status":%d,"request":{"client_ip":"1.2.3.4","method":"GET","uri":"/%s"}}` + "\n"
+	os.WriteFile(filepath.Join(d, "access.log"), []byte(fmt.Sprintf(line, 2, 200, "today")), 0644)
+	os.WriteFile(filepath.Join(d, "access.log.1"), []byte(fmt.Sprintf(line, 1, 429, "yesterday")), 0644)
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	fmt.Fprintf(zw, line+line+line, 1, 200, "older-a", 1, 404, "older-b", 1, 200, "older-c")
+	zw.Close()
+	os.WriteFile(filepath.Join(d, "access.log.2.gz"), gz.Bytes(), 0644)
+
+	srv, client := newAccessLogsTestServer(t, &AccessLogs{MySQL: mysqlDB})
+	get := func(p string) string {
+		resp, err := client.Get(srv.URL + "/domains/log/example.com" + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return string(b)
+	}
+	if got := get("?status=429"); !strings.Contains(got, `href="/domains/log/example.com?day=previous&amp;status=429"`) {
+		t.Error("no matches today should point at the previous log")
+	}
+	if got := get("?day=previous&status=429"); !strings.Contains(got, "/yesterday") || strings.Contains(got, "/today") {
+		t.Error("expected the previous log")
+	}
+	if got := get("?day=access.log.2.gz&status=2"); !strings.Contains(got, "/older-a") || !strings.Contains(got, "/older-c") || strings.Contains(got, "/older-b") {
+		t.Error("expected the filtered compressed log")
+	}
+	if got := get("?day=../../x"); !strings.Contains(got, "/today") {
+		t.Error("an unknown day should open the current log")
+	}
+	if got := get("/raw?day=previous"); got != fmt.Sprintf(line, 1, 429, "yesterday") {
+		t.Errorf("raw = %q", got)
+	}
+	if res := clearAccessLogs("../etc", "older"); res.OK {
+		t.Error("bad domain should be refused")
+	}
+	if res := clearAccessLogs("example.com", "older"); !res.OK {
+		t.Error(res.Message)
+	}
+	entries, _ := os.ReadDir(d)
+	if len(entries) != 1 || entries[0].Name() != "access.log" {
+		t.Errorf("left %v", entries)
+	}
+	if res := clearAccessLogs("example.com", "current"); !res.OK {
+		t.Error(res.Message)
+	}
+	if info, err := os.Stat(filepath.Join(d, "access.log")); err != nil || info.Size() != 0 {
+		t.Error("the current log should stay but empty")
 	}
 }
 
@@ -364,5 +428,38 @@ func TestAccessLogsListTable(t *testing.T) {
 	}
 	if got = get("?q=D11"); !strings.Contains(got, "d115.com") || strings.Contains(got, "d007.com") {
 		t.Error("search should filter by domain")
+	}
+}
+
+// a logged value must never land where the browser runs it as code
+func TestAccessLogXSSContained(t *testing.T) {
+	dir := withScratchAccessLogsDir(t)
+	mysqlDB, _, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mysqlDB.Close()
+	os.MkdirAll(filepath.Join(dir, "example.com"), 0755)
+	line := `{"ts":1,"status":403,"request":{"client_ip":"1.2.3.4","method":"GET","uri":"/x';eval(atob('ZXZpbA=='));'</script><img src=x onerror=evil()>"}}` + "\n"
+	os.WriteFile(filepath.Join(dir, "example.com", "access.log"), []byte(line), 0644)
+
+	srv, client := newAccessLogsTestServer(t, &AccessLogs{MySQL: mysqlDB})
+	resp, err := client.Get(srv.URL + "/domains/log/example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	out := string(body)
+	if strings.Contains(out, "<img src=x") || strings.Contains(out, "'</script>") {
+		t.Error("the logged path got out of its place in the page")
+	}
+	for _, attr := range regexp.MustCompile(`(?:x-|:|@|on)[a-z:.-]+="[^"]*"`).FindAllString(out, -1) {
+		if strings.Contains(attr, "eval(") {
+			t.Errorf("logged path inside a script attribute: %.80s", attr)
+		}
+	}
+	if !strings.Contains(out, "&#39;;eval(atob(") {
+		t.Error("the path should still be shown, escaped")
 	}
 }

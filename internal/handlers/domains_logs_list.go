@@ -6,10 +6,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
@@ -28,6 +31,19 @@ type accessLogRow struct {
 	SizeText, LastText, LastAgo string
 	Older                       int
 	OlderText                   string
+	HasPrevious                 bool
+}
+
+// BulkSkip lists the actions with nothing to do for this domain
+func (r accessLogRow) BulkSkip() string {
+	var skip []string
+	if r.Older == 0 {
+		skip = append(skip, "older")
+	}
+	if r.Last.IsZero() {
+		skip = append(skip, "current")
+	}
+	return strings.Join(skip, ",")
 }
 
 var accessLogSortKeys = map[string]bool{"domain": true, "owner": true, "size": true, "last": true}
@@ -55,20 +71,31 @@ func fillAccessLogRow(row *accessLogRow, now time.Time) {
 		row.SizeText = humanSize(row.Size)
 		row.LastText, row.LastAgo = row.Last.Format("2006-01-02 15:04:05"), humanizeAgo(row.Last, now)
 	}
-	entries, _ := os.ReadDir(filepath.Join(AccessLogsDir, row.Domain))
+	row.HasPrevious = hasLog(accessLogFile(row.Domain, "previous"))
 	var size int64
+	for _, info := range olderAccessLogs(row.Domain) {
+		row.Older++
+		size += diskSize(info)
+	}
+	if row.Older > 0 {
+		row.OlderText = humanSize(size)
+	}
+}
+
+// olderAccessLogs are the rotated logs, access.log.1 and .gz from logrotate and access-<date>.log.gz from caddy
+func olderAccessLogs(domain string) []os.FileInfo {
+	entries, _ := os.ReadDir(filepath.Join(AccessLogsDir, domain))
+	var out []os.FileInfo
 	for _, e := range entries {
 		if e.Name() == "access.log" || !strings.HasPrefix(e.Name(), "access") {
 			continue
 		}
 		if info, err := e.Info(); err == nil && info.Mode().IsRegular() {
-			row.Older++
-			size += diskSize(info)
+			out = append(out, info)
 		}
 	}
-	if row.Older > 0 {
-		row.OlderText = humanSize(size)
-	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ModTime().After(out[j].ModTime()) })
+	return out
 }
 
 func sortAccessLogRows(rows []accessLogRow, col, direction string) {
@@ -152,6 +179,84 @@ func (h *AccessLogs) serveList(w http.ResponseWriter, r *http.Request) {
 		"SortCol":       sortCol,
 		"SortDirection": sortDirection,
 		"SortExtra":     sortExtra,
+		"BulkActions":   AccessLogsBulkActions(),
+		"CSRFToken":     csrf.Token(r),
 		"Flashes":       auth.PopFlashes(w, r, h.Sessions),
 	}, r, "Access logs"))
+}
+
+// AccessLogsBulkActions are the /domains/log bulk actions, the page of a domain has the same two as buttons
+func AccessLogsBulkActions() []webtemplates.BulkAction {
+	return []webtemplates.BulkAction{
+		{Key: "older", Icon: "trash", Danger: true, Label: "Delete older logs", Confirm: "Delete the older logs of the selected domains? Statistics can't include those days anymore."},
+		{Key: "current", Icon: "file-x", Danger: true, Label: "Empty current log", Confirm: "Empty the current log of the selected domains? Their users don't see these requests anymore and the usage on Rate limiting starts over."},
+	}
+}
+
+// clearAccessLogs deletes the rotated logs or empties the current one, caddy has that open so it can't be deleted
+func clearAccessLogs(domain, action string) BulkResult {
+	res := BulkResult{Item: domain}
+	if !isDomain(domain) {
+		res.Message = "Invalid domain."
+		return res
+	}
+	var freed int64
+	switch action {
+	case "older":
+		older := olderAccessLogs(domain)
+		if len(older) == 0 {
+			res.Message = "No older logs."
+			return res
+		}
+		for _, info := range older {
+			if err := os.Remove(filepath.Join(AccessLogsDir, domain, info.Name())); err != nil && !os.IsNotExist(err) {
+				res.Message = "Could not delete " + info.Name() + "."
+				return res
+			}
+			freed += diskSize(info)
+		}
+		res.OK, res.Message = true, "Older logs deleted, "+humanSize(freed)+" freed."
+	case "current":
+		path := accessLogFile(domain, "")
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			res.Message = "The current log is already empty."
+			return res
+		}
+		if err := os.Truncate(path, 0); err != nil {
+			res.Message = "Could not empty the current log."
+			return res
+		}
+		res.OK, res.Message = true, "Current log emptied, "+humanSize(diskSize(info))+" freed."
+	default:
+		res.Message = "Unknown action."
+	}
+	return res
+}
+
+func accessLogsBulkBatch(action, value string, items []string) ([]BulkResult, bool) {
+	results := make([]BulkResult, len(items))
+	for i, d := range items {
+		results[i] = clearAccessLogs(d, action)
+	}
+	return results, true
+}
+
+func accessLogsBulkRoute(action, value, domain string) (*BulkCall, BulkResult) {
+	return BulkSkip("Unknown bulk action.")
+}
+
+// HandleClear handles POST /domains/log/{domain_name}
+func (h *AccessLogs) HandleClear(w http.ResponseWriter, r *http.Request) {
+	domain := r.PathValue("domain_name")
+	res := clearAccessLogs(domain, r.PostFormValue("action"))
+	kind, back := "error", "/domains/log"
+	if res.OK {
+		kind = "success"
+	}
+	if isDomain(domain) && (hasLog(accessLogFile(domain, "")) || hasLog(accessLogFile(domain, "previous"))) {
+		back += "/" + domain
+	}
+	auth.AddFlash(w, r, h.Sessions, domain+": "+res.Message, kind)
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }
