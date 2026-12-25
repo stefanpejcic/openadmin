@@ -25,7 +25,7 @@ type Caddy struct {
 // CaddyMetricsURL is Caddy's local admin API metrics endpoint.
 var CaddyMetricsURL = "http://localhost:2019/metrics"
 
-// caddyAdminSocket is where the admin API is inside the caddy container since 2.0.41, no other local user can open it there
+// caddyAdminSocket is where the admin API is inside the caddy container since 2.1.0, no other local user can open it there
 const caddyAdminSocket = "/run/caddy-admin.sock"
 
 var caddyAdminHTTP = &http.Client{

@@ -521,7 +521,7 @@ func (m *Manager) Rollback() (name, services string, err error) {
 	}
 	_ = m.update(func(s *State) error {
 		s.LastRev, s.LastSyncAt, s.LastSyncMsg = "", time.Now(), "last sync undone"
-		// backups from before 2.0.41 don't have it
+		// backups from before 2.1.0 don't have it
 		if ownedErr == nil {
 			s.FromMaster = fromMaster
 		}

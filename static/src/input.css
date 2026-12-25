@@ -253,7 +253,7 @@ select.filter-select:not([multiple]):not([size]):has(option:is([value=""], [valu
   select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
   select:not([multiple]):not([size])::picker-icon { display: none; }
   /* base-select puts the text at the top, so fixed height selects like h-[30px] py-0 cut it off */
-  select:not([multiple]):not([size]) { align-content: center; }
+  select:not([multiple]):not([size]) { align-content: center; overflow: clip; }
   select:not([multiple]):not([size])::picker(select) {
     margin-block: 4px;
     padding: 4px;
@@ -445,7 +445,11 @@ a:is(.text-blue-500, .text-blue-600), button:is(.text-blue-500, .text-blue-600) 
 /* the scrollbar is there from the start, it moved the page when it came up */
 html[data-dashboard] { overflow-y: scroll; }
 /* room for the numbers that come in after the page */
-#tour-resource-usage [id^="sse_"] { min-width: 2.5rem; }
+#tour-resource-usage [id^="sse_"] { min-width: 2rem; }
+/* thin lines between them, gone next to the one that's pointed at */
+#tour-resource-usage a:not(:first-of-type)::before { content: ""; position: absolute; left: -2.5px; top: 25%; height: 50%; width: 1px; background: var(--color-gray-300); transition: opacity 150ms; }
+.dark #tour-resource-usage a::before { background: var(--color-gray-700); }
+#tour-resource-usage a:hover::before, #tour-resource-usage a:hover + [role="tooltip"] + a::before { opacity: 0; }
 
 /* gap works only in a flex badge */
 .text-xs.ring-1.ring-inset:not([class*="inline-flex"], .font-mono, .rounded-full):is([class*="ring-emerald-600/"], [class*="ring-red-600/"], [class*="ring-yellow-600/"], [class*="ring-orange-600/"], [class*="ring-blue-600/"], [class*="ring-gray-500/"], [class*="ring-gray-600/"]):not(:has(> .rounded-full, > svg:first-child))::before { margin-right: 0.375rem; }

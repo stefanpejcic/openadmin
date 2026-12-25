@@ -25,40 +25,39 @@ function tipTitle(text) {
 
 const tipArrow = "";
 
-// a pill's text turns yellow from 70% and red from 90%, same as the usage meters
+// a number and its icon turn yellow from 70% and red from 100%
 const TONES = ["text-yellow-600", "dark:text-yellow-500", "text-red-600", "dark:text-red-500"];
 function toneByPercent(el, pct) {
     if (!el) return;
-    el.classList.remove(...TONES);
-    if (pct >= 100) el.classList.add("text-red-600", "dark:text-red-500");
-    else if (pct >= 70) el.classList.add("text-yellow-600", "dark:text-yellow-500");
+    const icon = el.parentElement.querySelector("[data-usage-icon]");
+    for (const e of [el, icon]) {
+        if (!e) continue;
+        e.classList.remove(...TONES);
+        if (pct >= 100) e.classList.add("text-red-600", "dark:text-red-500");
+        else if (pct >= 70) e.classList.add("text-yellow-600", "dark:text-yellow-500");
+    }
+    if (icon) ["text-gray-500", "dark:text-gray-400"].forEach(c => icon.classList.toggle(c, pct < 70));
 }
 
-// an exclamation next to a header number, yellow from 90% and red from 100%, the reason goes first in its tooltip
-const ALERT_ICON = '<path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"/>';
+// an exclamation in place of the icon, yellow from 90% and red from 100%, the reason goes first in its tooltip
+const ALERT_ICON = 'M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z';
 function flagUsage(key, level, message) {
-    const link = document.querySelector('[data-tooltip-target="tooltip-sse_' + key + '"]');
+    const value = document.getElementById('sse_' + key);
     const tip = document.getElementById('tooltip-sse_' + key);
-    if (!link || !tip) return;
-    let icon = document.getElementById('sse_' + key + '_alert');
-    if (!icon) {
-        icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        icon.id = 'sse_' + key + '_alert';
-        icon.setAttribute('viewBox', '0 0 24 24');
-        icon.setAttribute('width', '14');
-        icon.setAttribute('height', '14');
-        icon.setAttribute('fill', 'currentColor');
-        icon.innerHTML = ALERT_ICON;
-        link.appendChild(icon);
+    if (!value || !tip) return;
+    const path = value.parentElement.querySelector('[data-usage-icon] path');
+    if (path) {
+        path.dataset.icon = path.dataset.icon || path.getAttribute('d');
+        path.setAttribute('d', level ? ALERT_ICON : path.dataset.icon);
     }
-    icon.setAttribute('class', 'remixicon shrink-0 ' + (level === 'error' ? 'text-red-500' : 'text-yellow-500') + (level ? '' : ' hidden'));
-    icon.setAttribute('aria-label', message || '');
+    // load has no percent of its own, its colour comes from the level
+    if (key === 'load') toneByPercent(value, level === 'error' ? 100 : level ? 70 : 0);
     const old = tip.querySelector('[data-usage-alert]');
     if (old) old.remove();
     if (level) {
         const p = document.createElement('p');
         p.dataset.usageAlert = '';
-        p.className = 'mb-1.5 max-w-60 whitespace-normal border-b border-gray-200 pb-1.5 font-medium dark:border-gray-800 ' + (level === 'error' ? 'text-red-600 dark:text-red-500' : 'text-yellow-700 dark:text-yellow-500');
+        p.className = 'mb-1.5 w-0 min-w-full whitespace-normal border-b border-gray-200 pb-1.5 font-medium dark:border-gray-800 ' + (level === 'error' ? 'text-red-600 dark:text-red-500' : 'text-yellow-700 dark:text-yellow-500');
         p.textContent = message;
         tip.prepend(p);
     }
@@ -93,7 +92,7 @@ function updateSSEUI(data) {
         if (Array.isArray(data.cpu.servers)) {
             const servers = [...data.cpu.servers].sort((a, b) => b.avg - a.avg);
             const top = servers.length ? servers[0].avg : 0;
-            document.getElementById("sse_cpu").textContent = top.toFixed(1) + "%";
+            document.getElementById("sse_cpu").textContent = top.toFixed(0) + "%";
             toneByPercent(document.getElementById("sse_cpu"), top);
             cpuTooltip.innerHTML = tipTitle("CPU usage") + servers.map(s => tipRow(s.name, `${s.avg.toFixed(1)}% (${s.cores} ${s.cores === 1 ? 'core' : 'cores'})`)).join("") + tipArrow;
             usageCores = {};
@@ -104,12 +103,12 @@ function updateSSEUI(data) {
         } else {
             const cpuValues = Object.values(data.cpu);
             const avg = cpuValues.reduce((a,b)=>a+b,0)/cpuValues.length;
-            document.getElementById("sse_cpu").textContent = avg.toFixed(1) + "%";
+            document.getElementById("sse_cpu").textContent = avg.toFixed(0) + "%";
             toneByPercent(document.getElementById("sse_cpu"), avg);
             cpuTooltip.innerHTML = tipTitle("CPU usage per core") +
                 Object.entries(data.cpu)
                       .sort(([, a], [, b]) => b - a)
-                      .map(([core, val]) => tipRow(core.replace(/_/g, ' '), `${val.toFixed(1)}%`))
+                      .map(([core, val]) => tipRow(core.replace(/_/g, ' ').replace(/^c/, 'C'), `${val.toFixed(1)}%`))
                       .join("") + tipArrow;
             usageCores = { '': cpuValues.length };
             flagUsage('cpu', usageLevel(avg), `CPU is at ${avg.toFixed(0)}%`);
@@ -119,14 +118,14 @@ function updateSSEUI(data) {
 
     if (data.memory !== undefined) {
         const mem = data.memory.human_readable;
-        document.getElementById("sse_memory").textContent = mem.ram.percent;
+        document.getElementById("sse_memory").textContent = parseFloat(mem.ram.percent).toFixed(0) + "%";
         toneByPercent(document.getElementById("sse_memory"), parseFloat(mem.ram.percent));
         const memTooltip = document.getElementById("tooltip-sse_memory");
         if (data.memory.servers) {
             const servers = [...data.memory.servers].sort((a, b) => parseFloat(b.ram.percent) - parseFloat(a.ram.percent));
             memTooltip.innerHTML = tipTitle("RAM usage") + servers.map(s => tipRow(s.name, `${s.ram.used} / ${s.ram.total} (${s.ram.percent})`)).join("") + tipArrow;
         } else {
-            memTooltip.innerHTML = tipRow("RAM", `${mem.ram.used} / ${mem.ram.total} (${mem.ram.percent})`) + tipRow("Swap", `${mem.swap.used} / ${mem.swap.total} (${mem.swap.percent})`) + tipArrow;
+            memTooltip.innerHTML = tipTitle("RAM usage") + tipRow("RAM", `${mem.ram.used} / ${mem.ram.total} (${mem.ram.percent})`) + tipRow("Swap", `${mem.swap.used} / ${mem.swap.total} (${mem.swap.percent})`) + tipArrow;
         }
         const ramPct = parseFloat(mem.ram.percent);
         flagUsage('memory', usageLevel(ramPct), `RAM is ${ramPct.toFixed(0)}% used`);
@@ -139,7 +138,7 @@ function updateSSEUI(data) {
             const servers = [...data.load.servers].sort((a, b) => b.load1min - a.load1min);
             loadTooltip.innerHTML = tipTitle("Load (1, 5, 15 min)") + servers.map(s => tipRow(s.name, `${s.load1min.toFixed(2)} / ${s.load5min.toFixed(2)} / ${s.load15min.toFixed(2)}`)).join("") + tipArrow;
         } else {
-            loadTooltip.innerHTML = tipRow("Load 1 min", data.load.load1min.toFixed(2)) + tipRow("Load 5 min", data.load.load5min.toFixed(2)) + tipRow("Load 15 min", data.load.load15min.toFixed(2)) + tipArrow;
+            loadTooltip.innerHTML = tipTitle("Load average") + tipRow("1 minute", data.load.load1min.toFixed(2)) + tipRow("5 minutes", data.load.load5min.toFixed(2)) + tipRow("15 minutes", data.load.load15min.toFixed(2)) + tipArrow;
         }
         shownLoad = data.load;
         flagLoad(shownLoad);
@@ -149,7 +148,7 @@ function updateSSEUI(data) {
         const rootDisk = data.disk.find(d => d.mountpoint === "/");
 
         if (rootDisk) {
-            document.getElementById("sse_disk").textContent = rootDisk.percent.toFixed(1) + "%";
+            document.getElementById("sse_disk").textContent = rootDisk.percent.toFixed(0) + "%";
             toneByPercent(document.getElementById("sse_disk"), rootDisk.percent);
         }
 
@@ -160,7 +159,7 @@ function updateSSEUI(data) {
             diskTooltip.innerHTML = tipTitle("Disk usage") + servers.map(d => tipRow(d.device, `${formatBytes(d.used)} / ${formatBytes(d.total)} (${d.percent}%)`)).join("") + tipArrow;
         } else {
             const filteredDisks = data.disk.filter(d => !d.mountpoint.startsWith("/mnt")).sort((a, b) => b.percent - a.percent);
-            diskTooltip.innerHTML = filteredDisks.map(d => tipRow(`${d.device} on ${d.mountpoint}`, `${formatBytes(d.used)} / ${formatBytes(d.total)} (${d.percent}%)`)).join("") + tipArrow;
+            diskTooltip.innerHTML = tipTitle("Disk usage") + filteredDisks.map(d => tipRow(`${d.device} on ${d.mountpoint}`, `${formatBytes(d.used)} / ${formatBytes(d.total)} (${d.percent}%)`)).join("") + tipArrow;
         }
         if (rootDisk) flagUsage('disk', usageLevel(rootDisk.percent), `Disk ${rootDisk.mountpoint === '/' && rootDisk.device !== 'Fullest server' ? '/' : 'on the fullest server'} is ${rootDisk.percent.toFixed(0)}% full`);
     }
