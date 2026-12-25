@@ -41,83 +41,26 @@
 
 
 
-<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+<div class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3">
     <div>
         <h2 id="version" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Current version</h2>
-        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Installed and latest version.</p>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">What runs on this server and what is out.</p>
     </div>
     <div class="lg:col-span-2">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-
-
-
-<div class="col-span-full">
-
-<div class="lg:col-span-2">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-        <div class="col-span-full sm:col-span-6">
-            <div class="relative w-full mt-2">
-                
-
-
-
-<div class="lg:col-span-2">
-    <div class="grid grid-cols-2 gap-4 sm:grid-cols-2">
-        <div class=""><p class="text-sm font-medium leading-none text-gray-600 dark:text-gray-400">Installed version</p>
-            <div id="installed_version" class="relative mt-2 flex w-full items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-50">{{.InstalledVersion}}{{if eq .InstalledVersion .LatestVersion}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20"><span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>Up to date</span>{{end}}
+        <div class="flex items-start gap-4">
+            <span class="inline-grid size-12 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-50" aria-hidden="true"><svg class="remixicon size-6" viewBox="0 0 24 24" fill="currentColor"><path d="M13 13V18.585L14.8284 16.7574L16.2426 18.1716L12 22.4142L7.75736 18.1716L9.17157 16.7574L11 18.585V13H13ZM12 2C15.5934 2 18.5544 4.70761 18.9541 8.19395C21.2858 8.83154 23 10.9656 23 13.5C23 16.3688 20.8036 18.7246 18.0006 18.9776L18.0009 16.9644C19.6966 16.7214 21 15.2629 21 13.5C21 11.567 19.433 10 17.5 10C17.2912 10 17.0867 10.0183 16.8887 10.054C16.9616 9.7142 17 9.36158 17 9C17 6.23858 14.7614 4 12 4C9.23858 4 7 6.23858 7 9C7 9.36158 7.03838 9.7142 7.11205 10.0533C6.91331 10.0183 6.70879 10 6.5 10C4.567 10 3 11.567 3 13.5C3 15.2003 4.21241 16.6174 5.81986 16.934L6.00005 16.9646L6.00039 18.9776C3.19696 18.7252 1 16.3692 1 13.5C1 10.9656 2.71424 8.83154 5.04648 8.19411C5.44561 4.70761 8.40661 2 12 2Z"/></svg></span>
+            <div class="min-w-0">
+                <p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">OpenPanel <span id="installed_version">{{.InstalledVersion}}</span></p>
+                <p class="mt-0.5 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">{{if .ShowUpdateNow}}<span class="size-2 shrink-0 rounded-full bg-yellow-500" aria-hidden="true"></span>{{.LatestVersion}} is available{{else if eq .InstalledVersion .LatestVersion}}<span class="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true"></span>Up to date{{else}}<span class="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true"></span>Newer than the latest release{{end}}</p>
             </div>
         </div>
-        <div class=""><p class="text-sm font-medium leading-none text-gray-600 dark:text-gray-400">Latest version</p>
-            <div id="latest_version" class="relative mt-2 w-full text-sm font-medium text-gray-900 dark:text-gray-50">{{.LatestVersion}} 
-<a href="https://openpanel.com/docs/changelog/{{.LatestVersion}}" target="_blank" rel="noopener" class="ml-1 inline-flex items-center gap-0.5 font-normal text-blue-500 hover:underline hover:underline-offset-4">View changelog<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a></div>
-        </div>
-    </div>
-</div>
-
-                    </div>
-        </div>
-
-    </div>
-</div>
-
-
-</div>
-
-
-        </div>
-    </div>
-</div>
-
-
-
-
-<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
-
-{{if .ShowUpdateNow}}
-
-<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-    <div>
-        <h2 id="update-now" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Update now</h2>
-        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Manually update to the latest version.</p>
-    </div>
-    <div class="lg:col-span-2">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-
-
-
-<div class="col-span-full">
-
-<div class="lg:col-span-2">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-        <div class="col-span-full sm:col-span-6">
-            <div class="relative w-full mt-2">
-                
-
-
-
-<div class="lg:col-span-2">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-                <form method="POST" action="/settings/updates/update_now" x-data="updateNow()" x-init="resume()" @submit.prevent="start($el)" class="col-span-full">
+        <dl class="mt-5 flex flex-wrap gap-x-8 gap-y-4">
+            <div><dt class="text-sm text-gray-500 dark:text-gray-500">Latest version</dt><dd id="latest_version" class="mt-1 flex items-center gap-2 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.LatestVersion}} <a href="https://openpanel.com/docs/changelog/{{.LatestVersion}}" target="_blank" rel="noopener" class="inline-flex items-center gap-0.5 font-normal text-blue-500 hover:underline hover:underline-offset-4">View changelog<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a></dd></div>
+            {{with .History}}{{with index . 0}}<div><dt class="text-sm text-gray-500 dark:text-gray-500">Last update</dt><dd title="{{.Time}}" class="mt-1 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.When}}</dd></div>{{end}}{{end}}
+            <div><dt class="text-sm text-gray-500 dark:text-gray-500">Automatic updates</dt><dd class="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-50">{{if eq .UpdatePreference "none"}}Off{{else if eq .UpdatePreference "minor_and_major"}}All versions{{else if eq .UpdatePreference "minor_only"}}Fixes and security{{else}}New features{{end}}</dd></div>
+        </dl>
+        {{if .ShowUpdateNow}}
+        <form method="POST" action="/settings/updates/update_now" x-data="updateNow()" x-init="resume()" @submit.prevent="start($el)" id="update-now" class="mt-5 scroll-mt-10">
                     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
                     <button type="submit" x-show="status !== 'finished'" :disabled="status === 'running'" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500"><template x-if="status === 'running'"><svg class="size-4 animate-spin" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"></circle><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg></template><span x-text="status === 'running' ? 'Updating…' : 'Start update to {{.LatestVersion}}'">Start update to {{.LatestVersion}}</span></button>
                     <p x-show="error" x-text="error" class="mt-2 text-sm text-red-600 dark:text-red-500" style="display: none;"></p>
@@ -170,156 +113,88 @@ function updateNow() {
     }
 }
 </script>
+        {{end}}
     </div>
 </div>
-
-                    </div>
-        </div>
-
-    </div>
-</div>
-
-
-</div>
-
-
-        </div>
-    </div>
-</div>
-
-
-
-
-<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
-
-{{end}}
-
-<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+<div class="my-6 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+<div class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3">
     <div>
-        <h2 id="settings" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Auto updates</h2>
-        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Configure auto-update preferences.</p>
+        <h2 id="settings" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Automatic updates</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">What OpenPanel installs on its own, overnight.</p>
     </div>
     <div class="lg:col-span-2">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-            <div class="col-span-full">
-            <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="update_preference">Update automatically</label>
-
-                <form method="post" id="general_form" action="" data-warn-unsaved x-data="{ pref: $el.dataset.pref }" data-pref="{{.UpdatePreference}}">
-                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-
-                <div class="mt-2 flex gap-2">
-                                    <select id="update_preference" name="preference" x-model="pref" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full">
-                                        <option {{if and (eq .Autoupdate "off") (eq .Autopatch "on")}}selected{{end}} value="minor_only">Minor versions only (bug fixes and security patches)</option>
-                                        <option {{if and (eq .Autoupdate "on") (eq .Autopatch "on")}}selected{{end}} value="minor_and_major">Both minor and major versions (bug fixes, security patches & new features)</option>
-                                        <option {{if and (eq .Autoupdate "on") (eq .Autopatch "off")}}selected{{end}} value="major_only">Major versions only (new features)</option>
-                                        <option {{if and (eq .Autoupdate "off") (eq .Autopatch "off")}}selected{{end}} value="none">Never</option>
-                                    </select>
-
-                                <button class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500"
-                                        type="submit">Save</button>
-                </div>
+        <form method="post" id="general_form" action="" data-warn-unsaved x-data="{ pref: $el.dataset.pref }" data-pref="{{.UpdatePreference}}">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div role="radiogroup" aria-label="Update automatically" class="divide-y divide-gray-200 overflow-hidden rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+                    <label class="flex cursor-pointer items-start gap-3 px-4 py-3 has-[:checked]:bg-gray-50 dark:has-[:checked]:bg-gray-900">
+                        <input type="radio" name="preference" value="minor_and_major" x-model="pref" {{if eq .UpdatePreference "minor_and_major"}}checked{{end}} class="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-gray-300 bg-white shadow-xs transition checked:border-[5px] checked:border-blue-500 checked:bg-white disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:shadow-none dark:border-gray-800 dark:bg-gray-950 dark:checked:border-blue-500 dark:checked:bg-white dark:disabled:border-gray-700 dark:disabled:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+                        <span class="min-w-0"><span class="block text-sm font-medium text-gray-900 dark:text-gray-50">All versions</span><span class="mt-0.5 block text-sm text-gray-500 dark:text-gray-500">Bug fixes, security patches and new features.</span></span>
+                    </label>
+                    <label class="flex cursor-pointer items-start gap-3 px-4 py-3 has-[:checked]:bg-gray-50 dark:has-[:checked]:bg-gray-900">
+                        <input type="radio" name="preference" value="minor_only" x-model="pref" {{if eq .UpdatePreference "minor_only"}}checked{{end}} class="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-gray-300 bg-white shadow-xs transition checked:border-[5px] checked:border-blue-500 checked:bg-white disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:shadow-none dark:border-gray-800 dark:bg-gray-950 dark:checked:border-blue-500 dark:checked:bg-white dark:disabled:border-gray-700 dark:disabled:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+                        <span class="min-w-0"><span class="block text-sm font-medium text-gray-900 dark:text-gray-50">Minor versions only</span><span class="mt-0.5 block text-sm text-gray-500 dark:text-gray-500">Bug fixes and security patches.</span></span>
+                    </label>
+                    <label class="flex cursor-pointer items-start gap-3 px-4 py-3 has-[:checked]:bg-gray-50 dark:has-[:checked]:bg-gray-900">
+                        <input type="radio" name="preference" value="major_only" x-model="pref" {{if eq .UpdatePreference "major_only"}}checked{{end}} class="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-gray-300 bg-white shadow-xs transition checked:border-[5px] checked:border-blue-500 checked:bg-white disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:shadow-none dark:border-gray-800 dark:bg-gray-950 dark:checked:border-blue-500 dark:checked:bg-white dark:disabled:border-gray-700 dark:disabled:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+                        <span class="min-w-0"><span class="block text-sm font-medium text-gray-900 dark:text-gray-50">Major versions only</span><span class="mt-0.5 block text-sm text-gray-500 dark:text-gray-500">New features.</span></span>
+                    </label>
+                    <label class="flex cursor-pointer items-start gap-3 px-4 py-3 has-[:checked]:bg-gray-50 dark:has-[:checked]:bg-gray-900">
+                        <input type="radio" name="preference" value="none" x-model="pref" {{if eq .UpdatePreference "none"}}checked{{end}} class="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-gray-300 bg-white shadow-xs transition checked:border-[5px] checked:border-blue-500 checked:bg-white disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:shadow-none dark:border-gray-800 dark:bg-gray-950 dark:checked:border-blue-500 dark:checked:bg-white dark:disabled:border-gray-700 dark:disabled:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+                        <span class="min-w-0"><span class="block text-sm font-medium text-gray-900 dark:text-gray-50">Never</span><span class="mt-0.5 block text-sm text-gray-500 dark:text-gray-500">You install every update yourself.</span></span>
+                    </label>
+            </div>
                 <p x-show="pref === 'none'" x-cloak class="mt-2 text-xs text-yellow-700 dark:text-yellow-500">Nothing is updated automatically, including security patches. Recommended: <a href="https://openpanel.com/docs/opencli/update/" target="_blank" rel="noopener" class="font-medium underline underline-offset-4">update manually</a> at least once a month.{{if ge .LastUpdateDays 30}} The last update ran {{.LastUpdateDays}} days ago.{{end}}</p>
                 <p x-show="pref === 'major_only'" x-cloak class="mt-2 text-xs text-yellow-700 dark:text-yellow-500">Minor versions with bug fixes and security patches aren't installed automatically. Recommended: <a href="https://openpanel.com/docs/opencli/update/" target="_blank" rel="noopener" class="font-medium underline underline-offset-4">update manually</a> at least once a quarter to get them.{{if ge .LastUpdateDays 90}} The last update ran {{.LastUpdateDays}} days ago.{{end}}</p>
-                </form>
-            </div>
-        </div>
+            <div class="mt-4 flex justify-end"><button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save</button></div>
+        </form>
     </div>
 </div>
-<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
-
-
-
-<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+<div class="my-6 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+<div class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3">
     <div>
-        <h2 id="logs" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Update logs</h2>
-        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">View update logs.</p>
+        <h2 id="logs" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Update history</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Every update that ran on this server.</p>
     </div>
-    <div class="lg:col-span-2">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-
-
-
-<div class="col-span-full">
-
-<div class="lg:col-span-2">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-        <div class="col-span-full sm:col-span-6">
-            <div class="relative w-full mt-2 overflow-x-auto">
-{{if .UpdateLogs}}
-    <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
-        <thead>
-            <tr class="border-y border-gray-200 dark:border-gray-800">
-                <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Time</th>
-                <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">File</th>
-            </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-            {{range .UpdateLogs}}
-                <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
-                    <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.HumanReadableTimestamp}}</td>
-                    <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><a class="font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50" href="/settings/updates/log/?log_name={{.File}}">{{.LogDir}}{{.File}}</a></td>
-                </tr>
-            {{end}}
-        </tbody>
-    </table>
-{{else}}
-
-    
-  <p class="rounded-md border border-dashed border-gray-300 px-6 py-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-500">No logs available.</p>
-
-{{end}}
-                    </div>
-        </div>
-
+    <div class="lg:col-span-2" x-data="{ all: false }">
+        {{if .History}}
+        <ul role="list" class="divide-y divide-gray-200 dark:divide-gray-800">
+            {{range $i, $u := .History}}<li{{if ge $i 6}} x-show="all" x-cloak{{end}}>
+                <a href="/settings/updates/log/?log_name={{.File}}" class="group flex items-center gap-4 py-3 text-sm outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+                    <span class="min-w-0 flex-1">
+                        <span class="font-semibold tabular-nums text-gray-900 group-hover:underline group-hover:underline-offset-4 dark:text-gray-50">{{.Version}}</span>{{with .What}} <span class="text-gray-600 dark:text-gray-400">{{.}}</span>{{end}}
+                        {{with .Problem}}<span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-500" title="{{.}}">{{.}}</span>{{end}}
+                    </span>
+                    {{if .State}}<span class="flex shrink-0 items-center gap-2 text-xs font-medium text-gray-900 dark:text-gray-50"><span class="size-1.5 rounded-full {{if eq .State "ok"}}bg-emerald-500{{else if eq .State "warning"}}bg-yellow-500{{else if eq .State "error"}}bg-red-500{{else}}bg-blue-500{{end}}" aria-hidden="true"></span>{{.StateText}}</span>{{end}}
+                    <time datetime="{{.Time}}" title="{{.Time}}" class="w-32 shrink-0 text-right text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.When}}</time>
+                </a>
+            </li>{{end}}
+        </ul>
+        {{if gt (len .History) 6}}<button type="button" x-show="!all" @click="all = true" class="mt-2 rounded text-sm text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Show all {{len .History}}</button>{{end}}
+        {{else}}<p class="rounded-md border border-dashed border-gray-300 px-6 py-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-500">No updates yet.</p>{{end}}
     </div>
 </div>
-
-
-</div>
-
-
-        </div>
-    </div>
-</div>
-
-
-<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
-
-
-
-<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+<div class="my-6 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+<div class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3">
     <div>
         <h2 id="rollback" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Rollback</h2>
-        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Revert the OpenPanel UI to an earlier version. This also turns off automatic updates.</p>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Go back to an earlier version of the OpenPanel UI. This also turns off automatic updates.</p>
     </div>
     <div class="lg:col-span-2">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-
-
-
-<div class="col-span-full">
-  <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="rollback_version">Select version</label>
-
-<form method="post" action="/api/docker-tags" data-confirm="Roll back OpenPanel to the selected version? Automatic updates will be turned off.">
-  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-
-    <div class="col-span-full sm:col-span-3">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-            <div class="col-span-full sm:col-span-6">
-                <div class="relative w-full mt-2">
-<div 
-  x-data="dockerTags('{{.InstalledVersion}}')" 
-  x-init="fetchTags()" 
-  class="w-full"
->
-    <select id="rollback_version" name="version" size="5" required class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 max-h-40 w-full overflow-y-auto px-2.5 py-2 text-sm">
-        <option value="" disabled selected>Choose a version</option>
-        <template x-for="tag in tags" :key="tag">
-            <option x-text="tag" :value="tag"></option>
-        </template>
-    </select>
-</div>
-
+        <form method="post" action="/api/docker-tags" data-confirm="Roll back OpenPanel to the selected version? Automatic updates will be turned off.">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="rollback_version">Version</label>
+            <div class="mt-2 flex gap-2">
+                <div x-data="dockerTags('{{.InstalledVersion}}')" x-init="fetchTags()" class="min-w-0 flex-1">
+                    <select id="rollback_version" name="version" required class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 max-h-40 w-full overflow-y-auto px-2.5 py-2 text-sm">
+                        <option value="" disabled selected>Choose a version</option>
+                        <template x-for="tag in tags" :key="tag">
+                            <option x-text="tag" :value="tag"></option>
+                        </template>
+                    </select>
+                </div>
+                <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-red-600 shadow-xs hover:bg-red-50 dark:border-gray-800 dark:bg-gray-950 dark:text-red-500 dark:hover:bg-red-500/10">Roll back</button>
+            </div>
+        </form>
 <script>
 function compareVersions(v1, v2) {
     const a = v1.split('.').map(Number);
@@ -351,35 +226,10 @@ function dockerTags(latestVersion) {
     }
 }
 </script>
-
-
-
-
-                        </div>
-            </div>
-
-        </div>
-    </div>
-
-    </div>
-
-    <div class="col-span-full mt-4 flex justify-end">
-                <button class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-red-600 shadow-xs hover:bg-red-50 dark:border-gray-800 dark:bg-gray-950 dark:text-red-500 dark:hover:bg-red-500/10"
-                        type="submit">Roll back</button>
-    </div>
-
-
-</form>
-
-
-        </div>
     </div>
 </div>
-
-
-
-
-
+</div>
+</div>
 </div>
     </main>
 

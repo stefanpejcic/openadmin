@@ -508,7 +508,7 @@ func (u *Updates) ServeUpdates(w http.ResponseWriter, r *http.Request) {
 		"Autopatch":        autopatch,
 		"UpdatePreference": updatePreferenceFor(autoupdate, autopatch),
 		"LastUpdateDays":   daysSinceLastUpdate(updateLogs, time.Now()),
-		"UpdateLogs":       updateLogs,
+		"History":          updateHistory(updateLogs, time.Now()),
 		// numeric compare like getLatestVersion, as strings 9.0 > 10.0 and the Update Now button would be wrong
 		"ShowUpdateNow": compareVersionTags(latestVersion, panelVersion) > 0,
 		"VersionNotice": updateVersionNotice(panelVersion, latestVersion),

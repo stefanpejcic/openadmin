@@ -104,7 +104,7 @@ func TestNotificationsViewRendersHTMLForEachMessageKind(t *testing.T) {
 		`stroke-dasharray="90 100"`, "/dev/sda1 90%\n/dev/sdb1 10%",
 		"View update log", `/settings/updates/log/?log_name=2.0.12.log`,
 		"View crashlog", `/services/crashlogs/log/?log_name=1788526911.txt`,
-		"Resolved after 25m", "5× · last 2026-01-01 16:20:00", "Container openpanel was not running.", "Last log lines:\nboom",
+		"Resolved after 25m", "5× · last 2026-01-01 16:20:00", "Container openpanel was not running.", "Show log", ">boom</pre>",
 		"Critical", "Warning", "Info", "Just a plain message",
 		`<option value="resources">Resources</option>`, "Unread (6)", "Resolved (1)", "Critical (1)",
 	} {
@@ -320,10 +320,10 @@ func TestNotificationsViewDetailTogglesNeedNoAlpinePerRow(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	page := string(body)
-	if n := strings.Count(page, `class="nt-switch`); n != 4 {
-		t.Fatalf("expected a toggle for each of the 4 notifications, got %d", n)
+	if n := strings.Count(page, `class="nt-switch`); n != 3 {
+		t.Fatalf("expected a toggle for each of the 3 with a long output, got %d", n)
 	}
-	for _, want := range []string{"Show processes", "Show partitions", "Show details", "PID 1 bash", "/dev/sda1 95%", "mysqld", "more text"} {
+	for _, want := range []string{"Show snapshot", "Show partitions", "Show kernel log", "PID 1 bash", "/dev/sda1 95%", "mysqld", "more text"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("expected %q on the page", want)
 		}
@@ -420,13 +420,15 @@ func TestNotificationPageLinks(t *testing.T) {
 
 func TestNotificationSettingKeys(t *testing.T) {
 	cases := map[string]Notification{
-		"ratelimit":  {Title: "Rate limit reached", Source: "sentinel"},
-		"swap":       {Title: "SWAP cleared — now 0%", Source: "sentinel"},
-		"attack":     {Title: "High traffic from 1.2.3.4 ", Source: "sentinel"},
-		"limit":      {Title: "OOM Alert - stefan", Source: "sentinel"},
-		"services":   {Title: "caddy container restarted", Source: "sentinel", Category: "service"},
-		"user_quota": {Title: "User stefan is close to the disk limit", Source: "user_quota"},
-		"":           {Title: "Cluster node down", Source: "cluster"},
+		"ratelimit":     {Title: "Rate limit reached", Source: "sentinel"},
+		"swap":          {Title: "SWAP cleared — now 0%", Source: "sentinel"},
+		"attack":        {Title: "High traffic from 1.2.3.4 ", Source: "sentinel"},
+		"limit":         {Title: "OOM Alert - stefan", Source: "sentinel"},
+		"service_caddy": {Title: "caddy container restarted", Source: "sentinel", Category: "service"},
+		"services":      {Title: "Dead/required user containers started", Source: "sentinel", Category: "service"},
+		"mail_queue":    {Title: "Large mail queue!", Source: "sentinel", Category: "security"},
+		"user_quota":    {Title: "User stefan is close to the disk limit", Source: "user_quota"},
+		"":              {Title: "Cluster node down", Source: "cluster"},
 	}
 	for want, n := range cases {
 		if got := notificationSettingKey(n); got != want {

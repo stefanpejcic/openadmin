@@ -35,7 +35,7 @@
 </div>
 
 <!-- detail toggles in the rows, one delegated listener instead of an Alpine component each -->
-<style>tr[data-ack]{background-image:linear-gradient(var(--color-gray-400),var(--color-gray-400));background-repeat:no-repeat;background-position:left bottom;background-size:0 2px}tr[data-ack].ack-run{background-size:100% 2px;transition:background-size 3s linear}.nt-menu>summary::-webkit-details-marker{display:none}.nt-toggle:not(.is-open) .nt-body,.nt-toggle:not(.is-open) .nt-hide,.nt-toggle.is-open .nt-show{display:none}.nt-full:not(.is-open) .nt-full-text,.nt-full:not(.is-open) .nt-full-less,.nt-full.is-open .nt-full-short,.nt-full.is-open .nt-full-more{display:none}</style>
+<style>tr[data-ack]{background-image:linear-gradient(var(--color-gray-400),var(--color-gray-400));background-repeat:no-repeat;background-position:left bottom;background-size:0 2px}tr[data-ack].ack-run{background-size:100% 2px;transition:background-size 3s linear}.nt-menu>summary::-webkit-details-marker{display:none}.nt-toggle:not(.is-open)>.nt-body,.nt-toggle:not(.is-open)>.nt-switch>.nt-hide,.nt-toggle:not(.is-open)>div:not(.nt-toggle)>.nt-switch>.nt-hide,.nt-toggle.is-open>.nt-switch>.nt-show,.nt-toggle.is-open>div:not(.nt-toggle)>.nt-switch>.nt-show{display:none}.nt-full:not(.is-open) .nt-full-text,.nt-full:not(.is-open) .nt-full-less,.nt-full.is-open .nt-full-short,.nt-full.is-open .nt-full-more{display:none}</style>
 <script>
 document.addEventListener('click', function (e) {
     // a long message shows its first 150 characters with a link to the rest
@@ -44,6 +44,14 @@ document.addEventListener('click', function (e) {
         e.preventDefault();
         var on = full.closest('.nt-full').classList.toggle('is-open');
         full.setAttribute('aria-expanded', on ? 'true' : 'false');
+        return;
+    }
+    var copy = e.target.closest('[data-copy]');
+    if (copy && navigator.clipboard) {
+        navigator.clipboard.writeText(copy.dataset.copy).then(function () {
+            copy.title = 'Copied'; copy.classList.add('text-emerald-600');
+            setTimeout(function () { copy.title = 'Copy'; copy.classList.remove('text-emerald-600'); }, 1500);
+        });
         return;
     }
     // row menus: one open at a time, outside click closes, delete needs a second click
@@ -242,8 +250,7 @@ document.addEventListener('keydown', function (e) {
 					<thead class="max-xl:block">
 						<tr class="max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] max-xl:*:first:row-span-2 *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8">
 {{template "bulk_head_checkbox" .}}
-							<th scope="col" class="max-xl:hidden border-b border-gray-200 dark:border-gray-800 px-4 py-3.5 text-left text-sm font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Time</th>
-							<th scope="col" class="xl:min-w-80 border-b border-gray-200 dark:border-gray-800 px-4 py-3.5 text-left text-sm font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Notification</th>
+							<th scope="col" class="xl:w-[26rem] border-b border-gray-200 dark:border-gray-800 px-4 py-3.5 text-left text-sm font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Notification</th>
 							<th scope="col" id="tour-notification-details" class="max-xl:hidden border-b border-gray-200 dark:border-gray-800 px-4 py-3.5 text-left text-sm font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Details</th>
 							<th scope="col" id="tour-notification-actions" class="w-10 border-b border-gray-200 dark:border-gray-800 px-4 py-3.5 text-left text-sm font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50"><span class="sr-only">Actions</span></th>
 						</tr>
@@ -257,14 +264,10 @@ document.addEventListener('keydown', function (e) {
 {{$bar := ""}}{{if .Unread}}{{$bar = "bg-blue-500"}}{{if eq .Severity "critical"}}{{$bar = "bg-red-500"}}{{else if eq .Severity "warning"}}{{$bar = "bg-yellow-500"}}{{end}}{{end}}
 {{template "bulk_row_checkbox" (dict "Key" (printf "%v" .Index) "Label" .Title "Skip" $skip "Bar" $bar "Top" true)}}
 
-								<td class="max-xl:hidden whitespace-nowrap p-4 text-sm text-gray-600 dark:text-gray-400 align-top">
-                                    {{.Time}}
-                                    {{if gt .Count 1}}<p class="text-xs text-gray-500 dark:text-gray-500">{{.Count}}× · last {{.LastSeen}}</p>{{end}}
-                                </td>
-
-								<td class="p-4 text-sm text-gray-600 dark:text-gray-400 align-top">
-                                    <p class="font-semibold text-gray-900 dark:text-gray-50">{{.Title}}</p>
-                                    <p class="mt-0.5 text-xs text-gray-500 xl:hidden dark:text-gray-500">{{.Time}}{{if gt .Count 1}} · {{.Count}}× · last {{.LastSeen}}{{end}}</p>
+								<td class="p-4 text-sm text-gray-600 dark:text-gray-400 align-top"><div class="flex items-start gap-3">
+                                    {{template "notif_tile" .View}}
+                                    <div class="min-w-0">
+                                    <p class="font-semibold text-gray-900 dark:text-gray-50">{{.DisplayTitle}}</p>
                                     <div class="mt-1 flex flex-wrap items-center gap-1.5">
                                         {{if eq .Severity "critical"}}
                                         <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Critical</span>
@@ -277,76 +280,15 @@ document.addEventListener('keydown', function (e) {
                                         <span title="Resolved at {{.ResolvedAt}}" class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Resolved{{if .ResolvedAfter}} after {{.ResolvedAfter}}{{end}}</span>
                                         {{end}}
                                         {{with .Category}}<span class="text-xs text-gray-500 dark:text-gray-500">{{if eq . "dns"}}DNS{{else}}{{titleWords .}}{{end}}</span>{{end}}
+                                        <time datetime="{{.Time}}" title="{{.Time}}" class="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.When}}</time>
                                     </div>
+                                    {{if gt .Count 1}}<p class="mt-1 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.Count}}× · last {{.LastSeen}}</p>{{end}}
+                                    </div></div>
                                 </td>
 
-<td class="max-xl:col-span-2 max-xl:col-start-2 max-xl:row-start-2 max-xl:pt-0 max-xl:pl-4 xl:max-w-[40%] break-words p-4 text-sm text-gray-600 dark:text-gray-400 align-top">
+<td class="max-xl:col-span-2 max-xl:col-start-2 max-xl:row-start-2 max-xl:pt-0 max-xl:pl-4 break-words p-4 text-sm text-gray-600 dark:text-gray-400 align-top">
 
-{{if eq .Kind "ram"}}
-    {{template "usage_ring" .}}
-    {{if .Details.Processes}}
-    <div class="nt-toggle mt-2">
-        <button type="button" aria-expanded="false" class="nt-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-show">Show processes</span><span class="nt-hide">Hide processes</span></button>
-        <pre class="nt-body mt-2 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200" style="width:0;min-width:100%">{{.Details.Processes}}</pre>
-    </div>
-    {{end}}
-
-{{else if eq .Kind "cpu"}}
-    {{template "usage_ring" .}}
-    {{if .Details.Processes}}
-    <div class="nt-toggle mt-2">
-        <button type="button" aria-expanded="false" class="nt-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-show">Show processes</span><span class="nt-hide">Hide processes</span></button>
-        <pre class="nt-body mt-2 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200" style="width:0;min-width:100%">{{.Details.Processes}}</pre>
-    </div>
-    {{end}}
-
-{{else if eq .Kind "disk"}}
-    {{$disks := .Details.Disks}}
-    <div class="nt-toggle">
-        {{template "usage_ring" .}}
-        {{if and .Details.Partitions (ne (len $disks) 1)}}<div class="mt-2"><button type="button" aria-expanded="false" class="nt-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-show">Show partitions</span><span class="nt-hide">Hide partitions</span></button></div>
-        {{if $disks}}<div class="nt-body mt-2 max-w-sm divide-y divide-gray-200 dark:divide-gray-800">
-            {{range $disks}}<p class="flex items-baseline justify-between gap-4 py-1.5 text-xs tabular-nums"><span class="truncate font-medium text-gray-900 dark:text-gray-50" title="{{.Device}}">{{.Mount}}</span><span class="shrink-0">{{.Used}} of {{.Size}}<span class="ml-3 inline-block w-8 text-right font-semibold {{if ge .Percent 90}}text-red-600 dark:text-red-500{{else if ge .Percent 70}}text-yellow-600 dark:text-yellow-500{{else}}text-gray-900 dark:text-gray-50{{end}}">{{.Percent}}%</span></span></p>{{end}}
-        </div>{{else}}<pre class="nt-body mt-2 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200" style="width:0;min-width:100%">{{.Details.Partitions}}</pre>{{end}}{{end}}
-    </div>
-
-{{else if eq .Kind "oom"}}
-    <div class="nt-toggle">
-        <p>{{.Summary}}</p>
-        <div class="mt-2"><button type="button" aria-expanded="false" class="nt-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-show">Show details</span><span class="nt-hide">Hide details</span></button></div>
-        <div class="nt-body mt-3 space-y-2">
-            {{if .Details.System}}
-            <div class="rounded-md border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900">
-                <p class="mb-2 text-xs font-semibold text-red-600 dark:text-red-500">System services</p>
-                {{range .Details.System}}<pre class="mb-1 font-mono text-xs leading-5 whitespace-pre-wrap break-all text-gray-800 dark:text-gray-200">{{.}}</pre>{{end}}
-            </div>
-            {{end}}
-            {{range .Details.Users}}
-            <div class="rounded-md border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900">
-                <p class="mb-2 text-xs font-semibold text-gray-900 dark:text-gray-50">User processes: {{.Username}}</p>
-                {{range .Entries}}<pre class="mb-1 font-mono text-xs leading-5 whitespace-pre-wrap break-all text-gray-800 dark:text-gray-200">{{.}}</pre>{{end}}
-            </div>
-            {{end}}
-        </div>
-    </div>
-
-{{else}}
-    <div class="nt-toggle">
-        {{if gt (len .Summary) 150}}<span class="nt-full"><span class="nt-full-short">{{jinjaTruncate .Summary 150}}</span><span class="nt-full-text whitespace-pre-wrap break-all">{{.Summary}}</span> <button type="button" aria-expanded="false" class="nt-full-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-full-more">Show full</span><span class="nt-full-less">Show less</span></button></span>{{else}}<span>{{.Summary}}</span>{{end}}
-        {{if .LinkHref}}<a href="{{.LinkHref}}"{{if .LinkExternal}} target="_blank" rel="noopener"{{end}} class="ml-1 text-blue-500 hover:underline hover:underline-offset-4">{{.LinkText}}</a>{{end}}
-        {{if .More}}
-        <div><button type="button" aria-expanded="false" class="nt-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-show">Show details</span><span class="nt-hide">Hide details</span></button></div>
-        {{if .RateLimited}}
-        <div class="nt-body mt-2 space-y-2">
-            {{range .RateLimited}}<div>
-                <p><span class="font-medium text-gray-900 dark:text-gray-50">{{.Domain}}</span>: {{.Text}}</p>
-                <p class="text-xs"><a href="{{.LogHref}}" class="text-blue-500 hover:underline hover:underline-offset-4">View blocked requests</a> · <a href="{{.LimitHref}}" class="text-blue-500 hover:underline hover:underline-offset-4">Edit limit</a></p>
-            </div>{{end}}
-        </div>
-        {{else}}<pre class="nt-body mt-2 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200">{{.More}}</pre>{{end}}
-        {{end}}
-    </div>
-{{end}}
+{{template "notif_view" .View}}
 
 </td>
 							<td class="whitespace-nowrap p-4 text-sm text-gray-600 dark:text-gray-400 align-top"><div class="-mt-1.5 flex items-center justify-end gap-1">
@@ -397,7 +339,7 @@ document.addEventListener('keydown', function (e) {
 {{else}}
 
 <tr class="max-xl:block">
-    <td colspan="5" class="max-xl:block px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
+    <td colspan="4" class="max-xl:block px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
         {{if .Counts.All}}No notifications match these filters. <a href="/notifications" class="text-blue-500 hover:underline hover:underline-offset-4">Show all</a>{{else}}No notifications yet.{{end}}
     </td>
 </tr>
@@ -431,16 +373,43 @@ document.addEventListener('keydown', function (e) {
 </body>
 </html>
 
-{{define "usage_ring"}}{{/* same circle as on Resource usage */}}
-{{with .Usage}}<div class="flex items-center gap-3" role="meter" aria-label="{{.Name}} usage" aria-valuenow="{{.Percent}}" aria-valuemin="0" aria-valuemax="100">
-    <span class="relative inline-grid size-12 shrink-0 place-items-center">
-        <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true"><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"/><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.Percent}} 100" class="{{.Color}}"/></svg>
-        <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">{{if eq $.Kind "ram"}}<path d="M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3V7ZM2 5C1.44772 5 1 5.44772 1 6V18C1 18.5523 1.44772 19 2 19H22C22.5523 19 23 18.5523 23 18V6C23 5.44772 22.5523 5 22 5H2ZM11 9H5V12H11V9ZM13 9H19V12H13V9Z"/>{{else if eq $.Kind "cpu"}}<path d="M6 18H18V6H6V18ZM14 20H10V22H8V20H5C4.44772 20 4 19.5523 4 19V16H2V14H4V10H2V8H4V5C4 4.44772 4.44772 4 5 4H8V2H10V4H14V2H16V4H19C19.5523 4 20 4.44772 20 5V8H22V10H20V14H22V16H20V19C20 19.5523 19.5523 20 19 20H16V22H14V20ZM8 8H16V16H8V8Z"/>{{else}}<path d="M5.5 2C4.99568 2 4.57028 2.37554 4.50772 2.87597L3.00772 14.876C3.00258 14.9171 3 14.9585 3 15V21C3 21.5523 3.44772 22 4 22H20C20.5523 22 21 21.5523 21 21V15C21 14.9585 20.9974 14.9171 20.9923 14.876L19.4923 2.87597C19.4297 2.37554 19.0043 2 18.5 2H5.5ZM5 16H19V20H5V16ZM15 17H17V19H15V17ZM13 17H11V19H13V17Z"/>{{end}}</svg>
-    </span>
-    <span class="min-w-0">
-        <span class="block font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.Percent}}% <span class="font-normal text-gray-600 dark:text-gray-400">{{.Name}}</span></span>
-        {{with .Note}}<span class="mt-0.5 block text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.}}</span>{{end}}
-    </span>
+{{define "notif_item"}}<div class="py-1.5 text-xs tabular-nums">
+            <p class="flex items-baseline justify-between gap-4"><span class="min-w-0 break-all font-medium text-gray-900 dark:text-gray-50">{{if .Href}}<a href="{{.Href}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>{{with .Text}}<span class="text-right">{{.}}</span>{{end}}</p>
+            {{with .Links}}<p class="mt-1 flex flex-wrap gap-x-3">{{range .}}<a href="{{.Href}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Text}}</a>{{end}}</p>{{end}}
+        </div>{{end}}
+
+{{define "notif_tile"}}{{/* a circle when there is a percent, the same one as on the dashboard */}}
+{{if .Ring}}<span class="relative inline-grid size-10 shrink-0 place-items-center" role="meter" aria-label="{{.Label}} usage" aria-valuenow="{{.Percent}}" aria-valuemin="0" aria-valuemax="100">
+    <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true"><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"/><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.Percent}} 100" class="{{.Color}}"/></svg>
+    <svg class="remixicon absolute size-4 text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg>
+</span>{{else}}<span class="inline-grid size-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-600 dark:bg-gray-900 dark:text-gray-400" aria-hidden="true"><svg class="remixicon size-[1.125rem]" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span>{{end}}{{end}}
+
+{{define "notif_view"}}
+<div class="nt-toggle min-w-0 max-w-2xl">
+    {{if .Value}}<p class="break-words font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{if .ValueHref}}<a href="{{.ValueHref}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Value}}</a>{{else}}{{.Value}}{{end}}{{with .Label}} <span class="font-normal text-gray-600 dark:text-gray-400">{{.}}</span>{{end}}</p>
+    {{with .Note}}<p class="mt-1 break-words text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.}}</p>{{end}}{{end}}
+    {{if .Text}}<div{{if .Value}} class="mt-2"{{end}}>{{template "notif_text" .Text}}</div>{{end}}
+    {{if .Stats}}<dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+        {{range .Stats}}<div><dt class="text-xs text-gray-500 dark:text-gray-500">{{.Name}}</dt><dd class="mt-0.5 font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.Text}}</dd></div>{{end}}
+    </dl>{{end}}
+    {{if .Items}}<div class="nt-toggle mt-2">
+        <div class="divide-y divide-gray-200 dark:divide-gray-800">{{range .FirstItems}}{{template "notif_item" .}}{{end}}</div>
+        {{if .MoreItems}}<div class="nt-body divide-y divide-gray-200 border-t border-gray-200 dark:divide-gray-800 dark:border-gray-800">{{range .MoreItems}}{{template "notif_item" .}}{{end}}</div>
+        <button type="button" aria-expanded="false" class="mt-1 nt-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-show">Show all {{len .Items}}</span><span class="nt-hide">Show less</span></button>{{end}}
+    </div>{{end}}
+    {{if or .Actions .Settings .Pre .Commands}}<div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        {{range .Actions}}<a href="{{.Href}}"{{if .External}} target="_blank" rel="noopener"{{end}} class="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-900 shadow-xs transition hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Text}}{{if .External}}<svg class="remixicon size-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg>{{end}}</a>{{end}}
+        {{if or .Pre .Commands}}<button type="button" aria-expanded="false" class="nt-switch cursor-pointer inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-900 shadow-xs transition hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-show">Show {{.PreLabel}}</span><span class="nt-hide">Hide {{.PreLabel}}</span></button>{{end}}
+        {{range .Settings}}<a href="{{.Href}}" class="text-xs text-gray-500 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-50 rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Text}}</a>{{end}}
+    </div>{{end}}
+    {{if or .Pre .Commands}}<div class="nt-body mt-3 space-y-2">
+        {{range .Commands}}<div class="flex items-start gap-2 rounded-md border border-gray-200 bg-gray-50 py-1 pl-3 pr-1 dark:border-gray-800 dark:bg-gray-900">
+            <code class="min-w-0 flex-1 break-words py-1 font-mono text-xs leading-5 text-gray-800 dark:text-gray-200">{{.}}</code>
+            <button type="button" data-copy="{{.}}" aria-label="Copy command" title="Copy" class="inline-flex size-7 shrink-0 items-center justify-center rounded text-gray-500 transition hover:bg-gray-200 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6.9998 6V3C6.9998 2.44772 7.44752 2 7.9998 2H19.9998C20.5521 2 20.9998 2.44772 20.9998 3V17C20.9998 17.5523 20.5521 18 19.9998 18H16.9998V20.9991C16.9998 21.5519 16.5499 22 15.993 22H4.00666C3.45059 22 3 21.5554 3 20.9991L3.0026 7.00087C3.0027 6.44811 3.45264 6 4.00942 6H6.9998ZM5.00242 8L5.00019 20H14.9998V8H5.00242ZM8.9998 6H16.9998V16H18.9998V4H8.9998V6Z"/></svg></button>
+        </div>{{end}}
+        {{with .Pre}}<pre class="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md border border-gray-200 bg-gray-50 p-3 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200">{{.}}</pre>{{end}}
+    </div>{{end}}
 </div>
-{{with .More}}<p class="mt-2">{{.}}</p>{{end}}{{end}}
 {{end}}
+
+{{define "notif_text"}}{{if gt (len .) 320}}<p class="nt-full break-words"><span class="nt-full-short">{{jinjaTruncate . 280}}</span><span class="nt-full-text">{{.}}</span> <button type="button" aria-expanded="false" class="nt-full-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-full-more">Show full</span><span class="nt-full-less">Show less</span></button></p>{{else}}<p class="break-words">{{.}}</p>{{end}}{{end}}

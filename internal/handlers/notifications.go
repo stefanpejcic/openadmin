@@ -152,20 +152,14 @@ type notificationCounts struct {
 type notificationRow struct {
 	Notification
 	Index         int
-	Kind          string
-	Usage         *notifUsage
+	View          notifView
+	When          string
 	Snoozed       bool
 	SnoozedUntil  string
 	ResolvedAfter string
-	Summary       string
-	More          string
-	LinkHref      string
-	LinkText      string
-	LinkExternal  bool
 	ManageHref    string
 	ManageText    string
 	SettingKey    string
-	RateLimited   []rateLimitedDomain
 }
 
 // rateLimitedDomain is one domain line of a "Rate limit reached" alert
@@ -197,11 +191,29 @@ func parseRateLimitedDomains(n Notification) []rateLimitedDomain {
 	return out
 }
 
+// notificationWhen is "Today 15:04" like in the dashboard's activity
+func notificationWhen(stamp string, now time.Time) string {
+	t, err := time.ParseInLocation(notificationTimeFormat, stamp, now.Location())
+	if err != nil {
+		return stamp
+	}
+	switch {
+	case t.Format(time.DateOnly) == now.Format(time.DateOnly):
+		return "Today " + t.Format("15:04")
+	case t.Format(time.DateOnly) == now.AddDate(0, 0, -1).Format(time.DateOnly):
+		return "Yesterday " + t.Format("15:04")
+	case t.Year() == now.Year():
+		return t.Format("Jan 2, 15:04")
+	}
+	return t.Format("Jan 2, 2006, 15:04")
+}
+
+// DisplayTitle has "2 users" where the log has "2 user(s)"
+func (r notificationRow) DisplayTitle() string { return oneOrMany(r.Title) }
+
 // newNotificationRow adds what the template needs on top of the stored entry
 func newNotificationRow(n Notification, index int) notificationRow {
 	row := notificationRow{Notification: n, Index: index}
-	row.Summary, row.More, _ = strings.Cut(strings.TrimSpace(n.Message), "\n")
-	row.More = strings.TrimSpace(row.More)
 	if n.ResolvedAt != "" {
 		start, err1 := time.ParseInLocation("2006-01-02 15:04:05", n.Time, time.Local)
 		end, err2 := time.ParseInLocation("2006-01-02 15:04:05", n.ResolvedAt, time.Local)
@@ -213,34 +225,10 @@ func newNotificationRow(n Notification, index int) notificationRow {
 			}
 		}
 	}
-	if d := n.Details; d != nil {
-		switch d.Kind {
-		case "ram", "cpu", "disk", "oom":
-			row.Kind = d.Kind
-			if d.Kind != "oom" {
-				row.Usage = newNotifUsage(d, n.Message)
-			}
-		}
-		switch {
-		case d.Crashlog != "":
-			row.LinkText = "View crashlog"
-			row.LinkHref = "/services/crashlogs/log/?log_name=" + filepath.Base(d.Crashlog)
-		case d.LogFile != "":
-			row.LinkText, row.LinkHref = notificationLogLink(d.LogFile)
-		}
-	}
-	if row.LinkHref == "" && strings.TrimSpace(n.Title) == "New OpenPanel update is available" {
-		if _, v, ok := strings.Cut(n.Message, "Available version: "); ok {
-			if v, _, _ = strings.Cut(v, " "); v != "" {
-				row.LinkText = "View changelog"
-				row.LinkHref = "https://openpanel.com/docs/changelog/" + url.PathEscape(strings.TrimSpace(v)) + "/"
-				row.LinkExternal = true
-			}
-		}
-	}
 	row.ManageText, row.ManageHref = notificationPageLink(n)
-	row.RateLimited = parseRateLimitedDomains(n)
 	row.SettingKey = notificationSettingKey(n)
+	row.View = newNotifView(n, row.SettingKey)
+	row.When = notificationWhen(n.Time, time.Now())
 	if until, snoozed := currentNotificationSnooze(n.Title); snoozed {
 		row.Snoozed = true
 		row.SnoozedUntil = until.Format("Jan 2, 15:04")
@@ -292,6 +280,8 @@ func notificationPageLink(n Notification) (text, href string) {
 		return "Resource usage", "/server/resource-usage"
 	case strings.HasPrefix(t, "High traffic from"), t == "Possible SYN flood", t == "High total connections":
 		return "Firewall", "/security/firewall"
+	case strings.HasPrefix(t, "Websites tried to send mail on port 25"):
+		return "Scan for malware", "/security/imunify/"
 	case t == "Suspicious SSH login detected":
 		return "SSH settings", "/server/ssh"
 	case strings.HasPrefix(t, "License expires"):
@@ -349,10 +339,29 @@ func notificationSettingKey(n Notification) string {
 		return "update"
 	case n.Category == "dns":
 		return "dns"
+	case t == "Large mail queue!":
+		return "mail_queue"
+	case strings.HasPrefix(t, "Websites tried to send mail on port 25"):
+		return "smtp_block"
+	case t == "High load from an account at its CPU limit":
+		return "load"
 	case n.Category == "service":
-		return "services"
+		return notificationServiceKey(t)
 	}
 	return ""
+}
+
+// notificationServiceKey is the switch of the service in the title, or the whole list when it's not one of those
+func notificationServiceKey(title string) string {
+	for _, s := range []struct{ prefix, key string }{
+		{"OpenPanel ", "panel"}, {"openpanel container", "panel"}, {"admin service", "admin"}, {"caddy", "caddy"}, {"mariadb", "mysql"}, {"openpanel_mysql", "mysql"},
+		{"phpmyadmin", "phpmyadmin"}, {"podman", "podman"}, {"openpanel_dns", "named"}, {"csf", "csf"},
+	} {
+		if strings.HasPrefix(strings.ToLower(title), strings.ToLower(s.prefix)) {
+			return "service_" + s.key
+		}
+	}
+	return "services"
 }
 
 // notificationActionLink covers the --action= events opencli, OpenPanel and OpenAdmin log through opencli sentinel
