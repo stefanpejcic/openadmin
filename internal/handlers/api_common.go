@@ -12,6 +12,7 @@ import (
 
 	"openadmin/internal/activity"
 	"openadmin/internal/admindb"
+	"openadmin/internal/auth"
 	"openadmin/internal/config"
 	"openadmin/internal/paneldb"
 )
@@ -127,7 +128,7 @@ func (a *APIAuth) RequireAPIToken(next http.HandlerFunc) http.HandlerFunc {
 			writeJSONError(w, http.StatusForbidden, "User is not active")
 			return
 		}
-		next(w, withAPIUser(withAPIUsername(r, username), user))
+		auth.Guarded(w, withAPIUser(withAPIUsername(r, username), user), next)
 	}
 }
 
@@ -143,7 +144,7 @@ func (a *APIAuth) RequireAPIAdmin(next http.HandlerFunc) http.HandlerFunc {
 			writeJSONError(w, http.StatusForbidden, "Forbidden: administrator role required")
 			return
 		}
-		next(w, withAPIUser(withAPIUsername(r, user.Username), user))
+		auth.Guarded(w, withAPIUser(withAPIUsername(r, user.Username), user), next)
 	}
 }
 
@@ -155,7 +156,7 @@ func (a *APIAuth) RequireAPIAdminOrReseller(next http.HandlerFunc) http.HandlerF
 			writeJSONError(w, http.StatusNotFound, "User not found")
 			return
 		}
-		next(w, withAPIUser(withAPIUsername(r, user.Username), user))
+		auth.Guarded(w, withAPIUser(withAPIUsername(r, user.Username), user), next)
 	}
 }
 
@@ -167,7 +168,7 @@ func (a *APIAuth) RequireAPISuperAdmin(next http.HandlerFunc) http.HandlerFunc {
 			writeJSONError(w, http.StatusForbidden, "Only the Super Admin can perform this action.")
 			return
 		}
-		next(w, withAPIUser(withAPIUsername(r, user.Username), user))
+		auth.Guarded(w, withAPIUser(withAPIUsername(r, user.Username), user), next)
 	}
 }
 
@@ -189,7 +190,7 @@ func (a *APIAuth) RequireAPIOwnerOrAdmin(pathParam string, next http.HandlerFunc
 			writeJSONError(w, http.StatusForbidden, "Forbidden: you do not own this account")
 			return
 		}
-		next(w, withAPIUser(withAPIUsername(r, user.Username), user))
+		auth.Guarded(w, withAPIUser(withAPIUsername(r, user.Username), user), next)
 	}
 }
 

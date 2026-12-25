@@ -203,6 +203,13 @@
                     <textarea x-show="editing || !note.trim()" x-model="draft" @focus="editing = true" @blur="save()" @keydown.escape.prevent="draft = note; $el.blur()" @input="$el.style.height = 'auto'; $el.style.height = Math.min($el.scrollHeight, 96) + 'px'" rows="1" placeholder="Add a private note…" aria-label="Private note" title="Only admins and resellers see this, never the user. Saved when you leave the field." style="resize: none" class="block w-56 rounded-md border border-dashed border-gray-300 bg-transparent px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 outline-hidden transition hover:bg-gray-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-700 dark:text-gray-50 dark:placeholder:text-gray-500 dark:hover:bg-gray-900/60 dark:focus:border-blue-700 dark:focus:ring-blue-700/30"></textarea>
                 </div>
 
+                    {{if contains .Username "SUSPENDED_"}}
+                    {{/* the server refuses these too */}}
+                    <style>
+                        form[action^="/containers/"] :is(button, input), form[action*="/slice-limit/"] :is(button, input), form[action$="/tasks-max"] :is(button, input),
+                        form[action*="/account-setting/"]:not([action$="/twofa"], [action$="/passkeys"]) :is(button, input, select) { opacity: .5; pointer-events: none; }
+                    </style>
+                    {{end}}
                     {{if not (contains .Username "SUSPENDED_")}}
 
 <div id="tooltip-user-autologin" role="tooltip" class="absolute z-10 invisible inline-block w-max max-w-60 transition-opacity duration-150 opacity-0 tooltip rounded-md bg-gray-900 px-2.5 py-1.5 text-sm font-normal text-gray-50 shadow-md dark:bg-gray-50 dark:text-gray-900">

@@ -1325,6 +1325,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 		csrf.ErrorHandler(handlers.CSRFErrorHandler()),
 	)
 
+	auth.WriteGuard = handlers.SuspendedGuard(d.MySQL, sessions)
+
 	var handler http.Handler = handlers.NotFoundHandler(mux)
 	handler = handlers.SecurityRecheckMiddleware(handler)
 	handler = handlers.ActivityMiddleware(handler)

@@ -15,6 +15,16 @@ type Options struct {
 	ValidateSessionIP bool
 }
 
+// WriteGuard answers a request itself and returns true when it may not go on, main sets it
+var WriteGuard func(w http.ResponseWriter, r *http.Request) bool
+
+// Guarded runs WriteGuard before a handler, after the login check
+func Guarded(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+	if WriteGuard == nil || !WriteGuard(w, r) {
+		next(w, r)
+	}
+}
+
 // RequireLogin redirects anonymous requests to /login?next=<relative path>. A relative path keeps the redirect same-origin so there's no need for a separate same-domain guard.
 func RequireLogin(mgr *Manager, opts Options, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -22,7 +32,7 @@ func RequireLogin(mgr *Manager, opts Options, next http.HandlerFunc) http.Handle
 			redirectToLogin(w, r)
 			return
 		}
-		next(w, r)
+		Guarded(w, r, next)
 	}
 }
 
@@ -37,7 +47,7 @@ func RequireAdmin(mgr *Manager, opts Options, next http.HandlerFunc) http.Handle
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
-		next(w, r)
+		Guarded(w, r, next)
 	}
 }
 
