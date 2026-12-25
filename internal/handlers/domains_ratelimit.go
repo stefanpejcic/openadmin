@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -223,6 +224,10 @@ func (h *DomainsRateLimit) ServeRateLimit(w http.ResponseWriter, r *http.Request
 	scope := scopeFor(r, h.MySQL)
 	st.Domains = filterRows(scope, st.Domains, func(d rateLimitRow) bool { return scope.AllowsDomain(d.Domain) })
 	owners := wafDomainOwners(h.MySQL)
+	// the panel and webmail domains have a caddy conf too but no user, an empty map means the DB is down so keep everything then
+	if len(owners) > 0 {
+		st.Domains = slices.DeleteFunc(st.Domains, func(d rateLimitRow) bool { return owners[d.Domain] == "" })
+	}
 	users := []string{}
 	seen := map[string]bool{}
 	for i := range st.Domains {

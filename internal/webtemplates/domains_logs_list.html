@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+    <header>
+        <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Access logs</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-500">Requests visitors made to each domain.</p>
+    </header>
+</div>
+
+{{if .MySQLIsDown}}
+<div class="px-4 py-6 sm:px-6 lg:px-8">{{template "partial_mysql_error" .}}</div>
+{{else}}
+<div class="space-y-3">
+    <form method="GET" action="/domains/log" class="flex px-4 pt-4 sm:px-6 lg:px-8">
+        {{if .SortCol}}<input type="hidden" name="sort" value="{{.SortCol}}"><input type="hidden" name="direction" value="{{.SortDirection}}">{{end}}
+        <div class="relative w-full sm:max-w-[250px]">
+            <input type="search" name="q" value="{{.Query}}" aria-label="Search domains or users…" placeholder="Search domains or users…" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-1.5 pl-8 text-sm">
+            <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"></path></svg>
+                </div>
+        </div>
+    </form>
+    <div class="relative overflow-x-auto">
+        <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+            <thead>
+                <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
+                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "Domain" "Key" "domain" "Base" "/domains/log" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "User" "Key" "owner" "Base" "/domains/log" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "Last request" "Key" "last" "Base" "/domains/log" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "Current log" "Key" "size" "Base" "/domains/log" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs" title="Rotated logs, kept on the server">Older logs</th>
+                    <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs"><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                {{range .Rows}}
+                <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
+                    <td class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50">{{if .LastText}}<a href="/domains/log/{{.Domain}}" class="punycode hover:underline hover:underline-offset-4">{{.Domain}}</a>{{else}}<span class="punycode">{{.Domain}}</span>{{end}}</td>
+                    <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{template "user_name" .Owner}}</td>
+                    <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums"{{if .LastText}} title="{{.LastText}}"{{end}}>{{if .LastText}}{{.LastAgo}}{{else}}<span class="text-gray-400 dark:text-gray-600">—</span>{{end}}</td>
+                    <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right tabular-nums">{{if .LastText}}{{.SizeText}}{{else}}<span class="text-gray-400 dark:text-gray-600">Empty</span>{{end}}</td>
+                    <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right tabular-nums">{{if .Older}}{{.Older}} ({{.OlderText}}){{else}}<span class="text-gray-400 dark:text-gray-600">—</span>{{end}}</td>
+                    <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right">{{if .LastText}}<a href="/domains/log/{{.Domain}}" aria-label="View access log of {{.Domain}}" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-transparent text-gray-900 hover:bg-gray-100 disabled:text-gray-400 dark:text-gray-50 dark:hover:bg-gray-800/80 dark:disabled:text-gray-600">View log</a>{{end}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">{{if .Query}}No domains match this search. <a href="/domains/log" class="text-blue-500 hover:underline hover:underline-offset-4">Show all</a>{{else}}No domains yet.{{end}}</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+        {{if gt .TotalPages 1}}
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-gray-500 dark:text-gray-500 sm:px-6 lg:px-8">
+            <p class="tabular-nums">Page <span class="font-medium text-gray-900 dark:text-gray-50">{{.Page}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalPages}}</span> &middot; <span class="font-medium text-gray-900 dark:text-gray-50">{{.Matched}}</span> domains</p>
+            <nav aria-label="Pagination" class="flex items-center gap-1">
+                {{if gt .Page 1}}<a href="{{.PrevURL}}" aria-label="Previous page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg></a>{{end}}
+                <span aria-current="page" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Page}}</span>
+                {{if lt .Page .TotalPages}}<a href="{{.NextURL}}" aria-label="Next page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"/></svg></a>{{end}}
+            </nav>
+        </div>
+        {{end}}
+</div>
+{{end}}
+
+    </main>
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

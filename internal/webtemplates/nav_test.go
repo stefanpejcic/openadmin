@@ -41,7 +41,7 @@ func TestBuildModernNavAdmin(t *testing.T) {
 		}
 	}
 	got, active := tabLabels(tabs)
-	if got != "Domains,DNS zone editor,DNS Cluster,Rate limiting,Zone templates,Domain templates,VirtualHost Templates" || active != "DNS zone editor" {
+	if got != "Domains,DNS zone editor,DNS Cluster,Rate limiting,Access logs,Zone templates,Domain templates,VirtualHost Templates" || active != "DNS zone editor" {
 		t.Errorf("unexpected domain tabs: %s (active %s)", got, active)
 	}
 }
@@ -52,7 +52,7 @@ func TestBuildModernNavGating(t *testing.T) {
 	if strings.Contains(labels(items), "Emails") {
 		t.Error("did not expect Emails without Enterprise")
 	}
-	if got, _ := tabLabels(tabs); got != "Domains,Rate limiting,Domain templates,VirtualHost Templates" {
+	if got, _ := tabLabels(tabs); got != "Domains,Rate limiting,Access logs,Domain templates,VirtualHost Templates" {
 		t.Errorf("unexpected domain tabs without dns/Enterprise: %s", got)
 	}
 }
@@ -171,5 +171,30 @@ func TestHelpDocForResellerAccountOpensItsSection(t *testing.T) {
 	tabs := []NavLink{{Href: "/account", Active: true}}
 	if doc, part := HelpDocFor(tabs, "/account"); doc != "admin/accounts/resellers" || part != "from:Reseller Account" {
 		t.Fatalf("got %q %q", doc, part)
+	}
+}
+
+func TestAccessLogsTabIsAdminOnly(t *testing.T) {
+	for _, reseller := range []bool{false, true} {
+		found, active := false, 0
+		for _, item := range modernAreas {
+			if item.label != "Domains" {
+				continue
+			}
+			for _, l := range item.tabs(&Chrome{IsReseller: reseller}, "/domains/log/example.com") {
+				if l.Href == "/domains/log" {
+					found = true
+				}
+				if l.Active {
+					active++
+				}
+			}
+		}
+		if found == reseller {
+			t.Errorf("reseller=%v: access logs tab shown=%v", reseller, found)
+		}
+		if !reseller && active != 1 {
+			t.Errorf("expected one active tab, got %d", active)
+		}
 	}
 }

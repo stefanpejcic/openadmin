@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -101,7 +102,7 @@ func TestAccessLogsListsDomainsWhenNoneGiven(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
 	}
 	got := string(body)
-	for _, want := range []string{"Domain logs", "example.com", "</html>"} {
+	for _, want := range []string{"Access logs", "example.com", "</html>"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected page to contain %q, got %s", want, truncate(got))
 		}
@@ -311,5 +312,57 @@ func TestAccessLogsFiltersWholeLog(t *testing.T) {
 	}
 	if got = get("?status=500"); !strings.Contains(got, "match this filter") || !strings.Contains(got, "</html>") {
 		t.Fatal("expected the empty filter message")
+	}
+}
+
+func TestAccessLogsListTable(t *testing.T) {
+	dir := withScratchAccessLogsDir(t)
+	mysqlDB, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mysqlDB.Close()
+	// 120 domains, d007 has the only big log and d008 was just rotated
+	os.MkdirAll(filepath.Join(dir, "d007.com"), 0755)
+	os.WriteFile(filepath.Join(dir, "d007.com", "access.log"), []byte(strings.Repeat("x", 2048)), 0644)
+	os.MkdirAll(filepath.Join(dir, "d008.com"), 0755)
+	os.WriteFile(filepath.Join(dir, "d008.com", "access.log"), nil, 0644)
+	os.WriteFile(filepath.Join(dir, "d008.com", "access.log.1"), []byte(strings.Repeat("x", 1024)), 0644)
+
+	srv, client := newAccessLogsTestServer(t, &AccessLogs{MySQL: mysqlDB})
+	get := func(q string) string {
+		rows := sqlmock.NewRows([]string{"domain_id", "docroot", "domain_url", "php_version", "username"})
+		for i := 0; i < 120; i++ {
+			rows.AddRow(i, "/var/www/html", fmt.Sprintf("d%03d.com", i), "8.2", "alice")
+		}
+		mock.ExpectQuery(`SELECT`).WillReturnRows(rows)
+		resp, err := client.Get(srv.URL + "/domains/log" + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		if !strings.Contains(string(body), "</html>") {
+			t.Fatalf("%s: page didn't render whole", q)
+		}
+		return string(body)
+	}
+	got := get("")
+	for _, want := range []string{"d000.com", "d099.com", "2.0 KB", "1 (1.0 KB)", `href="/domains/log/d007.com"`, "/domains/log?page=2"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("first page is missing %q", want)
+		}
+	}
+	if strings.Contains(got, "d100.com") || strings.Contains(got, `href="/domains/log/d008.com"`) {
+		t.Error("expected 100 rows and no link to an empty log")
+	}
+	if got = get("?page=2"); !strings.Contains(got, "d119.com") || strings.Contains(got, "d099.com") {
+		t.Error("second page should have the rest")
+	}
+	if got = get("?sort=size&direction=desc"); strings.Index(got, "d007.com") > strings.Index(got, "d000.com") {
+		t.Error("biggest log should be first")
+	}
+	if got = get("?q=D11"); !strings.Contains(got, "d115.com") || strings.Contains(got, "d007.com") {
+		t.Error("search should filter by domain")
 	}
 }

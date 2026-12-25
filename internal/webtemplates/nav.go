@@ -134,12 +134,14 @@ var modernAreas = []navArea{
 			isFile := strings.HasPrefix(path, "/domains/file-templates")
 			isVhost := strings.HasPrefix(path, "/domains/vhost-templates")
 			isRateLimit := strings.HasPrefix(path, "/domains/ratelimit")
+			isLog := strings.HasPrefix(path, "/domains/log")
 			admin := !c.IsReseller
 			return buildTabs(
-				tabSpec{true, "/domains", "Domains", !isDNS && !isCluster && !isZone && !isFile && !isVhost && !isRateLimit},
+				tabSpec{true, "/domains", "Domains", !isDNS && !isCluster && !isZone && !isFile && !isVhost && !isRateLimit && !isLog},
 				tabSpec{dns, "/domains/dns", "DNS zone editor", isDNS},
 				tabSpec{admin && dns && isEnterprise(c), "/domains/dns-cluster", "DNS Cluster", isCluster},
 				tabSpec{true, "/domains/ratelimit", "Rate limiting", isRateLimit},
+				tabSpec{admin, "/domains/log", "Access logs", isLog},
 				tabSpec{admin && dns, "/domains/zone-templates", "Zone templates", isZone},
 				tabSpec{admin, "/domains/file-templates", "Domain templates", isFile},
 				tabSpec{admin, "/domains/vhost-templates", "VirtualHost Templates", isVhost},
@@ -319,6 +321,7 @@ var helpDocs = map[string]string{
 	"/domains/file-templates":        "admin/domains/file_templates",
 	"/domains/vhost-templates":       "admin/domains/vhost_templates",
 	"/domains/ratelimit":             "admin/domains/ratelimit",
+	"/domains/log":                   "admin/domains/access-logs",
 	"/websites":                      "admin/websites/websites",
 	"/databases":                     "admin/databases/mysql",
 	"/databases/postgresql":          "admin/databases/postgresql",

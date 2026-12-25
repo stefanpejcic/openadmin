@@ -147,7 +147,7 @@ func newRateLimitTestServer(t *testing.T) (*httptest.Server, *http.Client) {
 	sessions := auth.NewManager("test-secret", false)
 	h := &DomainsRateLimit{Sessions: sessions}
 	origOwners := wafDomainOwners
-	wafDomainOwners = func(*sql.DB) map[string]string { return map[string]string{"a.com": "john"} }
+	wafDomainOwners = func(*sql.DB) map[string]string { return map[string]string{"a.com": "john", "b.com": "mary"} }
 	t.Cleanup(func() { wafDomainOwners = origOwners })
 
 	mux := http.NewServeMux()
@@ -168,7 +168,7 @@ func newRateLimitTestServer(t *testing.T) (*httptest.Server, *http.Client) {
 }
 
 func TestServeRateLimitRendersHTML(t *testing.T) {
-	stubRateLimitRun(t, `{"default":{"per_ip":300,"per_site":6000},"domains":[{"domain":"a.com","mode":"custom","per_ip":600,"per_site":20000},{"domain":"b.com","mode":"off","per_ip":0,"per_site":0}]}`)
+	stubRateLimitRun(t, `{"default":{"per_ip":300,"per_site":6000},"domains":[{"domain":"a.com","mode":"custom","per_ip":600,"per_site":20000},{"domain":"b.com","mode":"off","per_ip":0,"per_site":0},{"domain":"panel.example.net","mode":"off","per_ip":0,"per_site":0}]}`)
 	srv, client := newRateLimitTestServer(t)
 	resp, err := client.Get(srv.URL + "/domains/ratelimit")
 	if err != nil {
@@ -184,6 +184,9 @@ func TestServeRateLimitRendersHTML(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("page is missing %q", want)
 		}
+	}
+	if strings.Contains(page, "panel.example.net") {
+		t.Error("a domain without a user shouldn't be listed")
 	}
 }
 

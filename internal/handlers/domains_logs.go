@@ -15,7 +15,6 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
-	"openadmin/internal/paneldb"
 	"openadmin/internal/webtemplates"
 )
 
@@ -82,19 +81,7 @@ func (h *AccessLogs) ServeAccessLog(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain_name")
 
 	if domainName == "" {
-		domains, err := paneldb.GetAllDomains(h.MySQL)
-		mysqlIsDown := err != nil
-		if mysqlIsDown {
-			domains = nil
-		}
-		webtemplates.Render(w, "domains_logs.html", mergeChrome(map[string]interface{}{
-			"Domains":     domains,
-			"MySQLIsDown": mysqlIsDown,
-			"DomainName":  "",
-			"JSONLogs":    nil,
-			"CSRFToken":   csrf.Token(r),
-			"Flashes":     auth.PopFlashes(w, r, h.Sessions),
-		}, r, "Access Logs"))
+		h.serveList(w, r)
 		return
 	}
 
@@ -188,7 +175,6 @@ func (h *AccessLogs) ServeAccessLog(w http.ResponseWriter, r *http.Request) {
 	paginated := clampSlice(jsonLogs, startIdx, endIdx)
 
 	webtemplates.Render(w, "domains_logs.html", mergeChrome(map[string]interface{}{
-		"Domains":                     nil,
 		"DomainName":                  domainName,
 		"JSONLogs":                    paginated,
 		"FilterStatus":                status,
