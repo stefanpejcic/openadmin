@@ -5,7 +5,7 @@
 
 <div class="flex min-h-svh w-full">
     {{template "chrome_sidebar" .}}
-    <div class="w-full overflow-hidden">
+    <div class="nt-shell w-full">
         {{template "chrome_topbar" .}}
 
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
@@ -35,7 +35,7 @@
 </div>
 
 <!-- detail toggles in the rows, one delegated listener instead of an Alpine component each -->
-<style>tr[data-ack]{background-image:linear-gradient(var(--color-gray-400),var(--color-gray-400));background-repeat:no-repeat;background-position:left bottom;background-size:0 2px}tr[data-ack].ack-run{background-size:100% 2px;transition:background-size 3s linear}.nt-menu>summary::-webkit-details-marker{display:none}.nt-toggle:not(.is-open)>.nt-body,.nt-toggle:not(.is-open)>.nt-switch>.nt-hide,.nt-toggle:not(.is-open)>div:not(.nt-toggle)>.nt-switch>.nt-hide,.nt-toggle.is-open>.nt-switch>.nt-show,.nt-toggle.is-open>div:not(.nt-toggle)>.nt-switch>.nt-show{display:none}.nt-full:not(.is-open) .nt-full-text,.nt-full:not(.is-open) .nt-full-less,.nt-full.is-open .nt-full-short,.nt-full.is-open .nt-full-more{display:none}</style>
+<style>[data-ack]{background-image:linear-gradient(var(--color-gray-400),var(--color-gray-400));background-repeat:no-repeat;background-position:left bottom;background-size:0 2px}[data-ack].ack-run{background-size:100% 2px;transition:background-size 3s linear}.nt-menu>summary::-webkit-details-marker{display:none}.nt-toggle:not(.is-open)>.nt-body,.nt-toggle:not(.is-open)>.nt-switch>.nt-hide,.nt-toggle:not(.is-open)>div:not(.nt-toggle)>.nt-switch>.nt-hide,.nt-toggle.is-open>.nt-switch>.nt-show,.nt-toggle.is-open>div:not(.nt-toggle)>.nt-switch>.nt-show{display:none}.nt-full:not(.is-open) .nt-full-text,.nt-full:not(.is-open) .nt-full-less,.nt-full.is-open .nt-full-short,.nt-full.is-open .nt-full-more{display:none}</style>
 <script>
 document.addEventListener('click', function (e) {
     // a long message shows its first 150 characters with a link to the rest
@@ -89,13 +89,14 @@ document.addEventListener('keydown', function (e) {
 // resting the mouse on an unread row fills the line under it, then acknowledges it, only leaving the row cancels, clicks and copying in it don't
 (function () {
     var WAIT = 3000, timer = null, row = null, x = 0, y = 0;
-    function stop() { clearTimeout(timer); if (row) part('tr', row).classList.remove('ack-run'); timer = row = null; }
+    function stop() { clearTimeout(timer); if (row) mark(row, false); timer = row = null; }
     // the row in the list and the opened notification next to it count as one
     function over(el) { var e = el && el.closest ? el.closest('tr[data-n], article[data-n]') : null; return e ? e.dataset.n : null; }
     function post(form) {
         return fetch(form.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { 'X-Requested-With': 'fetch' }, redirect: 'error' }).then(function (r) { if (!r.ok) throw r; });
     }
     function part(sel, n) { return document.querySelector(sel + '[data-n="' + n + '"]'); }
+    function mark(n, on) { ['tr', 'article'].forEach(function (t) { part(t, n).classList.toggle('ack-run', on); }); }
     function show(n, read) {
         var tr = part('tr', n), pane = part('article', n), undo = pane.querySelector('form[data-undo]'), title = tr.querySelector('.nt-title');
         pane.querySelector('form[data-ack-form]').style.display = read ? 'none' : '';
@@ -120,7 +121,7 @@ document.addEventListener('keydown', function (e) {
             if (n === row) return;
             stop();
             if (!n || !part('tr', n).hasAttribute('data-ack') || document.querySelector('details.nt-menu[open], .bulk-select-box:checked')) return;
-            row = n; part('tr', n).classList.add('ack-run');
+            row = n; mark(n, true);
             timer = setTimeout(function () { stop(); ack(n); }, WAIT);
         });
         document.addEventListener('mouseleave', stop);
@@ -135,33 +136,38 @@ document.addEventListener('keydown', function (e) {
         if (e.target.matches('form[data-undo]')) { e.preventDefault(); post(e.target).then(function () { show(n, false); }).catch(function () { location.reload(); }); }
     });
 
-    // clicking a row opens it on the right, on phones it takes the place of the list
-    var split;
-    function open(tr, byUser) {
-        split.querySelectorAll('tr[aria-selected=true]').forEach(function (o) { o.setAttribute('aria-selected', 'false'); });
-        split.querySelectorAll('article:not([hidden])').forEach(function (o) { o.hidden = true; });
-        tr.setAttribute('aria-selected', 'true');
-        part('article', tr.dataset.n).hidden = false;
-        split.querySelector('.nt-panes').scrollTop = 0;
-        if (byUser) { split.classList.add('is-open'); try { sessionStorage.setItem('nt-open', tr.dataset.id); } catch (e) { } }
-    }
+    // the list on the left follows the scroll like on Security center, clicking a row scrolls to it
     document.addEventListener('DOMContentLoaded', function () {
-        split = document.querySelector('.nt-split');
-        var rows = Array.from(split.querySelectorAll('tr[data-n]')), last = null;
+        var list = document.querySelector('.nt-list'), rows = Array.from(document.querySelectorAll('tr[data-n]')), items = Array.from(document.querySelectorAll('article[data-n]')), sel = -1, held = 0;
+        // after a delete or snooze the page loads again, stay where it was
+        document.addEventListener('submit', function () { try { sessionStorage.setItem('nt-y', scrollY); } catch (e) { } });
+        try { var at = sessionStorage.getItem('nt-y'); sessionStorage.removeItem('nt-y'); if (at) scrollTo(0, +at); } catch (e) { }
         if (!rows.length) return;
-        try { last = sessionStorage.getItem('nt-open'); } catch (e) { }
-        var first = rows.find(function (t) { return last && t.dataset.id === last; }) || rows[0];
-        open(first);
-        if (first !== rows[0]) first.scrollIntoView({ block: 'nearest' });
-        split.addEventListener('click', function (e) {
-            if (e.target.closest('.nt-back')) { split.classList.remove('is-open'); return; }
+        function select(i) {
+            if (i === sel) return;
+            if (rows[sel]) rows[sel].setAttribute('aria-selected', 'false');
+            rows[sel = i].setAttribute('aria-selected', 'true');
+            var head = list.querySelector('thead').offsetHeight, top = rows[i].offsetTop, bottom = top + rows[i].offsetHeight;
+            if (top - head < list.scrollTop) list.scrollTop = top - head;
+            else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+        }
+        function spy() {
+            if (Date.now() < held) return;
+            if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) return select(items.length - 1);
+            var i = items.findIndex(function (a) { return a.getBoundingClientRect().bottom > 100; });
+            select(i < 0 ? items.length - 1 : i);
+        }
+        function go(i) { select(i); held = Date.now() + 300; items[i].scrollIntoView({ block: 'start' }); }
+        addEventListener('scroll', spy, { passive: true });
+        spy();
+        list.addEventListener('click', function (e) {
             var tr = e.target.closest('tr[data-n]');
-            if (tr && !e.target.closest('input, label')) open(tr, true);
+            if (tr && !e.target.closest('input, label')) go(rows.indexOf(tr));
         });
-        split.addEventListener('keydown', function (e) {
-            var tr = e.target.closest('tr[data-n]'), next = tr && { ArrowDown: tr.nextElementSibling, ArrowUp: tr.previousElementSibling }[e.key];
-            if (!next) return;
-            e.preventDefault(); open(next, true); next.querySelector('.nt-title').focus();
+        list.addEventListener('keydown', function (e) {
+            var i = rows.indexOf(e.target.closest('tr[data-n]')) + ({ ArrowDown: 1, ArrowUp: -1 }[e.key] || NaN);
+            if (!rows[i]) return;
+            e.preventDefault(); go(i); rows[i].querySelector('.nt-title').focus({ preventScroll: true });
         });
     });
 })();
@@ -169,8 +175,9 @@ document.addEventListener('keydown', function (e) {
 <style>
 .nt-list thead th { border: 0; box-shadow: inset 0 -1px var(--color-gray-200); }
 .dark .nt-list thead th { box-shadow: inset 0 -1px var(--color-gray-800); }
-@media (min-width: 64rem) { .nt-split { height: calc(100dvh - 20.5rem); min-height: 30rem; } }
-@media (max-width: 63.99rem) { .nt-split:not(.is-open) .nt-panes, .nt-split.is-open .nt-list { display: none; } }
+/* overflow hidden would make this the scroll box and the list would never stay in view */
+.nt-shell { overflow: clip; }
+@media (min-width: 64rem) { .nt-list { position: sticky; top: 4rem; align-self: flex-start; max-height: calc(100dvh - 4rem); overflow-y: auto; } .nt-panes { margin-left: -1px; border-left: 1px solid var(--color-gray-200); } .dark .nt-panes { border-color: var(--color-gray-800); } }
 #tour-notifications-filters select[name="category"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.9042 2.1001L20.8037 3.51431L22.2179 13.4138L13.0255 22.6062C12.635 22.9967 12.0019 22.9967 11.6113 22.6062L1.71184 12.7067C1.32131 12.3162 1.32131 11.683 1.71184 11.2925L10.9042 2.1001ZM11.6113 4.22142L3.83316 11.9996L12.3184 20.4849L20.0966 12.7067L19.036 5.28208L11.6113 4.22142ZM13.7327 10.5854C12.9516 9.80433 12.9516 8.538 13.7327 7.75695C14.5137 6.9759 15.78 6.9759 16.5611 7.75695C17.3421 8.538 17.3421 9.80433 16.5611 10.5854C15.78 11.3664 14.5137 11.3664 13.7327 10.5854Z'/%3E%3C/svg%3E"); }
 #tour-notifications-filters select[name="status"] option[value="unread"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.1 3C16.0344 3.32311 16 3.65753 16 4C16 4.34247 16.0344 4.67689 16.1 5H4.51146L12.0619 11.662L17.1098 7.14141C17.5363 7.66888 18.0679 8.10787 18.6728 8.42652L12.0718 14.338L4 7.21594V19H20V8.89998C20.3231 8.96557 20.6575 9 21 9C21.3425 9 21.6769 8.96557 22 8.89998V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H16.1ZM21 1C22.6569 1 24 2.34315 24 4C24 5.65685 22.6569 7 21 7C19.3431 7 18 5.65685 18 4C18 2.34315 19.3431 1 21 1Z'/%3E%3C/svg%3E"); }
 #tour-notifications-filters select[name="status"] option[value="resolved"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11.0026 16L6.75999 11.7574L8.17421 10.3431L11.0026 13.1716L16.6595 7.51472L18.0737 8.92893L11.0026 16Z'/%3E%3C/svg%3E"); }
@@ -284,7 +291,7 @@ document.addEventListener('keydown', function (e) {
 
 
 		<div id="tour-notifications-table" class="nt-split border-y border-gray-200 lg:flex dark:border-gray-800">
-			<div class="nt-list lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-gray-200 lg:dark:border-gray-800">
+			<div class="nt-list max-lg:hidden lg:w-96 lg:shrink-0 lg:border-r lg:border-gray-200 lg:dark:border-gray-800">
 				{{template "bulk_open" (dict "Table" "#notifications_table" "Endpoint" "/notifications/bulk")}}
 				<table class="w-full table-fixed" id="notifications_table">
 					<colgroup><col class="w-10 sm:w-12 lg:w-14"><col></colgroup>
@@ -314,23 +321,12 @@ document.addEventListener('keydown', function (e) {
 					</tbody>
 				</table>
 {{template "bulk_bar" .}}
-        {{if gt .TotalPages 1}}
-        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-xs text-gray-500 dark:text-gray-500 ">
-            <p class="tabular-nums">Page <span class="font-medium text-gray-900 dark:text-gray-50">{{.Page}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalPages}}</span> &middot; <span class="font-medium text-gray-900 dark:text-gray-50">{{.Matched}}</span> notifications</p>
-            <nav aria-label="Pagination" class="flex items-center gap-1">
-                {{if gt .Page 1}}<a href="{{.PrevURL}}" aria-label="Previous page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg></a>{{end}}
-                <span aria-current="page" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Page}}</span>
-                {{if lt .Page .TotalPages}}<a href="{{.NextURL}}" aria-label="Next page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"/></svg></a>{{end}}
-            </nav>
-        </div>
-        {{end}}
 				</div>
 			</div>
 
-			<div class="nt-panes min-w-0 flex-1 lg:overflow-y-auto">
+			<div class="nt-panes min-w-0 flex-1 divide-y divide-gray-200 dark:divide-gray-800">
 {{range .Notifications}}
-				<article hidden data-n="{{.Index}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" class="min-h-full p-4 sm:p-6 lg:p-8">
-					<button type="button" class="nt-back mb-4 inline-flex items-center gap-1 text-sm text-gray-600 lg:hidden dark:text-gray-400"><svg class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg>All notifications</button>
+				<article data-n="{{.Index}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" class="scroll-mt-16 p-4 sm:px-6 lg:px-8 lg:py-6">
 					<div class="flex items-start gap-4">
 						{{template "notif_tile" .View}}
 						<div class="min-w-0 flex-1">
@@ -394,11 +390,21 @@ document.addEventListener('keydown', function (e) {
                                 </details>
                                 </div>
 					</div>
-					<div class="mt-6 border-t border-gray-200 pt-6 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-400">
+					<div class="mt-4 text-sm text-gray-600 sm:pl-14 dark:text-gray-400">
 						{{template "notif_view" .View}}
 					</div>
 				</article>
 {{end}}
+        {{if gt .TotalPages 1}}
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm sm:px-6 lg:px-8 text-gray-500 dark:text-gray-500 ">
+            <p class="tabular-nums">Page <span class="font-medium text-gray-900 dark:text-gray-50">{{.Page}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalPages}}</span> &middot; <span class="font-medium text-gray-900 dark:text-gray-50">{{.Matched}}</span> notifications</p>
+            <nav aria-label="Pagination" class="flex items-center gap-1">
+                {{if gt .Page 1}}<a href="{{.PrevURL}}" aria-label="Previous page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg></a>{{end}}
+                <span aria-current="page" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Page}}</span>
+                {{if lt .Page .TotalPages}}<a href="{{.NextURL}}" aria-label="Next page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"/></svg></a>{{end}}
+            </nav>
+        </div>
+        {{end}}
 			</div>
 		</div>
 </section>

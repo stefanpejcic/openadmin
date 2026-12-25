@@ -359,7 +359,7 @@ func TestNotificationsViewFiltersAndPages(t *testing.T) {
 	}
 	// a row in the list and its opened version next to it
 	rows := func(got string) int {
-		if a, b := strings.Count(got, "<tr data-n="), strings.Count(got, "<article hidden data-n="); a != b {
+		if a, b := strings.Count(got, "<tr data-n="), strings.Count(got, "<article data-n="); a != b {
 			t.Errorf("%d rows but %d opened versions", a, b)
 		}
 		return strings.Count(got, "<tr data-n=")
