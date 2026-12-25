@@ -156,12 +156,14 @@ func (h *AccessLogs) ServeAccessLog(w http.ResponseWriter, r *http.Request) {
 	p.File = accessLogFile(domainName, p.Day)
 
 	scan, err := scanAccessLog(p.File, p.accessLogFilter)
-	if err != nil && !(os.IsNotExist(err) && (p.HasPrevious || p.Day != "" || len(older) > 0)) {
+	// a missing current log still opens the page when there are older ones to pick
+	openAnyway := os.IsNotExist(err) && (p.Day != "" || len(older) > 0)
+	if err != nil && !openAnyway {
 		msg := "Error reading log file: " + err.Error()
 		if os.IsNotExist(err) {
 			msg = "Log file not found for domain " + domainName + "."
 		}
-		auth.AddFlash(w, r, h.Sessions, msg, "error")
+		_ = auth.AddFlash(w, r, h.Sessions, msg, "error")
 		http.Redirect(w, r, "/domains/log", http.StatusSeeOther)
 		return
 	}
@@ -198,7 +200,7 @@ func (h *AccessLogs) ServeRaw(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Log file not found.", http.StatusNotFound)
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		http.Error(w, "Log file not found.", http.StatusNotFound)

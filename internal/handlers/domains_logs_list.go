@@ -257,6 +257,6 @@ func (h *AccessLogs) HandleClear(w http.ResponseWriter, r *http.Request) {
 	if isDomain(domain) && (hasLog(accessLogFile(domain, "")) || hasLog(accessLogFile(domain, "previous"))) {
 		back += "/" + domain
 	}
-	auth.AddFlash(w, r, h.Sessions, domain+": "+res.Message, kind)
+	_ = auth.AddFlash(w, r, h.Sessions, domain+": "+res.Message, kind)
 	http.Redirect(w, r, back, http.StatusSeeOther)
 }
