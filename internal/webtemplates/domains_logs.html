@@ -15,8 +15,7 @@
     <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="min-w-0">
             <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Access log of <span class="punycode">{{.DomainName}}</span></h1>
-            <p class="truncate font-mono text-xs text-gray-500">{{$log.File}}</p>
-            {{if $log.Period}}<p class="mt-1 text-xs tabular-nums text-gray-500">{{$log.Period}}</p>{{end}}
+            <p class="flex flex-wrap items-center gap-x-4 text-xs text-gray-500"><span class="break-all font-mono">{{$log.File}}</span>{{if $log.Period}}<span class="whitespace-nowrap tabular-nums">{{$log.Period}}</span>{{end}}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             {{if or $log.HasPrevious $log.Day $log.Older}}
