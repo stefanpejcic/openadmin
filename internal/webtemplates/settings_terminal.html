@@ -8,7 +8,8 @@
     <div class="w-full overflow-hidden">
         {{template "chrome_topbar" .}}
 
-    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+    <main id="no_margin_for_iframe" class="flex h-[calc(100svh-4rem)] min-h-[30rem] flex-col bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50">
+        <style>#page-links { display: none; } #terminal .xterm { height: 100%; padding: 0.75rem 0 0.75rem 1rem; } @media (min-width: 640px) { #terminal .xterm { padding-left: 1.5rem; } } @media (min-width: 1024px) { #terminal .xterm { padding-left: 2rem; } }</style>
         {{template "chrome_flashes" .}}
 
   <!-- xterm 5.3.0 + fit 0.8.0 + web-links 0.9.0, vendored under static/vendor/xterm so the terminal has no CDN dependency and works offline -->
@@ -18,7 +19,7 @@
   <script src="{{asset "/static/vendor/xterm/addon-web-links.min.js"}}"></script>
 
   <div x-data="{ showSection: false, tooltip: false }"
-       class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+       class="op-page-header shrink-0 border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
     <header>
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div class="grow">
@@ -33,6 +34,10 @@
                   {{end}}
                   <br>Inactivity timeout: <b>{{.TerminalTimeout}}</b> seconds.
             </div>
+            <span id="term-status" role="status" aria-live="polite" class="ml-2 hidden items-center gap-1.5 text-sm text-gray-600 dark:text-gray-400">
+              <span class="relative flex size-2"><span id="status-ping" class="absolute hidden size-full animate-ping rounded-full bg-emerald-500 opacity-60 motion-reduce:hidden"></span><span id="status-dot" class="relative inline-flex size-2 rounded-full"></span></span>
+              <span id="status-text"></span>
+            </span>
           </div>
           <p class="text-sm text-gray-500 dark:text-gray-500">
             {{if eq .TerminalType "users"}}
@@ -63,19 +68,9 @@
     </header>
   </div>
 
-  <!-- console: brandbook console card inside the page padding, the status bar is its header -->
-  <div class="px-4 py-6 sm:px-6 lg:px-8">
-  <div class="overflow-hidden rounded-md bg-white ring-1 ring-gray-200 dark:bg-gray-950 dark:ring-gray-800">
-  <div id="term-status" role="status" aria-live="polite"
-       class="flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-4 py-1.5 text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
-    <span class="relative flex size-2"><span id="status-ping" class="absolute hidden size-full animate-ping rounded-full bg-emerald-500 opacity-60 motion-reduce:hidden"></span><span id="status-dot" class="relative inline-flex size-2 rounded-full bg-yellow-500"></span></span>
-    <span id="status-text">Connecting…</span>
-  </div>
-
-  <div class="p-3">
-    <div id="terminal" class="h-[calc(100svh-18rem)] min-h-80 w-full bg-white dark:bg-gray-950"></div>
-  </div>
-  </div>
+  <!-- fills the page under the header, up to the menu and the bottom -->
+  <div class="relative min-h-0 flex-1">
+    <div id="terminal" class="absolute inset-0 overflow-hidden bg-white dark:bg-gray-950"></div>
   </div>
 
   <script>
@@ -98,15 +93,16 @@
       if (!ov) {
         ov = document.createElement('div');
         ov.id = 'term-auth';
-        ov.className = 'absolute inset-0 z-20 flex items-center justify-center bg-white/85 p-4 dark:bg-gray-950/85';
-        ov.innerHTML = `<form class="w-full max-w-xs rounded-md border border-gray-200 bg-white p-4 text-left shadow-xl dark:border-gray-800 dark:bg-gray-950">
-            <p class="text-sm font-medium text-gray-900 dark:text-gray-50">Confirm your password</p>
-            <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">The web terminal runs as root. Re-enter your password to open it.</p>
-            <input id="term-auth-pw" type="password" autocomplete="current-password" class="mt-3 w-full rounded border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-50" placeholder="Password">
-            <p id="term-auth-err" class="mt-1 hidden text-xs text-red-600 dark:text-red-400"></p>
-            <button type="submit" class="mt-3 w-full rounded-md bg-blue-600 px-2.5 py-1.5 text-sm font-medium text-white hover:bg-blue-500">Open terminal</button>
+        ov.className = 'absolute inset-0 z-20 flex items-center justify-center bg-white p-4 dark:bg-gray-950';
+        ov.innerHTML = `<form class="w-full max-w-sm">
+            <label for="term-auth-pw" class="block text-sm font-medium text-gray-900 dark:text-gray-50">Password</label>
+            <div class="mt-2 flex gap-2">
+              <input id="term-auth-pw" type="password" autocomplete="current-password" required aria-describedby="term-auth-err" class="block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30">
+              <button type="submit" class="relative inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-black px-3 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-gray-800 dark:bg-gray-50 dark:text-gray-900 dark:hover:bg-gray-200 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Open terminal</button>
+            </div>
+            <p id="term-auth-err" class="mt-2 hidden text-sm text-red-600 dark:text-red-500"></p>
+            <p class="mt-2 text-sm text-gray-500">Commands run as root, so enter your password again.</p>
           </form>`;
-        terminalEl.parentElement.style.position = 'relative';
         terminalEl.parentElement.appendChild(ov);
         ov.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(); });
       }
@@ -132,13 +128,13 @@
     function isDark() { return document.documentElement.classList.contains('dark'); }
     function xtermTheme() {
       return isDark() ? {
-        background: '#030712', foreground: '#e5e7eb', cursor: '#3b82f6', selectionBackground: '#1e3a8a',
+        background: '#000000', foreground: '#ededed', cursor: '#ededed', selectionBackground: '#404040',
         black: '#1f2937', red: '#ef4444', green: '#10b981', yellow: '#eab308', blue: '#3b82f6',
         magenta: '#8b5cf6', cyan: '#06b6d4', white: '#e5e7eb',
         brightBlack: '#6b7280', brightRed: '#f87171', brightGreen: '#34d399', brightYellow: '#facc15',
         brightBlue: '#60a5fa', brightMagenta: '#a78bfa', brightCyan: '#22d3ee', brightWhite: '#f9fafb',
       } : {
-        background: '#ffffff', foreground: '#1f2937', cursor: '#2563eb', selectionBackground: '#bfdbfe',
+        background: '#ffffff', foreground: '#171717', cursor: '#171717', selectionBackground: '#d4d4d4',
         black: '#1f2937', red: '#dc2626', green: '#059669', yellow: '#b45309', blue: '#2563eb',
         magenta: '#7c3aed', cyan: '#0891b2', white: '#e5e7eb',
         brightBlack: '#6b7280', brightRed: '#ef4444', brightGreen: '#10b981', brightYellow: '#d97706',
@@ -149,8 +145,8 @@
     // ── xterm setup ─────────────────────────────────────────────────────────
     const term = new Terminal({
       cursorBlink: true,
-      fontSize: 12,
-      lineHeight: 20 / 12,
+      fontSize: 13,
+      lineHeight: 1.4,
       fontFamily: '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
       theme: xtermTheme(),
       scrollback: 5000,
@@ -184,13 +180,15 @@
     const txt  = document.getElementById('status-text');
     const rBtn = document.getElementById('reconnect-btn');
 
+    let statusSeen = false;
     function setStatus(state) {
+      // nothing to say before there's a connection, the password form or an empty terminal already does
+      const box = document.getElementById('term-status');
+      if (state === 'open') statusSeen = true;
+      box.classList.toggle('hidden', !statusSeen);
+      box.classList.toggle('inline-flex', statusSeen);
       ping.classList.toggle('hidden', state !== 'open');
-      dot.className = 'relative inline-flex size-2 rounded-full ' + {
-        connecting: 'bg-yellow-500',
-        open:       'bg-emerald-500',
-        closed:     'bg-red-500',
-      }[state];
+      dot.className = 'relative inline-flex size-2 rounded-full ' + { connecting: 'bg-yellow-500', open: 'bg-emerald-500', closed: 'bg-red-500' }[state];
       txt.textContent = { connecting: 'Connecting…', open: 'Connected', closed: 'Disconnected' }[state];
       rBtn.style.display = state === 'closed' ? 'inline-flex' : 'none';
     }

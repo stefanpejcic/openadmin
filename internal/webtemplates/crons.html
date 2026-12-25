@@ -72,35 +72,21 @@
                         <tr id="{{.LineNumber}}" x-show="searchQuery === '' || $el.textContent.toLowerCase().includes(searchQuery.toLowerCase())" class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
 {{if not $.IsReseller}}{{template "bulk_row_checkbox" (dict "Key" (printf "%d" .LineNumber) "Label" .Command)}}{{end}}
 <td class="relative p-4 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 text-left">
-<div class="flex items-start gap-1.5">
-    <input type="hidden" name="{{.LineNumber}}_command" value="{{.Command}}">
-    <label class="flex flex-col items-center gap-1">
-        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Minute for {{.Command}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-14 px-1 py-1.5 text-center font-mono text-sm" name="{{.LineNumber}}_schedule_0" value="{{index $parts 0}}" spellcheck="false" autocomplete="off">
-        <span class="text-xs font-normal text-gray-500 dark:text-gray-500">Minute</span>
-    </label>
-    <label class="flex flex-col items-center gap-1">
-        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Hour for {{.Command}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-14 px-1 py-1.5 text-center font-mono text-sm" name="{{.LineNumber}}_schedule_1" value="{{index $parts 1}}" spellcheck="false" autocomplete="off">
-        <span class="text-xs font-normal text-gray-500 dark:text-gray-500">Hour</span>
-    </label>
-    <label class="flex flex-col items-center gap-1">
-        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Day for {{.Command}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-14 px-1 py-1.5 text-center font-mono text-sm" name="{{.LineNumber}}_schedule_2" value="{{index $parts 2}}" spellcheck="false" autocomplete="off">
-        <span class="text-xs font-normal text-gray-500 dark:text-gray-500">Day</span>
-    </label>
-    <label class="flex flex-col items-center gap-1">
-        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Month for {{.Command}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-14 px-1 py-1.5 text-center font-mono text-sm" name="{{.LineNumber}}_schedule_3" value="{{index $parts 3}}" spellcheck="false" autocomplete="off">
-        <span class="text-xs font-normal text-gray-500 dark:text-gray-500">Month</span>
-    </label>
-    <label class="flex flex-col items-center gap-1">
-        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Weekday for {{.Command}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-14 px-1 py-1.5 text-center font-mono text-sm" name="{{.LineNumber}}_schedule_4" value="{{index $parts 4}}" spellcheck="false" autocomplete="off">
-        <span class="text-xs font-normal text-gray-500 dark:text-gray-500">Weekday</span>
-    </label>
-</div>
+<input type="hidden" name="{{.LineNumber}}_command" value="{{.Command}}">
+    <div class="inline-flex overflow-hidden rounded-md border border-gray-300 bg-white shadow-xs transition focus-within:border-gray-400 focus-within:ring-2 focus-within:ring-gray-200 dark:border-gray-800 dark:bg-gray-950 dark:focus-within:border-gray-700 dark:focus-within:ring-gray-800">
+        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Minute for {{.Command}}" name="{{.LineNumber}}_schedule_0" value="{{index $parts 0}}" data-cron="0" title="Minute, 0-59" spellcheck="false" autocomplete="off" class="block w-14 border-0 border-gray-200 not-first:border-l dark:border-gray-800 bg-transparent px-1 py-1.5 text-center font-mono text-sm outline-hidden transition hover:bg-gray-50 focus:bg-gray-100 focus:ring-0 disabled:text-gray-500 aria-[invalid=true]:bg-red-50 aria-[invalid=true]:text-red-600 dark:hover:bg-gray-900/60 dark:focus:bg-gray-900 dark:aria-[invalid=true]:bg-red-950/50 dark:aria-[invalid=true]:text-red-500">
+        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Hour for {{.Command}}" name="{{.LineNumber}}_schedule_1" value="{{index $parts 1}}" data-cron="1" title="Hour, 0-23" spellcheck="false" autocomplete="off" class="block w-14 border-0 border-gray-200 not-first:border-l dark:border-gray-800 bg-transparent px-1 py-1.5 text-center font-mono text-sm outline-hidden transition hover:bg-gray-50 focus:bg-gray-100 focus:ring-0 disabled:text-gray-500 aria-[invalid=true]:bg-red-50 aria-[invalid=true]:text-red-600 dark:hover:bg-gray-900/60 dark:focus:bg-gray-900 dark:aria-[invalid=true]:bg-red-950/50 dark:aria-[invalid=true]:text-red-500">
+        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Day for {{.Command}}" name="{{.LineNumber}}_schedule_2" value="{{index $parts 2}}" data-cron="2" title="Day of the month, 1-31" spellcheck="false" autocomplete="off" class="block w-14 border-0 border-gray-200 not-first:border-l dark:border-gray-800 bg-transparent px-1 py-1.5 text-center font-mono text-sm outline-hidden transition hover:bg-gray-50 focus:bg-gray-100 focus:ring-0 disabled:text-gray-500 aria-[invalid=true]:bg-red-50 aria-[invalid=true]:text-red-600 dark:hover:bg-gray-900/60 dark:focus:bg-gray-900 dark:aria-[invalid=true]:bg-red-950/50 dark:aria-[invalid=true]:text-red-500">
+        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Month for {{.Command}}" name="{{.LineNumber}}_schedule_3" value="{{index $parts 3}}" data-cron="3" title="Month, 1-12" spellcheck="false" autocomplete="off" class="block w-14 border-0 border-gray-200 not-first:border-l dark:border-gray-800 bg-transparent px-1 py-1.5 text-center font-mono text-sm outline-hidden transition hover:bg-gray-50 focus:bg-gray-100 focus:ring-0 disabled:text-gray-500 aria-[invalid=true]:bg-red-50 aria-[invalid=true]:text-red-600 dark:hover:bg-gray-900/60 dark:focus:bg-gray-900 dark:aria-[invalid=true]:bg-red-950/50 dark:aria-[invalid=true]:text-red-500">
+        <input type="text" {{if $.IsReseller}}disabled{{end}} aria-label="Weekday for {{.Command}}" name="{{.LineNumber}}_schedule_4" value="{{index $parts 4}}" data-cron="4" title="Weekday, 0-6, 0 is Sunday" spellcheck="false" autocomplete="off" class="block w-14 border-0 border-gray-200 not-first:border-l dark:border-gray-800 bg-transparent px-1 py-1.5 text-center font-mono text-sm outline-hidden transition hover:bg-gray-50 focus:bg-gray-100 focus:ring-0 disabled:text-gray-500 aria-[invalid=true]:bg-red-50 aria-[invalid=true]:text-red-600 dark:hover:bg-gray-900/60 dark:focus:bg-gray-900 dark:aria-[invalid=true]:bg-red-950/50 dark:aria-[invalid=true]:text-red-500">
+    </div>
+    <p data-cron-text class="mt-1.5 h-4 max-w-72 truncate text-xs font-normal text-gray-500"></p>
 </td>
 {{/* lookup lives in x-data since html/template url-encodes anything inside :href */}}
 <td class="relative p-4 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left select-text" x-data="{ info: getDescription('{{jsq .Command}}') }">
     {{.Command}}
     <template x-if="info">
-        <p class="mt-1 text-xs font-normal text-gray-500 dark:text-gray-500">
+        <p class="mt-1 whitespace-normal text-xs font-normal text-gray-500 dark:text-gray-500">
             <span x-text="info.description"></span>
             <a class="ml-1 inline-flex items-center gap-1 text-blue-500 hover:underline hover:underline-offset-4"
             :href="info.link"
@@ -140,6 +126,38 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('cronJobs', () => ({
         searchQuery: '',
         commandDescriptions: {
+            'opencli email-usage': {
+                description: 'Refresh the disk usage and quota of every email account that OpenPanel shows.',
+                link: 'https://openpanel.com/docs/opencli/email/#usage'
+            },
+            'opencli email-sni': {
+                description: 'Give mail.<domain> and webmail.<domain> of every domain their own SSL certificate in the mail server.',
+                link: 'https://openpanel.com/docs/opencli/email/#email-sni'
+            },
+            'opencli email-track': {
+                description: 'Read new sent and received emails from the mail server log for Track delivery.',
+                link: 'https://openpanel.com/docs/opencli/email/#email-track'
+            },
+            'opencli user-daily_summary': {
+                description: 'Save the daily summary of every user and email it to those who turned it on.',
+                link: 'https://openpanel.com/docs/opencli/user/#daily-summary'
+            },
+            'opencli user-error_report': {
+                description: 'Email users the errors from the logs of their websites in the last 24 hours, if they turned it on.',
+                link: 'https://openpanel.com/docs/opencli/user/#error-report'
+            },
+            'opencli domains-cloudflare': {
+                description: 'Update the Cloudflare IP ranges for domains that accept visitors only through Cloudflare.',
+                link: 'https://openpanel.com/docs/opencli/domains/#cloudflare'
+            },
+            'opencli domains-ratelimit trusted': {
+                description: 'Update the IPs that skip rate limits with the ones from csf.allow and csf.ignore.',
+                link: 'https://openpanel.com/docs/opencli/domains/#rate-limit'
+            },
+            'opencli update --wp': {
+                description: 'Update WP-CLI, the tool that manages WordPress websites.',
+                link: 'https://openpanel.com/docs/opencli/update/#wp-cli'
+            },
             'opencli docker-collect_stats': {
                 description: 'Collect resource usage information (cpu, ram, disk, inodes) for all OpenPanel users accounts.',
                 link: 'https://openpanel.com/docs/opencli/docker/#collect-stats'
@@ -242,6 +260,7 @@ document.addEventListener('alpine:init', () => {
     }))
 })
 </script>
+<script src="{{asset "/static/pages/crons.js"}}" defer></script>
 
     </main>
 
