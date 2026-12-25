@@ -301,7 +301,7 @@ function podmanPollBulkStatus(loadingLabel) {
                 <p class="text-sm text-gray-500 dark:text-gray-500">Storage</p>
                 <p class="mt-1 text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StorageUsed}}</p>
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">of {{.StorageTotal}} on the container storage disk ({{.StoragePct}}%)</p>
-                <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><div class="h-1.5 rounded-full {{if ge .StoragePct 90}}bg-red-500{{else if ge .StoragePct 75}}bg-orange-500{{else}}bg-blue-500{{end}}" style="width: {{.StoragePct}}%"></div></div>
+                <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><div class="h-1.5 rounded-full {{if ge .StoragePct 90}}bg-red-500{{else if ge .StoragePct 75}}bg-orange-500{{else}}bg-usage-500{{end}}" style="width: {{.StoragePct}}%"></div></div>
             </div>
             <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
                 <p class="text-sm text-gray-500 dark:text-gray-500">Podman</p>

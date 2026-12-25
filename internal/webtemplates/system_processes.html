@@ -118,13 +118,13 @@
 
                             <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400">
                                 <div class="flex items-center gap-2">
-                                    <span role="meter" aria-label="CPU use of PID {{.PID}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.CPUPercent}}" class="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .CPUPercent 90.0}}bg-red-500{{else if ge .CPUPercent 70.0}}bg-yellow-500{{else}}bg-blue-500{{end}}" style="width: {{.CPUPercent}}%"></span></span><span class="tabular-nums">{{.CPUPercent}}</span>
+                                    <span role="meter" aria-label="CPU use of PID {{.PID}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.CPUPercent}}" class="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .CPUPercent 90.0}}bg-red-500{{else if ge .CPUPercent 70.0}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.CPUPercent}}%"></span></span><span class="tabular-nums">{{.CPUPercent}}</span>
                                 </div>
                             </td>
 
                             <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400">
                                 <div class="flex items-center gap-2">
-                                    <span role="meter" aria-label="Memory use of PID {{.PID}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.MemoryPercent}}" class="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .MemoryPercent 90.0}}bg-red-500{{else if ge .MemoryPercent 70.0}}bg-yellow-500{{else}}bg-blue-500{{end}}" style="width: {{.MemoryPercent}}%"></span></span><span class="tabular-nums">{{printf "%.2f" .MemoryPercent}}</span>
+                                    <span role="meter" aria-label="Memory use of PID {{.PID}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.MemoryPercent}}" class="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .MemoryPercent 90.0}}bg-red-500{{else if ge .MemoryPercent 70.0}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.MemoryPercent}}%"></span></span><span class="tabular-nums">{{printf "%.2f" .MemoryPercent}}</span>
                                 </div>
                             </td>
 

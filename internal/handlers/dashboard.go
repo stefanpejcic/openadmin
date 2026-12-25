@@ -267,7 +267,7 @@ func (d *Dashboard) ServeSummary(w http.ResponseWriter, r *http.Request) {
 			shown = data.Summary.Date
 		}
 		data.Nav = buildSummaryNav(dates, shown, picked)
-		// the day picker sits at the right of the tab bar, before Documentation
+		// the day picker sits at the right of the tab bar
 		if data.Nav != nil {
 			if picker, err := webtemplates.RenderToString("summary_day_picker", data.Nav); err == nil {
 				data.TabExtra = template.HTML(picker)

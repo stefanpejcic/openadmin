@@ -499,7 +499,7 @@
 {{/* the summary's day picker at the right of the tab bar, same look as the user panel's activity date filter but one day at a time, only days with a saved summary can be picked */}}
 {{define "summary_day_picker"}}
 <style>
-.dr { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; --dr-border: var(--color-gray-200); --dr-bg: var(--color-white); --dr-bg-hover: var(--color-gray-50); --dr-text: var(--color-gray-900); --dr-muted: var(--color-gray-500); --dr-accent: var(--color-blue-500); --dr-accent-text: var(--color-white); --dr-range: var(--color-blue-50); --dr-range-text: var(--color-blue-900); --dr-shadow: 0 1px 2px rgb(0 0 0 / 0.05); --dr-pop-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.25), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
+.dr { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; --dr-border: var(--color-gray-200); --dr-bg: var(--color-white); --dr-bg-hover: var(--color-gray-50); --dr-text: var(--color-gray-900); --dr-muted: var(--color-gray-500); --dr-accent: var(--color-blue-500); --dr-accent-text: var(--color-on-accent); --dr-range: var(--color-blue-50); --dr-range-text: var(--color-blue-900); --dr-shadow: 0 1px 2px rgb(0 0 0 / 0.05); --dr-pop-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.25), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
 .dark .dr { --dr-border: var(--color-gray-800); --dr-bg: var(--color-gray-950); --dr-bg-hover: var(--color-gray-900); --dr-text: var(--color-gray-50); --dr-muted: var(--color-gray-400); --dr-range: color-mix(in oklab, var(--color-blue-400) 10%, transparent); --dr-range-text: var(--color-blue-400); --dr-shadow: none; --dr-pop-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.8); }
 .dr button, .dr a { font: inherit; cursor: pointer; }
 .dr button:focus-visible, .dr a:focus-visible { outline: 2px solid var(--dr-accent); outline-offset: 2px; }
@@ -514,8 +514,6 @@
 .dr-anchor { position: relative; display: inline-flex; align-items: center; }
 .dr-trigger { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.75rem; border: 1px solid var(--dr-border); border-radius: 0.375rem; background: var(--dr-bg); color: var(--dr-text); white-space: nowrap; box-shadow: var(--dr-shadow); }
 .dr-trigger:hover { background: var(--dr-bg-hover); }
-.dr-trigger-label { font-weight: 500; color: var(--dr-muted); }
-.dr-trigger-sep { width: 1px; height: 1rem; background: var(--dr-border); }
 .dr-trigger-value { color: var(--dr-accent); font-weight: 500; font-variant-numeric: tabular-nums; }
 .dr-pop { position: absolute; top: calc(100% + 0.5rem); right: 0; z-index: 40; width: max-content; max-width: calc(100vw - 2rem); border: 1px solid var(--dr-border); border-radius: 0.375rem; background: var(--dr-bg); color: var(--dr-text); box-shadow: var(--dr-pop-shadow); }
 .dr-cal { position: relative; padding: 0.75rem 1rem 0.5rem; }
@@ -538,6 +536,8 @@
 .dr-btn:hover { background: var(--dr-bg-hover); }
 .dr-btn--primary { background: var(--dr-accent); border-color: var(--dr-accent); color: var(--dr-accent-text); }
 .dr-btn--primary:disabled { opacity: 0.5; cursor: not-allowed; }
+/* next to the tabs there is no room for both on a phone, the calendar can do everything */
+@media (max-width: 639px) { .dr-quick { display: none; } }
 @media (max-width: 767px) { .dr-pop { position: fixed; top: auto; bottom: 1rem; left: 1rem; right: 1rem; width: auto; max-width: none; } .dr-cal { display: flex; justify-content: center; } .dr-grid { grid-template-columns: repeat(7, minmax(2.25rem, 1fr)); } }
 </style>
 <div class="dr mr-2" x-data="summaryDayPicker({{toJSON .Date}}, {{toJSON .Dates}})" @keydown.escape.window="open = false" @click.outside="open = false">
@@ -549,8 +549,6 @@
     <div class="dr-anchor">
         <button type="button" class="dr-trigger" @click="toggle()" aria-haspopup="dialog" :aria-expanded="open">
             <svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 1V3H15V1H17V3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H7V1H9ZM20 11H4V19H20V11ZM7 5H4V9H20V5H17V7H15V5H9V7H7V5Z"/></svg>
-            <span class="dr-trigger-label">Date</span>
-            <span class="dr-trigger-sep" aria-hidden="true"></span>
             <span class="dr-trigger-value">{{.Label}}</span>
         </button>
         <div class="dr-pop" x-show="open" x-cloak role="dialog" aria-label="Select a day">

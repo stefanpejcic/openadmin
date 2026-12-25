@@ -44,7 +44,7 @@ function updateUserActivityTable() {
                     var avatarClass = parts[4] === 'Administrator'
                         ? 'bg-gray-900 text-white ring-gray-900 dark:bg-gray-50 dark:text-gray-900 dark:ring-gray-50'
                         : isOnline
-                            ? 'bg-blue-500 text-white ring-blue-500'
+                            ? 'bg-gray-100 text-gray-900 ring-emerald-500 dark:bg-gray-900 dark:text-gray-50 dark:ring-emerald-500'
                             : 'bg-white text-gray-700 ring-gray-300 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-800';
 
                     var hreflink = parts[4] === 'Administrator' 

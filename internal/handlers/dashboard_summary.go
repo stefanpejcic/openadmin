@@ -762,7 +762,7 @@ func buildSummaryNav(dates []string, shown, picked string) *summaryNav {
 	}
 	nav := &summaryNav{Date: day, Dates: dates, Picked: picked != ""}
 	if t, err := time.Parse("2006-01-02", day); err == nil {
-		nav.Label = t.Format("Monday, 2 January 2006")
+		nav.Label = t.Format("Mon, 2 Jan 2006")
 	}
 	for _, d := range dates {
 		if d < day {

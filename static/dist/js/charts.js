@@ -15,12 +15,12 @@
     function theme() {
         var d = isDark();
         return {
-            grid: d ? '#1f2937' : '#e5e7eb',
-            tick: '#6b7280',
-            tipBg: d ? '#030712' : '#ffffff',
-            tipBorder: d ? '#1f2937' : '#e5e7eb',
-            tipTitle: d ? '#f9fafb' : '#111827',
-            tipBody: d ? '#9ca3af' : '#4b5563'
+            grid: d ? '#262626' : '#e5e5e5',
+            tick: '#6b6b6b',
+            tipBg: d ? '#0a0a0a' : '#ffffff',
+            tipBorder: d ? '#262626' : '#e5e5e5',
+            tipTitle: d ? '#fafafa' : '#171717',
+            tipBody: d ? '#a1a1a1' : '#525252'
         };
     }
 

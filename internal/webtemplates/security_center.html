@@ -12,12 +12,12 @@
 /* no padding on the column so the check dividers run full width like on /settings/modules */
 .sc-main{min-width:0;--sc-x:1rem}
 @media (min-width:640px){.sc-main{--sc-x:1.5rem}}
-.sc-pane{border-bottom:1px solid rgb(229 231 235);scroll-margin-top:4rem}
-.dark .sc-pane{border-color:rgb(31 41 55)}
+.sc-pane{border-bottom:1px solid var(--color-gray-200);scroll-margin-top:4rem}
+.dark .sc-pane{border-color:var(--color-gray-800)}
 .sc-pane>.sc-head{padding:1.5rem var(--sc-x) 1.25rem}
 @media (min-width:1024px){.sc-split{grid-template-columns:var(--side-nav) minmax(0,1fr)}.sc-main{--sc-x:2rem}}
-.sc-ic{display:inline-flex;flex:none;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border-radius:.5rem;background:rgb(243 244 246);color:rgb(55 65 81)}
-.dark .sc-ic{background:rgb(31 41 55);color:rgb(209 213 219)}
+.sc-ic{display:inline-flex;flex:none;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border-radius:.5rem;background:var(--color-gray-100);color:var(--color-gray-700)}
+.dark .sc-ic{background:var(--color-gray-900);color:var(--color-gray-300)}
 .sc-ic svg{width:1.15rem;height:1.15rem}
 .sc-ic.sc-lg{width:2.75rem;height:2.75rem}
 .sc-ic.sc-lg svg{width:1.4rem;height:1.4rem}
@@ -25,31 +25,31 @@
 /* page buttons sit right of the title and wrap under it on phones */
 .sc-pages{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;max-width:50%}
 @media (max-width:639px){.sc-head{flex-wrap:wrap}.sc-pages{max-width:none;justify-content:flex-start}}
-.sc-lab{margin-left:auto;flex:none;font-size:.75rem;font-weight:500;white-space:nowrap;color:rgb(107 114 128)}
+.sc-lab{margin-left:auto;flex:none;font-size:.75rem;font-weight:500;white-space:nowrap;color:var(--color-gray-500)}
 .sc-t-risk .sc-lab{color:rgb(220 38 38)}.dark .sc-t-risk .sc-lab{color:rgb(248 113 113)}
 .sc-t-todo .sc-lab{color:rgb(180 83 9)}.dark .sc-t-todo .sc-lab{color:rgb(251 191 36)}
-.sc-btn{display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem;font-weight:500;padding:.3rem .65rem;border-radius:.375rem;border:1px solid rgb(209 213 219);color:rgb(17 24 39)}
-.dark .sc-btn{border-color:rgb(55 65 81);color:rgb(243 244 246);background:rgb(17 24 39)}
-.sc-btn:hover{background:rgb(249 250 251)}
-.dark .sc-btn:hover{background:rgb(31 41 55)}
+.sc-btn{display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem;font-weight:500;padding:.3rem .65rem;border-radius:.375rem;border:1px solid var(--color-gray-300);color:var(--color-gray-900)}
+.dark .sc-btn{border-color:var(--color-gray-700);color:var(--color-gray-100);background:var(--color-gray-900)}
+.sc-btn:hover{background:var(--color-gray-50)}
+.dark .sc-btn:hover{background:var(--color-gray-800)}
 .sc-btn svg,.sc-k svg,.sc-doc svg{width:.9rem;height:.9rem;flex:none}
-.sc-chk{border-top:1px solid rgb(229 231 235)}
-.dark .sc-chk{border-color:rgb(31 41 55)}
+.sc-chk{border-top:1px solid var(--color-gray-200)}
+.dark .sc-chk{border-color:var(--color-gray-800)}
 .sc-chk>summary{display:flex;gap:.75rem;align-items:flex-start;padding:.75rem var(--sc-x);cursor:pointer;list-style:none}
 .sc-chk>summary::-webkit-details-marker{display:none}
-.sc-chk>summary:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:-2px}
-.sc-st{flex:none;display:inline-flex;width:1.05rem;height:1.25rem;align-items:center;color:rgb(156 163 175)}
+.sc-chk>summary:focus-visible{outline:2px solid var(--color-blue-500);outline-offset:-2px}
+.sc-st{flex:none;display:inline-flex;width:1.05rem;height:1.25rem;align-items:center;color:var(--color-gray-400)}
 .sc-st svg{width:1.05rem;height:1.05rem}
 .sc-t-risk .sc-st{color:rgb(220 38 38)}.dark .sc-t-risk .sc-st{color:rgb(248 113 113)}
 .sc-t-todo .sc-st{color:rgb(217 119 6)}.dark .sc-t-todo .sc-st{color:rgb(251 191 36)}
-.sc-chev{flex:none;display:inline-flex;color:rgb(156 163 175);transition:transform .15s}
+.sc-chev{flex:none;display:inline-flex;color:var(--color-gray-400);transition:transform .15s}
 .sc-chev svg{width:1.1rem;height:1.1rem}
 .sc-chk[open] .sc-chev{transform:rotate(180deg)}
 .sc-body{display:grid;gap:.75rem;padding:0 var(--sc-x) 1rem calc(var(--sc-x) + 1.8rem)}
 @media (min-width:640px){.sc-body{grid-template-columns:1fr 1fr}.sc-body>.sc-wide{grid-column:1/-1}}
-.sc-k{display:flex;align-items:center;gap:.3rem;font-size:.75rem;font-weight:500;color:rgb(107 114 128)}
-.sc-rec a,.sc-doc{color:rgb(37 99 235)}
-.dark .sc-rec a,.dark .sc-doc{color:rgb(96 165 250)}
+.sc-k{display:flex;align-items:center;gap:.3rem;font-size:.75rem;font-weight:500;color:var(--color-gray-500)}
+.sc-rec a,.sc-doc{color:var(--color-blue-600);text-decoration:underline;text-underline-offset:4px}
+.dark .sc-rec a,.dark .sc-doc{color:var(--color-blue-400)}
 .sc-rec a{text-decoration:underline;text-underline-offset:2px}
 </style>
 

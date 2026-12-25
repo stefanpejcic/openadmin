@@ -109,8 +109,8 @@ function apexTooltip(fmt) {
 function apexTheme() {
     const dark = document.documentElement.classList.contains('dark');
     return {
-        chart: { background: 'transparent', foreColor: '#6b7280', fontFamily: 'Geist, ui-sans-serif, system-ui, sans-serif' },
-        grid: { borderColor: dark ? '#1f2937' : '#e5e7eb', xaxis: { lines: { show: false } }, yaxis: { lines: { show: true } } },
+        chart: { background: 'transparent', foreColor: '#6b6b6b', fontFamily: 'Geist, ui-sans-serif, system-ui, sans-serif' },
+        grid: { borderColor: dark ? '#262626' : '#e5e5e5', xaxis: { lines: { show: false } }, yaxis: { lines: { show: true } } },
         theme: { mode: dark ? 'dark' : 'light' }
     };
 }

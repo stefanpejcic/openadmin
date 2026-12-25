@@ -40,5 +40,5 @@ type Chrome struct {
 	HelpDoc     string        // docs page behind the tab bar's Documentation button, e.g. "admin/settings/general"
 	HelpPart    string        // optional part of HelpDoc to show, see helpSections
 	BulkActions []BulkAction  // buttons for _bulk.html, set by pages that have bulk selection
-	TabExtra    template.HTML // a page's own control at the right of the tab bar, before Documentation, e.g. the summary's day picker
+	TabExtra    template.HTML // a page's own control at the right of the tab bar, e.g. the summary's day picker
 }

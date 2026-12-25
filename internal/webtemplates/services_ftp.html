@@ -105,7 +105,7 @@
                                         {{if .OverQuota}}<span class="font-medium text-red-600 dark:text-red-500">Over quota</span>{{end}}
                                     </div>
                                     <div role="meter" aria-label="Quota used by {{.User}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.UsedPercent}}" class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
-                                        <div class="h-1.5 rounded-full {{if or .OverQuota (ge .UsedPercent 90)}}bg-red-500{{else if ge .UsedPercent 70}}bg-yellow-500{{else}}bg-blue-500{{end}}" style="width: {{.UsedPercent}}%"></div>
+                                        <div class="h-1.5 rounded-full {{if or .OverQuota (ge .UsedPercent 90)}}bg-red-500{{else if ge .UsedPercent 70}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.UsedPercent}}%"></div>
                                     </div>
                                 </div>
                                 {{else}}Unlimited{{end}}

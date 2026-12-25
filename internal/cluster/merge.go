@@ -1613,10 +1613,10 @@ func (m *Manager) pagePicker(page []byte, r *http.Request, activeID, activeName 
 		// order puts it after the title when the title's line is a flex row, there float does nothing
 		float = ` style="float:right;margin-left:auto;order:99"`
 		menu = strings.Replace(menu, filterMenuClass, "right-0 "+filterMenuClass, 1)
-	} else if help := helpAnchor(page); help >= 0 {
-		// pages that are just an iframe (ImunifyAV, mail reports) have no header, a row above the iframe pushes it around, so it sits in the tab row before Documentation
-		at = help
-		spacing = "mr-2 shrink-0"
+	} else if end := tabRowEnd(page); end >= 0 {
+		// pages that are just an iframe (ImunifyAV, mail reports) have no header, a row above the iframe pushes it around, so it sits at the end of the tab row
+		at = end
+		spacing = "ml-auto shrink-0"
 		menu = strings.Replace(menu, filterMenuClass, "right-0 "+filterMenuClass, 1)
 	} else {
 		spacing = "px-6 pt-3 justify-end"
@@ -1809,13 +1809,17 @@ func rightAnchor(page []byte) int {
 	return open + rel + tag + 1
 }
 
-// helpAnchor is where the tab row's Documentation button starts, -1 if there's none
-func helpAnchor(page []byte) int {
-	at := bytes.Index(page, []byte(`id="page-help-button"`))
+// tabRowEnd is the right end of the tab row in the top bar, -1 if there's none
+func tabRowEnd(page []byte) int {
+	at := bytes.Index(page, []byte(`id="page-tabs"`))
 	if at < 0 {
 		return -1
 	}
-	return bytes.LastIndex(page[:at], []byte("<button"))
+	end := bytes.Index(page[at:], []byte("</nav>"))
+	if end < 0 {
+		return -1
+	}
+	return at + end
 }
 
 // titleAnchor is right before the page title, the only spot where a float shares its line

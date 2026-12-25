@@ -1311,13 +1311,13 @@ func TestMailReportsAreNotMerged(t *testing.T) {
 	}
 }
 
-func TestIframePagePickerGoesBeforeDocumentation(t *testing.T) {
-	page := []byte(`<html><nav><ul><li>tabs</li></ul><button type="button" id="page-help-button">Documentation</button></nav><main id="no_margin_for_iframe" class="p-0"><iframe src="/imav/"></iframe></main></html>`)
+func TestIframePagePickerGoesInTheTabRow(t *testing.T) {
+	page := []byte(`<html><nav id="page-tabs"><ul><li>tabs</li></ul></nav><main id="no_margin_for_iframe" class="p-0"><iframe src="/imav/"></iframe></main></html>`)
 	m := &Manager{loaded: true, state: State{Role: RoleMaster, SeedHex: "aa"}}
 	out := string(m.pagePicker(page, httptest.NewRequest("GET", "/security/imunify/", nil), LocalNode, "stefan", &admindb.User{ID: 1}))
-	picker, help, iframe := strings.Index(out, "cluster-page-picker"), strings.Index(out, `id="page-help-button"`), strings.Index(out, "<iframe")
-	if picker < 0 || picker > help || picker > iframe {
-		t.Fatalf("server picker should be in the tab row right before Documentation: %s", out)
+	picker, end, iframe := strings.Index(out, "cluster-page-picker"), strings.Index(out, "</nav>"), strings.Index(out, "<iframe")
+	if picker < 0 || picker > end || picker > iframe {
+		t.Fatalf("server picker should be at the end of the tab row: %s", out)
 	}
 }
 

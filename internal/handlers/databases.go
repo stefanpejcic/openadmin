@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/gorilla/csrf"
@@ -278,6 +280,16 @@ var (
 	liveCache   = map[string]liveResult{}
 )
 
+// socketAnswers is false also for a socket file left behind by a container that didn't stop cleanly
+func socketAnswers(path string) bool {
+	conn, err := net.DialTimeout("unix", path, 2*time.Second)
+	if err != nil {
+		return !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ECONNREFUSED)
+	}
+	_ = conn.Close()
+	return true
+}
+
 // collectLive queries every user with the service installed and running, a few at a time, skipping the rest
 func collectLive(engine string, users []panelUser) liveResult {
 	e := liveEngines[engine]
@@ -290,7 +302,7 @@ func collectLive(engine string, users []panelUser) liveResult {
 		if _, err := os.Stat(userVolumeDir(u.Context, e.volume)); err != nil {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(append([]string{UserHomeDir, u.Context}, e.socket...)...)); err != nil {
+		if !socketAnswers(filepath.Join(append([]string{UserHomeDir, u.Context}, e.socket...)...)) {
 			res.stopped = append(res.stopped, databaseUser{Username: u.Username, Reason: "service is not running"})
 			continue
 		}
