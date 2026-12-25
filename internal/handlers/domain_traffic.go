@@ -40,6 +40,73 @@ type domainTraffic struct {
 	Head   string           `json:"head"` // hash of the start of the log, another one means it was rotated
 	HeadN  int64            `json:"head_n"`
 	Hours  map[int64][2]int `json:"hours"`
+	// Paths is the part of Hours that went to websites in subfolders like /blog, OpenPanel shows it for each website
+	Paths map[string]map[int64][2]int `json:"paths,omitempty"`
+}
+
+// add counts one request, for a website in a subfolder too
+func (t *domainTraffic) add(line []byte, hour, status int64) {
+	count := func(hours map[int64][2]int) {
+		c := hours[hour]
+		c[0]++
+		if status >= 500 {
+			c[1]++
+		}
+		hours[hour] = c
+	}
+	count(t.Hours)
+	if len(t.Paths) == 0 {
+		return
+	}
+	_, uri, ok := bytes.Cut(line, []byte(`,"uri":"`))
+	if !ok {
+		return
+	}
+	best := ""
+	for path := range t.Paths {
+		// the longest one wins, /blog/shop is not part of /blog
+		if len(path) > len(best) && len(uri) > len(path) && string(uri[:len(path)]) == path && strings.IndexByte(`/?"`, uri[len(path)]) >= 0 {
+			best = path
+		}
+	}
+	if best != "" {
+		count(t.Paths[best])
+	}
+}
+
+// subfolderSites is the paths of the websites in subfolders per domain
+func subfolderSites(db *sql.DB) (map[string][]string, error) {
+	rows, err := db.Query("SELECT site_name FROM sites WHERE site_name LIKE '%/%'")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		domain, path, _ := strings.Cut(name, "/")
+		if path = strings.Trim(path, "/"); path != "" {
+			out[domain] = append(out[domain], "/"+path)
+		}
+	}
+	return out, rows.Err()
+}
+
+// setPaths returns false when a website is new, its earlier requests are in the log and have to be counted again
+func (t *domainTraffic) setPaths(paths []string) bool {
+	next := map[string]map[int64][2]int{}
+	for _, path := range paths {
+		hours, ok := t.Paths[path]
+		if !ok {
+			return false
+		}
+		next[path] = hours
+	}
+	t.Paths = next
+	return true
 }
 
 type domainTrafficData struct {
@@ -83,7 +150,7 @@ func logField(line []byte, key string) (int64, bool) {
 }
 
 // countTraffic adds the requests in r since the given hour and returns how many bytes of whole lines it read
-func countTraffic(r io.Reader, since int64, hours map[int64][2]int) (int64, error) {
+func countTraffic(r io.Reader, since int64, t *domainTraffic) (int64, error) {
 	br := bufio.NewReaderSize(r, 256*1024)
 	var done int64
 	for {
@@ -98,6 +165,11 @@ func countTraffic(r io.Reader, since int64, hours map[int64][2]int) (int64, erro
 		size := int64(len(line))
 		ts, okTS := logField(line, `"ts":`)
 		status, okStatus := logField(line, `,"status":`)
+		// a long line reuses the buffer
+		uri := line
+		if err == bufio.ErrBufferFull && len(t.Paths) > 0 {
+			uri = bytes.Clone(line)
+		}
 		for err == bufio.ErrBufferFull {
 			line, err = br.ReadSlice('\n')
 			size += int64(len(line))
@@ -111,17 +183,12 @@ func countTraffic(r io.Reader, since int64, hours map[int64][2]int) (int64, erro
 		}
 		done += skipped + size
 		if hour := ts / 3600; okTS && okStatus && hour >= since {
-			c := hours[hour]
-			c[0]++
-			if status >= 500 {
-				c[1]++
-			}
-			hours[hour] = c
+			t.add(uri, hour, status)
 		}
 	}
 }
 
-func countTrafficFile(path string, from, since int64, hours map[int64][2]int) int64 {
+func countTrafficFile(path string, from, since int64, t *domainTraffic) int64 {
 	r, done, err := openAccessLog(path)
 	if err != nil {
 		return from
@@ -132,18 +199,21 @@ func countTrafficFile(path string, from, since int64, hours map[int64][2]int) in
 			return from
 		}
 	}
-	n, _ := countTraffic(r, since, hours)
+	n, _ := countTraffic(r, since, t)
 	return from + n
 }
 
 // updateDomainTraffic reads what is new in one domain's log
-func updateDomainTraffic(domain string, t *domainTraffic, since int64) *domainTraffic {
+func updateDomainTraffic(domain string, t *domainTraffic, since int64, paths []string) *domainTraffic {
 	path := accessLogFile(domain, "")
-	if t == nil {
-		t = &domainTraffic{Hours: map[int64][2]int{}}
+	if t == nil || !t.setPaths(paths) {
+		t = &domainTraffic{Hours: map[int64][2]int{}, Paths: map[string]map[int64][2]int{}}
+		for _, p := range paths {
+			t.Paths[p] = map[int64][2]int{}
+		}
 		for _, info := range olderAccessLogs(domain) {
 			if info.ModTime().Unix()/3600 >= since {
-				countTrafficFile(filepath.Join(AccessLogsDir, domain, info.Name()), 0, since, t.Hours)
+				countTrafficFile(filepath.Join(AccessLogsDir, domain, info.Name()), 0, since, t)
 			}
 		}
 	}
@@ -153,6 +223,9 @@ func updateDomainTraffic(domain string, t *domainTraffic, since int64) *domainTr
 	for h := range t.Hours {
 		if h < since {
 			delete(t.Hours, h)
+			for _, hours := range t.Paths {
+				delete(hours, h)
+			}
 		}
 	}
 	f, err := os.Open(path)
@@ -170,12 +243,12 @@ func updateDomainTraffic(domain string, t *domainTraffic, since int64) *domainTr
 			same := logHead(prev, t.HeadN) == t.Head
 			_ = prev.Close()
 			if same {
-				countTrafficFile(path+".1", t.Offset, since, t.Hours)
+				countTrafficFile(path+".1", t.Offset, since, t)
 			}
 		}
 		t.Offset = 0
 	}
-	t.Offset = countTrafficFile(path, t.Offset, since, t.Hours)
+	t.Offset = countTrafficFile(path, t.Offset, since, t)
 	t.Mtime = info.ModTime().UnixNano()
 	t.HeadN = min(512, t.Offset)
 	t.Head = logHead(f, t.HeadN)
@@ -183,7 +256,7 @@ func updateDomainTraffic(domain string, t *domainTraffic, since int64) *domainTr
 }
 
 // CollectDomainTraffic is "openadmin domain-traffic", one run at a time
-func CollectDomainTraffic() error {
+func CollectDomainTraffic(db *sql.DB) error {
 	dirs, err := os.ReadDir(AccessLogsDir)
 	if os.IsNotExist(err) {
 		return nil
@@ -203,9 +276,17 @@ func CollectDomainTraffic() error {
 	old := readDomainTraffic()
 	data := domainTrafficData{Domains: map[string]*domainTraffic{}}
 	since := time.Now().Unix()/3600 - trafficKeep + 1
+	sites, sitesErr := subfolderSites(db)
 	for _, dir := range dirs {
 		if dir.IsDir() && isDomain(dir.Name()) {
-			data.Domains[dir.Name()] = updateDomainTraffic(dir.Name(), old.Domains[dir.Name()], since)
+			t, paths := old.Domains[dir.Name()], sites[dir.Name()]
+			if sitesErr != nil && t != nil {
+				// the database is down, keep the websites from the last run
+				for p := range t.Paths {
+					paths = append(paths, p)
+				}
+			}
+			data.Domains[dir.Name()] = updateDomainTraffic(dir.Name(), t, since, paths)
 		}
 	}
 	b, err := json.Marshal(data)

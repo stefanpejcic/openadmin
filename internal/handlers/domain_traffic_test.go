@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 )
 
 func TestDomainTraffic(t *testing.T) {
@@ -15,6 +17,8 @@ func TestDomainTraffic(t *testing.T) {
 	domainTrafficFile = filepath.Join(t.TempDir(), "traffic.json")
 	t.Cleanup(func() { domainTrafficFile = oldFile })
 
+	// a database that is down doesn't stop the counting
+	noDB, _, _ := sqlmock.New()
 	d := filepath.Join(dir, "example.com")
 	if err := os.MkdirAll(d, 0o755); err != nil {
 		t.Fatal(err)
@@ -34,7 +38,7 @@ func TestDomainTraffic(t *testing.T) {
 	}
 	check := func(what string, total, errors int) {
 		t.Helper()
-		if err := CollectDomainTraffic(); err != nil {
+		if err := CollectDomainTraffic(noDB); err != nil {
 			t.Fatal(err)
 		}
 		s := readDomainTraffic().Domains["example.com"].spark(now)
@@ -90,5 +94,52 @@ func TestTrafficSparkBusy(t *testing.T) {
 		if got := (&trafficSpark{Total: n}).Short(); got != want {
 			t.Errorf("%d: got %s, want %s", n, got, want)
 		}
+	}
+}
+
+func TestDomainTrafficSubfolders(t *testing.T) {
+	dir := withScratchAccessLogsDir(t)
+	oldFile := domainTrafficFile
+	domainTrafficFile = filepath.Join(t.TempDir(), "traffic.json")
+	t.Cleanup(func() { domainTrafficFile = oldFile })
+	if err := os.MkdirAll(filepath.Join(dir, "example.com"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	log := ""
+	now := time.Now()
+	for _, uri := range []string{"/", "/blog", "/blog/a", "/blog?p=1", "/blogger", "/blog/shop/x", "/x?u=/blog/"} {
+		log += fmt.Sprintf(`{"ts":%d.5,"request":{"host":"example.com","uri":"%s","headers":{"X":["\",\"uri\":\"/blog/"]}},"size":1,"status":500}`+"\n", now.Unix(), uri)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "example.com", "access.log"), []byte(log), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	db, m, _ := sqlmock.New()
+	run := func(up bool, sites ...string) *domainTraffic {
+		t.Helper()
+		if up {
+			rows := sqlmock.NewRows([]string{"site_name"})
+			for _, s := range sites {
+				rows.AddRow(s)
+			}
+			m.ExpectQuery("FROM sites").WillReturnRows(rows)
+		}
+		if err := CollectDomainTraffic(db); err != nil {
+			t.Fatal(err)
+		}
+		return readDomainTraffic().Domains["example.com"]
+	}
+	hour := now.Unix() / 3600
+	if got := run(true); got.Hours[hour] != [2]int{7, 7} || len(got.Paths) != 0 {
+		t.Errorf("without subfolders: %+v", got)
+	}
+	// websites added later are counted from the log
+	for _, up := range []bool{true, false} {
+		got := run(up, "example.com/blog", "example.com/blog/shop", "other.com/blog")
+		if got.Hours[hour] != [2]int{7, 7} || got.Paths["/blog"][hour] != [2]int{3, 3} || got.Paths["/blog/shop"][hour] != [2]int{1, 1} {
+			t.Errorf("database up %v: %+v", up, got)
+		}
+	}
+	if got := run(true, "example.com/blog"); len(got.Paths) != 1 || got.Hours[hour] != [2]int{7, 7} {
+		t.Errorf("one website removed: %+v", got)
 	}
 }

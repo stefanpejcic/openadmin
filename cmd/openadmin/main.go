@@ -103,7 +103,12 @@ func main() {
 
 	// started by OpenAdmin itself every 10 minutes, counts the new requests in the access logs
 	if len(os.Args) > 1 && os.Args[1] == "domain-traffic" {
-		if err := handlers.CollectDomainTraffic(); err != nil {
+		db, err := mysqldb.Open()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "MySQL is not available:", err)
+			os.Exit(1)
+		}
+		if err := handlers.CollectDomainTraffic(db); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
