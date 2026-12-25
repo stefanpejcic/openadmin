@@ -140,7 +140,7 @@ func (h *AccessLogs) serveList(w http.ResponseWriter, r *http.Request) {
 		return "/domains/log?" + v.Encode()
 	}
 
-	webtemplates.Render(w, "domains_logs_list.html", mergeChrome(map[string]interface{}{
+	_ = webtemplates.Render(w, "domains_logs_list.html", mergeChrome(map[string]interface{}{
 		"Rows":          rows,
 		"MySQLIsDown":   err != nil,
 		"Query":         query,
