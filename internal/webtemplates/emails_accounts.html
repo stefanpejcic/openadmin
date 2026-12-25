@@ -330,8 +330,8 @@
                             <td class="px-4 py-2.5 text-sm font-medium whitespace-nowrap text-gray-900 dark:text-gray-50">
                                 <span x-text="email"></span>
                                 <!-- restrictions from postfix-send-access.cf and postfix-receive-access.cf, nothing shown when there are none -->
-                                <button type="button" x-show="sendBlocked" @click="openRestrict(email, 'send')" title="Sending is blocked" :aria-label="'Sending is blocked for ' + email" class="ml-1 inline-flex shrink-0 items-center justify-center rounded-md text-red-600 transition hover:bg-gray-100 dark:text-red-500 dark:hover:bg-gray-800/80 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-6 align-middle"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M1.94607 9.31543C1.42353 9.14125 1.4194 8.86022 1.95682 8.68108L21.043 2.31901C21.5715 2.14285 21.8746 2.43866 21.7265 2.95694L16.2733 22.0432C16.1223 22.5716 15.8177 22.59 15.5944 22.0876L11.9999 14L17.9999 6.00005L9.99992 12L1.94607 9.31543Z"/></svg></button>
-                                <button type="button" x-show="receiveBlocked" @click="openRestrict(email, 'receive')" title="Receiving is blocked" :aria-label="'Receiving is blocked for ' + email" class="inline-flex shrink-0 items-center justify-center rounded-md text-red-600 transition hover:bg-gray-100 dark:text-red-500 dark:hover:bg-gray-800/80 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-6 align-middle"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19ZM13 9H18L12 15L6 9H11V3H13V9Z"/></svg></button>
+                                <button type="button" x-show="sendBlocked" @click="openRestrict(email)" title="Sending is blocked" :aria-label="'Sending is blocked for ' + email" class="ml-1 inline-flex shrink-0 items-center justify-center rounded-md text-red-600 transition hover:bg-gray-100 dark:text-red-500 dark:hover:bg-gray-800/80 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-6 align-middle"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M1.94607 9.31543C1.42353 9.14125 1.4194 8.86022 1.95682 8.68108L21.043 2.31901C21.5715 2.14285 21.8746 2.43866 21.7265 2.95694L16.2733 22.0432C16.1223 22.5716 15.8177 22.59 15.5944 22.0876L11.9999 14L17.9999 6.00005L9.99992 12L1.94607 9.31543Z"/></svg></button>
+                                <button type="button" x-show="receiveBlocked" @click="openRestrict(email)" title="Receiving is blocked" :aria-label="'Receiving is blocked for ' + email" class="inline-flex shrink-0 items-center justify-center rounded-md text-red-600 transition hover:bg-gray-100 dark:text-red-500 dark:hover:bg-gray-800/80 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-6 align-middle"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19ZM13 9H18L12 15L6 9H11V3H13V9Z"/></svg></button>
                             </td>
                             <td x-show="hasServers" class="relative px-4 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-50 text-left whitespace-nowrap"><span class="mr-1.5 inline-block size-2.5 shrink-0 rounded-xs align-middle" :class="color || 'bg-blue-500'" aria-hidden="true"></span><span x-text="server"></span></td>
 
@@ -485,31 +485,23 @@
                 <button type="button" aria-label="Close" @click="showRestrictModal=false" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8 -mr-2 -mt-1"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"/></svg></button>
             </div>
             <div class="space-y-4 px-6 py-4">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                        <label for="emails_restrict_action" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Action</label>
-                        <select id="emails_restrict_action" x-model="restrictAction" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full mt-2">
-                            <option value="add">Add restriction</option>
-                            <option value="del">Remove restriction</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label for="emails_restrict_type" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Restrict</label>
-                        <select id="emails_restrict_type" x-model="restrictType" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full mt-2">
-                            <option value="send">Sending</option>
-                            <option value="receive">Receiving</option>
-                        </select>
-                    </div>
-                </div>
+                <ul role="list" class="divide-y divide-gray-200 dark:divide-gray-800">
+                    <template x-for="r in restrictRows" :key="r.type">
+                        <li class="flex items-center justify-between gap-4 py-3">
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium" :class="r.blocked ? 'text-red-600 dark:text-red-500' : 'text-gray-900 dark:text-gray-50'" x-text="r.label + (r.blocked ? ' is blocked' : ' is allowed')"></p>
+                                <p class="mt-0.5 text-sm text-gray-500" x-text="r.blocked ? r.whenBlocked : r.whenAllowed"></p>
+                            </div>
+                            <button type="button" @click="submitRestrict(r.type, !r.blocked)" :disabled="restrictLoading" class="shrink-0 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" x-text="(r.blocked ? 'Allow ' : 'Block ') + r.label.toLowerCase()"></button>
+                        </li>
+                    </template>
+                </ul>
                 <p x-show="restrictMsg" role="status" class="text-sm"
-                   :class="restrictMsg.toLowerCase().includes('error') || restrictMsg.includes('fail') ? 'text-red-600 dark:text-red-500' : 'text-emerald-600 dark:text-emerald-500'"
+                   :class="restrictFailed ? 'text-red-600 dark:text-red-500' : 'text-emerald-600 dark:text-emerald-500'"
                    x-text="restrictMsg"></p>
             </div>
             <div class="flex flex-col-reverse gap-2 border-t border-gray-200 px-6 py-4 sm:flex-row sm:justify-end dark:border-gray-900">
-                <button type="button" @click="showRestrictModal=false" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Cancel</button>
-                <button type="button" @click="submitRestrict()" :disabled="restrictLoading" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">
-                    <span x-show="restrictLoading" class="inline-flex"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 animate-spin" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C12.5523 2 13 2.44772 13 3V6C13 6.55228 12.5523 7 12 7C11.4477 7 11 6.55228 11 6V3C11 2.44772 11.4477 2 12 2ZM12 17C12.5523 17 13 17.4477 13 18V21C13 21.5523 12.5523 22 12 22C11.4477 22 11 21.5523 11 21V18C11 17.4477 11.4477 17 12 17ZM22 12C22 12.5523 21.5523 13 21 13H18C17.4477 13 17 12.5523 17 12C17 11.4477 17.4477 11 18 11H21C21.5523 11 22 11.4477 22 12ZM7 12C7 12.5523 6.55228 13 6 13H3C2.44772 13 2 12.5523 2 12C2 11.4477 2.44772 11 3 11H6C6.55228 11 7 11.4477 7 12ZM19.0711 19.0711C18.6805 19.4616 18.0474 19.4616 17.6569 19.0711L15.5355 16.9497C15.145 16.5592 15.145 15.9261 15.5355 15.5355C15.9261 15.145 16.5592 15.145 16.9497 15.5355L19.0711 17.6569C19.4616 18.0474 19.4616 18.6805 19.0711 19.0711ZM8.46447 8.46447C8.07394 8.85499 7.44078 8.85499 7.05025 8.46447L4.92893 6.34315C4.53841 5.95262 4.53841 5.31946 4.92893 4.92893C5.31946 4.53841 5.95262 4.53841 6.34315 4.92893L8.46447 7.05025C8.85499 7.44078 8.85499 8.07394 8.46447 8.46447ZM4.92893 19.0711C4.53841 18.6805 4.53841 18.0474 4.92893 17.6569L7.05025 15.5355C7.44078 15.145 8.07394 15.145 8.46447 15.5355C8.85499 15.9261 8.85499 16.5592 8.46447 16.9497L6.34315 19.0711C5.95262 19.4616 5.31946 19.4616 4.92893 19.0711ZM15.5355 8.46447C15.145 8.07394 15.145 7.44078 15.5355 7.05025L17.6569 4.92893C18.0474 4.53841 18.6805 4.53841 19.0711 4.92893C19.4616 5.31946 19.4616 5.95262 19.0711 6.34315L16.9497 8.46447C16.5592 8.85499 15.9261 8.85499 15.5355 8.46447Z"/></svg></span><span x-text="restrictLoading ? 'Applying…' : 'Apply'"></span>
-                </button>
+                <button type="button" @click="showRestrictModal=false" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Close</button>
             </div>
         </div>
     </div>
@@ -791,8 +783,7 @@ function emailsApp() {
         quotaLoading: false,
         quotaMsg: '',
 
-        restrictAction: 'add',
-        restrictType: 'send',
+        restrictFailed: false,
         restrictLoading: false,
         restrictMsg: '',
 
@@ -822,13 +813,18 @@ function emailsApp() {
             this.quotaAction = 'set';
                         this.showQuotaModal = true;
         },
-        // opened from a row's blocked icon it's set up to lift that block
-        openRestrict(email, blocked) {
+        openRestrict(email) {
             this.activeEmail = email;
             this.restrictMsg = '';
-            this.restrictAction = blocked ? 'del' : 'add';
-            this.restrictType = blocked || 'send';
-                        this.showRestrictModal = true;
+            this.showRestrictModal = true;
+        },
+        // what the account can do now, each row offers only the opposite
+        get restrictRows() {
+            const row = this.emails.find(e => e[0] === this.activeEmail) || [];
+            return [
+                { type: 'send', label: 'Sending', blocked: !!row[9], whenAllowed: 'The account can send mail.', whenBlocked: 'Mail from this account is refused.' },
+                { type: 'receive', label: 'Receiving', blocked: !!row[10], whenAllowed: 'The account can receive mail.', whenBlocked: 'Mail to this account is refused.' }
+            ];
         },
         openDelete(email) {
             this.activeEmail = email;
@@ -904,25 +900,21 @@ function emailsApp() {
             this.quotaLoading = false;
         },
 
-        async submitRestrict() {
+        async submitRestrict(type, block) {
+            const email = this.activeEmail;
             this.restrictLoading = true;
             this.restrictMsg = '';
-            const targets = [this.activeEmail];
-            let errors = 0;
-            for (const email of targets) {
-                try {
-                    const r = await fetch(this.apiUrl(email, '/emails/api/restrict'), {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrf()},
-                        body: JSON.stringify({email, action: this.restrictAction, type: this.restrictType})
-                    });
-                    if (!r.ok) { errors++; continue; }
-                    this.setRow(email, this.restrictType === 'send' ? 9 : 10, this.restrictAction === 'add');
-                } catch(e) { errors++; }
-            }
-            this.restrictMsg = errors === 0
-                ? 'Restrictions updated for ' + targets.length + ' account(s).'
-                : 'Done with ' + errors + ' error(s).';
+            try {
+                const r = await fetch(this.apiUrl(email, '/emails/api/restrict'), {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrf()},
+                    body: JSON.stringify({email, action: block ? 'add' : 'del', type})
+                });
+                this.restrictFailed = !r.ok;
+            } catch(e) { this.restrictFailed = true; }
+            const what = type === 'send' ? 'Sending' : 'Receiving';
+            if (!this.restrictFailed) { this.setRow(email, type === 'send' ? 9 : 10, block); }
+            this.restrictMsg = this.restrictFailed ? 'Could not change the restriction, try again.' : what + (block ? ' is now blocked.' : ' is now allowed.');
             this.restrictLoading = false;
         },
 
