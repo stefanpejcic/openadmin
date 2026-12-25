@@ -42,11 +42,13 @@ type summaryDay struct {
 	Usage *summaryUsage
 	// requests OpenPanel answered with a 5xx that day, nil when there were none
 	PanelErrors *summaryPanelErrors
+	// requests per hour, nil when nothing was counted that day
+	Traffic *summaryTraffic
 }
 
 // empty is a day nothing was recorded for
 func (d *summaryDay) empty() bool {
-	return d.Health == nil && d.Mail == nil && len(d.Problems) == 0 && len(d.Malware) == 0 && d.Backup == nil && len(d.Speeds) == 0 && d.WAF == nil && d.RBL == nil && d.Usage == nil && d.PanelErrors == nil
+	return d.Health == nil && d.Mail == nil && len(d.Problems) == 0 && len(d.Malware) == 0 && d.Backup == nil && len(d.Speeds) == 0 && d.WAF == nil && d.RBL == nil && d.Usage == nil && d.PanelErrors == nil && d.Traffic == nil
 }
 
 type summaryHealth struct {
@@ -122,7 +124,7 @@ func loadSummaryDay(db *sql.DB, day string) *summaryDay {
 	if err != nil {
 		return nil
 	}
-	out := &summaryDay{Health: summaryHealthFor(day), Mail: summaryMailFor(d), Malware: summaryMalwareFor(db, day), Backup: summaryBackupFor(day), Speeds: summarySpeedsFor(db, day), WAF: summaryWAFFor(db, day), RBL: summaryRBLFor(day), Usage: summaryUsageFor(db, d), PanelErrors: summaryPanelErrorsFor(day, 8)}
+	out := &summaryDay{Health: summaryHealthFor(day), Mail: summaryMailFor(d), Malware: summaryMalwareFor(db, day), Backup: summaryBackupFor(day), Speeds: summarySpeedsFor(db, day), WAF: summaryWAFFor(db, day), RBL: summaryRBLFor(day), Usage: summaryUsageFor(db, d), PanelErrors: summaryPanelErrorsFor(day, 8), Traffic: summaryTrafficFor(db, day)}
 	out.Problems, out.MoreProblems = summaryProblemsFor(day, 8)
 	if out.empty() {
 		return nil
@@ -464,6 +466,12 @@ func summaryServerDays(db *sql.DB, userID int64, day, hostname string) []summary
 			d.Speeds[i].Server = name
 			if d.Speeds[i].Link != "" {
 				d.Speeds[i].Link = ClusterManager.OpenLink(userID, id, d.Speeds[i].Link)
+			}
+		}
+		if d.Traffic != nil {
+			for i := range d.Traffic.Sites {
+				d.Traffic.Sites[i].Server = name
+				d.Traffic.Sites[i].Link = ClusterManager.OpenLink(userID, id, d.Traffic.Sites[i].Link)
 			}
 		}
 		if d.PanelErrors != nil {

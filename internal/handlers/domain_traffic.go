@@ -22,6 +22,7 @@ import (
 
 const (
 	trafficHours = 24
+	trafficKeep  = 49 // the daily summary is made in the morning for the whole day before
 	trafficEvery = 10 * time.Minute
 )
 
@@ -197,7 +198,7 @@ func CollectDomainTraffic() error {
 
 	old := readDomainTraffic()
 	data := domainTrafficData{Domains: map[string]*domainTraffic{}}
-	since := time.Now().Unix()/3600 - trafficHours + 1
+	since := time.Now().Unix()/3600 - trafficKeep + 1
 	for _, dir := range dirs {
 		if dir.IsDir() && isDomain(dir.Name()) {
 			data.Domains[dir.Name()] = updateDomainTraffic(dir.Name(), old.Domains[dir.Name()], since)
@@ -250,7 +251,7 @@ func loadDomainTraffic() domainTrafficData {
 	return c.data
 }
 
-// trafficSpark is the small graph of one row, bars are 4 wide in a 96x24 box
+// trafficSpark is a graph with a bar per hour, bars are 4 wide in a box 96 wide
 type trafficSpark struct {
 	Total, Errors int
 	Bars, Failed  string // svg paths
@@ -259,10 +260,12 @@ type trafficSpark struct {
 }
 
 // Short is the total as 950, 12.3K or 4.5M
-func (s *trafficSpark) Short() string {
-	switch n := float64(s.Total); {
-	case s.Total < 10000:
-		return strconv.Itoa(s.Total)
+func (s *trafficSpark) Short() string { return shortCount(s.Total) }
+
+func shortCount(count int) string {
+	switch n := float64(count); {
+	case count < 10000:
+		return strconv.Itoa(count)
 	case n < 999.95e3:
 		return strings.TrimSuffix(fmt.Sprintf("%.1f", n/1e3), ".0") + "K"
 	default:
@@ -272,19 +275,31 @@ func (s *trafficSpark) Short() string {
 
 func (t *domainTraffic) spark(now time.Time) *trafficSpark {
 	first := now.Unix()/3600 - trafficHours + 1
+	return newTrafficSpark(t.day(first), first, 24)
+}
+
+// day is the 24 hours from first on
+func (t *domainTraffic) day(first int64) [][2]int {
+	out := make([][2]int, trafficHours)
+	for i := range out {
+		out[i] = t.Hours[first+int64(i)]
+	}
+	return out
+}
+
+func newTrafficSpark(hours [][2]int, first int64, height int) *trafficSpark {
 	s := &trafficSpark{From: first * 3600}
 	top := 1
-	for i := int64(0); i < trafficHours; i++ {
-		top = max(top, t.Hours[first+i][0])
+	for _, c := range hours {
+		top = max(top, c[0])
 	}
-	counts := make([]string, trafficHours)
+	counts := make([]string, len(hours))
 	var bars, failed strings.Builder
 	bar := func(b *strings.Builder, i, n int) {
-		h := max(1, (n*24+top/2)/top)
-		fmt.Fprintf(b, "M%d %dh3v%dh-3z", i*4, 24-h, h)
+		h := max(1, (n*height+top/2)/top)
+		fmt.Fprintf(b, "M%d %dh3v%dh-3z", i*4, height-h, h)
 	}
-	for i := range counts {
-		c := t.Hours[first+int64(i)]
+	for i, c := range hours {
 		s.Total += c[0]
 		s.Errors += c[1]
 		counts[i] = strconv.Itoa(c[0])

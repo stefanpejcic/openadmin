@@ -538,13 +538,13 @@ function userSearch() {
 {{$domainURL := index . "domain_url"}}
 {{$username := index . "username"}}
 {{$status := index . "status"}}
-                        <tr data-domain="{{$domainURL}}" data-owner="{{lastSegment $username "_"}}" data-ssl="{{index . "ssl"}}" data-ssl-problem="{{index . "ssl_problem"}}" x-show="domainRowMatches($el, searchQuery) && sslRowMatches($el, sslFilter)" class="user-row [&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
+                        <tr{{if isSuspended $username}} title="The account is suspended"{{else if eq $status "suspended"}} title="Suspended{{with index . "suspended_by"}} by {{.}}{{end}}{{with index . "suspend_reason"}}: {{.}}{{end}}"{{end}} data-domain="{{$domainURL}}" data-owner="{{lastSegment $username "_"}}" data-ssl="{{index . "ssl"}}" data-ssl-problem="{{index . "ssl_problem"}}" x-show="domainRowMatches($el, searchQuery) && sslRowMatches($el, sslFilter)" class="user-row [&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
 {{$skip := "unsuspend"}}{{if eq $status "suspended"}}{{$skip = "suspend"}}{{end}}
-{{template "bulk_row_checkbox" (dict "Key" $domainURL "Label" $domainURL "Skip" $skip "Bar" (and (isSuspended $username) "bg-red-500"))}}
+{{template "bulk_row_checkbox" (dict "Key" $domainURL "Label" $domainURL "Skip" $skip "Bar" (and (or (isSuspended $username) (eq $status "suspended")) "bg-red-500"))}}
 
                         <td x-show="columns.id" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">{{index . "domain_id"}}</td>
 
-                        <td x-show="columns.domain" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left"><a href="http://{{$domainURL}}" class="domain_name_in_table font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50" title="Open https://{{$domainURL}}" target="_blank"><span class="punycode">{{$domainURL}}</span></a>{{if index . "cloudflare"}} <span title="Restricted to Cloudflare IPs only" class="inline-flex align-middle"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#F38020" aria-label="Cloudflare" class="size-4"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span>{{end}}</td>
+                        <td x-show="columns.domain" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left"><a href="http://{{$domainURL}}" class="domain_name_in_table font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50" title="Open https://{{$domainURL}}" target="_blank"><span class="punycode">{{$domainURL}}</span></a>{{if or (isSuspended $username) (eq $status "suspended")}}<span class="sr-only">, suspended</span>{{end}}{{if index . "cloudflare"}} <span title="Restricted to Cloudflare IPs only" class="inline-flex align-middle"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#F38020" aria-label="Cloudflare" class="size-4"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span>{{end}}</td>
 
                         <td x-show="columns.docroot" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">{{index . "docroot"}}</td>
 
@@ -566,7 +566,7 @@ function userSearch() {
                 {{with index $root.Traffic $domainURL}}
                 {{if $root.IsAdmin}}<a href="/domains/log/{{$domainURL}}" aria-label="{{.Total}} requests to {{$domainURL}} in 24 hours, open access log" class="inline-flex items-center gap-3 rounded outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{else}}<span class="inline-flex items-center gap-3">{{end}}
                     <svg viewBox="0 0 96 24" width="96" height="24" aria-hidden="true" class="shrink-0" data-traffic="{{.Counts}}" data-from="{{.From}}"><path d="M0 23.5h95" stroke="currentColor" opacity=".25"/><path d="{{.Bars}}" fill="#3b82f6"/><path d="{{.Failed}}" fill="#ef4444"/></svg>
-                    <span class="tabular-nums text-gray-900 dark:text-gray-50" title="{{.Total}} requests{{if .Errors}}, {{.Errors}} with a server error (5xx){{end}}">{{.Short}}</span>
+                    <span class="tabular-nums {{if $root.IsAdmin}}text-blue-500 hover:underline hover:underline-offset-4{{else}}text-gray-900 dark:text-gray-50{{end}}" title="{{.Total}} requests{{if .Errors}}, {{.Errors}} with a server error (5xx){{end}}">{{.Short}}</span>
                 {{if $root.IsAdmin}}</a>{{else}}</span>{{end}}
                 {{else}}<span class="text-gray-400 dark:text-gray-600" title="Not counted yet">—</span>{{end}}
             </td>
@@ -908,6 +908,7 @@ function userSearch() {
     </div>
 </div>
 
+<script src="/static/dist/js/traffic-graph.js"></script>
 <script>
 // names come from data attributes so quotes can't break the expression, problems is anything the SSL column flags: expired, expiring, no cert or unreadable
 function sslRowMatches(row, filter) {
@@ -1077,28 +1078,6 @@ function domainRowMatches(row, query) {
     addEventListener('resize', () => hide());
 })();
 
-// one tooltip for all the traffic graphs
-(function () {
-    const tip = document.createElement('div');
-    tip.className = 'rounded-md border border-gray-200 bg-white px-2 py-1 text-xs whitespace-nowrap text-gray-900 shadow-md dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50';
-    tip.style.cssText = 'position:fixed;z-index:50;pointer-events:none;display:none';
-    document.body.appendChild(tip);
-    const hh = t => String(new Date(t * 1000).getUTCHours()).padStart(2, '0') + ':00';
-    document.addEventListener('mousemove', e => {
-        const svg = e.target.closest && e.target.closest('svg[data-traffic]');
-        if (!svg) { tip.style.display = 'none'; return; }
-        const box = svg.getBoundingClientRect();
-        const hours = svg.dataset.traffic.split(',');
-        const i = Math.max(0, Math.min(hours.length - 1, Math.floor((e.clientX - box.left) / box.width * hours.length)));
-        const [all, bad] = hours[i].split('/');
-        const from = Number(svg.dataset.from) + i * 3600;
-        tip.textContent = hh(from) + '–' + hh(from + 3600) + ' UTC: ' + Number(all).toLocaleString('en-US') + (all === '1' ? ' request' : ' requests') + (bad ? ', ' + Number(bad).toLocaleString('en-US') + ' with a server error (5xx)' : '');
-        tip.style.display = 'block';
-        tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
-        tip.style.top = (box.top - tip.offsetHeight - 6) + 'px';
-    });
-})();
-
 function domainsTable() {
     return {
         searchQuery: '',
@@ -1107,7 +1086,7 @@ function domainsTable() {
             id: false,
             domain: true,
             docroot: false,
-            status: true,
+            status: false,
             requests: true,
             php: true,
             webserver: true,

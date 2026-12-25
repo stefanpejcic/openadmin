@@ -77,6 +77,8 @@ type dashboardPageData struct {
 	StoredDate string
 	// what the web firewall blocked that day, every server on a master
 	WAF *summaryWAF
+	// requests per hour that day, every server on a master, admins only
+	Traffic *summaryTrafficView
 	// day picker: the shown day, previous/next and the days that have a summary
 	Nav *summaryNav
 	// the admin's saved widget order, sizes, collapsed widgets and header buttons, "null" when never changed
@@ -232,6 +234,7 @@ func (d *Dashboard) ServeSummary(w http.ResponseWriter, r *http.Request) {
 		if summaryEnabled() && u != nil {
 			if st := loadStoredDailySummary(picked, u.ID); st != nil {
 				data.Summary, data.SummaryDays, data.Slowest, data.WAF = st.Summary, st.Days, st.Slowest, st.WAF
+				data.Traffic = combinedTraffic(st.Days, st.Date, time.Now())
 				if data.Summary == nil {
 					data.StoredDate = st.Date
 				}
