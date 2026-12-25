@@ -46,6 +46,15 @@ type NotificationUser struct {
 	Entries  []string `json:"entries"`
 }
 
+// UnmarshalJSON also takes a plain name, malware scans list the accounts that way
+func (u *NotificationUser) UnmarshalJSON(b []byte) error {
+	if json.Unmarshal(b, &u.Username) == nil {
+		return nil
+	}
+	type plain NotificationUser
+	return json.Unmarshal(b, (*plain)(u))
+}
+
 func (n Notification) Unread() bool { return n.Status == "unread" }
 
 // parseNotification reads a JSON line, lines from before 2.0.12 ("<date> <time> <STATUS> <title> MESSAGE: <message>") become plain entries
@@ -57,6 +66,14 @@ func parseNotification(raw string) Notification {
 				n.Severity = "info"
 			}
 			return n
+		}
+		// details in a form we don't know must not hide the notification itself
+		var bare map[string]json.RawMessage
+		if json.Unmarshal([]byte(raw), &bare) == nil && bare["details"] != nil {
+			delete(bare, "details")
+			if again, err := json.Marshal(bare); err == nil {
+				return parseNotification(string(again))
+			}
 		}
 	}
 

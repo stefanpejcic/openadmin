@@ -459,3 +459,18 @@ func TestNotificationsRateLimitLinksPerDomain(t *testing.T) {
 		t.Error("unknown lines should fall back to the plain text")
 	}
 }
+
+func TestParseNotificationDetailsOfOtherForms(t *testing.T) {
+	n := parseNotification(`{"title":"Real-time scan found malware","severity":"warning","status":"unread","message":"m","details":{"users":["a","b"],"action":"realtime_scan"}}`)
+	if n.Title != "Real-time scan found malware" || len(n.Details.Users) != 2 || n.Details.Users[1].Username != "b" || n.Details.Action != "realtime_scan" {
+		t.Errorf("got %+v", n)
+	}
+	n = parseNotification(`{"title":"OOM","details":{"kind":"oom","users":[{"username":"a","entries":["x"]}]}}`)
+	if len(n.Details.Users) != 1 || n.Details.Users[0].Username != "a" || len(n.Details.Users[0].Entries) != 1 {
+		t.Errorf("got %+v", n.Details)
+	}
+	n = parseNotification(`{"title":"T","severity":"critical","details":{"percent":"many"}}`)
+	if n.Title != "T" || n.Severity != "critical" {
+		t.Errorf("got %+v", n)
+	}
+}
