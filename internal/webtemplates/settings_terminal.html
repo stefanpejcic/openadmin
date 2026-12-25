@@ -88,22 +88,26 @@
 
     // the web terminal is a root shell, so opening it needs a fresh password (see ServeTerminalAuthorize)
     let terminalToken = null;
+    const ADMIN = {{.CurrentUser}};
     function csrfToken() { const m = document.querySelector('meta[name="csrf-token"]'); return m ? m.content : ''; }
     function showAuthPrompt(message) {
       let ov = document.getElementById('term-auth');
       if (!ov) {
         ov = document.createElement('div');
         ov.id = 'term-auth';
-        ov.className = 'absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]';
-        ov.innerHTML = `<form class="w-full max-w-sm rounded-md border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
-            <label for="term-auth-pw" class="block text-sm font-medium text-gray-900 dark:text-gray-50">Password</label>
-            <div class="mt-2 flex gap-2">
-              <input id="term-auth-pw" type="password" autocomplete="current-password" required aria-describedby="term-auth-err" class="block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30">
-              <button type="submit" class="relative inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-black px-3 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-gray-800 dark:bg-gray-50 dark:text-gray-900 dark:hover:bg-gray-200 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Open terminal</button>
+        // looks like the first lines of the terminal, same font, size and padding
+        ov.className = 'absolute inset-0 z-20 cursor-text overflow-hidden bg-black px-4 py-3 font-mono text-[13px] leading-[22px] text-[#ededed] sm:px-6 lg:px-8';
+        ov.innerHTML = `<form>
+            <p class="text-gray-500">Commands run as root, enter your OpenAdmin password to continue.</p>
+            <p id="term-auth-err" role="alert" class="hidden text-red-500"></p>
+            <div class="flex">
+              <label for="term-auth-pw" class="shrink-0 whitespace-pre"></label>
+              <input id="term-auth-pw" type="password" autocomplete="current-password" enterkeyhint="go" required aria-describedby="term-auth-err" class="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 font-mono text-[13px] leading-[22px] text-[#ededed] caret-[#ededed] shadow-none outline-hidden [caret-shape:block] focus:border-0 focus:shadow-none focus:ring-0 focus:outline-hidden">
             </div>
-            <p id="term-auth-err" class="mt-2 hidden text-sm text-red-600 dark:text-red-500"></p>
-            <p class="mt-2 text-sm text-gray-500">Commands run as root, so enter your password again.</p>
           </form>`;
+        ov.querySelector('label').textContent = 'Password for ' + ADMIN + ': ';
+        // a click anywhere goes to the input, like in a terminal
+        ov.addEventListener('mousedown', (e) => { if (e.target.id !== 'term-auth-pw' && !e.target.closest('p')) { e.preventDefault(); ov.querySelector('#term-auth-pw').focus(); } });
         terminalEl.parentElement.appendChild(ov);
         ov.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(); });
       }
@@ -111,19 +115,9 @@
       if (message) { err.textContent = message; err.classList.remove('hidden'); } else { err.classList.add('hidden'); }
       ov.style.display = 'flex';
       terminalEl.inert = true;
-      if (!statusSeen) showLocked();
       ov.querySelector('#term-auth-pw').focus();
     }
     function hideAuthPrompt() { const ov = document.getElementById('term-auth'); if (ov) ov.style.display = 'none'; terminalEl.inert = false; }
-    // only a picture of a shell behind the password form, nothing runs before it's entered and connecting clears it
-    function showLocked() {
-      const ps = '\x1b[32mroot@' + location.hostname.split('.')[0] + '\x1b[0m:\x1b[34m~\x1b[0m# ';
-      const dirs = ['.', '..', '.cache', '.config', '.ssh', 'backups', 'logs', 'scripts'], files = ['.bashrc', '.env', '.profile', 'docker-compose.yml', 'notes.txt'];
-      term.reset();
-      term.write([ps + 'ls -la', 'total ' + (dirs.length + files.length) * 4,
-        ...dirs.map(d => 'drwxr-xr-x 2 root root 4096 Jan  1 00:00 \x1b[34m' + d + '\x1b[0m'),
-        ...files.map(f => '-rw-r--r-- 1 root root 1024 Jan  1 00:00 ' + f), ps].join('\r\n'));
-    }
     async function submitAuth() {
       const pw = document.getElementById('term-auth-pw');
       const body = new URLSearchParams(); body.set('password', pw.value);
