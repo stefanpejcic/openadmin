@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +19,8 @@ import (
 // LicensePage holds /license* and /support/report, not named License so it doesn't clash with internal/license
 type LicensePage struct {
 	Sessions *auth.Manager
+	// MySQL is for how much of the Community limits is used, may be nil
+	MySQL *sql.DB
 }
 
 // swapped in tests so opencli never runs
@@ -57,11 +61,13 @@ func (l *LicensePage) ServeLicense(w http.ResponseWriter, r *http.Request) {
 
 	data := map[string]interface{}{
 		"Key":       key,
+		"ServerIP":  chromeSite.PublicIP,
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, l.Sessions),
 	}
 	if key == nil || key == "" {
-		data["Upgrade"] = enterpriseFeatures(r.Context())
+		up := enterpriseFeatures(r.Context())
+		data["Upgrade"], data["Usage"] = up, l.communityUsage(up)
 	}
 	webtemplates.Render(w, "settings_license.html", mergeChrome(data, r, "License"))
 }
@@ -78,10 +84,60 @@ type EnterpriseFeatures struct {
 		Community  string `json:"community"`
 		Enterprise string `json:"enterprise"`
 	} `json:"limits"`
-	Sections []struct {
-		Title    string   `json:"title"`
-		Features []string `json:"features"`
-	} `json:"sections"`
+	Sections []enterpriseSection `json:"sections"`
+}
+
+type enterpriseSection struct {
+	Title    string   `json:"title"`
+	Features []string `json:"features"`
+}
+
+// IconPath goes by the title, a new section gets the Enterprise icon
+func (s enterpriseSection) IconPath() string {
+	if p := licenseSectionIcons[s.Title]; p != "" {
+		return p
+	}
+	return licenseSectionIcons[""]
+}
+
+// PriceAmount and PricePeriod are the two parts of "14.95€ / month"
+func (f EnterpriseFeatures) PriceAmount() string {
+	amount, _, _ := strings.Cut(f.Price, "/")
+	return strings.TrimSpace(amount)
+}
+
+func (f EnterpriseFeatures) PricePeriod() string {
+	_, period, _ := strings.Cut(f.Price, "/")
+	return strings.TrimSpace(period)
+}
+
+// communityLimit is one limit of the Community edition, Used is -1 when it isn't known
+type communityLimit struct {
+	Name, Enterprise     string
+	Used, Limit, Percent int
+}
+
+func (l *LicensePage) communityUsage(f *EnterpriseFeatures) (out []communityLimit) {
+	if f == nil {
+		return nil
+	}
+	tables := map[string][2]string{"User Accounts": {"Accounts", "users"}, "Total Domains": {"Domains", "domains"}, "Websites": {"Websites", "sites"}}
+	for _, lim := range f.Limits {
+		n, err := strconv.Atoi(lim.Community)
+		t, known := tables[lim.Name]
+		if err != nil || n < 1 || !known {
+			continue
+		}
+		u := communityLimit{Name: t[0], Enterprise: lim.Enterprise, Limit: n, Used: -1}
+		if l.MySQL != nil {
+			var used int
+			if l.MySQL.QueryRow("SELECT COUNT(*) FROM "+t[1]).Scan(&used) == nil {
+				u.Used, u.Percent = used, min(100, used*100/n)
+			}
+		}
+		out = append(out, u)
+	}
+	return out
 }
 
 var (

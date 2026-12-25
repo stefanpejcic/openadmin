@@ -1,14 +1,19 @@
 package handlers
 
 import (
+	"database/sql"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
 
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
@@ -90,7 +95,7 @@ func TestServeLicenseGetHTMLAndJSON(t *testing.T) {
 			t.Fatalf("expected page to contain %q (page may have been truncated by a template execution error), got %s", want, truncate(got))
 		}
 	}
-	if strings.Contains(got, "Why upgrade to Enterprise") {
+	if strings.Contains(got, "What Enterprise adds") {
 		t.Fatal("upgrade section shown with a license key")
 	}
 
@@ -284,12 +289,29 @@ func TestServeLicenseWithoutKeyShowsUpgrade(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	got := string(body)
-	for _, want := range []string{"Why upgrade to Enterprise", "14.95€ / month", "User Accounts", "Webmail", "</html>"} {
+	for _, want := range []string{"What Enterprise adds", "14.95€", "/ month per server", "Up to 3", "Webmail", "</html>"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected page to contain %q, got %s", want, truncate(got))
 		}
 	}
-	if strings.Contains(got, "License info") {
+	if strings.Contains(got, "license_data") || strings.Contains(got, "btn-downgrade") {
 		t.Fatal("license info box shown without a key")
+	}
+}
+
+func TestCommunityUsage(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	mock.ExpectQuery("FROM users").WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(5))
+	mock.ExpectQuery("FROM domains").WillReturnError(sql.ErrConnDone)
+	var f EnterpriseFeatures
+	_ = json.Unmarshal([]byte(`{"limits":[{"name":"User Accounts","community":"3","enterprise":"Unlimited"},{"name":"Total Domains","community":"50","enterprise":"Unlimited"},{"name":"Other","community":"some","enterprise":"all"}]}`), &f)
+	got := (&LicensePage{MySQL: db}).communityUsage(&f)
+	want := []communityLimit{{Name: "Accounts", Enterprise: "Unlimited", Used: 5, Limit: 3, Percent: 100}, {Name: "Domains", Enterprise: "Unlimited", Used: -1, Limit: 50}}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

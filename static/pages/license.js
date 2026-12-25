@@ -80,6 +80,8 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
+    // both are there only with a key saved
+    if (!document.querySelector('.btn-verify')) return;
     document.querySelector('.btn-verify').addEventListener('click', function (event) {
         event.preventDefault();
         this.disabled = true;
@@ -114,57 +116,59 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 });
 
+function licenseStatus(color, text) {
+    document.getElementById('license-dot').className = 'size-2 shrink-0 rounded-full ' + color;
+    document.getElementById('license-status').textContent = text;
+}
+
 function verifyLicense() {
-    fetch('/license/info', {
-        method: 'GET',
-        headers: {
-            'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-        }
-    })
+    const box = document.querySelector('#license_data'), verifyButton = document.querySelector('.btn-verify');
+    // no license details on the page until it's opened again with the key saved
+    if (!box) return;
+    // opencli answers the same for an invalid key and when my.openpanel.com can't be reached
+    const text = 'my.openpanel.com did not confirm this license. Check there that it is active and allows the IP of this server, then verify it again.';
+    const problem = () => {
+        licenseStatus('bg-yellow-500', 'Not confirmed');
+        document.getElementById('license-servers').classList.add('hidden');
+        box.innerHTML = `<p class="text-sm text-gray-600 dark:text-gray-400">${escapeHtml(text)}</p>`;
+    };
+    fetch('/license/info')
     .then(response => response.json())
     .then(response => {
-        let infoContainer = document.querySelector('#license_data');
-        let verifyButton = document.querySelector('.btn-verify');
-        if (!infoContainer) return;
-        if (!response.info) {
-            infoContainer.innerHTML = `<p class="py-3 text-gray-600 dark:text-gray-400">${escapeHtml(response.error || 'No license information available.')}</p>`;
-            document.querySelector('#license_info').classList.remove('hidden');
-            verifyButton.innerHTML = 'Re-verify';
-            verifyButton.disabled = false;
-            return;
+        if (!response.info) return problem();
+        let info;
+        try { info = JSON.parse(response.info); } catch (e) { return problem(); }
+        const due = licenseDueWarning(info['Next Due Date'], new Date());
+        document.getElementById('license-type').textContent = 'OpenPanel ' + (info['License Type'] || 'Enterprise').replace(/ License$/i, '');
+        licenseStatus(due ? 'bg-yellow-500' : 'bg-emerald-500', due ? 'Active, due soon' : 'Active');
+        const owner = [info['Owner'], info['Company Name']].filter(Boolean).join(', ');
+        const facts = [['Owner', owner], ['Email', info['Email']], ['Billing', info['Billing Cycle']],
+            ['Since', licenseDate(info['Registration Date'])], ['Next due date', licenseDate(info['Next Due Date']) || 'Never']];
+        box.innerHTML = '<dl class="flex flex-wrap gap-x-8 gap-y-4">' + facts.filter(f => f[1]).map(f =>
+            `<div class="min-w-0"><dt class="text-sm text-gray-500 dark:text-gray-500">${escapeHtml(f[0])}</dt><dd class="mt-1 break-words text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-50">${escapeHtml(f[1])}</dd></div>`
+        ).join('') + '</dl>';
+        const here = document.getElementById('license_info').dataset.serverIp;
+        const ips = String(info['Valid IP'] || '').split(',').map(ip => ip.trim()).filter(Boolean).sort((a, b) => (b === here) - (a === here));
+        document.getElementById('license-ips').innerHTML = '<ul class="divide-y divide-gray-200 overflow-hidden rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">' + ips.map(ip =>
+            `<li class="flex items-center justify-between gap-4 px-4 py-2.5 tabular-nums text-gray-900 dark:text-gray-50">${escapeHtml(ip)}${ip === here ? '<span class="text-xs font-medium text-gray-500 dark:text-gray-500">This server</span>' : ''}</li>`
+        ).join('') + '</ul>';
+        document.getElementById('license-servers').classList.toggle('hidden', !ips.length);
+        // free accounts don't get ticket support, they go to github discussions like the community edition
+        const supportLink = document.getElementById('license-support-link');
+        if (supportLink && /free/i.test(info['Billing Cycle'] || '')) {
+            supportLink.href = 'https://github.com/stefanpejcic/OpenPanel/discussions';
+            supportLink.firstElementChild.textContent = 'Ask on GitHub Discussions';
         }
-
-        try {
-            let infoObject = JSON.parse(response.info);
-            infoContainer.innerHTML = `<dl class="divide-y divide-gray-200 dark:divide-gray-800">` +
-                Object.keys(infoObject).map(key =>
-                    `<div class="flex items-center justify-between gap-4 py-2.5"><dt class="text-gray-600 dark:text-gray-400">${escapeHtml(key)}</dt>` +
-                    `<dd class="min-w-0 break-words text-right font-medium text-gray-900 dark:text-gray-50">${escapeHtml(licenseValue(key, infoObject[key]))}</dd></div>`
-                ).join('') + `</dl>`;
-            // free accounts don't get ticket support, they go to github discussions like the community edition
-            const supportLink = document.getElementById('license-support-link');
-            if (supportLink && /free/i.test(infoObject['Billing Cycle'] || '')) {
-                supportLink.href = 'https://github.com/stefanpejcic/OpenPanel/discussions';
-                supportLink.firstChild.textContent = 'Ask on GitHub Discussions';
-            }
-            const dueWarning = licenseDueWarning(infoObject['Next Due Date'], new Date());
-            const dueBox = document.getElementById('license-due-warning');
-            if (dueBox) {
-                dueBox.classList.toggle('hidden', !dueWarning);
-                document.getElementById('license-due-warning-title').textContent = dueWarning;
-            }
-        } catch (e) {
-            infoContainer.innerHTML = `<p class="py-3 text-red-600 dark:text-red-500">${escapeHtml(response.info)}</p>`;
-        }
-
-        document.querySelector('#license_info').classList.remove('hidden');
-        verifyButton.innerHTML = 'Re-verify';
-        verifyButton.disabled = false;
+        document.getElementById('license-due-warning').classList.toggle('hidden', !due);
+        document.getElementById('license-due-warning-title').textContent = due;
     })
     .catch(error => {
         console.error('Error verifying license:', error);
-        document.querySelector('.btn-verify').innerHTML = 'Re-verify';
-        document.querySelector('.btn-verify').disabled = false;
+        problem();
+    })
+    .finally(() => {
+        verifyButton.innerHTML = 'Re-verify';
+        verifyButton.disabled = false;
     });
 }
 
@@ -172,11 +176,11 @@ function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-// lifetime licenses come back with a 0000-00-00 due date, and dates carry a midnight time nobody needs
-function licenseValue(key, value) {
-    const v = String(value ?? '').trim();
-    if (/^0000-00-00/.test(v)) return key === 'Next Due Date' ? 'Never' : '—';
-    return v.replace(/^(\d{4}-\d{2}-\d{2}) 00:00:00$/, '$1') || '—';
+// lifetime licenses come back with a 0000-00-00 due date
+function licenseDate(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+    if (!m || +m[1] === 0) return '';
+    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 // warns from 7 days before the next due date, the license gets suspended on that date
