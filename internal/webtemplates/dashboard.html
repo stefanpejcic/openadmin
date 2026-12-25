@@ -597,7 +597,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const newsContent = document.getElementById('news-content');
-    const CACHE_KEY = "cachedNews2";
+    const CACHE_KEY = "cachedNews3";
     const CACHE_EXPIRY_KEY = "cachedNewsExpiry";
     const CACHE_DURATION = 1000 * 60 * 60 * 6; // 6 hours
 
@@ -635,7 +635,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const description = field('description');
         const slug = field('slug');
         const image = field('image');
-        return { title, description, slug, image };
+        const tags = field('tags').replace(/^\[|\]$/g, '').split(',').map(tag => tag.trim().toLowerCase());
+        return { title, description, slug, image, tags };
     };
 
     const fetchAndProcessData = async () => {
@@ -643,15 +644,17 @@ document.addEventListener("DOMContentLoaded", function () {
         const data = await response.json();
 
         const markdownFiles = data
-            .filter(file => file.name.endsWith('.md') && !file.name.toLowerCase().includes('cpanel'))
-            .sort((a, b) => new Date(b.name.split('-').slice(0, 3).join('-')) - new Date(a.name.split('-').slice(0, 3).join('-')))
-            .slice(0, 7);
+            .filter(file => file.name.endsWith('.md'))
+            .sort((a, b) => new Date(b.name.split('-').slice(0, 3).join('-')) - new Date(a.name.split('-').slice(0, 3).join('-')));
 
 
+        // only posts tagged existing are for servers that already run OpenPanel, the rest is for new visitors
         const content = [];
         for (const file of markdownFiles) {
+            if (content.length === 7) { break; }
             const fileUrl = `https://raw.githubusercontent.com/stefanpejcic/OpenPanel/main/website/blog/${file.name}`;
             const info = await fetchRequiredLines(fileUrl);
+            if (!info.tags.includes('existing')) { continue; }
             const dateStr = file.name.split('-').slice(0, 3).join('-');
             const formattedDate = new Date(dateStr).toLocaleDateString(undefined, {
                 year: 'numeric', month: 'long'
