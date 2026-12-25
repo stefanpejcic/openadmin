@@ -1016,7 +1016,7 @@ func (v *notifView) addLinks(n Notification, key, msg string) {
 		add("What's new", "https://openpanel.com/docs/changelog/"+url.PathEscape(v.Value)+"/")
 	}
 	// names in the headline already link to their page, routine changes don't need a button too
-	if !(info && n.Category == "action") {
+	if !info || n.Category != "action" {
 		add(notificationPageLink(n))
 	}
 	switch {

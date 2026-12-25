@@ -54,9 +54,9 @@ func logTail(path string, n int64) string {
 	if err != nil {
 		return ""
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if st, err := f.Stat(); err == nil && st.Size() > n {
-		f.Seek(-n, io.SeekEnd)
+		_, _ = f.Seek(-n, io.SeekEnd)
 	}
 	b, _ := io.ReadAll(io.LimitReader(f, n))
 	return string(b)
