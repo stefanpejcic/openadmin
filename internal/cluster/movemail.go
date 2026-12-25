@@ -10,6 +10,7 @@ import (
 
 const (
 	mailEvery  = 10 * time.Minute
+	mailSoon   = 2 * time.Minute     // the first day of a live move, users already look at the new server
 	mailForMax = 14 * 24 * time.Hour // a move nobody finishes doesn't sync forever
 	mailMax    = 2 * time.Hour
 	mailWait   = 45 * time.Second
@@ -161,13 +162,20 @@ func (m *Manager) lastMail(job Job) error {
 	return errors.New("new email is still being copied, try again in a few minutes")
 }
 
+func (j *Job) mailInterval() time.Duration {
+	if j.Live && time.Since(j.FinishedAt) < 24*time.Hour {
+		return mailSoon
+	}
+	return mailEvery
+}
+
 // syncWaitingMoves keeps bringing over email that reaches the old server until the move is finished
 func (m *Manager) syncWaitingMoves() {
 	for _, j := range m.State().Jobs {
 		if j.Status != JobCopied || time.Since(j.FinishedAt) > mailForMax || len(j.Needs) > 0 && !hasString(j.Needs, "mail") {
 			continue
 		}
-		if run := m.mailRun("move " + j.ID); !run.Running && time.Since(run.Started) >= mailEvery {
+		if run := m.mailRun("move " + j.ID); !run.Running && time.Since(run.Started) >= j.mailInterval() {
 			m.startMoveMail(*j)
 		}
 	}
@@ -181,7 +189,7 @@ func (j *Job) MailNote() string {
 	case j.MailError != "":
 		return "New email isn't copied: " + j.MailError
 	case !j.MailAt.IsZero():
-		return fmt.Sprintf("New email copied at %s, repeats every %d minutes", j.MailAt.Format("2006-01-02 15:04"), int(mailEvery/time.Minute))
+		return fmt.Sprintf("New email copied at %s, repeats every %d minutes", j.MailAt.Format("2006-01-02 15:04"), int(j.mailInterval()/time.Minute))
 	}
 	return ""
 }
