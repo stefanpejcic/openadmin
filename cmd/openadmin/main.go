@@ -391,7 +391,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	openpanelSettings := &handlers.OpenpanelSettings{Sessions: sessions, LicenseChecker: d.LicenseChecker, MySQL: d.MySQL}
 	defaultsSettings := &handlers.Defaults{MySQL: d.MySQL, Sessions: sessions}
 	generalStatic := &handlers.GeneralStatic{Static: static.Files}
-	licensePage := &handlers.LicensePage{Sessions: sessions}
+	licensePage := &handlers.LicensePage{Sessions: sessions, MySQL: d.MySQL}
 	dnsTemplates := &handlers.DNSTemplates{Sessions: sessions}
 	firewall := &handlers.Firewall{Sessions: sessions}
 	domainTemplates := &handlers.DomainTemplates{Sessions: sessions}
