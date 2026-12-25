@@ -69,8 +69,9 @@
   </div>
 
   <!-- fills the page under the header, up to the menu and the bottom -->
-  <div class="relative min-h-0 flex-1">
-    <div id="terminal" class="absolute inset-0 overflow-hidden bg-white dark:bg-gray-950"></div>
+  <!-- always dark, also in light mode -->
+  <div class="dark relative min-h-0 flex-1 bg-black [color-scheme:dark]">
+    <div id="terminal" class="absolute inset-0 overflow-hidden bg-black"></div>
   </div>
 
   <script>
@@ -93,7 +94,7 @@
       if (!ov) {
         ov = document.createElement('div');
         ov.id = 'term-auth';
-        ov.className = 'absolute inset-0 z-20 flex items-center justify-center bg-white/50 p-4 backdrop-blur-[2px] dark:bg-black/50';
+        ov.className = 'absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]';
         ov.innerHTML = `<form class="w-full max-w-sm rounded-md border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
             <label for="term-auth-pw" class="block text-sm font-medium text-gray-900 dark:text-gray-50">Password</label>
             <div class="mt-2 flex gap-2">
@@ -135,23 +136,13 @@
       if (terminalToken) connectTerminal();
     }
 
-    // ── theme ───────────────────────────────────────────────────────────────
-    function isDark() { return document.documentElement.classList.contains('dark'); }
-    function xtermTheme() {
-      return isDark() ? {
+    const THEME = {
         background: '#000000', foreground: '#ededed', cursor: '#ededed', selectionBackground: '#404040',
         black: '#1f2937', red: '#ef4444', green: '#10b981', yellow: '#eab308', blue: '#3b82f6',
         magenta: '#8b5cf6', cyan: '#06b6d4', white: '#e5e7eb',
         brightBlack: '#6b7280', brightRed: '#f87171', brightGreen: '#34d399', brightYellow: '#facc15',
         brightBlue: '#60a5fa', brightMagenta: '#a78bfa', brightCyan: '#22d3ee', brightWhite: '#f9fafb',
-      } : {
-        background: '#ffffff', foreground: '#171717', cursor: '#171717', selectionBackground: '#d4d4d4',
-        black: '#1f2937', red: '#dc2626', green: '#059669', yellow: '#b45309', blue: '#2563eb',
-        magenta: '#7c3aed', cyan: '#0891b2', white: '#e5e7eb',
-        brightBlack: '#6b7280', brightRed: '#ef4444', brightGreen: '#10b981', brightYellow: '#d97706',
-        brightBlue: '#3b82f6', brightMagenta: '#8b5cf6', brightCyan: '#06b6d4', brightWhite: '#111827',
-      };
-    }
+    };
 
     // ── xterm setup ─────────────────────────────────────────────────────────
     const term = new Terminal({
@@ -159,7 +150,7 @@
       fontSize: 13,
       lineHeight: 1.4,
       fontFamily: '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
-      theme: xtermTheme(),
+      theme: THEME,
       scrollback: 5000,
       allowTransparency: false,
     });
@@ -170,9 +161,6 @@
 
     const terminalEl = document.getElementById('terminal');
     term.open(terminalEl);
-
-    // follow the panel's light/dark toggle (it flips the `dark` class on <html>)
-    new MutationObserver(() => { term.options.theme = xtermTheme(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     // ── fit helpers ─────────────────────────────────────────────────────────
     function fitAndReport() {
