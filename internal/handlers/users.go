@@ -452,7 +452,7 @@ func readUsageStatsAll() map[string]map[string]interface{} {
 
 // readUserNotes is /home/{context}/notes.txt, "" if missing
 func readUserNotes(context string) string {
-	raw, err := os.ReadFile("/home/" + context + "/notes.txt")
+	raw, err := readHomeFile("/home/" + context + "/notes.txt")
 	if err != nil {
 		return ""
 	}
@@ -800,7 +800,7 @@ func firstIPFor(username string) string {
 }
 
 func userLocale(context string) string {
-	raw, err := os.ReadFile("/home/" + context + "/locale")
+	raw, err := readHomeFile("/home/" + context + "/locale")
 	if err != nil {
 		return ""
 	}
@@ -818,7 +818,7 @@ func userLocale(context string) string {
 
 func readEnvFile(context string) map[string]string {
 	out := map[string]string{}
-	raw, err := os.ReadFile("/home/" + context + "/.env")
+	raw, err := readHomeFile("/home/" + context + "/.env")
 	if err != nil {
 		return out
 	}
@@ -1047,7 +1047,7 @@ func (u *Users) HandleNotes(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusBadRequest, "Invalid content type. Expected JSON.")
 			return
 		}
-		if err := os.WriteFile("/home/"+userData.Context+"/notes.txt", []byte(body.Notes), 0644); err != nil {
+		if err := writeHomeFile("/home/"+userData.Context+"/notes.txt", []byte(body.Notes)); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "Failed to save notes")
 			return
 		}
@@ -1512,7 +1512,7 @@ func (u *Users) ServeResourceUsageHistory(w http.ResponseWriter, r *http.Request
 	}
 
 	context, _ := queryContextByUsername(u.MySQL, username)
-	raw, err := os.ReadFile("/home/" + context + "/resource_usage.txt")
+	raw, err := readHomeFile("/home/" + context + "/resource_usage.txt")
 	if err != nil {
 		http.Error(w, "Resource usage file not found.", http.StatusNotFound)
 		return

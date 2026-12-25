@@ -156,6 +156,11 @@ func (rs *Resellers) handlePost(w http.ResponseWriter, r *http.Request, currentU
 		// opencli already moved the log to the new name
 		activity.SetActor(r.Context(), r.FormValue("new_username"))
 	}
+	if success && action == "reset_password" && username == currentUser.Username {
+		if u, err := rs.DB.UserByUsername(username); err == nil {
+			auth.KeepLogin(r, rs.Sessions, u)
+		}
+	}
 	if success {
 		// only failures get the Error: prefix here, success flashes as is
 		auth.AddFlash(w, r, rs.Sessions, message, "success")

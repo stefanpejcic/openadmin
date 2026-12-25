@@ -5,7 +5,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 )
 
 // containers write to these volumes, so a symlink there must not lead root outside of them
@@ -13,12 +12,12 @@ var errNotRegularFile = errors.New("not a regular file")
 
 // readVolumeFile is os.ReadFile that stays inside the file's own folder
 func readVolumeFile(path string) ([]byte, error) {
-	root, err := os.OpenRoot(filepath.Dir(path))
+	root, name, err := openHome(path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = root.Close() }()
-	return readRootFile(root, filepath.Base(path))
+	return readRootFile(root, name)
 }
 
 func readRootFile(root *os.Root, name string) ([]byte, error) {

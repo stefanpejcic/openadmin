@@ -281,3 +281,64 @@ func TestPerIPLimiter(t *testing.T) {
 		t.Fatal("expected a different IP to have its own independent bucket")
 	}
 }
+
+func TestSessionEndsWithPasswordOrAccount(t *testing.T) {
+	db := withScratchAdminDB(t)
+	mk := func(name, hash, role string) *admindb.User {
+		if err := db.CreateUser(name, hash, role); err != nil {
+			t.Fatal(err)
+		}
+		u, _ := db.UserByUsername(name)
+		return u
+	}
+	mk("admin", "h0", "admin")
+	bob := mk("bob", "h1", "reseller")
+	mgr := NewManager("test-secret", false)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) { LoginUser(w, r, mgr, bob, "203.0.113.1") })
+	mux.HandleFunc("/whoami", func(w http.ResponseWriter, r *http.Request) {
+		if cu := CurrentUser(r); cu != nil {
+			io.WriteString(w, cu.Username)
+		}
+	})
+	mux.HandleFunc("/own-password", func(w http.ResponseWriter, r *http.Request) {
+		db.UpdatePasswordHash("bob", "h2")
+		u, _ := db.UserByUsername("bob")
+		KeepLogin(r, mgr, u)
+		AddFlash(w, r, mgr, "changed", "success")
+	})
+	srv := httptest.NewServer(WithUserLoader(mgr, db)(mux))
+	defer srv.Close()
+	client := newClient(t)
+	get := func(p string) string {
+		resp, err := client.Get(srv.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return string(b)
+	}
+	get("/login")
+	get("/own-password")
+	if got := get("/whoami"); got != "bob" {
+		t.Fatalf("changing your own password logged you out: %q", got)
+	}
+	db.UpdatePasswordHash("bob", "h3")
+	if got := get("/whoami"); got != "" {
+		t.Fatalf("still logged in after someone else changed the password: %q", got)
+	}
+	// the next account gets the id of the deleted one
+	db.UpdatePasswordHash("bob", "h1")
+	get("/login")
+	if get("/whoami") != "bob" {
+		t.Fatal("not logged in")
+	}
+	db.DeleteUser("bob")
+	if u := mk("carol", "h9", "user"); u.ID != bob.ID {
+		t.Skip("the id wasn't reused")
+	}
+	if got := get("/whoami"); got != "" {
+		t.Fatalf("a deleted account's session became %q", got)
+	}
+}

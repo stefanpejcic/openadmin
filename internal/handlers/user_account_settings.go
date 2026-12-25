@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"openadmin/internal/auth"
@@ -166,10 +165,7 @@ func (u *Users) setUserLocale(context, locale string) (string, error) {
 		return "", fmt.Errorf("unknown or not-installed locale: %s", locale)
 	}
 	path := "/home/" + context + "/locale"
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(path, []byte(locale), 0644); err != nil {
+	if err := writeHomeFile(path, []byte(locale)); err != nil {
 		return "", err
 	}
 	return "changed locale to " + locale + " for user in context " + context, nil

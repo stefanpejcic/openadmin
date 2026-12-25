@@ -26,7 +26,7 @@ func userExportDataDir(context string) string {
 
 // openUserExportDir opens the _backups folder, it's in the user's web files so a symlink there must not lead anywhere else
 func openUserExportDir(context string) (*os.Root, error) {
-	data, err := os.OpenRoot(userExportDataDir(context))
+	data, err := openHomeDir(userExportDataDir(context))
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func createUserExportDir(context string) error {
 	if err := os.MkdirAll(userExportDataDir(context), 0755); err != nil {
 		return err
 	}
-	data, err := os.OpenRoot(userExportDataDir(context))
+	data, err := openHomeDir(userExportDataDir(context))
 	if err != nil {
 		return err
 	}

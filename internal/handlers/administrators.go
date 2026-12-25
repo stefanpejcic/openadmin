@@ -151,6 +151,11 @@ func (a *Administrators) handlePost(w http.ResponseWriter, r *http.Request, curr
 		activity.SetActor(r.Context(), r.FormValue("new_username"))
 	}
 
+	if success && action == "reset_password" && username == currentUser.Username {
+		if u, err := a.DB.UserByUsername(username); err == nil {
+			auth.KeepLogin(r, a.Sessions, u)
+		}
+	}
 	if success {
 		auth.AddFlash(w, r, a.Sessions, "Success: "+message, "success")
 	} else {

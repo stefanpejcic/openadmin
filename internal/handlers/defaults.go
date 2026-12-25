@@ -956,14 +956,20 @@ func (d *Defaults) ServeUserFiles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if formHasKey(r, "env") {
-			os.WriteFile(envPath, []byte(r.PostFormValue("env")), 0644)
+			if err := writeHomeFile(envPath, []byte(r.PostFormValue("env"))); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "Failed to save .env: "+err.Error())
+				return
+			}
 		}
 		if formHasKey(r, "compose") {
-			os.WriteFile(composePath, []byte(r.PostFormValue("compose")), 0644)
+			if err := writeHomeFile(composePath, []byte(r.PostFormValue("compose"))); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "Failed to save docker-compose.yml: "+err.Error())
+				return
+			}
 		}
 	}
 
-	envContent, _ := readFileOrEmpty(envPath)
-	composeContent, _ := readFileOrEmpty(composePath)
-	writeJSON(w, map[string]string{"env": envContent, "compose": composeContent})
+	envContent, _ := readHomeFile(envPath)
+	composeContent, _ := readHomeFile(composePath)
+	writeJSON(w, map[string]string{"env": string(envContent), "compose": string(composeContent)})
 }

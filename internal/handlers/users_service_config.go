@@ -4,13 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
 	"sort"
 	"strings"
-	"syscall"
 
 	"gopkg.in/yaml.v3"
 
@@ -328,24 +326,6 @@ func applyServiceConfig(compose, env, service string, edit serviceConfig) (strin
 	return newCompose, newEnv, nil
 }
 
-// writeKeepingOwner writes the file back with the mode and owner it had, these belong to the user's context
-func writeKeepingOwner(path, content string) error {
-	mode := os.FileMode(0644)
-	st, statErr := os.Stat(path)
-	if statErr == nil {
-		mode = st.Mode().Perm()
-	}
-	if err := os.WriteFile(path, []byte(content), mode); err != nil {
-		return err
-	}
-	if statErr == nil {
-		if sys, ok := st.Sys().(*syscall.Stat_t); ok {
-			os.Chown(path, int(sys.Uid), int(sys.Gid))
-		}
-	}
-	return nil
-}
-
 // ServeServiceConfig handles GET/POST /containers/{username}/config/{service}, one service's compose block and its .env lines
 func (u *Users) ServeServiceConfig(w http.ResponseWriter, r *http.Request) {
 	username := r.PathValue("username")
@@ -362,12 +342,12 @@ func (u *Users) ServeServiceConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	composePath := filepath.Join(containerHomeBase, context, "docker-compose.yml")
 	envPath := filepath.Join(containerHomeBase, context, ".env")
-	compose, err := os.ReadFile(composePath)
+	compose, err := readHomeFile(composePath)
 	if err != nil {
 		writeJSONStatus(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "docker-compose.yml not found"})
 		return
 	}
-	env, _ := os.ReadFile(envPath)
+	env, _ := readHomeFile(envPath)
 
 	if r.Method == http.MethodPost {
 		if err := r.ParseMultipartForm(1 << 20); err != nil && err != http.ErrNotMultipart {
@@ -387,13 +367,13 @@ func (u *Users) ServeServiceConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if newEnv != string(env) {
-			if err := writeKeepingOwner(envPath, newEnv); err != nil {
+			if err := writeHomeFile(envPath, []byte(newEnv)); err != nil {
 				writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": "Failed to save .env: " + err.Error()})
 				return
 			}
 		}
 		if newCompose != string(compose) {
-			if err := writeKeepingOwner(composePath, newCompose); err != nil {
+			if err := writeHomeFile(composePath, []byte(newCompose)); err != nil {
 				writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": "Failed to save docker-compose.yml: " + err.Error()})
 				return
 			}
@@ -428,7 +408,7 @@ func (u *Users) ServeServiceTags(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusNotFound, map[string]interface{}{"tags": []string{}, "error": "User not found"})
 		return
 	}
-	compose, err := os.ReadFile(filepath.Join(containerHomeBase, context, "docker-compose.yml"))
+	compose, err := readHomeFile(filepath.Join(containerHomeBase, context, "docker-compose.yml"))
 	if err != nil {
 		writeJSONStatus(w, http.StatusNotFound, map[string]interface{}{"tags": []string{}, "error": "docker-compose.yml not found"})
 		return

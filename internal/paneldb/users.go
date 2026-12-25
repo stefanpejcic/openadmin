@@ -10,7 +10,8 @@ func CheckIfOwnerForUser(db *sql.DB, username, actingUsername, actingRole string
 		return true
 	}
 	var exists int
-	err := db.QueryRow(`SELECT 1 FROM users WHERE username = ? AND owner = ? LIMIT 1`, username, actingUsername).Scan(&exists)
+	// a suspended account is renamed, its owner still has to be able to unsuspend or delete it
+	err := db.QueryRow(`SELECT 1 FROM users WHERE (username = ? OR (username REGEXP '^SUSPENDED_[0-9]{14}_' AND SUBSTRING(username, 26) = ?)) AND owner = ? LIMIT 1`, username, username, actingUsername).Scan(&exists)
 	return err == nil
 }
 

@@ -30,8 +30,8 @@ func TestCheckIfOwnerForUserResellerOwnsAccount(t *testing.T) {
 	}
 	defer db.Close()
 
-	mock.ExpectQuery(regexp.QuoteMeta(`SELECT 1 FROM users WHERE username = ? AND owner = ? LIMIT 1`)).
-		WithArgs("client1", "resellerbob").
+	mock.ExpectQuery(regexp.QuoteMeta(`SUBSTRING(username, 26) = ?)) AND owner = ? LIMIT 1`)).
+		WithArgs("client1", "client1", "resellerbob").
 		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 
 	if !CheckIfOwnerForUser(db, "client1", "resellerbob", "reseller") {
@@ -46,8 +46,8 @@ func TestCheckIfOwnerForUserResellerDoesNotOwnAccount(t *testing.T) {
 	}
 	defer db.Close()
 
-	mock.ExpectQuery(regexp.QuoteMeta(`SELECT 1 FROM users WHERE username = ? AND owner = ? LIMIT 1`)).
-		WithArgs("someoneelse", "resellerbob").
+	mock.ExpectQuery(regexp.QuoteMeta(`SUBSTRING(username, 26) = ?)) AND owner = ? LIMIT 1`)).
+		WithArgs("someoneelse", "someoneelse", "resellerbob").
 		WillReturnRows(sqlmock.NewRows([]string{"1"}))
 
 	if CheckIfOwnerForUser(db, "someoneelse", "resellerbob", "reseller") {

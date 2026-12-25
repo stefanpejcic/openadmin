@@ -215,14 +215,20 @@ func (d *APISettingsDefaults) ServeSettingsDefaultsFilesForUser(w http.ResponseW
 			return
 		}
 		if v, ok := data["env"]; ok && v != nil {
-			os.WriteFile(envPath, []byte(fmt.Sprintf("%v", v)), 0644)
+			if err := writeHomeFile(envPath, []byte(fmt.Sprintf("%v", v))); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "Failed to save .env: "+err.Error())
+				return
+			}
 		}
 		if v, ok := data["compose"]; ok && v != nil {
-			os.WriteFile(composePath, []byte(fmt.Sprintf("%v", v)), 0644)
+			if err := writeHomeFile(composePath, []byte(fmt.Sprintf("%v", v))); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "Failed to save docker-compose.yml: "+err.Error())
+				return
+			}
 		}
 	}
 
-	envContent, _ := readFileOrEmpty(envPath)
-	composeContent, _ := readFileOrEmpty(composePath)
-	writeJSON(w, map[string]string{"env": envContent, "compose": composeContent})
+	envContent, _ := readHomeFile(envPath)
+	composeContent, _ := readHomeFile(composePath)
+	writeJSON(w, map[string]string{"env": string(envContent), "compose": string(composeContent)})
 }
