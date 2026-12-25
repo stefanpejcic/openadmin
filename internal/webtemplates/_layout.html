@@ -1245,20 +1245,21 @@
 
 {{define "chrome_sse_item"}}
     <div data-usage-item class="relative w-full">
-    <a href="{{.Href}}" aria-describedby="tooltip-sse_{{.Key}}" class="inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium tabular-nums text-gray-900 ring-1 ring-transparent ring-inset transition hover:bg-white hover:shadow-xs hover:ring-gray-200 focus-visible:bg-white dark:text-gray-50 dark:hover:bg-gray-950 dark:hover:ring-gray-800 dark:focus-visible:bg-gray-950 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+    <a data-usage-link="{{.Key}}" href="{{.Href}}" aria-describedby="tooltip-sse_{{.Key}}" class="inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium tabular-nums text-gray-900 ring-1 ring-transparent ring-inset transition hover:bg-white hover:shadow-xs hover:ring-gray-200 data-open:bg-white data-open:shadow-xs data-open:ring-gray-200 focus-visible:bg-white dark:text-gray-50 dark:hover:bg-gray-950 dark:hover:ring-gray-800 dark:data-open:bg-gray-950 dark:data-open:ring-gray-800 dark:focus-visible:bg-gray-950 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
         <svg data-usage-icon xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="remixicon shrink-0 text-gray-500 dark:text-gray-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="{{.Icon}}"/></svg>
         <span class="sr-only">{{.Label}}</span><span id="sse_{{.Key}}"></span>
     </a>
-    <div data-usage-card class="invisible absolute right-0 z-50 opacity-0 transition-opacity duration-150">
-        <div id="tooltip-sse_{{.Key}}" class="w-72 overflow-hidden rounded-lg border border-gray-200 bg-white text-xs text-gray-600 shadow-lg dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
+    </div>
+{{end}}
+
+{{define "chrome_sse_panel"}}
+            <div id="tooltip-sse_{{.Key}}" data-usage-panel class="hidden">
             <div data-usage-body class="p-3">Loading..</div>
             {{if .Links}}<div class="flex items-center justify-between border-t border-gray-200 bg-gray-50 px-1.5 py-1.5 dark:border-gray-800 dark:bg-gray-900/50">
                 <a href="{{.Href}}" class="rounded-md px-2 py-1 font-medium text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline outline-0 outline-blue-500 focus-visible:outline-2">{{.Links}}</a>
                 <a href="/server/resource-usage/history{{if eq .Key "disk"}}#disk{{end}}" class="rounded-md px-2 py-1 font-medium text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline outline-0 outline-blue-500 focus-visible:outline-2">History</a>
             </div>{{end}}
-        </div>
-    </div>
-    </div>
+            </div>
 {{end}}
 
 {{define "chrome_sse_tab"}}
@@ -1266,11 +1267,19 @@
 
 {{$procs := "Top processes"}}{{$usage := "Disk usage"}}{{$cpu := "/server/processes?sort=cpu"}}{{$ram := "/server/processes?sort=memory"}}{{$disk := "/server/resource-usage#disk"}}
 {{if .IsReseller}}{{$procs = ""}}{{$usage = ""}}{{$cpu = "#"}}{{$ram = "#"}}{{$disk = "#"}}{{end}}
-<div id="tour-resource-usage" role="group" aria-label="Server resources" class="fixed-mobile bottom-0 left-0 right-0 z-20 inline-flex w-full items-center gap-1 rounded-t-md border-t border-gray-200 bg-gray-100 p-1 md:static md:w-auto md:rounded-lg md:border-0 dark:border-gray-800 dark:bg-gray-900">
+<div id="tour-resource-usage" role="group" aria-label="Server resources" class="fixed-mobile bottom-0 left-0 right-0 z-20 inline-flex w-full items-center gap-1 rounded-t-md border-t border-gray-200 bg-gray-100 p-1 md:relative md:w-auto md:rounded-lg md:border-0 dark:border-gray-800 dark:bg-gray-900">
     {{template "chrome_sse_item" dict "Links" $procs "Key" "load" "Label" "Load" "Href" $cpu "Icon" "M3 12H7V21H3V12ZM17 8H21V21H17V8ZM10 2H14V21H10V2Z"}}
     {{template "chrome_sse_item" dict "Links" $procs "Key" "cpu" "Label" "CPU" "Href" $cpu "Icon" "M6 18H18V6H6V18ZM14 20H10V22H8V20H5C4.44772 20 4 19.5523 4 19V16H2V14H4V10H2V8H4V5C4 4.44772 4.44772 4 5 4H8V2H10V4H14V2H16V4H19C19.5523 4 20 4.44772 20 5V8H22V10H20V14H22V16H20V19C20 19.5523 19.5523 20 19 20H16V22H14V20ZM8 8H16V16H8V8Z"}}
     {{template "chrome_sse_item" dict "Links" $procs "Key" "memory" "Label" "RAM" "Href" $ram "Icon" "M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3V7ZM2 5C1.44772 5 1 5.44772 1 6V18C1 18.5523 1.44772 19 2 19H22C22.5523 19 23 18.5523 23 18V6C23 5.44772 22.5523 5 22 5H2ZM11 9H5V12H11V9ZM13 9H19V12H13V9Z"}}
     {{template "chrome_sse_item" dict "Links" $usage "Key" "disk" "Label" "Disk" "Href" $disk "Icon" "M5.5 2C4.99568 2 4.57028 2.37554 4.50772 2.87597L3.00772 14.876C3.00258 14.9171 3 14.9585 3 15V21C3 21.5523 3.44772 22 4 22H20C20.5523 22 21 21.5523 21 21V15C21 14.9585 20.9974 14.9171 20.9923 14.876L19.4923 2.87597C19.4297 2.37554 19.0043 2 18.5 2H5.5ZM5 16H19V20H5V16ZM15 17H17V19H15V17ZM13 17H11V19H13V17Z"}}
+    <div data-usage-card class="invisible absolute z-50 opacity-0 transition-opacity duration-150">
+        <div data-usage-shell class="overflow-hidden rounded-lg border border-gray-200 bg-white text-xs text-gray-600 shadow-lg transition-[height] duration-150 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
+            {{template "chrome_sse_panel" dict "Links" $procs "Key" "load" "Label" "Load" "Href" $cpu "Icon" "M3 12H7V21H3V12ZM17 8H21V21H17V8ZM10 2H14V21H10V2Z"}}
+            {{template "chrome_sse_panel" dict "Links" $procs "Key" "cpu" "Label" "CPU" "Href" $cpu "Icon" "M6 18H18V6H6V18ZM14 20H10V22H8V20H5C4.44772 20 4 19.5523 4 19V16H2V14H4V10H2V8H4V5C4 4.44772 4.44772 4 5 4H8V2H10V4H14V2H16V4H19C19.5523 4 20 4.44772 20 5V8H22V10H20V14H22V16H20V19C20 19.5523 19.5523 20 19 20H16V22H14V20ZM8 8H16V16H8V8Z"}}
+            {{template "chrome_sse_panel" dict "Links" $procs "Key" "memory" "Label" "RAM" "Href" $ram "Icon" "M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3V7ZM2 5C1.44772 5 1 5.44772 1 6V18C1 18.5523 1.44772 19 2 19H22C22.5523 19 23 18.5523 23 18V6C23 5.44772 22.5523 5 22 5H2ZM11 9H5V12H11V9ZM13 9H19V12H13V9Z"}}
+            {{template "chrome_sse_panel" dict "Links" $usage "Key" "disk" "Label" "Disk" "Href" $disk "Icon" "M5.5 2C4.99568 2 4.57028 2.37554 4.50772 2.87597L3.00772 14.876C3.00258 14.9171 3 14.9585 3 15V21C3 21.5523 3.44772 22 4 22H20C20.5523 22 21 21.5523 21 21V15C21 14.9585 20.9974 14.9171 20.9923 14.876L19.4923 2.87597C19.4297 2.37554 19.0043 2 18.5 2H5.5ZM5 16H19V20H5V16ZM15 17H17V19H15V17ZM13 17H11V19H13V17Z"}}
+        </div>
+    </div>
 </div>
 
 

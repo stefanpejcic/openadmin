@@ -178,33 +178,60 @@ function updateSSEUI(data) {
             toneByPercent(document.getElementById("sse_disk"), root.percent);
             showCard("disk", { title: "Disk", pct: root.percent, value: root.percent.toFixed(1) + "%", note: cluster ? (disks[0] ? `Fullest server: ${disks[0].device}` : "") : `${formatBytes(root.used)} of ${formatBytes(root.total)} used`,
                 rows: cluster ? disks.map(d => tipRow(d.device, `${formatBytes(d.used)} of ${formatBytes(d.total)}`, d.percent)).join("")
-                    : tipRow("Free", formatBytes(root.free)) + tipRow("Partition", root.device) + disks.filter(d => d !== root).map(d => tipRow(d.mountpoint, `${formatBytes(d.used)} of ${formatBytes(d.total)}`, d.percent)).join("") });
+                    : tipRow("Free", formatBytes(root.free)) + tipRow("Partition", root.device) + disks.filter(d => d.device !== root.device).map(d => tipRow(d.mountpoint, `${formatBytes(d.used)} of ${formatBytes(d.total)}`, d.percent)).join("") });
             flagUsage('disk', usageLevel(root.percent), `Disk ${cluster ? 'on the fullest server' : '/'} is ${root.percent.toFixed(0)}% full`);
         }
     }
 
 }
 
-// the cards stay open while the mouse is over them, so their links can be clicked
-document.querySelectorAll("[data-usage-item]").forEach(item => {
-    const card = item.querySelector("[data-usage-card]");
-    let timer;
-    const set = open => { clearTimeout(timer); card.classList.toggle("invisible", !open); card.classList.toggle("opacity-0", !open); };
-    const isOpen = () => !card.classList.contains("invisible");
-    const show = () => { document.querySelectorAll("[data-usage-item]").forEach(o => { if (o !== item) o.dispatchEvent(new Event("usage:close")); }); set(true); };
-    item.addEventListener("usage:close", () => set(false));
-    item.addEventListener("pointerenter", e => { if (e.pointerType === "touch") return; clearTimeout(timer); timer = setTimeout(show, 100); });
-    item.addEventListener("pointerleave", e => { if (e.pointerType === "touch") return; clearTimeout(timer); timer = setTimeout(() => set(false), 250); });
-    item.addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) show(); });
-    item.addEventListener("focusout", e => { if (!item.contains(e.relatedTarget)) set(false); });
-    item.addEventListener("keydown", e => { if (e.key === "Escape") set(false); });
-    // on a phone the first tap opens the card, its links go on from there
-    let touch = false;
-    const link = item.querySelector("a");
-    link.addEventListener("pointerdown", e => { touch = e.pointerType === "touch"; });
-    link.addEventListener("click", e => { if (touch && !isOpen()) { e.preventDefault(); show(); } });
-    document.addEventListener("pointerdown", e => { if (!item.contains(e.target)) set(false); });
-});
+// one card under the bar shows what's pointed at and stays open while the mouse is over it, so its links can be clicked
+(function () {
+    const bar = document.getElementById("tour-resource-usage");
+    const card = bar && bar.querySelector("[data-usage-card]");
+    const shell = card && card.querySelector("[data-usage-shell]");
+    if (!shell) return;
+    const links = [...bar.querySelectorAll("[data-usage-link]")];
+    let timer, shown = "";
+    function show(key) {
+        clearTimeout(timer);
+        if (shown === key) return;
+        const from = shown ? shell.offsetHeight : 0;
+        shell.querySelectorAll("[data-usage-panel]").forEach(p => p.classList.toggle("hidden", p.id !== "tooltip-sse_" + key));
+        links.forEach(l => l.toggleAttribute("data-open", l.dataset.usageLink === key));
+        card.classList.remove("invisible", "opacity-0");
+        shown = key;
+        // the card grows or shrinks to the new content instead of jumping
+        shell.style.height = "";
+        const to = shell.offsetHeight;
+        if (from && from !== to) {
+            shell.style.height = from + "px";
+            shell.offsetHeight;
+            shell.style.height = to + "px";
+        }
+    }
+    function hide() {
+        clearTimeout(timer);
+        shown = "";
+        card.classList.add("invisible", "opacity-0");
+        links.forEach(l => l.removeAttribute("data-open"));
+    }
+    shell.addEventListener("transitionend", e => { if (e.target === shell) shell.style.height = ""; });
+    links.forEach(link => {
+        const key = link.dataset.usageLink;
+        let touch = false;
+        link.addEventListener("pointerenter", e => { if (e.pointerType === "touch") return; clearTimeout(timer); timer = setTimeout(() => show(key), shown ? 40 : 100); });
+        link.addEventListener("focus", () => { if (link.matches(":focus-visible")) show(key); });
+        // on a phone the first tap opens the card, its links go on from there
+        link.addEventListener("pointerdown", e => { touch = e.pointerType === "touch"; });
+        link.addEventListener("click", e => { if (touch && shown !== key) { e.preventDefault(); show(key); } });
+    });
+    card.addEventListener("pointerenter", () => clearTimeout(timer));
+    bar.addEventListener("pointerleave", e => { if (e.pointerType === "touch") return; clearTimeout(timer); timer = setTimeout(hide, 250); });
+    bar.addEventListener("focusout", e => { if (!bar.contains(e.relatedTarget)) hide(); });
+    bar.addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+    document.addEventListener("pointerdown", e => { if (!bar.contains(e.target)) hide(); });
+})();
 
 if (Object.keys(cachedData).length) {
     try { updateSSEUI(cachedData); } catch (e) { cachedData = {}; localStorage.removeItem("sseData"); }
