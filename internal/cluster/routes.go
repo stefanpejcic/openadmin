@@ -69,6 +69,7 @@ func (m *Manager) routes() http.Handler {
 	mux.HandleFunc("GET /_cluster/search", m.handleSearch)
 	mux.HandleFunc("GET /_cluster/open", m.handleOpen)
 	mux.HandleFunc("POST /_cluster/move", m.handleMove)
+	mux.HandleFunc("POST /_cluster/move/check", m.handleMove)
 	return mux
 }
 
@@ -339,7 +340,7 @@ func (m *Manager) handleState(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"active": active, "servers": servers, "unsynced": m.UnsyncedCount(), "applied": applied, "apply_pending": pending})
 }
 
-// handleMove starts a move from an account's own page, which can be on any server so it can't use the master's form token
+// handleMove checks or starts a move from an account's own page, which can be on any server so it can't use the master's form token
 func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request) {
 	u := m.sessionUser(r)
 	if u == nil || u.Role != "admin" || !m.IsMaster() || r.Header.Get("X-Cluster-Switch") == "" {
@@ -351,17 +352,29 @@ func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Account  string `json:"account"`
-		From     string `json:"from"`
-		To       string `json:"to"`
-		Live     bool   `json:"live"`
-		Reseller string `json:"reseller"`
+		Account  string   `json:"account"`
+		From     string   `json:"from"`
+		To       string   `json:"to"`
+		Live     bool     `json:"live"`
+		Reseller string   `json:"reseller"`
+		Accept   []string `json:"accept"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if _, err := m.StartMove(body.Account, body.From, body.To, body.Live, body.Reseller); err != nil {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(2 * time.Minute))
+	if r.URL.Path == "/_cluster/move/check" {
+		check, err := m.CheckMove(body.Account, body.From, body.To, body.Reseller)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(check)
+		return
+	}
+	if _, err := m.StartMove(body.Account, body.From, body.To, body.Live, body.Reseller, body.Accept); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

@@ -1266,6 +1266,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 		DashCounts:    handlers.ClusterDashCounts(d.MySQL),
 	}
 	cluster.DropFeaturesCache = handlers.DropFeaturesCache
+	cluster.LowPrio = handlers.LowPrio
 	server.TrustedProxy = clusterManager.IsMasterAddr
 	go clusterManager.LearnMasterAddr()
 	clusterManager.RunBackground()
@@ -1313,6 +1314,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/server/cluster/promote", apiCluster(clusterPage.RequireLicense(clusterPage.HandlePromote)))
 	mux.HandleFunc("POST /api/server/cluster/update", apiCluster(clusterPage.RequireLicense(clusterPage.HandleUpdate)))
 	mux.HandleFunc("POST /api/server/cluster/move", apiCluster(clusterPage.RequireLicense(clusterPage.HandleMove)))
+	mux.HandleFunc("POST /api/server/cluster/move/check", apiCluster(clusterPage.RequireLicense(clusterPage.HandleMoveCheck)))
 	mux.HandleFunc("POST /api/server/cluster/move/{id}/{action}", apiCluster(clusterPage.HandleMoveFinish))
 
 	csrfMiddleware := csrf.Protect(deriveCSRFKey(d.SecretKey),

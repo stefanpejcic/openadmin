@@ -399,6 +399,90 @@
         }
     }
 
+    function postMove(path, body) {
+        return fetch('/_cluster/move' + path, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Cluster-Switch': '1' },
+            body: JSON.stringify(body)
+        });
+    }
+
+    // asks the servers if the account fits and works there, go gets the accepted warnings
+    function checkMove(body, box, btn, go) {
+        var run = box.moveRun = (box.moveRun || 0) + 1;
+        function stale() { return box.moveRun !== run; }
+        function done(text) { btn.disabled = false; box.textContent = text; }
+        function list(items, color) {
+            var ul = css(document.createElement('ul'), { listStyle: 'disc', paddingLeft: '1.25rem', color: color });
+            items.forEach(function (i) {
+                var li = document.createElement('li');
+                li.textContent = i.text;
+                ul.appendChild(li);
+            });
+            box.appendChild(ul);
+        }
+        function ask() {
+            postMove('/check', body).then(function (r) {
+                if (stale()) { return; }
+                if (!r.ok) { return r.text().then(done); }
+                return r.json().then(function (c) {
+                    if (stale()) { return; }
+                    if (c.pending) { setTimeout(function () { if (!stale()) { ask(); } }, 2000); return; }
+                    done('');
+                    if (c.blockers.length) {
+                        box.textContent = "This account can't be moved there:";
+                        list(c.blockers.concat(c.warnings), '#dc2626');
+                        return;
+                    }
+                    if (!c.warnings.length) { go([]); return; }
+                    box.textContent = 'Check this before moving:';
+                    list(c.warnings, '#b45309');
+                    var yes = document.createElement('button');
+                    yes.type = 'button';
+                    yes.className = 'cluster-move-anyway mt-3 inline-flex cursor-pointer items-center rounded-md border border-transparent bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700';
+                    yes.textContent = 'Move anyway';
+                    yes.addEventListener('click', function () { yes.disabled = true; go(c.warnings.map(function (w) { return w.code; })); });
+                    box.appendChild(yes);
+                });
+            }).catch(function () { if (!stale()) { done('Could not check the servers.'); } });
+        }
+        btn.disabled = true;
+        box.textContent = 'Checking disk space and services...';
+        ask();
+    }
+
+    function resetMoveCheck(box, btn) {
+        box.moveRun = (box.moveRun || 0) + 1;
+        box.textContent = '';
+        btn.disabled = false;
+    }
+
+    // without this the server still refuses a move with warnings, it only can't be accepted from the form
+    function bindMoveForm() {
+        var form = document.querySelector('form[action="/server/cluster/move"]');
+        if (!form) { return; }
+        var btn = form.querySelector('button[type="submit"]');
+        var box = document.createElement('div');
+        box.id = 'cluster-move-check';
+        box.className = 'text-sm sm:col-span-3';
+        box.setAttribute('role', 'status');
+        form.appendChild(box);
+        form.addEventListener('change', function () { resetMoveCheck(box, btn); });
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var d = new FormData(form);
+            checkMove({ account: d.get('account'), from: d.get('from'), to: d.get('to'), reseller: d.get('reseller') }, box, btn, function (accept) {
+                var hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = 'accept';
+                hidden.value = accept.join(',');
+                form.appendChild(hidden);
+                form.submit();
+            });
+        });
+    }
+
     // a member as destination hides the ssh fields, the move itself runs from the master
     function bindTransferPicker() {
         var box = document.getElementById('cluster-transfer');
@@ -412,20 +496,23 @@
                 if (el !== box) { el.style.display = select.value ? 'none' : ''; }
             });
         });
-        document.getElementById('cluster-transfer-start').addEventListener('click', function () {
-            result.textContent = 'Starting...';
-            fetch('/_cluster/move', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json', 'X-Cluster-Switch': '1' },
-                body: JSON.stringify({ account: box.dataset.account, from: box.dataset.from, to: select.value, live: document.getElementById('cluster-transfer-live').checked, reseller: document.getElementById('cluster-transfer-reseller').value })
-            }).then(function (r) {
-                if (r.ok) {
-                    result.textContent = 'Move started, follow it under Manage servers.';
-                    return;
-                }
-                return r.text().then(function (t) { result.textContent = t; });
-            }).catch(function () { result.textContent = 'Could not start the move.'; });
+        var start = document.getElementById('cluster-transfer-start');
+        member.addEventListener('change', function () { resetMoveCheck(result, start); });
+        select.addEventListener('change', function () { resetMoveCheck(result, start); });
+        start.addEventListener('click', function () {
+            var body = { account: box.dataset.account, from: box.dataset.from, to: select.value, live: document.getElementById('cluster-transfer-live').checked, reseller: document.getElementById('cluster-transfer-reseller').value };
+            checkMove(body, result, start, function (accept) {
+                body.accept = accept;
+                start.disabled = true;
+                result.textContent = 'Starting...';
+                postMove('', body).then(function (r) {
+                    if (r.ok) {
+                        result.textContent = 'Move started, follow it under Manage servers.';
+                        return;
+                    }
+                    return r.text().then(function (t) { result.textContent = t; });
+                }).catch(function () { result.textContent = 'Could not start the move.'; }).then(function () { start.disabled = false; });
+            });
         });
     }
 
@@ -477,6 +564,7 @@
         bindSearch();
         bindRowMenus();
         bindTransferPicker();
+        bindMoveForm();
         bindApplyAll();
         showApplied(state);
         bindEmailForm();

@@ -268,6 +268,8 @@ type accountArgs struct {
 	DestIP  string `json:"dest_ip,omitempty"`
 	HostKey string `json:"host_key,omitempty"`
 	Live    bool   `json:"live,omitempty"`
+	// where the destination keeps mail, empty from a master that doesn't know
+	MailStore string `json:"mail_store,omitempty"`
 }
 
 type accountInfo struct {
@@ -276,6 +278,9 @@ type accountInfo struct {
 	DedicatedIP bool     `json:"dedicated_ip,omitempty"`
 	Domains     []string `json:"domains,omitempty"`
 }
+
+// transferDied is the exit code of a transfer that was killed before it could write one
+const transferDied = -1
 
 type transferState struct {
 	Done bool   `json:"done"`
@@ -401,6 +406,18 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 			return nil, errors.New("invalid account")
 		}
 		return m.accountInfo(a.Account)
+	case "move_source":
+		var a accountArgs
+		if err := json.Unmarshal(raw, &a); err != nil || !accountRe.MatchString(a.Account) || a.DestIP != "" && !ipRe.MatchString(a.DestIP) {
+			return nil, errors.New("invalid account")
+		}
+		return m.moveSource(a.Account, a.DestIP)
+	case "move_target":
+		var a targetArgs
+		if err := json.Unmarshal(raw, &a); err != nil || strings.Contains(a.Context, "/") {
+			return nil, errors.New("invalid move")
+		}
+		return m.moveTarget(a)
 	case "domains_taken":
 		var domains []string
 		if err := json.Unmarshal(raw, &domains); err != nil {
@@ -627,6 +644,7 @@ func transferStart(a accountArgs) error {
 
 func readTransferState(job string) transferState {
 	st := transferState{}
+	gone := unitGone(job) // before the exit code is read, it's written right before the unit ends
 	if raw, err := os.ReadFile(transferLog(job)); err == nil {
 		if len(raw) > 16<<10 {
 			raw = raw[len(raw)-16<<10:]
@@ -636,6 +654,8 @@ func readTransferState(job string) transferState {
 	if raw, err := os.ReadFile(transferRC(job)); err == nil {
 		st.Done = true
 		st.RC, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+	} else if gone {
+		st.Done, st.RC = true, transferDied
 	}
 	return st
 }
@@ -741,10 +761,15 @@ func (m *Manager) mailSync(a accountArgs) error {
 		if strings.HasPrefix(store, "/") {
 			dir = filepath.Join(store, domain)
 		}
+		destDir := dir
+		// same rule as user-transfer, a shared folder there wins over the path used here
+		if strings.HasPrefix(store, "/") && mailPathRe.MatchString(a.MailStore) {
+			destDir = filepath.Join(a.MailStore, domain)
+		}
 		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 			continue
 		}
-		if out, err := exec.Command("rsync", "-azHAX", "--numeric-ids", "-e", remoteShell, dir+"/", "root@"+a.DestIP+":"+dir+"/").CombinedOutput(); err != nil {
+		if out, err := exec.Command("rsync", "-azHAX", "--numeric-ids", "-e", remoteShell, dir+"/", "root@"+a.DestIP+":"+destDir+"/").CombinedOutput(); err != nil {
 			return fmt.Errorf("mail sync for %s failed: %s", domain, strings.TrimSpace(string(out)))
 		}
 	}

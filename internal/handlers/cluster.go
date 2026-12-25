@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"openadmin/internal/auth"
 	"openadmin/internal/cluster"
@@ -406,12 +407,32 @@ func (c *Cluster) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 
 // HandleMove handles POST /server/cluster/move
 func (c *Cluster) HandleMove(w http.ResponseWriter, r *http.Request) {
-	job, err := c.Manager.StartMove(r.PostFormValue("account"), r.PostFormValue("from"), r.PostFormValue("to"), r.PostFormValue("live") != "", r.PostFormValue("reseller"))
+	longStream(w, 2*time.Minute)
+	job, err := c.Manager.StartMove(r.PostFormValue("account"), r.PostFormValue("from"), r.PostFormValue("to"), r.PostFormValue("live") != "", r.PostFormValue("reseller"), acceptedCodes(r))
 	if err != nil {
 		c.flashBack(w, r, "Move refused: "+err.Error(), "error")
 		return
 	}
 	c.flashBack(w, r, "Moving "+job.Account+" from "+job.FromName+" to "+job.ToName+". Progress is shown below.", "success")
+}
+
+// acceptedCodes takes accept as repeated values or a comma list
+func acceptedCodes(r *http.Request) []string {
+	r.PostFormValue("accept") // parses the form
+	return strings.FieldsFunc(strings.Join(r.PostForm["accept"], ","), func(c rune) bool { return c == ',' || c == ' ' })
+}
+
+// HandleMoveCheck handles POST /api/server/cluster/move/check
+func (c *Cluster) HandleMoveCheck(w http.ResponseWriter, r *http.Request) {
+	longStream(w, 2*time.Minute)
+	check, err := c.Manager.CheckMove(r.PostFormValue("account"), r.PostFormValue("from"), r.PostFormValue("to"), r.PostFormValue("reseller"))
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		writeJSON(w, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, check)
 }
 
 // HandleMoveFinish handles POST /server/cluster/move/{id}/{action}

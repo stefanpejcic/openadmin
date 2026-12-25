@@ -2807,17 +2807,44 @@
                 "method": "POST",
                 "path": "/api/server/cluster/move",
                 "auth": "RequireAPISuperAdmin",
-                "description": "Starts moving an account between servers. from and to are server ids, live copies while the account keeps running, reseller sets the owner on the destination. Finish it with POST /api/server/cluster/move/{id}/finalize, or cancel it. Needs an Enterprise license. Errors come back as {\"error\": \"...\"} with status 400.",
+                "description": "Starts moving an account between servers. from and to are server ids, live copies while the account keeps running, reseller sets the owner on the destination. Finish it with POST /api/server/cluster/move/{id}/finalize, or cancel it. A move with warnings is refused until their codes from POST /api/server/cluster/move/check are sent in accept. Needs an Enterprise license. Errors come back as {\"error\": \"...\"} with status 400.",
                 "body": {
                     "account": "bob",
                     "from": "local",
                     "to": "a1b2c3",
                     "live": true,
-                    "reseller": ""
+                    "reseller": "",
+                    "accept": [
+                        "mail_down"
+                    ]
                 },
                 "response": {
                     "success": true,
                     "message": "Moving bob from server1 to server2. Progress is shown below."
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/server/cluster/move/check",
+                "auth": "RequireAPISuperAdmin",
+                "description": "Checks a move without starting it: disk space, RAM, CPU and the services the account uses on the destination. While pending is true the files are still being counted, ask again in a few seconds. blockers stop the move, codes of the warnings have to be sent in accept. Needs an Enterprise license. Errors come back as {\"error\": \"...\"} with status 400.",
+                "body": {
+                    "account": "bob",
+                    "from": "local",
+                    "to": "a1b2c3",
+                    "reseller": ""
+                },
+                "response": {
+                    "pending": false,
+                    "blockers": [],
+                    "warnings": [
+                        {
+                            "code": "mail_down",
+                            "text": "The mail server isn't installed on server2, 3 email addresses won't work there."
+                        }
+                    ],
+                    "needed_bytes": 5368709120,
+                    "free_bytes": 85899345920
                 }
             },
             {
