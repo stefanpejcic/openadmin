@@ -91,7 +91,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 
 	// a form without the reseller field, like a bulk password change, leaves it alone
 	if resellerChanged {
-		if ok, errMsg := u.updateUserReseller(username, newReseller); !ok {
+		if ok, errMsg := u.updateUserReseller(userData.Username, newReseller); !ok {
 			auth.AddFlash(w, r, u.Sessions, "Error: "+errMsg, "error")
 			http.Redirect(w, r, "/users/"+username+"#stats", http.StatusSeeOther)
 			return
