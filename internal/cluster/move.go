@@ -38,6 +38,8 @@ type Job struct {
 	Error      string    `json:"error,omitempty"`
 	NeedBytes  int64     `json:"need_bytes,omitempty"`
 	Needs      []string  `json:"needs,omitempty"`
+	MailAt     time.Time `json:"mail_at,omitzero"`
+	MailError  string    `json:"mail_error,omitempty"`
 	Log        string    `json:"log,omitempty"`
 	StartedAt  time.Time `json:"started_at"`
 	FinishedAt time.Time `json:"finished_at,omitempty"`
@@ -222,11 +224,17 @@ func (m *Manager) StartMove(account, from, to string, live bool, reseller string
 
 func (m *Manager) saveJob(id string, fn func(*Job)) {
 	_ = m.update(func(s *State) error {
-		for _, j := range s.Jobs {
+		// a changed copy, others may still be reading the list they got from State
+		jobs := make([]*Job, len(s.Jobs))
+		for i, j := range s.Jobs {
+			jobs[i] = j
 			if j.ID == id {
-				fn(j)
+				changed := *j
+				fn(&changed)
+				jobs[i] = &changed
 			}
 		}
+		s.Jobs = jobs
 		return nil
 	})
 }
@@ -377,9 +385,16 @@ func (m *Manager) finishMove(id string, deleteFromSource bool) error {
 		if !there {
 			return fmt.Errorf("nothing was deleted: %s isn't on %s anymore", job.Account, job.ToName)
 		}
-		if err := m.finalMailSync(*job); err != nil {
+		if err := m.lastMail(*job); err != nil {
 			return fmt.Errorf("nothing was deleted: %w", err)
 		}
+	}
+	if !deleteFromSource {
+		if m.mailRun("move " + id).Running {
+			return errors.New("new email is being copied, try again in a few minutes")
+		}
+		// a restart during an email sync can leave its key there
+		_ = m.call(job.To, "ssh_revoke", sshAuthorizeArgs{Tag: job.ID}, nil)
 	}
 	if err := m.call(target, "account_delete", accountArgs{Account: job.Account}, nil); err != nil {
 		return err
@@ -401,39 +416,6 @@ func (m *Manager) finishMove(id string, deleteFromSource bool) error {
 		Notify("Account move cancelled", job.Account+" stays on "+job.FromName+", the copy on "+job.ToName+" was removed.", "info")
 	}
 	return nil
-}
-
-// finalMailSync brings over mail that reached the source while dns was still catching up
-func (m *Manager) finalMailSync(job Job) error {
-	fromIP, err := m.serverIP(job.From)
-	if err != nil {
-		return err
-	}
-	destIP, err := m.serverIP(job.To)
-	if err != nil {
-		return err
-	}
-	var hostKey, pub string
-	if err := m.call(job.To, "ssh_hostkey", nil, &hostKey); err != nil {
-		return err
-	}
-	if err := m.call(job.From, "ssh_key", nil, &pub); err != nil {
-		return err
-	}
-	tag := randomHex(8)
-	if err := m.call(job.To, "ssh_authorize", sshAuthorizeArgs{Pub: pub, From: fromIP, Tag: tag}, nil); err != nil {
-		return err
-	}
-	defer func() {
-		if err := m.retryCall(job.To, "ssh_revoke", sshAuthorizeArgs{Tag: tag}); err != nil {
-			m.saveJob(job.ID, func(j *Job) { j.Error = "ssh key still authorized on " + job.ToName + ": " + err.Error() })
-		}
-	}()
-	var dst moveTarget
-	if err := m.call(job.To, "move_target", targetArgs{}, &dst); err != nil && !oldServer(err) {
-		return err
-	}
-	return m.call(job.From, "mail_sync", accountArgs{Account: job.Account, DestIP: destIP, HostKey: hostKey, MailStore: dst.MailStore}, nil)
 }
 
 // FinalizeMove removes the source copy once dns points at the destination

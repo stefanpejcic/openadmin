@@ -229,3 +229,38 @@ func TestFinalizeKeepsTheSourceWhenTheCopyIsGone(t *testing.T) {
 		t.Fatal("the job should still wait")
 	}
 }
+
+func TestMailRunsOneAtATime(t *testing.T) {
+	m := &Manager{}
+	hold := make(chan struct{})
+	first := m.startMail("k", func() error { <-hold; return errors.New("no route") })
+	if again := m.startMail("k", func() error { t.Error("second one started"); return nil }); !again.Started.Equal(first.Started) {
+		t.Fatal("should answer with the one that runs")
+	}
+	close(hold)
+	for i := 0; i < 100 && m.mailRun("k").Running; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if r := m.mailRun("k"); r.Running || r.Error != "no route" {
+		t.Fatalf("got %+v", r)
+	}
+}
+
+func TestLastMailNeedsAFreshSync(t *testing.T) {
+	Dir = t.TempDir()
+	old := mailPoll
+	defer func() { mailPoll = old }()
+	mailPoll = 20 * time.Millisecond
+	// the earlier sync was fine, the one after the click can't reach the server and that has to stop the delete
+	job := Job{ID: "j1", Account: "bob", From: "gone", To: LocalNode, Status: JobCopied}
+	m := &Manager{loaded: true, state: State{Jobs: []*Job{&job}}, mails: mailRuns{"move j1": {Started: time.Now().Add(-time.Minute)}}}
+	if err := m.lastMail(job); err == nil || !strings.Contains(err.Error(), "unknown server") {
+		t.Fatalf("got %v", err)
+	}
+	for i := 0; i < 100 && m.State().Jobs[0].MailError == ""; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if note := m.State().Jobs[0].MailNote(); !strings.Contains(note, "isn't copied") {
+		t.Fatalf("got %q", note)
+	}
+}

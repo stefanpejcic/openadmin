@@ -610,6 +610,7 @@ func (m *Manager) RunBackground() {
 			case RoleMaster:
 				if m.IsMaster() {
 					m.refreshHealth()
+					m.syncWaitingMoves()
 				}
 			case RoleSlave:
 				if st.Mode == ModeFollow && time.Since(lastFollow) >= followPoll {

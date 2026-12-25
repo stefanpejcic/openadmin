@@ -434,6 +434,18 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 			return nil, errors.New("invalid account")
 		}
 		return map[string]bool{"ok": true}, m.mailSync(a)
+	case "mail_start":
+		var a accountArgs
+		if err := json.Unmarshal(raw, &a); err != nil || !accountRe.MatchString(a.Account) || !ipRe.MatchString(a.DestIP) {
+			return nil, errors.New("invalid account")
+		}
+		return m.startMail("account "+a.Account, func() error { return m.sourceMail(a) }), nil
+	case "mail_state":
+		var a accountArgs
+		if err := json.Unmarshal(raw, &a); err != nil || !accountRe.MatchString(a.Account) {
+			return nil, errors.New("invalid account")
+		}
+		return m.mailRun("account " + a.Account), nil
 	case "ssh_authorize":
 		var a sshAuthorizeArgs
 		if err := json.Unmarshal(raw, &a); err != nil {
@@ -735,7 +747,7 @@ func writeKnownHosts(ip, key string) (string, error) {
 	return path, os.WriteFile(path, []byte(ip+" "+key+"\n"), 0600)
 }
 
-// mailSync copies mail that arrived after the move, it runs right before the source copy is deleted
+// mailSync is for an opencli without --mail-only, it copies everything again
 func (m *Manager) mailSync(a accountArgs) error {
 	if !ipRe.MatchString(a.DestIP) {
 		return errors.New("invalid destination")

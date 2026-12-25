@@ -437,6 +437,7 @@ func (c *Cluster) HandleMoveCheck(w http.ResponseWriter, r *http.Request) {
 
 // HandleMoveFinish handles POST /server/cluster/move/{id}/{action}
 func (c *Cluster) HandleMoveFinish(w http.ResponseWriter, r *http.Request) {
+	longStream(w, 2*time.Minute)
 	var err error
 	var msg string
 	switch r.PathValue("action") {
