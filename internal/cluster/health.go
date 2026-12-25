@@ -298,6 +298,16 @@ func transferMark(account, kind string) string {
 	return filepath.Join(transferMarks, account+"."+kind)
 }
 
+// transferUnfinished is true when a killed live transfer left visitors half switched or the dns with a short ttl
+func transferUnfinished(account string) bool {
+	for _, kind := range []string{"cutover", "ttl"} {
+		if _, err := os.Stat(transferMark(account, kind)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func transferLog(job string) string {
 	return "/var/log/openpanel/admin/transfers/cluster_" + job + ".log"
 }
@@ -533,9 +543,8 @@ func (m *Manager) listAccounts() ([]string, error) {
 
 func (m *Manager) accountInfo(account string) (accountInfo, error) {
 	info := accountInfo{}
-	_, err := os.Stat(transferMark(account, "cutover"))
-	info.Cutover = err == nil
-	_, err = os.Stat(transferMark(account, "switched"))
+	info.Cutover = transferUnfinished(account)
+	_, err := os.Stat(transferMark(account, "switched"))
 	info.Switched = err == nil
 	var owner *string
 	var id int64
@@ -689,7 +698,7 @@ func readTransferState(job string) transferState {
 
 // restoreSource undoes a live move's cutover, suspend kept the original vhosts and the transfer kept the original zones
 func (m *Manager) restoreSource(account string) error {
-	if _, err := os.Stat(transferMark(account, "cutover")); err == nil {
+	if transferUnfinished(account) {
 		out, err := exec.Command("opencli", "user-transfer", "--undo", "--account", account).CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("user-transfer --undo failed: %s", strings.TrimSpace(string(out)))
