@@ -590,7 +590,7 @@ document.addEventListener('DOMContentLoaded', function () {
     <div id="custom_message" class="">
             <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Latest news</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">From the OpenPanel blog.</p></div></div>
 
-        <div class="overflow-y-auto pr-3 [scrollbar-gutter:stable] mt-2" id="news-content" style="height:60vh"></div>
+        <div class="overflow-y-auto pr-3 [scrollbar-gutter:stable] mt-2 divide-y divide-gray-200 dark:divide-gray-800" id="news-content" style="height:60vh"></div>
     </div>
 </div>
 
@@ -668,20 +668,20 @@ document.addEventListener("DOMContentLoaded", function () {
 const renderNewsItems = (items) => {
     newsContent.innerHTML = '';
     items.forEach(({ title, description, slug, formattedDate }) => {
-        // the date in a filled block on the left, then the title
-        const newsItemDiv = document.createElement('a');
-        newsItemDiv.href = `https://openpanel.com/blog/${slug}`;
-        newsItemDiv.target = '_blank';
-        newsItemDiv.title = description;
-        newsItemDiv.className = 'mb-3 flex overflow-hidden rounded-md border border-gray-200 text-sm transition hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900';
+        const newsItemDiv = document.createElement('div');
+        newsItemDiv.className = 'flex items-start gap-3 py-2.5 text-sm';
 
         const dateElement = document.createElement('time');
-        dateElement.className = 'flex shrink-0 items-center justify-center bg-gray-900 px-3 py-2.5 font-mono text-xs text-white dark:bg-gray-50 dark:text-gray-900';
-        dateElement.style.width = '7rem';
-        dateElement.textContent = formattedDate;
+        dateElement.className = 'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium tabular-nums ring-1 ring-inset bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20';
+        dateElement.style.minWidth = '3.75rem';
+        dateElement.textContent = formattedDate.split(',')[0];
+        dateElement.title = formattedDate;
 
-        const titleElement = document.createElement('span');
-        titleElement.className = 'min-w-0 flex-1 px-3 py-2.5 font-medium leading-snug text-gray-900 dark:text-gray-50';
+        const titleElement = document.createElement('a');
+        titleElement.href = `https://openpanel.com/blog/${slug}`;
+        titleElement.target = '_blank';
+        titleElement.title = description;
+        titleElement.className = 'min-w-0 flex-1 pt-0.5 font-medium leading-snug text-gray-900 hover:underline dark:text-gray-50';
         titleElement.textContent = title;
 
         newsItemDiv.append(dateElement, titleElement);
