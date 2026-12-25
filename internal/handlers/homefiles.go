@@ -15,7 +15,7 @@ import (
 func openHome(path string) (*os.Root, string, error) {
 	path = filepath.Clean(path)
 	home, rel := filepath.Dir(path), filepath.Base(path)
-	for _, base := range []string{"/home", containerHomeBase, VHostHomeDir, UserHomeDir, userExportHomeRoot, sslCustomDataHomeRoot, backupHomeDir} {
+	for _, base := range []string{"/home", containerHomeBase, VHostHomeDir, UserHomeDir, userExportHomeRoot, sslCustomDataHomeRoot, backupHomeDir, WebsitesGitHome, UserHomeBase} {
 		if rest, ok := strings.CutPrefix(path, strings.TrimSuffix(base, "/")+"/"); ok && base != "" {
 			if name, in, ok := strings.Cut(rest, "/"); ok {
 				home, rel = filepath.Join(base, name), in
@@ -52,6 +52,21 @@ func openHome(path string) (*os.Root, string, error) {
 	return sub, filepath.Base(rel), err
 }
 
+// readUnder reads a regular file without leaving dir
+func readUnder(dir, rel string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	f, err := openHomeFile(root, rel, os.O_RDONLY)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return io.ReadAll(f)
+}
+
 // openHomeDir is openHome for a folder
 func openHomeDir(dir string) (*os.Root, error) {
 	root, _, err := openHome(filepath.Join(dir, "x"))
@@ -86,7 +101,12 @@ func openHomeFile(root *os.Root, name string, flag int) (*os.File, error) {
 }
 
 // writeHomeFile overwrites in place, single files are mounted in containers. A new one gets the owner of its folder.
-func writeHomeFile(path string, data []byte) error {
+func writeHomeFile(path string, data []byte) error { return writeHome(path, data, true) }
+
+// writeAdminFile is for a file in the home the account shouldn't edit, it stays root's
+func writeAdminFile(path string, data []byte) error { return writeHome(path, data, false) }
+
+func writeHome(path string, data []byte, give bool) error {
 	root, name, err := openHome(path)
 	if err != nil {
 		return err
@@ -98,7 +118,9 @@ func writeHomeFile(path string, data []byte) error {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	if os.IsNotExist(statErr) {
+	if !give {
+		_ = f.Chown(0, 0)
+	} else if os.IsNotExist(statErr) {
 		if st, err := root.Stat("."); err == nil {
 			if sys, ok := st.Sys().(*syscall.Stat_t); ok {
 				_ = f.Chown(int(sys.Uid), int(sys.Gid))

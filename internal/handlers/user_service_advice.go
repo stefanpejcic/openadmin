@@ -41,7 +41,7 @@ func isNewAccount(registered string) bool {
 }
 
 func readUserEnvValue(path, key string) string {
-	raw, err := os.ReadFile(path)
+	raw, err := readHomeFile(path)
 	if err != nil {
 		return ""
 	}
@@ -67,7 +67,7 @@ func readDomainPHPVersions(vhostDir string) map[string]string {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".conf") {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(vhostDir, e.Name()))
+		raw, err := readHomeFile(filepath.Join(vhostDir, e.Name()))
 		if err != nil {
 			continue
 		}

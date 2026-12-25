@@ -75,7 +75,8 @@ func emailFilterCount(mailDir, address string) int {
 	if !ok || mailDir == "" || user == "" || strings.ContainsAny(user+domain, "/\\") || strings.Contains(address, "..") || strings.HasPrefix(user, ".") {
 		return 0
 	}
-	raw, err := os.ReadFile(filepath.Join(mailDir, user, "home", ".dovecot.sieve"))
+	// mailboxes can be in the account's own home
+	raw, err := readUnder(mailDir, filepath.Join(user, "home", ".dovecot.sieve"))
 	if err != nil {
 		return 0
 	}

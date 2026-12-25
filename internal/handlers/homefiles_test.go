@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"os"
+	"syscall"
 	"testing"
 )
 
@@ -57,5 +58,49 @@ func TestHomeFilesDontFollowPlantedLinks(t *testing.T) {
 	b, _ := os.Stat(home + "/.env")
 	if got, _ := readHomeFile(home + "/.env"); string(got) != "B\n" || !os.SameFile(a, b) {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestHomeFilesAdminOwned(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("needs root")
+	}
+	old := containerHomeBase
+	defer func() { containerHomeBase = old }()
+	containerHomeBase = t.TempDir()
+	home := containerHomeBase + "/ana"
+	os.MkdirAll(home, 0o755)
+	os.Chown(home, 1005, 1005)
+	uid := func(p string) uint32 {
+		st, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.Sys().(*syscall.Stat_t).Uid
+	}
+	if err := writeAdminFile(home+"/features.txt", []byte("dns\n")); err != nil || uid(home+"/features.txt") != 0 {
+		t.Fatalf("features.txt: %v", err)
+	}
+	if err := writeHomeFile(home+"/notes.txt", []byte("x")); err != nil || uid(home+"/notes.txt") != 1005 {
+		t.Fatalf("notes.txt: %v", err)
+	}
+	// neither a pipe nor a file without line ends holds the page up
+	if err := syscall.Mkfifo(home+"/pipe", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastLineOf(home + "/pipe"); got != nil {
+		t.Fatalf("read a pipe: %q", got)
+	}
+	f, _ := os.Create(home + "/big")
+	f.Truncate(1 << 33)
+	f.Close()
+	if got := lastLineOf(home + "/big"); got != nil {
+		t.Fatalf("%d bytes of one line", len(got))
+	}
+	if err := os.WriteFile(home+"/usage", []byte("{\"a\":1}\n{\"a\":2}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(lastLineOf(home + "/usage")); got != `{"a":2}` {
+		t.Fatalf("got %q", got)
 	}
 }

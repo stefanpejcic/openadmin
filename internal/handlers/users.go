@@ -387,7 +387,12 @@ func readDiskUsageFor(userContext string) (diskUsage, bool) {
 
 // lastLineOf reads backwards from the end of path, resource_usage.txt keeps every snapshot so reading it whole gets slow
 func lastLineOf(path string) []byte {
-	f, err := os.Open(path)
+	root, name, err := openHome(path)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = root.Close() }()
+	f, err := openHomeFile(root, name, os.O_RDONLY)
 	if err != nil {
 		return nil
 	}
@@ -411,6 +416,10 @@ func lastLineOf(path string) []byte {
 		}
 		if chunk == size {
 			return buf
+		}
+		// a snapshot is a few KB, the account can make the file any size
+		if chunk > 1<<20 {
+			return nil
 		}
 	}
 }
@@ -940,7 +949,7 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	featuresPath := FeatureSetPathForPlan(featureSet, userData.Owner.String)
 	hasCustomFeatures := false
-	if _, err := os.Stat(userFeaturesPath(userData.Context)); err == nil {
+	if _, err := readHomeFile(userFeaturesPath(userData.Context)); err == nil {
 		hasCustomFeatures = true
 		featuresPath = userFeaturesPath(userData.Context)
 	}
@@ -1164,7 +1173,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 		for _, k := range keys {
 			b.WriteString(k + "\n")
 		}
-		if err := os.WriteFile(userFeaturesPath(userData.Context), []byte(b.String()), 0644); err != nil {
+		if err := writeAdminFile(userFeaturesPath(userData.Context), []byte(b.String())); err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
