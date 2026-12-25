@@ -264,6 +264,8 @@ select:not([multiple]):not([size]):disabled { cursor: not-allowed; opacity: 0.6;
   .dark select:not([multiple]):not([size]) option:hover,
   .dark select:not([multiple]):not([size]) option:focus-visible { background-color: var(--color-gray-900); }
   select:not([multiple]):not([size]) option:checked { font-weight: 500; }
+  /* --icon is a url() in the color of the text, the closed field shows only the text */
+  .icon-select option:not([value="all"], [value=""])::before { content: ""; width: 1rem; height: 1rem; flex: none; background: currentColor; opacity: .7; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
   select:not([multiple]):not([size]) option:disabled { color: var(--color-gray-400); cursor: not-allowed; }
   select:not([multiple]):not([size]) option::checkmark {
     order: 1;

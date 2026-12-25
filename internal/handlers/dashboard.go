@@ -1354,53 +1354,43 @@ func loadResourceUsageSnapshots(minutes int) []json.RawMessage {
 	if err != nil {
 		return []json.RawMessage{}
 	}
-	var lines []string
-	for _, l := range strings.Split(string(raw), "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			lines = append(lines, l)
-		}
-	}
-	if len(lines) == 0 {
-		return []json.RawMessage{}
-	}
-
 	const tsLayout = "2006-01-02 15:04:05"
-	var latestTS time.Time
-	found := false
-	for i := len(lines) - 1; i >= 0; i-- {
-		var row struct {
-			TS string `json:"ts"`
-		}
-		if json.Unmarshal([]byte(lines[i]), &row) != nil || row.TS == "" {
-			continue
-		}
-		ts, err := time.Parse(tsLayout, row.TS)
-		if err != nil {
-			continue
-		}
-		latestTS = ts
-		found = true
-		break
+	type snapshot struct {
+		line string
+		ts   time.Time
 	}
-	if !found {
-		return []json.RawMessage{}
+	var rows []snapshot
+	for _, l := range strings.Split(string(raw), "\n") {
+		l = strings.TrimSpace(l)
+		// sentinel writes ts first, reading just that is much faster than decoding a month of snapshots
+		text, quick := strings.CutPrefix(l, `{"ts":"`)
+		if quick && len(text) > len(tsLayout) && text[len(tsLayout)] == '"' {
+			text = text[:len(tsLayout)]
+		} else {
+			var row struct {
+				TS string `json:"ts"`
+			}
+			if json.Unmarshal([]byte(l), &row) != nil {
+				continue
+			}
+			text = row.TS
+		}
+		if ts, err := time.Parse(tsLayout, text); err == nil {
+			rows = append(rows, snapshot{l, ts})
+		}
 	}
-
-	cutoff := latestTS.Add(-time.Duration(minutes) * time.Minute)
+	// a line cut off in the middle can't be the newest one
+	for len(rows) > 0 && !json.Valid([]byte(rows[len(rows)-1].line)) {
+		rows = rows[:len(rows)-1]
+	}
 	snapshots := []json.RawMessage{}
-	for _, l := range lines {
-		var row struct {
-			TS string `json:"ts"`
-		}
-		if json.Unmarshal([]byte(l), &row) != nil || row.TS == "" {
-			continue
-		}
-		ts, err := time.Parse(tsLayout, row.TS)
-		if err != nil {
-			continue
-		}
-		if !ts.Before(cutoff) {
-			snapshots = append(snapshots, json.RawMessage(l))
+	if len(rows) == 0 {
+		return snapshots
+	}
+	cutoff := rows[len(rows)-1].ts.Add(-time.Duration(minutes) * time.Minute)
+	for _, r := range rows {
+		if !r.ts.Before(cutoff) && json.Valid([]byte(r.line)) {
+			snapshots = append(snapshots, json.RawMessage(r.line))
 		}
 	}
 	return snapshots
@@ -1408,9 +1398,37 @@ func loadResourceUsageSnapshots(minutes int) []json.RawMessage {
 
 // ServeResourceUsagePage handles GET /server/resource-usage.
 func (d *Dashboard) ServeResourceUsagePage(w http.ResponseWriter, r *http.Request) {
+	// the charts start with the last hours, so they aren't empty until enough live readings come in
+	recent, err := json.Marshal(loadResourceUsageSnapshots(5 * 60))
+	if err != nil {
+		recent = []byte("[]")
+	}
 	webtemplates.Render(w, "system_resources.html", mergeChrome(map[string]interface{}{
-		"Flashes": auth.PopFlashes(w, r, d.Sessions),
+		"RecentJSON": template.JS(recent),
+		"ServerTime": time.Now().Format("2006-01-02T15:04:05"),
+		"Flashes":    auth.PopFlashes(w, r, d.Sessions),
 	}, r, "Resource usage"))
+}
+
+// longestUsagePeriod is the shortest of 24 hours, 7 and 30 days that has all the snapshots in it
+func longestUsagePeriod(snapshots []json.RawMessage) int {
+	ts := func(raw json.RawMessage) time.Time {
+		var row struct {
+			TS string `json:"ts"`
+		}
+		_ = json.Unmarshal(raw, &row)
+		t, _ := time.Parse("2006-01-02 15:04:05", row.TS)
+		return t
+	}
+	if len(snapshots) > 0 {
+		span := ts(snapshots[len(snapshots)-1]).Sub(ts(snapshots[0]))
+		for _, days := range []int{1, 7} {
+			if span <= time.Duration(days)*24*time.Hour {
+				return days * 1440
+			}
+		}
+	}
+	return 30 * 1440
 }
 
 // ServeResourceUsageHistory handles GET /server/resource-usage/history.
@@ -1419,14 +1437,17 @@ func (d *Dashboard) ServeResourceUsageHistory(w http.ResponseWriter, r *http.Req
 	if view == "" {
 		view = "line"
 	}
-	minutes := 60
-	if r.URL.Query().Get("output") != "json" {
-		minutes = 1440
-	}
+	minutes, picked := 60, false
 	if m, err := strconv.Atoi(r.URL.Query().Get("minutes")); err == nil {
-		minutes = m
+		minutes, picked = m, true
+	}
+	if !picked && r.URL.Query().Get("output") != "json" {
+		minutes = 30 * 1440
 	}
 	snapshots := loadResourceUsageSnapshots(minutes)
+	if minutes == 30*1440 && !picked {
+		minutes = longestUsagePeriod(snapshots)
+	}
 
 	if r.URL.Query().Get("output") == "json" {
 		writeJSON(w, snapshots)

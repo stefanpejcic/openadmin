@@ -153,6 +153,7 @@ type notificationRow struct {
 	Notification
 	Index         int
 	Kind          string
+	Usage         *notifUsage
 	Snoozed       bool
 	SnoozedUntil  string
 	ResolvedAfter string
@@ -216,6 +217,9 @@ func newNotificationRow(n Notification, index int) notificationRow {
 		switch d.Kind {
 		case "ram", "cpu", "disk", "oom":
 			row.Kind = d.Kind
+			if d.Kind != "oom" {
+				row.Usage = newNotifUsage(d, n.Message)
+			}
 		}
 		switch {
 		case d.Crashlog != "":

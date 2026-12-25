@@ -47,6 +47,7 @@ var funcMap = template.FuncMap{
 		return iplookup.Off(config.Load(config.OpenpanelConfigPath).Get("PANEL", key, ""))
 	},
 	"asset":    assetURL,
+	"attrs":    func(s string) template.HTMLAttr { return template.HTMLAttr(s) }, // only for text written in a template
 	"contains": strings.Contains,
 	"join":     strings.Join,
 	// html/template doesn't JS-escape custom attributes like x-show, so a title with a quote like "User account 'bob' created" would break the expression
@@ -217,6 +218,7 @@ var funcMap = template.FuncMap{
 		return strings.ReplaceAll(s, old, new)
 	},
 	"siteTypeLabel":    SiteTypeLabel,
+	"siteTypeMask":     SiteTypeMask,
 	"vulnSourceLogo":   VulnSourceLogo,
 	"vulnSourceSprite": VulnSourceSprite,
 	"siteTypeSprite":   SiteTypeSprite,

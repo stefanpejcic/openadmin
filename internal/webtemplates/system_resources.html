@@ -13,10 +13,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<style>
-    /* apex wraps the custom tooltip in its own themed box, the popover markup brings the surface */
-    #blocks-container .apexcharts-tooltip { background: transparent !important; border: 0 !important; box-shadow: none !important; }
-</style>
+<style>@media (min-width:1024px){#blocks-container h2[id]{scroll-margin-top:12rem!important}}</style>
 
 {{$section := "grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3"}}
 {{$h2 := "scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50"}}
@@ -28,14 +25,74 @@
 <div id="blocks-container">
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
             <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Resource usage</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-500">Real-time server resource usage.</p>
+            <p class="text-sm text-gray-500 dark:text-gray-500">Real-time server resource usage, continuing from the last 5 hours.</p>
+            </div>
+            {{if not .IsReseller}}<div class="shrink-0"><a href="/server/resource-usage/history" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12H4C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C9.25022 4 6.82447 5.38734 5.38451 7.50024L8 7.5V9.5H2V3.5H4L3.99989 5.99918C5.82434 3.57075 8.72873 2 12 2ZM13 7L12.9998 11.585L16.2426 14.8284L14.8284 16.2426L10.9998 12.413L11 7H13Z"/></svg>View history</a></div>{{end}}
+            </div>
             <div id="usage_warnings" class="hidden mt-3 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500" role="status"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><div id="usage_warnings_list" class="space-y-1"></div></div>
         </header>
     </div>
 
     <div class="px-4 py-6 sm:px-6 lg:px-8">
     {{template "section_menu"}}
+<div>
+<div id="usage-tiles" class="lg:sticky top-16 z-[5] -mx-2 mb-6 grid grid-cols-2 gap-3 bg-white px-2 py-3 xl:grid-cols-4 dark:bg-gray-950">
+      <div data-tile="cpu" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+          <span class="relative inline-grid size-12 shrink-0 place-items-center">
+              <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                  <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+              </svg>
+              <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18H18V6H6V18ZM14 20H10V22H8V20H5C4.44772 20 4 19.5523 4 19V16H2V14H4V10H2V8H4V5C4 4.44772 4.44772 4 5 4H8V2H10V4H14V2H16V4H19C19.5523 4 20 4.44772 20 5V8H22V10H20V14H22V16H20V19C20 19.5523 19.5523 20 19 20H16V22H14V20ZM8 8H16V16H8V8Z"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+              <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">CPU</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+              <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+          </span>
+      </div>
+      <div data-tile="ram" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+          <span class="relative inline-grid size-12 shrink-0 place-items-center">
+              <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                  <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+              </svg>
+              <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3V7ZM2 5C1.44772 5 1 5.44772 1 6V18C1 18.5523 1.44772 19 2 19H22C22.5523 19 23 18.5523 23 18V6C23 5.44772 22.5523 5 22 5H2ZM11 9H5V12H11V9ZM13 9H19V12H13V9Z"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+              <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">RAM</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+              <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+          </span>
+      </div>
+      <div data-tile="swap" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+          <span class="relative inline-grid size-12 shrink-0 place-items-center">
+              <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                  <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+              </svg>
+              <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4C14.7486 4 17.1749 5.38626 18.6156 7.5H16V9.5H22V3.5H20V5.99936C18.1762 3.57166 15.2724 2 12 2C6.47715 2 2 6.47715 2 12H4C4 7.58172 7.58172 4 12 4ZM20 12C20 16.4183 16.4183 20 12 20C9.25144 20 6.82508 18.6137 5.38443 16.5H8V14.5H2V20.5H4V18.0006C5.82381 20.4283 8.72764 22 12 22C17.5228 22 22 17.5228 22 12H20Z"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+              <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">Swap</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+              <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+          </span>
+      </div>
+      <div data-tile="disk" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+          <span class="relative inline-grid size-12 shrink-0 place-items-center">
+              <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                  <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+              </svg>
+              <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 2C4.99568 2 4.57028 2.37554 4.50772 2.87597L3.00772 14.876C3.00258 14.9171 3 14.9585 3 15V21C3 21.5523 3.44772 22 4 22H20C20.5523 22 21 21.5523 21 21V15C21 14.9585 20.9974 14.9171 20.9923 14.876L19.4923 2.87597C19.4297 2.37554 19.0043 2 18.5 2H5.5ZM5 16H19V20H5V16ZM15 17H17V19H15V17ZM13 17H11V19H13V17Z"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+              <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">Disk</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+              <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+          </span>
+      </div>
+</div>
 <div class="max-w-7xl">
 
 <div id="load" class="{{$section}}">
@@ -45,7 +102,8 @@
     </div>
     <div class="min-w-0 lg:col-span-2">
         <a {{if not .IsReseller}}href="/server/processes?sort=cpu"{{end}} class="mb-2 inline-flex items-center gap-1.5 text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50"><span class="load-indicator inline-flex text-gray-500" id="load-indicator"></span><span id="load1min">…</span> <span id="load5min">…</span> <span id="load15min">…</span></a>
-        <div id="chart-load" class="chart"></div>
+        <div class="mb-2 flex items-center justify-end gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>1 min</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>5 min</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400 border-dashed"></span>15 min</span></div>
+        <div class="relative h-52"><canvas id="chart-load" role="img" aria-label="Load average"></canvas></div>
     </div>
 </div>
 <div class="{{$sep}}"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
@@ -53,13 +111,14 @@
 <div id="cpu" class="{{$section}}">
     <div>
         <h2 id="tour-tab-cpu" class="{{$h2}}">CPU usage</h2>
-        <p class="{{$p}}">Load per core, darker squares are busier.</p>
+        <p class="{{$p}}">Load per core, busier squares stand out more, and the total over time.</p>
     </div>
     <div class="min-w-0 lg:col-span-2" id="cpu_per_core_usage">
         <p class="mb-2 text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50">Total <span id="cpu_total">…</span></p>
         <a {{if not .IsReseller}}href="/server/processes?sort=cpu"{{end}} class="main2 block">
             <div class="container2 grid w-full gap-1" role="img" aria-label="Per-core CPU load"></div>
         </a>
+        <div class="relative h-52 mt-4"><canvas id="chart-cpu" role="img" aria-label="CPU usage"></canvas></div>
     </div>
 </div>
 <div class="{{$sep}}"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
@@ -74,7 +133,8 @@
             <div class="flex flex-wrap items-center gap-2 ram-info"><span class="text-sm font-medium text-gray-900 dark:text-gray-50"><a {{if not .IsReseller}}href="/server/processes?sort=memory"{{end}}>Memory <span id="human-readable-info" class="tabular-nums"></span></a></span> {{if not .IsReseller}}<button type="button" class="{{$btn}}" id="clear-cache">Drop cache</button>{{end}}</div>
             <div class="flex flex-wrap items-center gap-2 ram-info"><span class="text-sm font-medium text-gray-900 dark:text-gray-50">Swap <span id="swap-human-readable-info" class="tabular-nums"></span></span> {{if not .IsReseller}}<button type="button" class="{{$btn}}" id="clear-swap">Clear swap</button>{{end}}</div>
         </div>
-        <div id="chart-ram" class="chart"></div>
+        <div class="mb-2 flex items-center justify-end gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>RAM</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Swap</span></div>
+        <div class="relative h-52"><canvas id="chart-ram" role="img" aria-label="Memory and swap"></canvas></div>
     </div>
 </div>
 <div class="{{$sep}}"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
@@ -85,19 +145,13 @@
         <p class="{{$p}}">Space on the root filesystem.</p>
     </div>
     <div class="min-w-0 lg:col-span-2">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div class="grid flex-1 grid-cols-1 gap-4">
+        <div>
+            <div class="grid grid-cols-1 gap-4">
                 <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Free space</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_free"></span></div>
                 <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Used space</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_used"></span></div>
                 <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Total space</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_total"></span></div>
                 <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Device</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_device"></span></div>
                 <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Filesystem type</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_fstype"></span></div>
-            </div>
-            <div class="flex flex-col items-center justify-center px-6">
-                <div id="donut" class="relative size-16" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Disk usage">
-                    <svg viewBox="0 0 64 64" class="size-16 -rotate-90" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke-width="6" class="stroke-gray-200 dark:stroke-gray-800"/><circle id="donut_fill" cx="32" cy="32" r="28" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="175.9" stroke-dashoffset="175.9" class="stroke-blue-500 transition-all duration-300"/></svg>
-                    <span id="donut_percent" class="absolute inset-0 flex items-center justify-center text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50">–</span>
-                </div>
             </div>
         </div>
     </div>
@@ -110,7 +164,8 @@
         <p class="{{$p}}">Read and write throughput across all disks.</p>
     </div>
     <div class="min-w-0 lg:col-span-2">
-        <div id="chart-io" class="chart mb-4"></div>
+        <div class="mb-2 flex items-center justify-end gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>Read</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Write</span></div>
+        <div class="relative h-52 mb-4"><canvas id="chart-io" role="img" aria-label="Disk IO"></canvas></div>
         <div id="io-table-wrapper" class="overflow-x-auto">
             <table class="w-full border-b border-gray-200 dark:border-gray-800">
                 <thead>
@@ -138,7 +193,8 @@
         <p class="{{$p}}">Traffic sent and received across all interfaces.</p>
     </div>
     <div class="min-w-0 lg:col-span-2">
-        <div id="chart-net" class="chart mb-4"></div>
+        <div class="mb-2 flex items-center justify-end gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>Received</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Sent</span></div>
+        <div class="relative h-52 mb-4"><canvas id="chart-net" role="img" aria-label="Network IO"></canvas></div>
         <div id="network-table-wrapper" class="overflow-x-auto">
             <table class="w-full border-b border-gray-200 dark:border-gray-800">
                 <thead>
@@ -163,10 +219,12 @@
     </div>
 </div>
 </div>
+</div>
 
-<script src="{{asset "/static/vendor/apexcharts/apexcharts.min.js"}}"></script>
-
-<script src="/static/pages/usage.js" defer="defer"></script>
+<script src="{{asset "/static/vendor/chartjs/chart.umd.min.js"}}"></script>
+<script src="{{asset "/static/dist/js/charts.js"}}"></script>
+<script>window.recentUsage = {{.RecentJSON}}; window.serverTime = {{.ServerTime}};</script>
+<script src="{{asset "/static/pages/usage.js"}}" defer="defer"></script>
 
     </main>
 

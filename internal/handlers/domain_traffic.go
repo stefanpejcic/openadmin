@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -336,12 +337,14 @@ func loadDomainTraffic() domainTrafficData {
 	return c.data
 }
 
-// trafficSpark is a graph with a bar per hour, bars are 4 wide in a box 96 wide
+// trafficSpark is a graph with a point per hour in a box 96 wide, drawn by the traffic_graph template
 type trafficSpark struct {
 	Total, Errors int
-	Bars, Failed  string // svg paths
+	Line, Failed  string // svg paths
 	Counts        string // "all" or "all/5xx" per hour for the tooltip, oldest first
 	From          int64  // first hour as a unix time
+	Height        int
+	ID            int64 // the gradient needs its own id in the page
 }
 
 // Short is the total as 950, 12.3K or 4.5M
@@ -372,35 +375,66 @@ func (t *domainTraffic) day(first int64) [][2]int {
 	return out
 }
 
+var trafficSparkID atomic.Int64
+
 func newTrafficSpark(hours [][2]int, first int64, height int) *trafficSpark {
-	s := &trafficSpark{From: first * 3600}
+	s := &trafficSpark{From: first * 3600, Height: height, ID: trafficSparkID.Add(1)}
 	top := 1
 	for _, c := range hours {
 		top = max(top, c[0])
 	}
 	counts := make([]string, len(hours))
-	var bars, failed strings.Builder
-	bar := func(b *strings.Builder, i, n int) {
-		h := max(1, (n*height+top/2)/top)
-		fmt.Fprintf(b, "M%d %dh3v%dh-3z", i*4, height-h, h)
-	}
+	all, bad := make([]int, len(hours)), make([]int, len(hours))
 	for i, c := range hours {
 		s.Total += c[0]
 		s.Errors += c[1]
+		all[i] = c[0]
 		counts[i] = strconv.Itoa(c[0])
-		if c[0] > 0 {
-			bar(&bars, i, c[0])
-		}
 		if c[1] > 0 {
 			counts[i] += "/" + strconv.Itoa(c[1])
 			// under 1% stays in the tooltip, every busy website has a few and would look broken
 			if c[1]*100 >= c[0] {
-				bar(&failed, i, c[1])
+				bad[i] = c[1]
 			}
 		}
 	}
-	s.Bars, s.Failed, s.Counts = bars.String(), failed.String(), strings.Join(counts, ",")
+	s.Line, s.Failed, s.Counts = trafficCurve(all, top, height, false), trafficCurve(bad, top, height, true), strings.Join(counts, ",")
 	return s
+}
+
+// trafficCurve is a smooth svg line that never goes over or under its points, with onlyUsed the parts at zero are left out
+func trafficCurve(values []int, top, height int, onlyUsed bool) string {
+	n := len(values)
+	if n < 2 {
+		return ""
+	}
+	step, bottom := 96/float64(n-1), float64(height-1)
+	y := make([]float64, n)
+	for i, v := range values {
+		y[i] = bottom - float64(v)/float64(top)*(bottom-2)
+	}
+	// slope at each point, flat at peaks and dips
+	slope := make([]float64, n)
+	for i := 1; i < n-1; i++ {
+		if a, b := (y[i]-y[i-1])/step, (y[i+1]-y[i])/step; a*b > 0 {
+			slope[i] = 2 * a * b / (a + b)
+		}
+	}
+	var out strings.Builder
+	drawing := false
+	for i := 0; i < n-1; i++ {
+		if onlyUsed && values[i] == 0 && values[i+1] == 0 {
+			drawing = false
+			continue
+		}
+		x := float64(i) * step
+		if !drawing {
+			fmt.Fprintf(&out, "M%.1f %.1f", x, y[i])
+			drawing = true
+		}
+		fmt.Fprintf(&out, "C%.1f %.1f %.1f %.1f %.1f %.1f", x+step/3, y[i]+slope[i]*step/3, x+step*2/3, y[i+1]-slope[i+1]*step/3, x+step, y[i+1])
+	}
+	return out.String()
 }
 
 // busyDomain is one row of the dashboard's Busiest domains

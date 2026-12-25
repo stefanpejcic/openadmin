@@ -3,6 +3,7 @@ package webtemplates
 import (
 	"fmt"
 	"html/template"
+	"net/url"
 	"strings"
 )
 
@@ -60,6 +61,11 @@ func SiteTypeIcon(t string) template.HTML {
 		return s.svg
 	}
 	return siteTypeFallbackIcon
+}
+
+// SiteTypeMask is the logo as --icon for a menu with the icon-select class
+func SiteTypeMask(t string) template.CSS {
+	return template.CSS(`--icon:url("data:image/svg+xml,` + url.PathEscape(string(SiteTypeIcon(t))) + `")`) //nolint:gosec // only our own svgs
 }
 
 // SiteTypeLabel is the display name for a sites.type value

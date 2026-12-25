@@ -550,3 +550,37 @@ func TestResourceUsageStale(t *testing.T) {
 		t.Fatalf("old snapshot not flagged right: %+v", n)
 	}
 }
+
+func TestResourceUsagePageStartsWithRecentSnapshots(t *testing.T) {
+	withScratchResourceUsageSnapshotFile(t, ""+
+		`{"ts":"2026-01-01 01:00:00","cpu_pct":11}`+"\n"+
+		`{"ts":"2026-01-01 10:00:00","cpu_pct":42}`+"\n"+
+		`{"ts":"2026-01-01 10:05:00","cpu_`)
+	srv, client := dashboardTestServer(t, &Dashboard{}, "admin")
+	resp, err := client.Get(srv.URL + "/server/resource-usage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if got := string(body); !strings.Contains(got, `window.recentUsage = [{"ts":"2026-01-01 10:00:00","cpu_pct":42}];`) {
+		t.Fatalf("expected only the snapshot from the last 5 hours in the page")
+	}
+}
+
+func TestResourceUsageHistoryStartsWithTheLongestPeriod(t *testing.T) {
+	last := `{"ts":"2026-01-31 10:00:00"}` + "\n"
+	for first, want := range map[string]string{"2026-01-31 02:00:00": "Last 24 hours", "2026-01-28 10:00:00": "Last 7 days", "2026-01-10 10:00:00": "Last 30 days"} {
+		withScratchResourceUsageSnapshotFile(t, `{"ts":"`+first+`"}`+"\n"+last)
+		srv, client := dashboardTestServer(t, &Dashboard{}, "admin")
+		resp, err := client.Get(srv.URL + "/server/resource-usage/history")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if !strings.Contains(string(body), "selected>"+want+"</option>") {
+			t.Errorf("data from %s should show %q", first, want)
+		}
+	}
+}

@@ -565,7 +565,7 @@ function userSearch() {
             <td x-show="columns.requests" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-left">
                 {{with index $root.Traffic $domainURL}}
                 {{if not $root.IsReseller}}<a href="/domains/log/{{$domainURL}}" aria-label="{{.Total}} requests to {{$domainURL}} in 24 hours, open access log" class="inline-flex items-center gap-3 rounded outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{else}}<span class="inline-flex items-center gap-3">{{end}}
-                    <svg viewBox="0 0 96 24" width="96" height="24" aria-hidden="true" class="shrink-0 text-gray-400 dark:text-gray-50" data-traffic="{{.Counts}}" data-from="{{.From}}"><path d="M0 23.5h95" stroke="currentColor" opacity=".25"/><path d="{{.Bars}}" fill="currentColor"/><path d="{{.Failed}}" fill="#ef4444"/></svg>
+                    {{template "traffic_graph" (dict "Graph" . "Day" false "Attrs" (attrs `width="112" height="28" aria-hidden="true" class="shrink-0 text-gray-900 dark:text-gray-50"`))}}
                     <span class="tabular-nums {{if not $root.IsReseller}}text-blue-500 hover:underline hover:underline-offset-4{{else}}text-gray-900 dark:text-gray-50{{end}}" title="{{.Total}} requests{{if .Errors}}, {{.Errors}} with a server error (5xx){{end}}">{{.Short}}</span>
                 {{if not $root.IsReseller}}</a>{{else}}</span>{{end}}
                 {{else}}<span class="text-gray-400 dark:text-gray-600" title="Not counted yet">—</span>{{end}}
@@ -908,7 +908,7 @@ function userSearch() {
     </div>
 </div>
 
-<script src="/static/dist/js/traffic-graph.js"></script>
+<script src="{{asset "/static/dist/js/charts.js"}}"></script><script src="{{asset "/static/dist/js/traffic-graph.js"}}"></script>
 <script>
 // names come from data attributes so quotes can't break the expression, problems is anything the SSL column flags: expired, expiring, no cert or unreadable
 function sslRowMatches(row, filter) {

@@ -196,9 +196,9 @@
             <div class="flex items-start justify-between gap-4 pb-2">
                 <div class="min-w-0 flex-1">
                     <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Resource usage</h3>
-                    <p class="text-sm/6 text-gray-500 dark:text-gray-500">CPU &amp; RAM over the last 24 hours.</p>
+                    <p class="text-sm/6 text-gray-500 dark:text-gray-500">CPU &amp; RAM over the last <span id="dashboard-usage-period">24 hours</span>.</p>
                 </div>
-                <a href="/server/resource-usage/history?minutes=1440" class="text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">View history &rarr;</a>
+                <a href="/server/resource-usage/history" class="text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">View history &rarr;</a>
             </div>
             {{if .UsageStale}}<div class="mb-3">{{template "usage_stale_note" (dict "Note" .UsageStale "Cron" "opencli sentinel")}}</div>{{end}}
 
@@ -272,6 +272,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
             var hhmm = function (s) { return (s.ts.split(' ')[1] || s.ts).slice(0, 5); };
             var many = perServer.length > 1;
+            // a new server has only a few points, so it shows the last hour until there's a whole day
+            var time = function (s) { return Date.parse(s.ts.replace(' ', 'T')); };
+            if (time(snapshots[snapshots.length - 1]) - time(snapshots[0]) < 23.5 * 3600000) {
+                var lastHour = function (list) { return list.filter(function (s) { return time(list[list.length - 1]) - time(s) <= 3600000; }); };
+                snapshots = lastHour(snapshots);
+                perServer.forEach(function (srv) { srv.snapshots = lastHour(srv.snapshots); });
+                document.getElementById('dashboard-usage-period').textContent = 'hour';
+                document.querySelectorAll('#dashboard-resource-chart-wrap canvas').forEach(function (c) { c.setAttribute('aria-label', c.getAttribute('aria-label').replace('24 hours', 'hour')); });
+            }
             // up to 48 points, each is the highest value of about half an hour so short peaks stay visible
             var raw = snapshots, latest = raw[raw.length - 1], per = Math.ceil(raw.length / 48);
             var squeeze = function (list) {
@@ -288,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function () {
             };
             snapshots = squeeze(raw);
             perServer = perServer.map(function (srv) { return { name: srv.name, snapshots: squeeze(srv.snapshots) }; });
-            var hoursAgo = Math.round((Date.parse(latest.ts.replace(' ', 'T')) - Date.parse(raw[0].ts.replace(' ', 'T'))) / 3600000);
+            var hoursAgo = Math.round((time(latest) - time(raw[0])) / 3600000);
             var span = function (s) { return s.to === s.ts ? 'At ' + hhmm(s) : 'Highest ' + hhmm(s) + '–' + hhmm({ ts: s.to }); };
             var pct = function (v) { return (Math.round(v * 10) / 10) + '%'; };
             var ink = opChart.ink;
@@ -305,7 +314,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             function build(canvas, type, datasets, scales) {
                 var tip = opChart.tooltip();
-                tip.enabled = many;
+                // one server has its values next to the circles
+                if (!many) tip.external = function () {};
                 tip.callbacks = { label: function (c) { return c.dataset.label + ': ' + pct(c.parsed.y); } };
                 var chart = new Chart(canvas, {
                     type: type,
@@ -458,11 +468,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-100 dark:bg-gray-900" aria-hidden="true">{{if .Favicon}}<img class="size-4 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}</span>
                         <span class="min-w-0"><a href="/domains?q={{.Domain}}" class="punycode block truncate font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">{{.Domain}}</a><a href="/users/{{.Username}}" class="block truncate text-xs text-gray-500 hover:underline">{{stripSuspendedPrefix .Username}}</a></span>
                     </span>
-                    <a href="/domains/log/{{.Domain}}" aria-label="{{.Graph.Total}} requests to {{.Domain}} in 24 hours, open access log" class="inline-flex shrink-0 items-center gap-3"><svg viewBox="0 0 96 24" width="96" height="24" aria-hidden="true" class="shrink-0 text-gray-400 dark:text-gray-50" data-traffic="{{.Graph.Counts}}" data-from="{{.Graph.From}}"><path d="M0 23.5h95" stroke="currentColor" opacity=".25"/><path d="{{.Graph.Bars}}" fill="currentColor"/><path d="{{.Graph.Failed}}" fill="#ef4444"/></svg><span class="text-right tabular-nums text-blue-500 hover:underline hover:underline-offset-4" style="min-width:3rem">{{.Graph.Short}}</span></a>
+                    <a href="/domains/log/{{.Domain}}" aria-label="{{.Graph.Total}} requests to {{.Domain}} in 24 hours, open access log" class="inline-flex shrink-0 items-center gap-3">{{template "traffic_graph" (dict "Graph" .Graph "Day" false "Attrs" (attrs `width="112" height="28" aria-hidden="true" class="shrink-0 text-gray-900 dark:text-gray-50"`))}}<span class="text-right tabular-nums text-blue-500 hover:underline hover:underline-offset-4" style="min-width:3rem">{{.Graph.Short}}</span></a>
                 </li>
                 {{end}}
             </ul>
-            <script src="/static/dist/js/traffic-graph.js"></script>
+            <script src="{{asset "/static/dist/js/traffic-graph.js"}}"></script>
             {{else}}
             <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-500">Nothing to show yet.</p>
             {{end}}

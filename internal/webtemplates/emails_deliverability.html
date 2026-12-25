@@ -37,15 +37,6 @@
         </header>
     </div>
 
-    <!-- the PTR is one per server, so it's a message here and the check itself lives on the security center -->
-    <template x-for="p in ptr" :key="p.server || 'local'">
-        <div role="alert" class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-gray-200 dark:border-gray-800 px-4 py-2.5 text-sm sm:px-6 lg:px-8" :class="p.label === 'At risk' ? 'bg-red-50 text-red-900 dark:bg-red-400/10 dark:text-red-400' : 'bg-yellow-50 text-yellow-900 dark:bg-yellow-400/10 dark:text-yellow-400'">
-            <span class="font-semibold">Reverse DNS (PTR)<span x-show="p.server" x-text="' on ' + p.server"></span>:</span>
-            <span x-text="p.now + (p.act ? ' ' + p.act : '')"></span>
-            <a href="/security/center#ptr" class="font-medium underline underline-offset-4">See Security center</a>
-        </div>
-    </template>
-
     <div class="space-y-3">
         <div class="flex px-4 sm:px-6 lg:px-8 pt-3 flex-wrap items-center justify-between gap-2 sm:gap-x-6">
             <div class="flex w-full flex-col gap-2 sm:w-fit sm:flex-row sm:items-center sm:gap-x-6">
@@ -125,7 +116,7 @@ document.addEventListener('alpine:init', () => {
     const order = { missing: 0, mismatch: 1, wrong_ip: 1, unverified: 2, ok: 3 };
     Alpine.data('deliverabilityPage', () => ({
         rows: [],
-        ptr: [],
+        ptrShown: {},
         loading: true,
         error: '',
         searchQuery: '',
@@ -154,7 +145,13 @@ document.addEventListener('alpine:init', () => {
                 if (!res.ok) throw new Error('status ' + res.status);
                 const data = await res.json();
                 this.rows = data.domains || [];
-                this.ptr = data.ptr || [];
+                // the PTR is one per server, the check itself lives on the security center
+                (data.ptr || []).forEach(p => {
+                    const text = p.now + (p.act ? ' ' + p.act : '');
+                    if (this.ptrShown[p.server || ''] === text) return;
+                    this.ptrShown[p.server || ''] = text;
+                    showToast(text, p.label === 'At risk' ? 'error' : 'warning', true, false, '', { title: 'Reverse DNS (PTR)' + (p.server ? ' on ' + p.server : ''), link: { href: '/security/center#ptr', text: 'See Security center' } });
+                });
             } catch (e) {
                 this.error = 'Could not check the domains: ' + e.message;
             }

@@ -106,7 +106,7 @@
         <div class="space-y-6 lg:col-span-2" id="summary-traffic">
             <div>
                 <p class="mb-3 text-sm text-gray-900 dark:text-gray-50">Busiest at {{.PeakHour}} with {{.PeakCount}} requests in an hour, quietest at {{.QuietHour}}.</p>
-                <svg viewBox="0 0 96 96" preserveAspectRatio="none" style="height:6rem" class="w-full text-gray-400 dark:text-gray-50" role="img" aria-label="Requests per hour" data-traffic="{{.Graph.Counts}}" data-start="0"><path d="{{.Graph.Bars}}" fill="currentColor"/><path d="{{.Graph.Failed}}" fill="#ef4444"/></svg>
+                {{template "traffic_graph" (dict "Graph" .Graph "Day" true "Attrs" (attrs `style="height:6rem" class="w-full text-gray-900 dark:text-gray-50" role="img" aria-label="Requests per hour"`))}}
                 <div class="mt-1 flex justify-between border-t border-gray-200 text-xs tabular-nums text-gray-500 dark:border-gray-800" style="padding-top:.25rem" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
             </div>
             {{if .Failing}}
@@ -135,7 +135,7 @@
                 <li class="text-sm">
                     <div class="flex items-center justify-between gap-2">
                         <span class="flex min-w-0 items-center gap-2 truncate text-gray-900 dark:text-gray-50">{{if .Favicon}}<img class="size-4 shrink-0 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}<span class="truncate">{{.Name}}</span> <a href="{{if .Link}}{{.Link}}{{else}}/users/{{.Username}}{{end}}" class="text-gray-500 hover:text-gray-900 hover:underline dark:hover:text-gray-50">{{stripSuspendedPrefix .Username}}</a></span>
-                        <span class="flex shrink-0 items-center gap-3">{{if $.Traffic}}{{with index $.Traffic.SiteGraphs .Name}}<svg viewBox="0 0 96 24" width="96" height="24" aria-hidden="true" class="shrink-0 text-gray-400 dark:text-gray-50" data-traffic="{{.Counts}}" data-start="0"><path d="{{.Bars}}" fill="currentColor"/><path d="{{.Failed}}" fill="#ef4444"/></svg>{{end}}{{end}}<span class="tabular-nums text-gray-500 dark:text-gray-500">{{.Requests}}</span></span>
+                        <span class="flex shrink-0 items-center gap-3">{{if $.Traffic}}{{with index $.Traffic.SiteGraphs .Name}}{{template "traffic_graph" (dict "Graph" . "Day" true "Attrs" (attrs `width="112" height="28" aria-hidden="true" class="shrink-0 text-gray-900 dark:text-gray-50"`))}}{{end}}{{end}}<span class="tabular-nums text-gray-500 dark:text-gray-500">{{.Requests}}</span></span>
                     </div>
                     <div class="mt-1 flex w-full items-center" role="img" aria-label="{{.Share}}% of requests">
                         <div class="relative flex h-2 w-full items-center rounded-full bg-blue-200 dark:bg-blue-500/30">
@@ -261,7 +261,7 @@
     {{template "chrome_after_main" .}}
     </div>
 </div>
-{{if .Traffic}}<script src="/static/dist/js/traffic-graph.js"></script>{{end}}
+{{if .Traffic}}<script src="{{asset "/static/dist/js/charts.js"}}"></script><script src="{{asset "/static/dist/js/traffic-graph.js"}}"></script>{{end}}
 {{template "chrome_scripts_bottom" .}}
 </body>
 </html>

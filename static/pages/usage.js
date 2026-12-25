@@ -45,14 +45,7 @@ function updateHomeUsage(data) {
     $('#current_disk_usage_percentage_also, .home_usage').text(percent + '%');
     setUsageWarning('disk', percent >= 90 ? `Disk / is ${percent}% full. Free up space or add disk before it fills up, services and databases stop when it does.` : '');
 
-    // ring gauge, thresholds match the usage meters
-    const radius = 28, circ = 2 * Math.PI * radius;
-    const offset = circ - (Math.min(percent, 100) / 100) * circ;
-    $('#donut_fill').css('stroke-dashoffset', offset)
-        .removeClass('stroke-blue-500 stroke-yellow-500 stroke-red-500')
-        .addClass(meterStroke(percent));
-    $('#donut').attr('aria-valuenow', percent);
-    $('#donut_percent').text(percent + '%');
+    updateTile('disk', percent, `${formatDiskSize(home.used)} / ${formatDiskSize(home.total)}`);
 
     // Disk info
     $('#disk_device').text(home.device || 'N/A');
@@ -61,11 +54,6 @@ function updateHomeUsage(data) {
     $('#disk_used').text(formatDiskSize(home.used));
     $('#disk_free').text(formatDiskSize(home.free));
 
-}
-
-// blue below 70%, yellow from 70%, red from 90%
-function meterStroke(percent) {
-    return percent >= 90 ? 'stroke-red-500' : percent >= 70 ? 'stroke-yellow-500' : 'stroke-blue-500';
 }
 
 function fetchDiskUsage() {
@@ -84,216 +72,111 @@ function updateRamInfo() {
         setUsageWarning('swap', swapPercent >= 90 ? `Swap is ${swapPercent}% used, so the server is short on memory. Add RAM, lower memory usage or increase swap.` : '');
         $("#swap-human-readable-info").html(`${swap.used} / ${swap.total} (${swap.percent})`);
         updateRamChart(data.human_readable);
+        updateTile('ram', ramPercent, `${ram.used} / ${ram.total}`);
+        updateTile('swap', swapPercent || 0, swapPercent || toGB(swap.total) ? `${swap.used} / ${swap.total}` : 'No swap');
     });
 }
 
-// --- Chart theme ---
-// same grid, text and series colors as charts.js, so ApexCharts follows dark mode too
-const apexColors = { blue: '#3b82f6', emerald: '#10b981', violet: '#8b5cf6', amber: '#f59e0b', cyan: '#06b6d4', pink: '#ec4899', orange: '#f97316', gray: '#9ca3af' };
 function escapeHtml(v) {
     return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-// data tooltip on the popover surface, gray-500 labels and gray-900 tabular values
-function apexTooltip(fmt) {
-    return function ({ series, dataPointIndex, w }) {
-        const x = w.globals.seriesX[0] ? w.globals.seriesX[0][dataPointIndex] : null;
-        const rows = w.globals.seriesNames.map((name, i) => {
-            const v = series[i] ? series[i][dataPointIndex] : null;
-            if (v === null || v === undefined) return '';
-            return '<div class="flex items-center justify-between gap-4"><span class="flex items-center gap-1.5 text-gray-500 dark:text-gray-500"><span class="size-2 rounded-sm" style="background:' + w.globals.colors[i] + '"></span>' + escapeHtml(name) + '</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50">' + escapeHtml(fmt ? fmt(v) : v) + '</span></div>';
-        }).join('');
-        const title = x ? '<div class="mb-1 font-medium text-gray-900 dark:text-gray-50">' + new Date(x).toLocaleTimeString() + '</div>' : '';
-        return '<div class="rounded-md border border-gray-200 bg-white p-2 text-xs shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">' + title + '<div class="space-y-1">' + rows + '</div></div>';
-    };
-}
-function apexTheme() {
-    const dark = document.documentElement.classList.contains('dark');
-    return {
-        chart: { background: 'transparent', foreColor: '#6b6b6b', fontFamily: 'Geist, ui-sans-serif, system-ui, sans-serif' },
-        grid: { borderColor: dark ? '#262626' : '#e5e5e5', xaxis: { lines: { show: false } }, yaxis: { lines: { show: true } } },
-        theme: { mode: dark ? 'dark' : 'light' }
-    };
-}
-const apexLegend = { position: 'top', horizontalAlign: 'right', fontSize: '12px', markers: { width: 8, height: 8, size: 4, radius: 2, shape: 'square' } };
-function themed(opts) {
-    const t = apexTheme();
-    return {
-        ...opts,
-        chart: { toolbar: { show: false }, zoom: { enabled: false }, ...opts.chart, ...t.chart },
-        grid: { ...t.grid, ...opts.grid },
-        theme: t.theme,
-        legend: { ...apexLegend, ...opts.legend },
-        dataLabels: { enabled: false },
-        tooltip: { shared: true, custom: apexTooltip(opts.tooltipValue), ...opts.tooltip }
-    };
-}
-// recolor charts already on the page when the theme switches
-new MutationObserver(() => {
-    [chartRam, chartLoad, chartIO, chartNet].forEach(c => { if (c) c.updateOptions(apexTheme(), false, false); });
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-// --- RAM Chart ---
-let chartRam;
-function initRamChart() {
-    chartRam = new ApexCharts(document.getElementById('chart-ram'), themed({
-        chart: { type: "area", height: 250, animations: { enabled: false }},
-        series: [
-            { name: "Used RAM (GB)", data: [] },
-            { name: "Total RAM (GB)", data: [] }
-        ],
-        xaxis: { type: "datetime" },
-        yaxis: { title: { text: "Memory (GB)" }},
-        // total is the comparison line, so it's gray and dashed
-        colors: [apexColors.blue, apexColors.gray],
-        fill: { type: "solid", opacity: [0.1, 0] },
-        stroke: { curve: 'smooth', width: 2, dashArray: [0, 4] }
-    }));
-    chartRam.render();
+// --- Charts ---
+const chartPoints = 60;
+// times are the server's, like in the history
+const serverClock = Date.parse(window.serverTime) - Date.now();
+const recentUsage = (window.recentUsage || []).filter(s => Date.now() + serverClock - Date.parse(s.ts.replace(' ', 'T')) < 6 * 36e5).slice(-chartPoints);
+// past gives the values of a saved snapshot, disk and network speed aren't saved so they start empty
+function liveChart(id, series, unit, y, past) {
+    const start = past ? recentUsage : [];
+    const th = opChart.theme();
+    const ink = () => opChart.ink(), gray = () => opChart.rgb('gray');
+    const tooltip = opChart.tooltip();
+    tooltip.callbacks = { label: c => c.dataset.label + ': ' + formatDecimal(c.parsed.y) + unit };
+    return new Chart(document.getElementById(id), {
+        type: 'line',
+        data: {
+            labels: start.map(s => s.ts.slice(11, 16)),
+            datasets: series.map((s, i) => ({
+                label: s.label, data: start.map(s => past(s)[i]),
+                borderColor: i ? gray : ink, pointHoverBackgroundColor: i ? gray : ink, borderDash: s.dash || [],
+                borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: 'monotone',
+                fill: s.area ? 'start' : false, backgroundColor: s.area ? opChart.fade : (i ? gray : ink)
+            }))
+        },
+        plugins: [opChart.cursor],
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false }, tooltip },
+            scales: {
+                x: { ticks: { color: th.tick, maxTicksLimit: 6, maxRotation: 0, autoSkipPadding: 24 }, grid: { display: false } },
+                y: { min: 0, grid: { color: th.grid }, ticks: { color: th.tick, maxTicksLimit: 5, callback: v => formatDecimal(v) + unit }, ...y }
+            }
+        }
+    });
 }
 
+function addReading(chart, values) {
+    // new arrays, moving the old ones leaves the dot under the pointer behind
+    const next = (list, v) => [...list, v].slice(-chartPoints);
+    chart.data.labels = next(chart.data.labels, new Date(Date.now() + serverClock).toLocaleTimeString('en-GB'));
+    chart.data.datasets.forEach((d, i) => { d.data = next(d.data, values[i]); });
+    chart.update('none');
+}
+
+// a circle at the top of the page
+function updateTile(key, percent, note) {
+    const tile = document.querySelector(`[data-tile="${key}"]`), ring = tile.querySelector('[data-usage-ring]');
+    tile.querySelector('[data-usage-value]').textContent = Math.round(percent) + '%';
+    tile.querySelector('[data-usage-note]').textContent = note;
+    ring.setAttribute('stroke-dasharray', Math.min(100, percent) + ' 100');
+    ring.setAttribute('class', percent >= 90 ? 'stroke-red-500' : percent >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
+}
+
+let chartRam, chartLoad, chartCpu, chartIO, chartNet;
+function initCharts() {
+    chartLoad = liveChart('chart-load', [{ label: '1 min' }, { label: '5 min' }, { label: '15 min', dash: [4, 3] }], '', { suggestedMax: 1 },
+        s => [+s.load['1m'], +s.load['5m'], +s.load['15m']]);
+    chartCpu = liveChart('chart-cpu', [{ label: 'CPU', area: true }], '%', { suggestedMax: 20 }, s => [s.cpu_pct]);
+    chartRam = liveChart('chart-ram', [{ label: 'RAM', area: true }, { label: 'Swap' }], ' GB', {},
+        s => [formatGB(s.mem.used_mb), formatGB(s.swap.used_mb)]);
+    chartIO = liveChart('chart-io', [{ label: 'Read', area: true }, { label: 'Write' }], ' MB/s', { suggestedMax: 1 });
+    chartNet = liveChart('chart-net', [{ label: 'Received', area: true }, { label: 'Sent' }], ' MB/s', { suggestedMax: 1 });
+}
+
+const formatGB = mb => +(mb / 1024).toFixed(2);
+// "3.50 GB" or "380 MB" in GB
+function toGB(text) {
+    const unit = { K: 1 / 1024 / 1024, M: 1 / 1024, G: 1, T: 1024 }[(String(text).match(/[KMGT]/i) || ['G'])[0].toUpperCase()];
+    return +(parseFloat(text) * unit).toFixed(2) || 0;
+}
 function updateRamChart(mem) {
-    const now = Date.now();
-    const used = parseFloat(mem.ram.used), total = parseFloat(mem.ram.total);
-    chartRam.updateSeries([
-        { name: "Used RAM (GB)", data: [...chartRam.w.config.series[0].data, [now, used]] },
-        { name: "Total RAM (GB)", data: [...chartRam.w.config.series[1].data, [now, total]] }
-    ]);
-    chartRam.updateOptions({
-        series: chartRam.w.config.series.map(s => ({ name: s.name, data: s.data.slice(-100) }))
+    const y = chartRam.options.scales.y;
+    y.max = Math.ceil(Math.max(toGB(mem.ram.total), toGB(mem.swap.used)));
+    y.ticks.stepSize = y.max / 4;
+    addReading(chartRam, [toGB(mem.ram.used), toGB(mem.swap.used)]);
+}
+
+// MB/s of two counters summed over all disks or interfaces, null for the first reading
+const lastCounters = {};
+function rates(key, data, fields) {
+    const now = Date.now(), last = lastCounters[key];
+    lastCounters[key] = { now, data };
+    if (!last) return null;
+    return fields.map(f => {
+        let sum = 0;
+        for (const k in data) if (last.data[k]) sum += Math.max(0, data[k][f] - last.data[k][f]);
+        return +(sum / 1024 / 1024 / ((now - last.now) / 1000)).toFixed(2);
     });
 }
-
-// --- Load Chart ---
-let chartLoad;
-function initLoadChart() {
-    chartLoad = new ApexCharts(document.getElementById('chart-load'), themed({
-        chart: { type: "line", height: 250, animations: { enabled: true }},
-        series: [
-            { name: "1 min load", data: [] },
-            { name: "5 min load", data: [] },
-            { name: "15 min load", data: [] }
-        ],
-        xaxis: {
-            type: "datetime",
-            labels: {
-                formatter: v => new Date(v).toLocaleTimeString()
-            }
-        },
-        yaxis: {
-            title: { text: "Load" },
-            labels: {
-                formatter: value => parseFloat(value.toFixed(2)).toString()
-            }
-        },
-        colors: [apexColors.blue, apexColors.emerald, apexColors.violet],
-        stroke: { curve: 'smooth', width: 2 },
-        tooltipValue: value => parseFloat(value.toFixed(2)).toString()
-    }));
-    chartLoad.render();
+function updateIOChart(data) {
+    const r = rates('io', data, ['read_bytes', 'write_bytes']);
+    if (r) addReading(chartIO, r);
 }
-
-
-function updateLoadChart(load) {
-    const now = Date.now();
-    chartLoad.updateSeries([
-        { name: "1 min load", data: [...chartLoad.w.config.series[0].data, [now, +load.load1min]] },
-        { name: "5 min load", data: [...chartLoad.w.config.series[1].data, [now, +load.load5min]] },
-        { name: "15 min load", data: [...chartLoad.w.config.series[2].data, [now, +load.load15min]] }
-    ]);
-    chartLoad.updateOptions({
-        series: chartLoad.w.config.series.map(s => ({ name: s.name, data: s.data.slice(-50) }))
-    });
-}
-
-// --- IO Chart ---
-let chartIO;
-function initIOChart() {
-    chartIO = new ApexCharts(document.getElementById('chart-io'), themed({
-        chart: { type: 'area', height: 220, animations: { enabled: false }},
-        series: [
-            { name: "Read MB/s", data: [] },
-            { name: "Write MB/s", data: [] }
-        ],
-        xaxis: { type: 'datetime' },
-        yaxis: { title: { text: "MB/s" }},
-        colors: [apexColors.blue, apexColors.emerald],
-        fill: { type: "solid", opacity: 0.1 },
-        stroke: { curve: 'smooth', width: 2 }
-    }));
-    chartIO.render();
-}
-let lastIOStats = null;
-let lastIOTimestamp = null;
-function updateIOChart(ioData) {
-    const now = Date.now();
-    // Calculate delta for MB/s
-    let r = 0, w = 0;
-    let rps = 0, wps = 0;
-    if (lastIOStats && lastIOTimestamp) {
-        let dt = (now - lastIOTimestamp) / 1000.0;
-        for (const k in ioData) {
-            let prev = lastIOStats[k] || {};
-            rps += ((ioData[k].read_bytes - (prev.read_bytes || 0)) / 1024 / 1024) / dt;
-            wps += ((ioData[k].write_bytes - (prev.write_bytes || 0)) / 1024 / 1024) / dt;
-        }
-        r = +rps.toFixed(2);
-        w = +wps.toFixed(2);
-    }
-    lastIOStats = JSON.parse(JSON.stringify(ioData));
-    lastIOTimestamp = now;
-
-    chartIO.updateSeries([
-        { name: "Read MB/s", data: [...chartIO.w.config.series[0].data, [now, r]] },
-        { name: "Write MB/s", data: [...chartIO.w.config.series[1].data, [now, w]] }
-    ]);
-    chartIO.updateOptions({
-        series: chartIO.w.config.series.map(s => ({ name: s.name, data: s.data.slice(-50) }))
-    });
-}
-
-// --- Network Chart ---
-let chartNet;
-function initNetChart() {
-    chartNet = new ApexCharts(document.getElementById('chart-net'), themed({
-        chart: { type: 'area', height: 220, animations: { enabled: false }},
-        series: [
-            { name: "Sent MB/s", data: [] },
-            { name: "Recv MB/s", data: [] }
-        ],
-        xaxis: { type: 'datetime' },
-        yaxis: { title: { text: "MB/s" }},
-        colors: [apexColors.blue, apexColors.emerald],
-        fill: { type: "solid", opacity: 0.1 },
-        stroke: { curve: 'smooth', width: 2 }
-    }));
-    chartNet.render();
-}
-let lastNetStats = null;
-let lastNetTimestamp = null;
-function updateNetChart(netData) {
-    const now = Date.now();
-    let s = 0, r = 0;
-    let sps = 0, rps = 0;
-    if (lastNetStats && lastNetTimestamp) {
-        let dt = (now - lastNetTimestamp) / 1000.0;
-        for (const k in netData) {
-            let prev = lastNetStats[k] || {};
-            sps += ((netData[k].bytes_sent - (prev.bytes_sent || 0)) / 1024 / 1024) / dt;
-            rps += ((netData[k].bytes_recv - (prev.bytes_recv || 0)) / 1024 / 1024) / dt;
-        }
-        s = +sps.toFixed(2);
-        r = +rps.toFixed(2);
-    }
-    lastNetStats = JSON.parse(JSON.stringify(netData));
-    lastNetTimestamp = now;
-
-    chartNet.updateSeries([
-        { name: "Sent MB/s", data: [...chartNet.w.config.series[0].data, [now, s]] },
-        { name: "Recv MB/s", data: [...chartNet.w.config.series[1].data, [now, r]] }
-    ]);
-    chartNet.updateOptions({
-        series: chartNet.w.config.series.map(s => ({ name: s.name, data: s.data.slice(-50) }))
-    });
+function updateNetChart(data) {
+    const r = rates('net', data, ['bytes_recv', 'bytes_sent']);
+    if (r) addReading(chartNet, r);
 }
 
 // --- Server Load ---
@@ -319,7 +202,7 @@ function getServerLoad() {
         $('#load1min').text(formatDecimal(l1));
         $('#load5min').text(formatDecimal(l5));
         $('#load15min').text(formatDecimal(l15));
-        updateLoadChart({ load1min: l1, load5min: l5, load15min: l15 });
+        addReading(chartLoad, [l1, l5, l15]);
         // 5 min average so a short spike doesn't warn
         const loadPercent = usageCores ? Math.round(l5 / usageCores * 100) : 0;
         const [text, note] = loadWarning(l5, loadPercent, usageCores, cpuReadings, +load.io_wait || 0, +load.memory_wait || 0);
@@ -356,6 +239,8 @@ function fetchCpuUsage() {
         container.attr('aria-label', `Per-core CPU load, ${count} cores, ${avg}% on average`);
         setUsageWarning('cpu', avg >= 90 ? `CPU is ${avg}% used. Check Processes for what's using it.` : '');
         $('#cpu_total').text(avg + '%');
+        addReading(chartCpu, [+avg]);
+        updateTile('cpu', +avg, count === 1 ? '1 core' : count + ' cores');
     });
 }
 
@@ -452,10 +337,9 @@ function refreshServerLoadAndRamUsage() {
 // --- Init ---
 $(function () {
     fetchDiskUsage();
-    initLoadChart();
-    initRamChart();
-    initIOChart();
-    initNetChart();
+    initCharts();
+    // speed needs two readings
+    [0, 1000].forEach(ms => setTimeout(() => { fetchIO(); fetchNetwork(); }, ms));
     refreshServerLoadAndRamUsage();
     setupTabEvents();
     setupMemoryActions();

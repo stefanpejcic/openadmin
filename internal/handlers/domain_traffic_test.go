@@ -79,9 +79,14 @@ func TestTrafficSpark(t *testing.T) {
 	if s.Total != 11 || s.Errors != 5 || !strings.HasSuffix(s.Counts, ",0,1,10/5") || s.From != 977*3600 {
 		t.Errorf("got %+v", s)
 	}
-	if s.Bars != "M88 22h3v2h-3zM92 0h3v24h-3z" || s.Failed != "M92 12h3v12h-3z" {
-		t.Errorf("bars %q failed %q", s.Bars, s.Failed)
+	// flat until the last two hours, the last one is the top
+	if !strings.HasPrefix(s.Line, "M0.0 23.0C1.4 23.0 ") || !strings.HasSuffix(s.Line, " 96.0 2.0") {
+		t.Errorf("line %q", s.Line)
 	}
+	if !strings.HasPrefix(s.Failed, "M91.8 23.0C") || !strings.HasSuffix(s.Failed, " 96.0 12.5") {
+		t.Errorf("failed %q", s.Failed)
+	}
+
 }
 
 func TestTrafficSparkBusy(t *testing.T) {
