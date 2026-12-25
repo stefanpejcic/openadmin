@@ -172,6 +172,9 @@ document.addEventListener('keydown', function (e) {
 })();
 </script>
 <style>
+.nt-list #bulk-actions-bar { padding-left: 1rem; padding-right: 1rem; }
+.nt-list #bulk-actions-bar form { flex-direction: column; align-items: stretch; }
+.nt-list #bulk-actions-bar form > :last-child { justify-content: flex-end; }
 .nt-list thead th { border: 0; box-shadow: inset 0 -1px var(--color-gray-200); }
 .dark .nt-list thead th { box-shadow: inset 0 -1px var(--color-gray-800); }
 /* overflow hidden would make this the scroll box and the list would never stay in view */
@@ -290,7 +293,7 @@ document.addEventListener('keydown', function (e) {
 
 
 		<div id="tour-notifications-table" class="nt-split border-y border-gray-200 lg:flex dark:border-gray-800">
-			<div class="nt-list max-lg:hidden lg:w-96 lg:shrink-0 lg:border-r lg:border-gray-200 lg:dark:border-gray-800">
+			<div data-bulk-box class="nt-list max-lg:hidden lg:w-96 lg:shrink-0 lg:border-r lg:border-gray-200 lg:dark:border-gray-800">
 				{{template "bulk_open" (dict "Table" "#notifications_table" "Endpoint" "/notifications/bulk")}}
 				<table class="w-full table-fixed" id="notifications_table">
 					<colgroup><col class="w-10 sm:w-12 lg:w-14"><col></colgroup>

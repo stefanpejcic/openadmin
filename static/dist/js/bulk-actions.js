@@ -12,12 +12,13 @@ function bulkActions(cfg) {
         // an object, a string :style would overwrite x-show's display:none
         bulkBarStyle: {},
 
-        // fixed to the bottom of the screen but only as wide as main, so it doesn't cover the sidebar
+        // fixed to the bottom of the screen but only as wide as main, so it doesn't cover the sidebar, or as the [data-bulk-box] around the table
         bulkPlaceBar() {
             const main = this.$root.closest('main') || document.querySelector('main');
             if (!main) return;
+            const box = this.$el.closest('[data-bulk-box]');
             const place = () => {
-                const rect = main.getBoundingClientRect();
+                const rect = (box && box.offsetWidth ? box : main).getBoundingClientRect();
                 this.bulkBarStyle = { left: rect.left + 'px', right: Math.max(0, window.innerWidth - rect.right) + 'px' };
             };
             place();
