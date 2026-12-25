@@ -11,6 +11,8 @@ type BulkAction struct {
 	Icon    string     // name from bulk_icons.go, on small screens the button shows just this
 	// success flash gives just the count, for items whose names mean nothing to the user
 	CountOnly bool
+	// the action only starts the work, the success flash says so instead of completed
+	Background bool
 }
 
 // BulkInput describes the value field shown on confirm, Options turns it into a select and Fields into a pick-what-to-change select with one field per choice

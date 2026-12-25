@@ -140,6 +140,9 @@ func (s websiteRow) GitOthers() string {
 // BulkSkip is the bulk actions this row can't run
 func (s websiteRow) BulkSkip() string {
 	var skip []string
+	if !s.CanUpdate() {
+		skip = append(skip, "update")
+	}
 	if !s.IsWordPress() {
 		skip = append(skip, "vulnerability")
 	}

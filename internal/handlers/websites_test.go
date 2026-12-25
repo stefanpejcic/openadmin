@@ -31,7 +31,11 @@ func newWebsitesTestServer(t *testing.T, ws *Websites) (*httptest.Server, *http.
 		mux.HandleFunc("POST /websites/scan", ws.HandleScan)
 		mux.HandleFunc("POST /websites/detach", ws.HandleDetach)
 		mux.HandleFunc("POST /websites/git/{action}", ws.HandleGit)
+		mux.HandleFunc("POST /websites/update", ws.HandleUpdate)
 		mux.HandleFunc("POST /websites/{check}", ws.HandleCheck)
+		mux.HandleFunc("POST /websites/bulk", func(w http.ResponseWriter, r *http.Request) {
+			ServeBulkDispatch(sessions, mux, w, r, WebsitesBulkActions(false, false), ws.BulkRoute)
+		})
 	})
 }
 
@@ -371,7 +375,7 @@ func TestWebsitesGit(t *testing.T) {
 	if m := row.Menu(); m["gitPull"] != false || m["gitDeploy"] != false || m["git"] != 1 {
 		t.Errorf("menu flags = %v", m)
 	}
-	if got := row.BulkSkip(); got != "vulnerability,git_pull,git_deploy" {
+	if got := row.BulkSkip(); got != "update,vulnerability,git_pull,git_deploy" {
 		t.Errorf("BulkSkip = %q", got)
 	}
 

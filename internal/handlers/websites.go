@@ -64,6 +64,7 @@ type websiteRow struct {
 
 	Speed         *pageSpeed   `json:"pagespeed"`                // nil when there's no report yet
 	LatestVersion string       `json:"latest_version,omitempty"` // set on wordpress sites that are behind it
+	Update        wpUpdateJob  `json:"-"`
 	Vulns         *vulnReport  `json:"vulnerabilities"`
 	Imunify       *imunifyUser `json:"imunify,omitempty"`
 	Git           []gitRepo    `json:"git"` // OpenPanel repositories deploying into this site // the owner's last ImunifyAV scan, nil when imunify isn't installed or never scanned them          // nil when there's no report, opencli only writes one when something was found
@@ -78,6 +79,9 @@ func hostDocroot(userContext, docroot string) string {
 	return "/home/" + userContext + "/files" + rest
 }
 
+// Suspended is true when the owner's account is
+func (s websiteRow) Suspended() bool { return strings.Contains(s.Owner, "SUSPENDED_") }
+
 // Menu is what the page's shared actions menu needs to know about the row
 func (s websiteRow) Menu() map[string]any {
 	// same as the stripSuspendedPrefix template func
@@ -86,6 +90,7 @@ func (s websiteRow) Menu() map[string]any {
 		login = login[i+1:]
 	}
 	return map[string]any{"id": s.ID, "name": s.SiteName, "owner": s.Owner, "login": login, "domain": s.Domain, "wp": s.IsWordPress(), "scan": s.Imunify != nil,
+		"update": s.CanUpdate(), "latest": s.LatestVersion,
 		"git": len(s.Git), "gitPull": s.GitRemote(), "gitDeploy": s.GitDeployable()}
 }
 
@@ -593,6 +598,9 @@ func (ws *Websites) ServeList(w http.ResponseWriter, r *http.Request) {
 		if latestWP != "" && sites[i].IsWordPress() && sites[i].Version != "" && compareVersionTags(sites[i].Version, latestWP) < 0 {
 			sites[i].LatestVersion = latestWP
 		}
+		if sites[i].IsWordPress() {
+			sites[i].Update = wpUpdateOf(sites[i].ID)
+		}
 	}
 
 	imunify := imunifyInstalled()
@@ -756,6 +764,7 @@ func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 
 func WebsitesBulkActions(imunify, git bool) []webtemplates.BulkAction {
 	actions := []webtemplates.BulkAction{
+		{Key: "update", Icon: "arrow-up", Label: "Update WordPress", Confirm: "Update WordPress to the newest version on the selected websites? No backup is made first.", Background: true},
 		{Key: "pagespeed", Icon: "refresh-cw", Label: "Check PageSpeed", Confirm: "Run a Google PageSpeed check for the selected websites?"},
 		{Key: "vulnerability", Icon: "shield-check", Label: "Scan for vulnerabilities", Confirm: "Scan the selected WordPress sites for vulnerable plugins and themes?"},
 	}
@@ -793,6 +802,11 @@ func (ws *Websites) BulkRoute(action, _, item string) (*BulkCall, BulkResult) {
 			return BulkSkip("ImunifyAV scan already queued for " + site.Owner + ".")
 		}
 		return BulkDo(BulkCall{Label: site.SiteName, Method: http.MethodPost, Path: "/security/imunify/" + url.PathEscape(site.Owner)})
+	case "update":
+		if !site.IsWordPress() {
+			return BulkSkip("Not a WordPress site.")
+		}
+		return BulkDo(BulkCall{Label: site.SiteName, Method: http.MethodPost, Path: "/websites/update", Form: form})
 	case "detach":
 		return BulkDo(BulkCall{Label: site.SiteName, Method: http.MethodPost, Path: "/websites/detach", Form: form})
 	case "git_pull", "git_deploy":

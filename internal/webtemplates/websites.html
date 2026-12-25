@@ -182,6 +182,7 @@
 {{$suspended := contains $owner "SUSPENDED_"}}
 {{$type := lower .Type}}
 {{$id := .ID}}
+{{$ok := .Update.OK}}
                     <tr x-show="(typeFilter === '' || typeFilter === {{toJSON $type}}) && (searchQuery === '' || {{toJSON (lower (printf "%s %s %s %s %s" .SiteName $owner .Domain .AdminEmail .Type))}}.includes(searchQuery.toLowerCase()))" class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
 {{template "bulk_row_checkbox" (dict "Key" (printf "%d" .ID) "Label" .SiteName "Skip" .BulkSkip "Bar" (and $suspended "bg-red-500"))}}
                         <td class="p-4 text-sm whitespace-nowrap py-2 font-medium text-gray-900 dark:text-gray-50 text-left">
@@ -202,10 +203,11 @@
                         </td>
                         <td data-col="version" class="p-4 text-sm whitespace-nowrap py-2 text-gray-600 dark:text-gray-400 text-left tabular-nums">
                             <div>{{if .Version}}{{.Version}}{{else}}<span class="text-gray-400 dark:text-gray-600">—</span>{{end}}</div>
-                            {{if .LatestVersion}}<span class="mt-1 inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20" title="WordPress {{.LatestVersion}} is available">
+                            {{if .Update.Running}}<span data-wp-updating class="mt-1 inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20">Updating…</span>{{else if .LatestVersion}}<span class="mt-1 inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20" title="WordPress {{.LatestVersion}} is available">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg>
                                 {{.LatestVersion}} available
-                            </span>{{end}}
+                            </span>
+                            {{with .Update.Message}}<p class="mt-1 max-w-xs whitespace-normal text-xs {{if $ok}}text-gray-500 dark:text-gray-500{{else}}text-red-600 dark:text-red-500{{end}}">{{.}}</p>{{end}}{{end}}
                         </td>
                         {{if $root.GitEnabled}}<td data-col="git" class="p-4 text-sm whitespace-nowrap py-2 text-left">
                             {{$row := .}}{{with .Git}}{{$g := index . 0}}
@@ -324,6 +326,7 @@
             <template x-if="menu.gitDeploy"><li class="flex" role="none"><button type="button" @click="post('/websites/git/deploy')" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Git: deploy</button></li></template>
             <template x-if="menu.owner"><li class="flex" role="none"><a :href="'/login/token/' + menu.login + '?next=' + encodeURIComponent('/website?domain=' + menu.name + '&tab=git')" target="_blank" :title="'Log in to OpenPanel as ' + menu.login + ' and open the Git tab of this site'" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full" x-text="menu.git ? 'Git: manage repositories' : 'Git: set up a repository'"></a></li></template>
             {{end}}
+            <template x-if="menu.update"><li class="flex" role="none"><button type="button" @click="opConfirm('Update WordPress on ' + menu.name + ' to ' + menu.latest + '? No backup is made first.').then(ok => ok && post('/websites/update'))" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full" x-text="'Update WordPress to ' + menu.latest"></button></li></template>
             <li class="flex" role="none"><button type="button" @click="post('/websites/pagespeed')" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Check PageSpeed</button></li>
             {{if .Imunify}}<template x-if="menu.owner"><li class="flex" role="none"><button type="button" @click="post('/security/imunify/' + menu.owner)" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Scan with ImunifyAV</button></li></template>{{end}}
             <template x-if="menu.wp"><li class="flex" role="none"><button type="button" @click="post('/websites/vulnerability')" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Scan for vulnerabilities</button></li></template>
@@ -386,6 +389,23 @@ document.addEventListener('alpine:init', () => {
             this.$watch('columns', () => {
                 try { localStorage.setItem('websitescolumnsVisibility', JSON.stringify(this.columns)); } catch (e) {}
             }, { deep: true });
+            this.watchUpdates();
+        },
+        // swaps in the fresh rows of sites that are being updated, by the checkbox value since ids repeat across a cluster's servers
+        watchUpdates() {
+            if (!document.querySelector('[data-wp-updating]')) return;
+            setTimeout(async () => {
+                try {
+                    const r = await fetch(window.location.href);
+                    const page = r.ok && !r.redirected ? new DOMParser().parseFromString(await r.text(), 'text/html') : null;
+                    if (page) document.querySelectorAll('[data-wp-updating]').forEach(el => {
+                        const row = el.closest('tr'), key = row.querySelector('.bulk-select-box')?.value;
+                        const fresh = [...page.querySelectorAll('#websites_table .bulk-select-box')].find(cb => cb.value === key)?.closest('tr');
+                        if (fresh && !fresh.querySelector('[data-wp-updating]')) row.replaceWith(document.adoptNode(fresh));
+                    });
+                } catch (e) {}
+                this.watchUpdates();
+            }, 5000);
         },
         showScan: false,
         scanQuery: '',
