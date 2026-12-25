@@ -449,7 +449,8 @@
       box.querySelector("[data-usage-value]").textContent = Math.round(v * 10) / 10 + "%";
       box.querySelector("[data-usage-note]").textContent = i === undefined ? "Peak " + Math.round(peak * 10) / 10 + "%" : "At " + view.labels[i];
       ring.setAttribute("stroke-dasharray", Math.min(100, v) + " 100");
-      ring.setAttribute("class", v >= 90 ? "stroke-red-500" : v >= 70 ? "stroke-yellow-500" : "stroke-gray-900 dark:stroke-gray-50");
+      // full swap is normal on many servers, so it never goes red
+      ring.setAttribute("class", v >= 90 && k !== "swap" ? "stroke-red-500" : v >= 70 ? "stroke-yellow-500" : "stroke-gray-900 dark:stroke-gray-50");
     });
   }
 

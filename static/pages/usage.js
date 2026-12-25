@@ -131,7 +131,8 @@ function updateTile(key, percent, note) {
     tile.querySelector('[data-usage-value]').textContent = Math.round(percent) + '%';
     tile.querySelector('[data-usage-note]').textContent = note;
     ring.setAttribute('stroke-dasharray', Math.min(100, percent) + ' 100');
-    ring.setAttribute('class', percent >= 90 ? 'stroke-red-500' : percent >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
+    // full swap is normal on many servers, so it never goes red
+    ring.setAttribute('class', percent >= 90 && key !== 'swap' ? 'stroke-red-500' : percent >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
 }
 
 let chartRam, chartLoad, chartCpu, chartIO, chartNet;

@@ -158,7 +158,7 @@ function updateSSEUI(data) {
             showCard("memory", { title: "RAM", pct, value: mem.ram.percent, note: servers.length ? `Fullest server: ${servers[0].name}` : "", rows: servers.map(s => tipRow(s.name, `${s.ram.used} of ${s.ram.total}`, parseFloat(s.ram.percent))).join("") });
         } else {
             showCard("memory", { title: "RAM", pct, value: mem.ram.percent, note: `${mem.ram.used} of ${mem.ram.total} used`,
-                rows: tipRow("Available", mem.ram.available) + (parseFloat(mem.swap.total) ? tipRow("Swap", `${mem.swap.used} of ${mem.swap.total}`, parseFloat(mem.swap.percent)) : tipRow("Swap", "None")) });
+                rows: tipRow("Available", mem.ram.available) + (parseFloat(mem.swap.total) ? tipRow("Swap", `${mem.swap.used} of ${mem.swap.total}`, Math.min(99, parseFloat(mem.swap.percent))) : tipRow("Swap", "None")) });
         }
         flagUsage('memory', usageLevel(pct), `RAM is ${pct.toFixed(0)}% used`);
     }
