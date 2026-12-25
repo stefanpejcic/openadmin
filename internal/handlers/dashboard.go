@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"os"
@@ -93,6 +94,8 @@ type dashboardPageData struct {
 	OSMoveHint bool
 	// sharing usage totals is on and no administrator has answered the notice yet
 	UsageNotice *usageNotice
+	// Enterprise is offered on the Community edition after a week of uptime, until an administrator closes it
+	UpgradeNotice bool
 }
 
 // onboardingPageData is the 3-step wizard shown after login until it's dismissed
@@ -210,6 +213,8 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		Urgent:             urgentNotification(time.Now()),
 		BusiestDomains:     busiestDomains(d.MySQL, 5, time.Now()),
 		UsageNotice:        usageNoticeFor(!chrome.IsReseller && !chrome.TourShow),
+		// TODO: upgrade nag, not used yet, uncomment this and POST /dashboard/upgrade-dismiss in main.go to offer Enterprise on Community
+		// UpgradeNotice: !chrome.IsReseller && !chrome.TourShow && showUpgradeNotice(),
 	})
 }
 
@@ -642,6 +647,56 @@ func (d *Dashboard) HandleQuickStartDismiss(w http.ResponseWriter, r *http.Reque
 			writeJSONError(w, http.StatusInternalServerError, "Could not save quick start state.")
 			return
 		}
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// UpgradeDismissedFile exists once an administrator closed the Enterprise offer on the dashboard, it never shows again then
+var UpgradeDismissedFile = "/etc/openpanel/openadmin/config/upgrade_notice.dismissed"
+
+// replaced in tests
+var upgradeNoticeBootTime = systemBootTime
+
+// showUpgradeNotice: only without a license key, an expired one is renewed and not upgraded, after a week of uptime and while nothing is wrong
+func showUpgradeNotice() bool {
+	if chromeSite.LicenseType != "Community" {
+		return false
+	}
+	if boot, ok := upgradeNoticeBootTime(); !ok || time.Since(boot) < 7*24*time.Hour {
+		return false
+	}
+	if _, err := os.Stat(UpgradeDismissedFile); !os.IsNotExist(err) {
+		return false
+	}
+	return urgentNotification(time.Now()) == nil && calmLastHour()
+}
+
+// calmLastHour says if CPU and RAM stayed under 80% on average over the last hour, false when sentinel doesn't record them
+func calmLastHour() bool {
+	if resourceUsageStale(time.Now()) != nil {
+		return false
+	}
+	var cpu, ram, n float64
+	for _, raw := range loadResourceUsageSnapshots(60) {
+		var row struct {
+			CPU float64 `json:"cpu_pct"`
+			Mem struct {
+				Pct float64 `json:"pct"`
+			} `json:"mem"`
+		}
+		if json.Unmarshal(raw, &row) == nil {
+			cpu, ram, n = cpu+row.CPU, ram+row.Mem.Pct, n+1
+		}
+	}
+	return n > 0 && cpu/n < 80 && ram/n < 80
+}
+
+// HandleUpgradeDismiss handles POST /dashboard/upgrade-dismiss
+func (d *Dashboard) HandleUpgradeDismiss(w http.ResponseWriter, r *http.Request) {
+	if err := os.WriteFile(UpgradeDismissedFile, nil, 0o644); err != nil {
+		log.Printf("upgrade notice: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Could not save that.")
+		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }

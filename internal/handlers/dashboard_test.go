@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -18,6 +19,7 @@ import (
 
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
+	"openadmin/internal/webtemplates"
 )
 
 // logs in through a real admindb and WithUserLoader like login_test.go, so CurrentUser goes through the real session path
@@ -581,6 +583,67 @@ func TestResourceUsageHistoryStartsWithTheLongestPeriod(t *testing.T) {
 		resp.Body.Close()
 		if !strings.Contains(string(body), "selected>"+want+"</option>") {
 			t.Errorf("data from %s should show %q", first, want)
+		}
+	}
+}
+
+func TestUpgradeNotice(t *testing.T) {
+	origFile, origType, origBoot := UpgradeDismissedFile, chromeSite.LicenseType, upgradeNoticeBootTime
+	t.Cleanup(func() {
+		UpgradeDismissedFile, chromeSite.LicenseType, upgradeNoticeBootTime = origFile, origType, origBoot
+	})
+	days, known := 8, true
+	upgradeNoticeBootTime = func() (time.Time, bool) { return time.Now().Add(-time.Duration(days) * 24 * time.Hour), known }
+	UpgradeDismissedFile = filepath.Join(t.TempDir(), "dismissed")
+
+	usage := func(cpu, ram int) {
+		withScratchResourceUsageSnapshotFile(t, fmt.Sprintf(`{"ts":"%s","cpu_pct":%d,"mem":{"pct":%d}}`+"\n", time.Now().Format("2006-01-02 15:04:05"), cpu, ram))
+	}
+	usage(10, 20)
+	origLog := NotificationsLogPath
+	NotificationsLogPath = filepath.Join(t.TempDir(), "notifications.log")
+	t.Cleanup(func() { NotificationsLogPath = origLog })
+
+	chromeSite.LicenseType = "Enterprise"
+	if showUpgradeNotice() {
+		t.Error("offered on Enterprise")
+	}
+	chromeSite.LicenseType = "Community"
+	if !showUpgradeNotice() {
+		t.Fatal("not offered on Community")
+	}
+	if days = 6; showUpgradeNotice() {
+		t.Error("offered before a week of uptime")
+	}
+	days = 8
+	if known = false; showUpgradeNotice() {
+		t.Error("offered without knowing the uptime")
+	}
+	known = true
+	for _, busy := range [][2]int{{95, 20}, {10, 95}} {
+		if usage(busy[0], busy[1]); showUpgradeNotice() {
+			t.Errorf("offered with CPU and RAM at %v", busy)
+		}
+	}
+	usage(10, 20)
+	rec := httptest.NewRecorder()
+	(&Dashboard{}).HandleUpgradeDismiss(rec, httptest.NewRequest(http.MethodPost, "/dashboard/upgrade-dismiss", nil))
+	if rec.Code != http.StatusOK || showUpgradeNotice() {
+		t.Errorf("still offered after it was closed, status %d", rec.Code)
+	}
+	UpgradeDismissedFile = filepath.Join(t.TempDir(), "missing", "dismissed")
+	rec = httptest.NewRecorder()
+	(&Dashboard{}).HandleUpgradeDismiss(rec, httptest.NewRequest(http.MethodPost, "/dashboard/upgrade-dismiss", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("not saved but status %d", rec.Code)
+	}
+	for _, show := range []bool{true, false} {
+		out, err := webtemplates.RenderToString("dashboard.html", dashboardPageData{UpgradeNotice: show})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out, `id="upgrade-notice"`) != show {
+			t.Errorf("show %v", show)
 		}
 	}
 }

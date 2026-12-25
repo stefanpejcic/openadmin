@@ -737,6 +737,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /dashboard/layout", auth.RequireLogin(sessions, authOpts, dash.HandleLayout))
 	mux.HandleFunc("GET /dashboard/summary", auth.RequireLogin(sessions, authOpts, dash.ServeSummary))
 	handlers.ChromeSummaryAttention = dash.SummaryNeedsAttention
+	// TODO: upgrade nag, not used yet, see UpgradeNotice in dashboard.go
+	// mux.HandleFunc("POST /dashboard/upgrade-dismiss", auth.RequireAdmin(sessions, authOpts, dash.HandleUpgradeDismiss))
 	mux.HandleFunc("POST /api/quickstart/dismiss", auth.RequireLogin(sessions, authOpts, dash.HandleQuickStartDismiss))
 
 	// API routes that reuse the HTML pages' handlers, see handlers/api_ui_bridge.go
