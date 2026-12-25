@@ -42,10 +42,16 @@
 
       <!-- View toggle -->
       <div class="inline-flex items-center gap-1 rounded-md bg-gray-100 p-1 dark:bg-gray-900">
-        <a href="?minutes={{.Minutes}}&view=line" role="button" aria-label="Line chart" title="Line chart" aria-pressed="{{if eq .View "line"}}true{{else}}false{{end}}" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+        <a href="?minutes={{.Minutes}}&view=line" role="button" data-chart-style="area" aria-label="Area" title="Area" aria-pressed="false" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 21V14L9 8L14 13L21 5V21H3ZM5 19H19V10.2L14.1 15.9L9 10.8L5 14.8V19Z"/></svg>
+        </a>
+        <a href="?minutes={{.Minutes}}&view=line" role="button" data-chart-style="bars" aria-label="Bars" title="Bars" aria-pressed="false" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 12H7V21H3V12ZM17 8H21V21H17V8ZM10 2H14V21H10V2Z"/></svg>
+        </a>
+        <a href="?minutes={{.Minutes}}&view=line" role="button" data-chart-style="lines" aria-label="Lines" title="Lines" aria-pressed="false" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3V19H21V21H3V3H5ZM20.2929 6.29289L21.7071 7.70711L16 13.4142L13 10.415L8.70711 14.7071L7.29289 13.2929L13 7.58579L16 10.585L20.2929 6.29289Z"/></svg>
         </a>
-        <a href="?minutes={{.Minutes}}&view=grid" role="button" aria-label="Grid view" title="Grid / table" aria-pressed="{{if eq .View "grid"}}true{{else}}false{{end}}" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+        <a href="?minutes={{.Minutes}}&view=grid" role="button" aria-label="Table" title="Table" aria-pressed="{{if eq .View "grid"}}true{{else}}false{{end}}" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4H21V6H3V4ZM3 19H21V21H3V19ZM3 14H21V16H3V14ZM3 9H21V11H3V9Z"/></svg>
         </a>
       </div>
@@ -379,22 +385,38 @@
   // lines of each chart, the first one is the one drawn per server on a cluster
   const CHARTS = [
     { id: "chart-cpu", unit: "%", y: { suggestedMax: 50, ticks: { callback: PCT } }, lines: [["CPU", s => s.cpu_pct, INK, true]] },
-    { id: "chart-load", y: { suggestedMax: 1 }, lines: [["Load 1m", s => +s.load["1m"], INK], ["Load 5m", s => +s.load["5m"], GRAY]] },
+    { id: "chart-load", y: { suggestedMax: 1 }, lines: [["Load 1m", s => +s.load["1m"], INK, true], ["Load 5m", s => +s.load["5m"], GRAY]] },
     { id: "chart-mem", unit: "%", y: PERCENT, lines: [["RAM", s => s.mem.pct, INK, true], ["Swap", s => s.swap.pct, GRAY]] },
     { id: "chart-disk", unit: "%", y: PERCENT, lines: [["Disk", s => s.disk_pct, INK, true]] },
     { id: "chart-conn", y: WHOLE, lines: [["Connections", s => s.web_conn, INK, true]] },
-    { id: "chart-checks", y: WHOLE, lines: [["Fail", s => s.fail, opChart.rgb("red")], ["Warn", s => s.warn, opChart.rgb("yellow")], ["Pass", s => s.pass, GRAY]] }
+    { id: "chart-checks", stacked: true, y: WHOLE, lines: [["Fail", s => s.fail, opChart.rgb("red")], ["Warn", s => s.warn, opChart.rgb("yellow")], ["Pass", s => s.pass, GRAY]] }
   ];
 
   let rows = [];      // snapshots of the server, or of the one with the most of them
   let servers = null; // on a cluster, rows of each lined up from the newest
   let view = null;    // start and end of what is shown, and its points
   let drag = null;    // part being picked, in points
-  const charts = [];
+  let charts = [];
+  // remembered in this browser
+  const STYLES = ["area", "bars", "lines"];
+  let style = "area";
+  try { if (STYLES.includes(localStorage.usageHistoryStyle)) style = localStorage.usageHistoryStyle; } catch (e) {}
+  const markStyle = () => document.querySelectorAll("[data-chart-style]").forEach(a => a.setAttribute("aria-pressed", VIEW === "line" && a.dataset.chartStyle === style));
+  document.querySelectorAll("[data-chart-style]").forEach(a => a.addEventListener("click", e => {
+    style = a.dataset.chartStyle;
+    try { localStorage.usageHistoryStyle = style; } catch (err) {}
+    if (VIEW !== "line") return;
+    e.preventDefault();
+    markStyle();
+    if (!view) return;
+    build();
+    show(view.from, view.to);
+  }));
+  markStyle();
 
-  // up to 240 points, each keeps the highest value of its snapshots so short peaks stay visible
+  // up to 240 points or 96 bars, each keeps the highest value of its snapshots so short peaks stay visible
   function show(from, to) {
-    const size = Math.ceil((to - from) / 240), points = [];
+    const size = Math.ceil((to - from) / (style === "bars" ? 96 : 240)), points = [];
     for (let end = to; end > from; end -= size) points.unshift([Math.max(from, end - size), end]);
     const days = Date.parse(rows[to - 1].ts.replace(" ", "T")) - Date.parse(rows[from].ts.replace(" ", "T")) > 864e5 + 6e5;
     view = { from, to, points, labels: points.map(p => days ? rows[p[0]].ts.slice(5, 16) : rows[p[0]].ts.slice(11, 16)) };
@@ -451,9 +473,9 @@
     c.ctx.restore();
   } };
 
-  function setupZoom(chart) {
-    const canvas = chart.canvas;
-    const at = e => Math.max(0, Math.min(view.points.length - 1, chart.scales.x.getValueForPixel(e.clientX - canvas.getBoundingClientRect().left)));
+  // once per canvas, the chart on it is a new one after every change of the style
+  function setupZoom(canvas) {
+    const at = e => Math.max(0, Math.min(view.points.length - 1, Chart.getChart(canvas).scales.x.getValueForPixel(e.clientX - canvas.getBoundingClientRect().left)));
     canvas.style.cursor = "crosshair";
     canvas.addEventListener("pointerdown", e => {
       // a finger scrolls the page
@@ -476,6 +498,40 @@
     canvas.addEventListener("pointerup", drop);
     canvas.addEventListener("pointercancel", drop);
     canvas.addEventListener("dblclick", () => show(0, rows.length));
+    canvas.addEventListener("mouseleave", () => { Chart.getChart(canvas).setActiveElements([]); point(undefined); });
+  }
+
+  function build() {
+    charts.forEach(c => c.chart.destroy());
+    charts = [];
+    CHARTS.forEach(def => {
+      const th = opChart.theme(), canvas = document.getElementById(def.id);
+      const bars = style === "bars", stacked = bars && def.stacked && !servers;
+      const data = (label, color, area) => Object.assign({ label, data: [], borderColor: color, backgroundColor: color }, bars
+        ? { borderWidth: 0, borderRadius: stacked ? 0 : 2, categoryPercentage: 0.8, barPercentage: 0.9 }
+        : { pointHoverBackgroundColor: color, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, spanGaps: true },
+        style === "area" ? { cubicInterpolationMode: "monotone" } : { tension: 0 },
+        style === "area" && area ? { backgroundColor: opChart.fade, fill: "start" } : {},
+        // a wall of full bars is too heavy, the one under the pointer stands out
+        bars && !servers && def.lines.length === 1 ? { backgroundColor: () => opChart.ink(0.3), hoverBackgroundColor: INK } : {});
+      const tip = Object.assign(opChart.tooltip(), { callbacks: { label: c => c.dataset.label + ": " + c.formattedValue + (def.unit || "") } });
+      const chart = new Chart(canvas, {
+        type: bars ? "bar" : "line",
+        data: { labels: [], datasets: servers ? servers.map((s, i) => data(s.name, opChart.nth(i))) : def.lines.map(l => data(l[0], l[2], l[3])) },
+        plugins: bars ? [selection] : [opChart.cursor, selection],
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { mode: "index", intersect: false },
+          onHover: (e, els) => point(els.length ? els[0].index : undefined, chart),
+          plugins: { legend: { display: !!servers, position: "top", align: "end", labels: { color: th.tick } }, tooltip: tip },
+          scales: {
+            x: { stacked, ticks: { color: th.tick, maxTicksLimit: 8, maxRotation: 0, autoSkipPadding: 16 }, grid: { display: false } },
+            y: Object.assign({ min: 0, stacked, grid: { color: th.grid } }, def.y, { ticks: Object.assign({ color: th.tick, maxTicksLimit: 6 }, def.y.ticks) })
+          }
+        }
+      });
+      charts.push({ chart, def });
+    });
   }
 
   function draw() {
@@ -488,32 +544,8 @@
     // the static legends name the metrics, on a cluster a color is a server
     if (servers) document.querySelectorAll("[data-static-legend]").forEach(el => el.classList.add("hidden"));
     else document.getElementById("usage-tiles").classList.replace("hidden", "grid");
-    CHARTS.forEach(def => {
-      const th = opChart.theme(), canvas = document.getElementById(def.id);
-      const line = (label, color, area) => ({
-        label, data: [], borderColor: color, pointHoverBackgroundColor: color, backgroundColor: area ? opChart.fade : color, fill: area ? "start" : false,
-        borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: "monotone", spanGaps: true
-      });
-      const tip = Object.assign(opChart.tooltip(), { callbacks: { label: c => c.dataset.label + ": " + c.formattedValue + (def.unit || "") } });
-      const chart = new Chart(canvas, {
-        type: "line",
-        data: { labels: [], datasets: servers ? servers.map((s, i) => line(s.name, opChart.nth(i))) : def.lines.map(l => line(l[0], l[2], l[3])) },
-        plugins: [opChart.cursor, selection],
-        options: {
-          responsive: true, maintainAspectRatio: false, animation: false,
-          interaction: { mode: "index", intersect: false },
-          onHover: (e, els) => point(els.length ? els[0].index : undefined, chart),
-          plugins: { legend: { display: !!servers, position: "top", align: "end", labels: { color: th.tick } }, tooltip: tip },
-          scales: {
-            x: { ticks: { color: th.tick, maxTicksLimit: 8, maxRotation: 0, autoSkipPadding: 16 }, grid: { display: false } },
-            y: Object.assign({ min: 0, grid: { color: th.grid } }, def.y, { ticks: Object.assign({ color: th.tick, maxTicksLimit: 6 }, def.y.ticks) })
-          }
-        }
-      });
-      canvas.addEventListener("mouseleave", () => { chart.setActiveElements([]); point(undefined); });
-      setupZoom(chart);
-      charts.push({ chart, def });
-    });
+    build();
+    CHARTS.forEach(def => setupZoom(document.getElementById(def.id)));
     show(0, rows.length);
     document.getElementById("usage-zoom-reset").addEventListener("click", () => show(0, rows.length));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && view.to - view.from < rows.length) show(0, rows.length); });
