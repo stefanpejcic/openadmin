@@ -35,7 +35,7 @@
 </div>
 
 <!-- detail toggles in the rows, one delegated listener instead of an Alpine component each -->
-<style>[data-ack]{background-image:linear-gradient(var(--color-gray-400),var(--color-gray-400));background-repeat:no-repeat;background-position:left bottom;background-size:0 2px}[data-ack].ack-run{background-size:100% 2px;transition:background-size 3s linear}.nt-menu>summary::-webkit-details-marker{display:none}.nt-toggle:not(.is-open)>.nt-body,.nt-toggle:not(.is-open)>.nt-switch>.nt-hide,.nt-toggle:not(.is-open)>div:not(.nt-toggle)>.nt-switch>.nt-hide,.nt-toggle.is-open>.nt-switch>.nt-show,.nt-toggle.is-open>div:not(.nt-toggle)>.nt-switch>.nt-show{display:none}.nt-full:not(.is-open) .nt-full-text,.nt-full:not(.is-open) .nt-full-less,.nt-full.is-open .nt-full-short,.nt-full.is-open .nt-full-more{display:none}</style>
+<style>tr[data-ack]{background-image:linear-gradient(var(--color-gray-400),var(--color-gray-400));background-repeat:no-repeat;background-position:left bottom;background-size:0 2px}tr[data-ack].ack-run{background-size:100% 2px;transition:background-size 3s linear}.nt-menu>summary::-webkit-details-marker{display:none}.nt-toggle:not(.is-open)>.nt-body,.nt-toggle:not(.is-open)>.nt-switch>.nt-hide,.nt-toggle:not(.is-open)>div:not(.nt-toggle)>.nt-switch>.nt-hide,.nt-toggle.is-open>.nt-switch>.nt-show,.nt-toggle.is-open>div:not(.nt-toggle)>.nt-switch>.nt-show{display:none}.nt-full:not(.is-open) .nt-full-text,.nt-full:not(.is-open) .nt-full-less,.nt-full.is-open .nt-full-short,.nt-full.is-open .nt-full-more{display:none}</style>
 <script>
 document.addEventListener('click', function (e) {
     // a long message shows its first 150 characters with a link to the rest
@@ -96,7 +96,7 @@ document.addEventListener('keydown', function (e) {
         return fetch(form.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { 'X-Requested-With': 'fetch' }, redirect: 'error' }).then(function (r) { if (!r.ok) throw r; });
     }
     function part(sel, n) { return document.querySelector(sel + '[data-n="' + n + '"]'); }
-    function mark(n, on) { ['tr', 'article'].forEach(function (t) { part(t, n).classList.toggle('ack-run', on); }); }
+    function mark(n, on) { part('tr', n).classList.toggle('ack-run', on); }
     function show(n, read) {
         var tr = part('tr', n), pane = part('article', n), undo = pane.querySelector('form[data-undo]'), title = tr.querySelector('.nt-title');
         pane.querySelector('form[data-ack-form]').style.display = read ? 'none' : '';
