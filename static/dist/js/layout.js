@@ -530,3 +530,19 @@ document.addEventListener('submit', function (e) {
     window.addEventListener('resize', close);
     window.addEventListener('scroll', function (e) { if (open && !open.menu.contains(e.target)) close(); }, true);
 })();
+
+// the magnifier of a search field is a spinner while typing and until its results or page load
+(function () {
+    function on(input) { input._searches = (input._searches || 0) + 1; input.toggleAttribute('data-searching', true); }
+    function off(input) { if (--input._searches < 1) { input._searches = 0; input.removeAttribute('data-searching'); } }
+    window.opSearching = function (input, result) { on(input); Promise.resolve(result).catch(function () {}).then(function () { off(input); }); };
+    document.addEventListener('input', function (e) {
+        const input = e.target;
+        if (input.type !== 'search') return;
+        if (input._typing) { clearTimeout(input._typing); } else { on(input); }
+        input._typing = setTimeout(function () { input._typing = null; off(input); }, 450);
+    }, true);
+    document.addEventListener('submit', function (e) { if (!e.defaultPrevented) e.target.querySelectorAll('input[type="search"]').forEach(on); });
+    // coming back with the back button would still show it
+    window.addEventListener('pageshow', function (e) { if (e.persisted) document.querySelectorAll('input[data-searching]').forEach(function (i) { i._searches = 0; i.removeAttribute('data-searching'); }); });
+})();

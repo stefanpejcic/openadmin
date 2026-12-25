@@ -196,20 +196,58 @@
             <div class="flex items-start justify-between gap-4 pb-2">
                 <div class="min-w-0 flex-1">
                     <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Resource usage</h3>
-                    <p class="text-sm/6 text-gray-500 dark:text-gray-500">CPU &amp; RAM over the last hour.</p>
+                    <p class="text-sm/6 text-gray-500 dark:text-gray-500">CPU &amp; RAM over the last 24 hours.</p>
                 </div>
-                <a href="/server/resource-usage/history" class="text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">View history &rarr;</a>
+                <a href="/server/resource-usage/history?minutes=1440" class="text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">View history &rarr;</a>
             </div>
             {{if .UsageStale}}<div class="mb-3">{{template "usage_stale_note" (dict "Note" .UsageStale "Cron" "opencli sentinel")}}</div>{{end}}
 
         <div class="flex flex-1 flex-col">
-            <div id="dashboard-resource-chart-wrap" class="flex flex-1 flex-col">
-                <div class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 mb-2">
-                    <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-usage-500 inline-block rounded"></span>CPU %</span>
-                    <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-violet-500 inline-block rounded"></span>RAM %</span>
+            <div id="dashboard-resource-chart-wrap" class="@container flex flex-1 flex-col">
+                <div id="dashboard-resource-servers" class="mb-3 hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400"></div>
+                <div id="dashboard-resource-both" class="hidden flex-1 flex-col">
+                    <div class="flex items-center gap-3 text-xs tabular-nums text-gray-500 dark:text-gray-500">
+                        <span class="flex items-center gap-1"><span data-both-key class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>CPU <span data-both-value="cpu" class="font-medium text-gray-900 dark:text-gray-50"></span></span>
+                        <span class="flex items-center gap-1"><span data-both-key class="w-3 border-t-2 border-gray-400"></span>RAM <span data-both-value="ram" class="font-medium text-gray-900 dark:text-gray-50"></span></span>
+                        <span data-both-note class="ml-auto"></span>
+                    </div>
+                    <div class="relative mt-3 max-h-80 min-h-40 flex-1"><canvas role="img" aria-label="CPU and RAM usage over the last 24 hours"></canvas></div>
                 </div>
-                <div class="relative max-h-80 min-h-40 flex-1">
-                    <canvas id="dashboard-resource-chart"></canvas>
+                <div id="dashboard-resource-panels" class="flex flex-1 flex-col gap-5 @md:flex-row @md:gap-8">
+                <div class="flex min-w-0 flex-1 flex-col" data-usage-panel="cpu">
+                    <div class="flex items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+                        <span class="relative inline-grid size-12 shrink-0 place-items-center">
+                            <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                                <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                                <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+                            </svg>
+                            <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18H18V6H6V18ZM14 20H10V22H8V20H5C4.44772 20 4 19.5523 4 19V16H2V14H4V10H2V8H4V5C4 4.44772 4.44772 4 5 4H8V2H10V4H14V2H16V4H19C19.5523 4 20 4.44772 20 5V8H22V10H20V14H22V16H20V19C20 19.5523 19.5523 20 19 20H16V22H14V20ZM8 8H16V16H8V8Z"/></svg>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">CPU</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+                            <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+                        </span>
+                    </div>
+                    <div class="relative mt-3 max-h-80 min-h-20 flex-1"><canvas role="img" aria-label="CPU usage over the last 24 hours"></canvas></div>
+                    <div class="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-gray-500"><span data-usage-from></span><span data-usage-to></span></div>
+                </div>
+                <div class="flex min-w-0 flex-1 flex-col" data-usage-panel="ram">
+                    <div class="flex items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+                        <span class="relative inline-grid size-12 shrink-0 place-items-center">
+                            <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                                <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                                <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+                            </svg>
+                            <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3V7ZM2 5C1.44772 5 1 5.44772 1 6V18C1 18.5523 1.44772 19 2 19H22C22.5523 19 23 18.5523 23 18V6C23 5.44772 22.5523 5 22 5H2ZM11 9H5V12H11V9ZM13 9H19V12H13V9Z"/></svg>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">RAM</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+                            <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+                        </span>
+                    </div>
+                    <div class="relative mt-3 max-h-80 min-h-20 flex-1"><canvas role="img" aria-label="RAM usage over the last 24 hours"></canvas></div>
+                    <div class="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-gray-500"><span data-usage-from></span><span data-usage-to></span></div>
+                </div>
                 </div>
             </div>
             <p id="dashboard-resource-empty" class="hidden text-sm text-gray-500 dark:text-gray-500 text-center py-6">No resource usage data yet.</p>
@@ -221,115 +259,199 @@
 <script src="{{asset "/static/dist/js/charts.js"}}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    fetch('/server/resource-usage/history/data?minutes=60&cluster=all')
+    fetch('/server/resource-usage/history/data?minutes=1440&cluster=all')
         .then(function (res) { return res.json(); })
         .then(function (data) {
             var snapshots = (data && data.snapshots) || [];
             var perServer = (data && data.per_server) || [];
-            if (perServer.length > 1) {
-                var usageNote = document.querySelector('#tour-usage-graphs p');
-                if (usageNote) { usageNote.textContent = 'CPU (solid) and RAM (dashed) over the last hour.'; }
-            }
-
             if (!snapshots.length) {
                 document.getElementById('dashboard-resource-chart-wrap').classList.add('hidden');
                 document.getElementById('dashboard-resource-empty').classList.remove('hidden');
                 return;
             }
 
-            var th = opChart.theme();
-            var gridColor = th.grid;
-            var tickColor = th.tick;
+            var hhmm = function (s) { return (s.ts.split(' ')[1] || s.ts).slice(0, 5); };
+            var many = perServer.length > 1;
+            // up to 48 points, each is the highest value of about half an hour so short peaks stay visible
+            var raw = snapshots, latest = raw[raw.length - 1], per = Math.ceil(raw.length / 48);
+            var squeeze = function (list) {
+                var out = [];
+                for (var end = list.length; end > 0; end -= per) {
+                    var part = list.slice(Math.max(0, end - per), end);
+                    out.unshift({
+                        ts: part[0].ts, to: part[part.length - 1].ts,
+                        cpu_pct: Math.max.apply(null, part.map(function (s) { return s.cpu_pct; })),
+                        mem: { pct: Math.max.apply(null, part.map(function (s) { return s.mem.pct; })) }
+                    });
+                }
+                return out;
+            };
+            snapshots = squeeze(raw);
+            perServer = perServer.map(function (srv) { return { name: srv.name, snapshots: squeeze(srv.snapshots) }; });
+            var hoursAgo = Math.round((Date.parse(latest.ts.replace(' ', 'T')) - Date.parse(raw[0].ts.replace(' ', 'T'))) / 3600000);
+            var span = function (s) { return s.to === s.ts ? 'At ' + hhmm(s) : 'Highest ' + hhmm(s) + '–' + hhmm({ ts: s.to }); };
+            var pct = function (v) { return (Math.round(v * 10) / 10) + '%'; };
+            var ink = function (alpha) { return opChart.rgb(opChart.isDark() ? '250,250,250' : '23,23,23', alpha); };
 
-            var labels = snapshots.map(function (s) { return s.ts.split(' ')[1] || s.ts; });
+            // thin line under the pointer
+            var cursor = { id: 'cursor', afterDatasetsDraw: function (c) {
+                var at = c.getActiveElements()[0];
+                if (!at) { return; }
+                c.ctx.save();
+                c.ctx.strokeStyle = opChart.theme().grid;
+                c.ctx.beginPath();
+                c.ctx.moveTo(at.element.x, c.chartArea.top);
+                c.ctx.lineTo(at.element.x, c.chartArea.bottom);
+                c.ctx.stroke();
+                c.ctx.restore();
+            } };
 
+            var picks = { cpu: function (s) { return s.cpu_pct; }, ram: function (s) { return s.mem.pct; } };
             // a line per server, lined up from the newest sample like the average
-            var datasets = null;
-            if (perServer.length > 1) {
-                datasets = [];
-                document.querySelector('#dashboard-resource-chart-wrap .flex').innerHTML = '';
-                perServer.forEach(function (srv, i) {
-                    var color = opChart.nth(i);
-                    var pad = snapshots.length - srv.snapshots.length;
-                    var at = function (pick) {
-                        return snapshots.map(function (_, j) { var s = srv.snapshots[j - pad]; return s ? pick(s) : null; });
+            var perSrv = function (srv, pick) {
+                var pad = snapshots.length - srv.snapshots.length;
+                return snapshots.map(function (_, j) { var s = srv.snapshots[j - pad]; return s ? pick(s) : null; });
+            };
+            var line = { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: 'monotone', fill: false, spanGaps: true };
+            var inkFn = function () { return ink(); };
+            var grayFn = function () { return opChart.rgb('gray'); };
+
+            function build(canvas, type, datasets, scales) {
+                var tip = opChart.tooltip();
+                tip.enabled = many;
+                tip.callbacks = { label: function (c) { return c.dataset.label + ': ' + pct(c.parsed.y); } };
+                var chart = new Chart(canvas, {
+                    type: type,
+                    data: { labels: snapshots.map(hhmm), datasets: datasets },
+                    plugins: type === 'line' ? [cursor] : [],
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        onHover: function (e, els) { point(els.length ? els[0].index : undefined, chart); },
+                        layout: { padding: { top: 4 } },
+                        plugins: { legend: { display: false }, tooltip: tip },
+                        scales: scales
+                    }
+                });
+                canvas.onmouseleave = function () { point(undefined, chart); };
+                return chart;
+            }
+
+            // CPU and RAM each with its number, as an area or bars
+            function split(style) {
+                return ['cpu', 'ram'].map(function (key) {
+                    var box = document.querySelector('[data-usage-panel="' + key + '"]'), pick = picks[key];
+                    var values = snapshots.map(pick), bars = style === 'bars', datasets;
+                    box.querySelector('[data-usage-from]').textContent = hoursAgo > 1 ? hoursAgo + 'h ago' : hhmm(raw[0]);
+                    box.querySelector('[data-usage-to]').textContent = hhmm(latest);
+                    if (many) {
+                        datasets = perServer.map(function (srv, i) {
+                            return Object.assign({ server: srv.name, label: srv.name, borderColor: opChart.nth(i), backgroundColor: opChart.nth(i), data: perSrv(srv, pick) }, bars ? { borderRadius: 2 } : line);
+                        });
+                    } else if (bars) {
+                        datasets = [{ label: key, data: values, borderRadius: 3, categoryPercentage: 1, barPercentage: 0.7, minBarLength: 2, backgroundColor: function () { return ink(0.3); }, hoverBackgroundColor: inkFn }];
+                    } else {
+                        datasets = [Object.assign({}, line, { label: key, data: values, fill: 'start', borderColor: inkFn, pointHoverBackgroundColor: inkFn, backgroundColor: function (c) {
+                            var a = c.chart.chartArea;
+                            if (!a) { return 'transparent'; }
+                            var g = c.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+                            g.addColorStop(0, ink(0.22));
+                            g.addColorStop(1, ink(0));
+                            return g;
+                        } })];
+                    }
+                    var top = Math.max.apply(null, datasets.reduce(function (all, d) { return all.concat(d.data); }, []));
+                    var show = function (i) {
+                        var now = i === undefined ? pick(latest) : values[i];
+                        var ring = box.querySelector('[data-usage-ring]');
+                        box.querySelector('[data-usage-value]').textContent = pct(now);
+                        ring.setAttribute('stroke-dasharray', Math.min(100, now) + ' 100');
+                        ring.setAttribute('class', now >= 90 ? 'stroke-red-500' : now >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
+                        box.querySelector('[data-usage-note]').textContent = i === undefined ? (many ? 'Average, peak ' : 'Peak ') + pct(Math.max.apply(null, values)) : span(snapshots[i]);
                     };
-                    var line = { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.3, fill: false, spanGaps: true, borderColor: color };
-                    datasets.push(Object.assign({ label: srv.name + ' CPU %', data: at(function (s) { return s.cpu_pct; }) }, line));
-                    datasets.push(Object.assign({ label: srv.name + ' RAM %', data: at(function (s) { return s.mem.pct; }), borderDash: [4, 3] }, line));
-                    var key = document.createElement('span');
-                    key.className = 'flex items-center gap-1 cursor-pointer';
-                    key.title = 'Show only ' + srv.name;
-                    key.dataset.server = srv.name;
-                    key.innerHTML = '<span class="w-3 h-0.5 inline-block rounded" style="background:' + color + '"></span>';
-                    key.appendChild(document.createTextNode(srv.name));
-                    document.querySelector('#dashboard-resource-chart-wrap .flex').appendChild(key);
+                    show();
+                    return { show: show, chart: build(box.querySelector('canvas'), bars ? 'bar' : 'line', datasets, { x: { display: false }, y: { display: false, min: 0, max: Math.min(100, Math.max(10, top * 1.15)) } }) };
                 });
             }
 
-            var chart = new Chart(document.getElementById('dashboard-resource-chart'), {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: datasets || [
-                        {
-                            label: 'CPU %',
-                            data: snapshots.map(function (s) { return s.cpu_pct; }),
-                            borderColor: opChart.rgb('blue'),
-                            backgroundColor: opChart.rgb('blue', 0.1),
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            pointHoverRadius: 4,
-                            tension: 0.3,
-                            fill: false
-                        },
-                        {
-                            label: 'RAM %',
-                            data: snapshots.map(function (s) { return s.mem.pct; }),
-                            borderColor: opChart.rgb('violet'),
-                            backgroundColor: opChart.rgb('violet', 0.1),
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            pointHoverRadius: 4,
-                            tension: 0.3,
-                            fill: false
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: opChart.tooltip()
-                    },
-                    scales: {
-                        x: {
-                            ticks: { color: tickColor, maxTicksLimit: 6 },
-                            grid: { display: false }
-                        },
-                        y: {
-                            min: 0, suggestedMax: 50,
-                            ticks: { color: tickColor, callback: function (v) { return v + '%'; } },
-                            grid: { color: gridColor }
-                        }
-                    }
+            // both on one chart with the scale, RAM is dashed when there are more servers
+            function together() {
+                var box = document.getElementById('dashboard-resource-both'), datasets = [], th = opChart.theme();
+                if (many) {
+                    box.querySelectorAll('[data-both-key]').forEach(function (k, i) { k.className = 'w-4 border-t-2 border-gray-500' + (i ? ' border-dashed' : ''); });
+                    perServer.forEach(function (srv, i) {
+                        var look = Object.assign({ server: srv.name, borderColor: opChart.nth(i), backgroundColor: opChart.nth(i) }, line);
+                        datasets.push(Object.assign({ label: srv.name + ' CPU', data: perSrv(srv, picks.cpu) }, look));
+                        datasets.push(Object.assign({ label: srv.name + ' RAM', data: perSrv(srv, picks.ram), borderDash: [4, 3] }, look));
+                    });
+                } else {
+                    datasets.push(Object.assign({ label: 'CPU', data: snapshots.map(picks.cpu), borderColor: inkFn, pointHoverBackgroundColor: inkFn }, line));
+                    datasets.push(Object.assign({ label: 'RAM', data: snapshots.map(picks.ram), borderColor: grayFn, pointHoverBackgroundColor: grayFn }, line));
                 }
-            });
-            // clicking a server in the legend shows only its lines, clicking it again brings all back
+                var show = function (i) {
+                    var at = i === undefined ? latest : snapshots[i];
+                    box.querySelector('[data-both-value="cpu"]').textContent = pct(picks.cpu(at));
+                    box.querySelector('[data-both-value="ram"]').textContent = pct(picks.ram(at));
+                    box.querySelector('[data-both-note]').textContent = i === undefined ? (many ? 'Average' : '') : span(at);
+                };
+                show();
+                return [{ show: show, chart: build(box.querySelector('canvas'), 'line', datasets, {
+                    x: { ticks: { color: th.tick, maxTicksLimit: 6, maxRotation: 0 }, grid: { display: false } },
+                    y: { min: 0, suggestedMax: 50, ticks: { color: th.tick, maxTicksLimit: 6, callback: function (v) { return v + '%'; } }, grid: { color: th.grid } }
+                }) }];
+            }
+
+            var panels = [];
             var solo = null;
-            document.querySelectorAll('#dashboard-resource-chart-wrap [data-server]').forEach(function (key) {
-                key.addEventListener('click', function () {
-                    solo = solo === key.dataset.server ? null : key.dataset.server;
-                    chart.data.datasets.forEach(function (ds, i) {
-                        chart.setDatasetVisibility(i, !solo || ds.label.indexOf(solo + ' ') === 0);
-                    });
-                    chart.update();
-                    document.querySelectorAll('#dashboard-resource-chart-wrap [data-server]').forEach(function (k) {
-                        k.style.opacity = !solo || k.dataset.server === solo ? '1' : '.4';
-                    });
+            function soloServers() {
+                panels.forEach(function (p) {
+                    p.chart.data.datasets.forEach(function (ds, d) { p.chart.setDatasetVisibility(d, !solo || ds.server === solo); });
+                    p.chart.update();
                 });
+            }
+            function draw(style) {
+                panels.forEach(function (p) { p.chart.destroy(); });
+                panels = [];
+                var one = style === 'lines';
+                document.getElementById('dashboard-resource-both').classList.toggle('hidden', !one);
+                document.getElementById('dashboard-resource-both').classList.toggle('flex', one);
+                document.getElementById('dashboard-resource-panels').classList.toggle('hidden', one);
+                document.getElementById('dashboard-resource-panels').classList.toggle('flex', !one);
+                panels = one ? together() : split(style);
+                if (solo) { soloServers(); }
+            }
+            draw(window.opUsageStyle ? opUsageStyle.current() : 'area');
+            if (window.opUsageStyle) { opUsageStyle.onchange = draw; }
+
+            // pointing at one chart shows the same moment in both
+            function point(i, from) {
+                panels.forEach(function (p) {
+                    p.show(i);
+                    if (p.chart === from && i !== undefined) { return; }
+                    p.chart.setActiveElements(i === undefined ? [] : p.chart.data.datasets.map(function (_, d) { return { datasetIndex: d, index: i }; }));
+                    p.chart.draw();
+                });
+            }
+
+            if (!many) { return; }
+            // clicking a server in the legend shows only its lines, clicking it again brings all back
+            var legend = document.getElementById('dashboard-resource-servers');
+            legend.classList.replace('hidden', 'flex');
+            perServer.forEach(function (srv, i) {
+                var key = document.createElement('button');
+                key.type = 'button';
+                key.className = 'flex cursor-pointer items-center gap-1';
+                key.title = 'Show only ' + srv.name;
+                key.dataset.server = srv.name;
+                key.innerHTML = '<span class="w-3 h-0.5 inline-block rounded" style="background:' + opChart.nth(i) + '"></span>';
+                key.appendChild(document.createTextNode(srv.name));
+                key.addEventListener('click', function () {
+                    solo = solo === srv.name ? null : srv.name;
+                    soloServers();
+                    legend.querySelectorAll('[data-server]').forEach(function (k) { k.style.opacity = !solo || k.dataset.server === solo ? '1' : '.4'; });
+                });
+                legend.appendChild(key);
             });
         })
         .catch(function (err) {
@@ -861,7 +983,7 @@ const renderNewsItems = (items) => {
         '#dashboard-widgets .widget-heights.show{opacity:1;pointer-events:auto;transform:none}' +
         '#dashboard-widgets.sorting .widget-heights{opacity:0;pointer-events:none}' +
         // a title with a link next to it was 4px taller than one without
-        '#dashboard-widgets [data-widget-head] h3{line-height:1.5rem}' +
+        '#dashboard-widgets [data-widget-head] h3{line-height:1.5rem}#dashboard-widgets [data-widget-head]{column-gap:.25rem}#dashboard-widgets [data-widget-head] a{white-space:nowrap}' +
         '[data-widget] .widget-hidden{display:none!important}' +
         // long lists take the height of the other widgets in their row and scroll inside, never shorter than 24rem
         '#dashboard-widgets>[data-widget="activity"],#dashboard-widgets>[data-widget="news"]{align-self:stretch;display:flex;flex-direction:column;min-height:24rem}' +
@@ -1152,6 +1274,57 @@ const renderNewsItems = (items) => {
     }
 
     apply();
+
+    // how the Resource usage chart looks, saved with the layout
+    (function () {
+        var w = grid.querySelector('[data-widget="usage"]'), tools = w && w.querySelector('.widget-tools');
+        if (!tools) { return; }
+        var STYLES = {
+            area: ['Area', '<path d="M2 11.5 5.5 6l3.5 3.5L14 4v9.5H2Z" fill="currentColor" fill-opacity=".25"/><path d="M2 11.5 5.5 6l3.5 3.5L14 4"/>'],
+            bars: ['Bars', '<path d="M3.5 13.5V8M8 13.5v-11M12.5 13.5V6"/>'],
+            lines: ['Lines', '<path d="M2 12l4-4 3 2.5L14 6"/><path d="M2 6.5 6 4l3 1.5L14 2.5" stroke-opacity=".5"/>']
+        };
+        var icon = function (k) { return '<svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + STYLES[k][1] + '</svg>'; };
+        window.opUsageStyle = { current: function () { return STYLES[layout.chart] ? layout.chart : 'area'; }, onchange: null };
+        var wrap = document.createElement('span');
+        wrap.className = 'relative';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'usage-chart-style';
+        btn.className = 'inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2';
+        btn.title = 'Chart style';
+        btn.setAttribute('aria-label', 'Chart style');
+        btn.setAttribute('aria-haspopup', 'true');
+        var menu = document.createElement('span');
+        menu.className = 'absolute right-0 top-full z-20 mt-1 hidden w-28 flex-col gap-0.5 rounded-md bg-gray-100 p-0.5 shadow-lg dark:bg-gray-900';
+        function toggle(on) { menu.classList.toggle('hidden', !on); menu.classList.toggle('flex', on); btn.setAttribute('aria-expanded', String(on)); }
+        function mark() {
+            btn.innerHTML = icon(opUsageStyle.current());
+            menu.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.style === opUsageStyle.current())); });
+        }
+        Object.keys(STYLES).forEach(function (k) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = SIZE_BTN + ' flex items-center gap-2 py-1.5 text-left';
+            b.dataset.style = k;
+            b.innerHTML = icon(k) + STYLES[k][0];
+            b.addEventListener('click', function () {
+                if (k === 'area') { delete layout.chart; } else { layout.chart = k; }
+                mark(); toggle(false); btn.focus(); save();
+                if (opUsageStyle.onchange) { opUsageStyle.onchange(k); }
+            });
+            menu.appendChild(b);
+        });
+        btn.addEventListener('click', function () { toggle(menu.classList.contains('hidden')); });
+        document.addEventListener('pointerdown', function (e) { if (!wrap.contains(e.target)) { toggle(false); } });
+        wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape') { toggle(false); btn.focus(); } });
+        wrap.appendChild(btn);
+        wrap.appendChild(menu);
+        tools.insertBefore(wrap, tools.firstChild);
+        mark();
+        toggle(false);
+    })();
+
     requestAnimationFrame(function () { grid.removeAttribute('data-loading'); });
 })();
 </script>
