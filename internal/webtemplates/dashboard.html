@@ -333,6 +333,32 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
 
 {{if not .IsReseller}}
+        <div id="traffic-widget" data-widget="traffic" class="flex flex-col">
+            <div class="flex items-start justify-between gap-4 pb-2">
+                <div class="min-w-0 flex-1">
+                    <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Busiest domains</h3>
+                    <p class="text-sm/6 text-gray-500 dark:text-gray-500">Requests in the last 24 hours{{if .ClusterCount}}, on this server{{end}}.</p>
+                </div>
+                <a href="/domains?sort=requests&amp;direction=desc" class="text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">View all &rarr;</a>
+            </div>
+            {{if .BusiestDomains}}
+            <ul role="list" class="divide-y divide-gray-200 dark:divide-gray-800">
+                {{range .BusiestDomains}}
+                <li class="flex items-center justify-between gap-4 py-2.5 text-sm">
+                    <span class="flex min-w-0 items-center gap-3">
+                        <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-100 dark:bg-gray-900" aria-hidden="true">{{if .Favicon}}<img class="size-4 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}</span>
+                        <span class="min-w-0"><a href="/domains?q={{.Domain}}" class="punycode block truncate font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">{{.Domain}}</a><a href="/users/{{.Username}}" class="block truncate text-xs text-gray-500 hover:underline">{{stripSuspendedPrefix .Username}}</a></span>
+                    </span>
+                    <a href="/domains/log/{{.Domain}}" aria-label="{{.Graph.Total}} requests to {{.Domain}} in 24 hours, open access log" class="inline-flex shrink-0 items-center gap-3"><svg viewBox="0 0 96 24" width="96" height="24" aria-hidden="true" class="shrink-0" data-traffic="{{.Graph.Counts}}" data-from="{{.Graph.From}}"><path d="M0 23.5h95" stroke="currentColor" opacity=".25"/><path d="{{.Graph.Bars}}" fill="#3b82f6"/><path d="{{.Graph.Failed}}" fill="#ef4444"/></svg><span class="text-right tabular-nums text-blue-500 hover:underline hover:underline-offset-4" style="min-width:3rem">{{.Graph.Short}}</span></a>
+                </li>
+                {{end}}
+            </ul>
+            <script src="/static/dist/js/traffic-graph.js"></script>
+            {{else}}
+            <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-500">No requests to any domain in the last 24 hours.</p>
+            {{end}}
+        </div>
+
         <div id="tour-tasks" data-widget="tasks" class="flex flex-col">
 <div class="flex flex-1 flex-col">
     <div id="tasks_widget" class="flex flex-1 flex-col">
@@ -809,15 +835,15 @@ const renderNewsItems = (items) => {
     var grid = document.getElementById('dashboard-widgets');
     if (!grid) { return; }
     // default arrangement, a saved order or width replaces it
-    var DEFAULT_ORDER = ['usage', 'tasks', 'cluster', 'activity', 'info', 'news', 'improve'];
-    var DEFAULT_SIZE = { tasks: 1, usage: 2, cluster: 1, activity: 1, info: 1, news: 1, improve: 3 };
+    var DEFAULT_ORDER = ['usage', 'traffic', 'tasks', 'cluster', 'activity', 'info', 'news', 'improve'];
+    var DEFAULT_SIZE = { tasks: 1, usage: 1.5, traffic: 1.5, cluster: 1, activity: 1, info: 1, news: 1, improve: 3 };
     var DEFAULT_COLLAPSED = {};
     function isCollapsed(id) { return id in layout.collapsed ? !!layout.collapsed[id] : !!DEFAULT_COLLAPSED[id]; }
     // widgets with their own collapse button
     var OWN_COLLAPSE = { summary: true };
     function sizeOf(id) { return Number(layout.size[id] || DEFAULT_SIZE[id] || 1); }
     // height in blocks, a 2-block widget makes room for two 1-block ones stacked next to it
-    var DEFAULT_ROWS = { usage: 2 };
+    var DEFAULT_ROWS = {};
     function rowsOf(id) { return Number(layout.rows[id] || DEFAULT_ROWS[id] || 1); }
 
     function widgets() { return Array.prototype.slice.call(grid.querySelectorAll(':scope > [data-widget]')); }
@@ -917,6 +943,9 @@ const renderNewsItems = (items) => {
     }
 
     function apply() {
+        // the traffic widget came later, a saved order gets it next to usage
+        var at = layout.order.indexOf('usage');
+        if (at >= 0 && layout.order.indexOf('traffic') < 0) { layout.order.splice(at + 1, 0, 'traffic'); }
         // a widget the saved order doesn't know yet goes last
         layout.order.concat(DEFAULT_ORDER.filter(function (id) { return layout.order.indexOf(id) < 0; })).forEach(function (id) {
             var w = grid.querySelector(':scope > [data-widget="' + id + '"]');

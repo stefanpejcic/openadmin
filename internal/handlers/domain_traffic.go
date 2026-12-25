@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -13,11 +14,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+
+	"openadmin/internal/paneldb"
 )
 
 const (
@@ -26,8 +30,8 @@ const (
 	trafficEvery = 10 * time.Minute
 )
 
-// domainTrafficFile is a var so tests can use their own
-var domainTrafficFile = "/var/log/openpanel/admin/domain_traffic.json"
+// domainTrafficFile is where OpenPanel reads it too, its container has /var/log/caddy
+var domainTrafficFile = "/var/log/caddy/domain_traffic.json"
 
 // domainTraffic is how far a domain's log was read and its requests per hour, all and 5xx
 type domainTraffic struct {
@@ -316,4 +320,35 @@ func newTrafficSpark(hours [][2]int, first int64, height int) *trafficSpark {
 	}
 	s.Bars, s.Failed, s.Counts = bars.String(), failed.String(), strings.Join(counts, ",")
 	return s
+}
+
+// busyDomain is one row of the dashboard's Busiest domains
+type busyDomain struct {
+	Domain, Username string
+	Graph            *trafficSpark
+}
+
+func (b busyDomain) Favicon() string { return faviconURL(b.Domain) }
+
+func busiestDomains(db *sql.DB, n int, now time.Time) []busyDomain {
+	traffic := loadDomainTraffic().Domains
+	if len(traffic) == 0 || db == nil {
+		return nil
+	}
+	rows, err := paneldb.GetAllDomains(db)
+	if err != nil {
+		return nil
+	}
+	var out []busyDomain
+	for _, r := range rows {
+		domain, _ := r["domain_url"].(string)
+		user, _ := r["username"].(string)
+		if t := traffic[domain]; t != nil {
+			if g := t.spark(now); g.Total > 0 {
+				out = append(out, busyDomain{domain, user, g})
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Graph.Total > out[j].Graph.Total })
+	return out[:min(n, len(out))]
 }

@@ -79,6 +79,8 @@ type dashboardPageData struct {
 	WAF *summaryWAF
 	// requests per hour that day, every server on a master, admins only
 	Traffic *summaryTrafficView
+	// top of the last 24 hours on the dashboard, admins only
+	BusiestDomains []busyDomain
 	// day picker: the shown day, previous/next and the days that have a summary
 	Nav *summaryNav
 	// the admin's saved widget order, sizes, collapsed widgets and header buttons, "null" when never changed
@@ -203,6 +205,7 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		Layout:             d.layout(r),
 		UsageStale:         resourceUsageStale(time.Now()),
 		OSMoveHint:         osMoveHint,
+		BusiestDomains:     busiestDomains(d.MySQL, 5, time.Now()),
 		UsageNotice:        usageNoticeFor(!chrome.IsReseller && !chrome.TourShow),
 	})
 }
