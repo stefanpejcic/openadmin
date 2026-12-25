@@ -258,6 +258,18 @@ type trafficSpark struct {
 	From          int64  // first hour as a unix time
 }
 
+// Short is the total as 950, 12.3K or 4.5M
+func (s *trafficSpark) Short() string {
+	switch n := float64(s.Total); {
+	case s.Total < 10000:
+		return strconv.Itoa(s.Total)
+	case n < 999.95e3:
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", n/1e3), ".0") + "K"
+	default:
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", n/1e6), ".0") + "M"
+	}
+}
+
 func (t *domainTraffic) spark(now time.Time) *trafficSpark {
 	first := now.Unix()/3600 - trafficHours + 1
 	s := &trafficSpark{From: first * 3600}
@@ -281,7 +293,10 @@ func (t *domainTraffic) spark(now time.Time) *trafficSpark {
 		}
 		if c[1] > 0 {
 			counts[i] += "/" + strconv.Itoa(c[1])
-			bar(&failed, i, c[1])
+			// under 1% stays in the tooltip, every busy website has a few and would look broken
+			if c[1]*100 >= c[0] {
+				bar(&failed, i, c[1])
+			}
 		}
 	}
 	s.Bars, s.Failed, s.Counts = bars.String(), failed.String(), strings.Join(counts, ",")

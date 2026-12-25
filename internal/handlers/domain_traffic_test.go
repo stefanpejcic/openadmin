@@ -79,3 +79,16 @@ func TestTrafficSpark(t *testing.T) {
 		t.Errorf("bars %q failed %q", s.Bars, s.Failed)
 	}
 }
+
+func TestTrafficSparkBusy(t *testing.T) {
+	now := time.Unix(1000*3600, 0)
+	s := (&domainTraffic{Hours: map[int64][2]int{1000: {100000, 200}, 999: {100000, 40000}}}).spark(now)
+	if strings.Count(s.Failed, "M") != 1 || !strings.HasSuffix(s.Counts, "100000/200") {
+		t.Errorf("0.2%% of errors should be only in the tooltip, got %q %q", s.Failed, s.Counts)
+	}
+	for n, want := range map[int]string{0: "0", 9999: "9999", 10000: "10K", 12345: "12.3K", 999960: "1M", 4499152: "4.5M"} {
+		if got := (&trafficSpark{Total: n}).Short(); got != want {
+			t.Errorf("%d: got %s, want %s", n, got, want)
+		}
+	}
+}
