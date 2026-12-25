@@ -169,3 +169,21 @@ func TestCloudflareOnlyNeedsTheRanges(t *testing.T) {
 		}
 	}
 }
+
+func TestDomainsBulkSuspendTakesTheDialogsForm(t *testing.T) {
+	withScratchSuspensionTemplatesDir(t)
+	saveSuspensionTemplate("dmca", "DMCA", "x")
+	call, _ := domainsBulkRoute("suspend", "services_shown=1&services=mail&services=ftp&template=dmca&comment=a+%26+b", "a.com")
+	if call == nil || call.Path != "/domains/suspend/toggle" || call.Form.Encode() != "comment=a+%26+b&domain_name=a.com&services=mail&services=ftp&services_shown=1&template=dmca" {
+		t.Fatalf("%+v", call)
+	}
+	// what API clients sent before the dialog
+	if call, _ = domainsBulkRoute("suspend", "dmca", "a.com"); call == nil || call.Form.Get("services_shown") != "" || call.Form.Get("template") != "dmca" {
+		t.Fatalf("%+v", call)
+	}
+	for _, v := range []string{"nope", "services_shown=1&template=default", "services=x", "services=web&template=nope"} {
+		if call, _ = domainsBulkRoute("suspend", v, "a.com"); call != nil {
+			t.Fatalf("%s should be refused", v)
+		}
+	}
+}
