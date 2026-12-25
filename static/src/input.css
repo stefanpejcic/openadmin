@@ -400,3 +400,11 @@ a:is(.text-blue-500, .text-blue-600), button:is(.text-blue-500, .text-blue-600) 
 
 /* the accent is white in dark mode, so the knob of a switch that is on is black */
 .dark [role="switch"][aria-checked="true"] > span { background-color: var(--color-on-accent); }
+
+/* a soft glow in the corner of one widget in dark mode, like 2FA on the user's dashboard, news gets it when the other one isn't there */
+.dark #dashboard-widgets > [data-widget="improve"],
+.dark #dashboard-widgets:not(:has(> [data-widget="improve"])) > [data-widget="news"] {
+  background-image: radial-gradient(circle 280px at 100% -40px, color-mix(in srgb, var(--color-gray-50) 14%, transparent), transparent);
+}
+/* gap works only in a flex badge */
+.text-xs.ring-1.ring-inset:not([class*="inline-flex"], .font-mono, .rounded-full):is([class*="ring-emerald-600/"], [class*="ring-red-600/"], [class*="ring-yellow-600/"], [class*="ring-orange-600/"], [class*="ring-blue-600/"], [class*="ring-gray-500/"], [class*="ring-gray-600/"]):not(:has(> .rounded-full, > svg:first-child))::before { margin-right: 0.375rem; }

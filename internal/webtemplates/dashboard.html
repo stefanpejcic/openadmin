@@ -78,16 +78,16 @@
 <dl id="tour-quick-summary" class="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4 lg:flex lg:gap-x-6">
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Servers</dt>
-        <dd class="flex items-center gap-2"><a href="/server/cluster" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.ClusterCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ {{if eq .LicenseType "Enterprise"}}&#8734;{{else}}1{{end}}</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="/server/cluster" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.ClusterCount}}{{if ne .LicenseType "Enterprise"}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 1</span>{{end}}</p></a></dd>
     </div>
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Containers</dt>
-        <dd class="flex items-center gap-2"><a href="/services/podman" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.RunningContainers}}<span class="font-medium text-gray-400 dark:text-gray-600">/ {{if eq .LicenseType "Community"}}100{{else}}&#8734;{{end}}</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="/services/podman" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.RunningContainers}}{{if eq .LicenseType "Community"}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 100</span>{{end}}</p></a></dd>
     </div>
     {{if eq .LicenseType "Enterprise"}}
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Users</dt>
-        <dd class="flex items-center gap-2"><a href="/users" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.UserCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ &#8734;</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="/users" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.UserCount}}</p></a></dd>
     </div>
     {{else}}
     <div>
@@ -98,7 +98,7 @@
     {{if eq .LicenseType "Enterprise"}}
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Domains</dt>
-        <dd class="flex items-center gap-2"><a href="/domains" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.DomainCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ &#8734;</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="/domains" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.DomainCount}}</p></a></dd>
     </div>
     {{else}}
     <div>
@@ -108,16 +108,16 @@
     {{end}}
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Websites</dt>
-        <dd class="flex items-center gap-2"><a href="/websites" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.SiteCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ {{if eq .LicenseType "Community"}}50{{else}}&#8734;{{end}}</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="/websites" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.SiteCount}}{{if eq .LicenseType "Community"}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 50</span>{{end}}</p></a></dd>
     </div>
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Packages</dt>
-        <dd class="flex items-center gap-2"><a href="/plans" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.PlanCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ &#8734;</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="/plans" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.PlanCount}}</p></a></dd>
     </div>
     {{if eq .LicenseType "Enterprise"}}
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Emails</dt>
-        <dd class="flex items-center gap-2"><a href="/emails/accounts" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.MailCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ &#8734;</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="/emails/accounts" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.MailCount}}</p></a></dd>
     </div>
     {{else}}
     <div>
@@ -1143,11 +1143,12 @@ const renderNewsItems = (items) => {
     if (saved) {
         var reset = document.createElement('button');
         reset.type = 'button';
-        reset.className = 'mt-6 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-xs transition hover:bg-gray-50 hover:text-gray-900 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-900/60 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2';
+        reset.className = 'flex cursor-pointer items-center gap-x-1 rounded-sm text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2';
         reset.title = 'Put the widgets back in their default order, widths and heights';
-        reset.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5.46257 4.43262C7.21556 2.91688 9.5007 2 12 2C17.5228 2 22 6.47715 22 12C22 14.1361 21.3302 16.1158 20.1892 17.7406L17 12H20C20 7.58172 16.4183 4 12 4C9.84982 4 7.89777 4.84827 6.46023 6.22842L5.46257 4.43262ZM18.5374 19.5674C16.7844 21.0831 14.4993 22 12 22C6.47715 22 2 17.5228 2 12C2 9.86386 2.66979 7.88416 3.8108 6.25944L7 12H4C4 16.4183 7.58172 20 12 20C14.1502 20 16.1022 19.1517 17.5398 17.7716L18.5374 19.5674Z"/></svg>Reset layout';
+        reset.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5.46257 4.43262C7.21556 2.91688 9.5007 2 12 2C17.5228 2 22 6.47715 22 12C22 14.1361 21.3302 16.1158 20.1892 17.7406L17 12H20C20 7.58172 16.4183 4 12 4C9.84982 4 7.89777 4.84827 6.46023 6.22842L5.46257 4.43262ZM18.5374 19.5674C16.7844 21.0831 14.4993 22 12 22C6.47715 22 2 17.5228 2 12C2 9.86386 2.66979 7.88416 3.8108 6.25944L7 12H4C4 16.4183 7.58172 20 12 20C14.1502 20 16.1022 19.1517 17.5398 17.7716L18.5374 19.5674Z"/></svg>Reset layout';
         reset.addEventListener('click', function () { save({}).then(function () { location.reload(); }); });
-        grid.parentElement.insertBefore(reset, grid.nextSibling);
+        // goes in the row with Documentation, which is below this script
+        document.addEventListener('DOMContentLoaded', function () { document.getElementById('page-links').prepend(reset); });
     }
 
     apply();
@@ -1198,10 +1199,10 @@ const renderNewsItems = (items) => {
                 a.textContent = row.label;
                 a.title = row.now + ' Open in Security center.';
                 const risk = row.label === 'At risk';
-                a.classList.remove('bg-red-50', 'text-red-700', 'ring-red-600/20', 'dark:bg-red-400/10', 'dark:text-red-400', 'dark:ring-red-400/20', 'bg-yellow-50', 'text-yellow-700', 'ring-yellow-600', 'dark:bg-yellow-400/10', 'dark:text-yellow-500', 'dark:ring-yellow-400/20');
+                a.classList.remove('bg-red-50', 'text-red-700', 'ring-red-600/20', 'dark:bg-red-400/10', 'dark:text-red-400', 'dark:ring-red-400/20', 'bg-yellow-50', 'text-yellow-700', 'ring-yellow-600/30', 'dark:bg-yellow-400/10', 'dark:text-yellow-500', 'dark:ring-yellow-400/20');
                 a.classList.add.apply(a.classList, risk
                     ? ['bg-red-50', 'text-red-700', 'ring-red-600/20', 'dark:bg-red-400/10', 'dark:text-red-400', 'dark:ring-red-400/20']
-                    : ['bg-yellow-50', 'text-yellow-700', 'ring-yellow-600', 'dark:bg-yellow-400/10', 'dark:text-yellow-500', 'dark:ring-yellow-400/20']);
+                    : ['bg-yellow-50', 'text-yellow-700', 'ring-yellow-600/30', 'dark:bg-yellow-400/10', 'dark:text-yellow-500', 'dark:ring-yellow-400/20']);
             });
         };
         if (securitySummary) { apply(securitySummary); return; }
