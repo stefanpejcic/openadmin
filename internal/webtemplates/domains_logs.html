@@ -9,7 +9,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-{{if .JSONLogs}}
+{{if .DomainName}}
 <!-- page header -->
 <div aria-label="Select Domain Log Header">
 
@@ -19,6 +19,7 @@
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Domain logs for <span class="punycode">{{.DomainName}}</span></h1>
                     <p class="text-sm text-gray-500 dark:text-gray-500">Raw webserver access log for this domain.</p>
+                    {{if .FilterQuery}}<p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Only requests{{with .FilterStatus}} with status <span class="font-medium text-gray-900 dark:text-gray-50">{{.}}</span>{{end}}{{with .FilterIP}} from <span class="font-medium text-gray-900 dark:text-gray-50">{{.}}</span>{{end}}. <a href="/domains/log/{{.DomainName}}" class="text-blue-500 hover:underline hover:underline-offset-4">Show all requests</a></p>{{end}}
                 </div>
                 <div class="flex flex-none items-center gap-2">
     <p class="text-sm text-gray-500 dark:text-gray-500">
@@ -239,6 +240,8 @@
                         <td x-show="columns.size" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.size}}</td>
                         <td x-show="columns.duration" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.duration}}</td>
                     </tr>
+                    {{else}}
+                    <tr><td colspan="10" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No requests in the current log match this filter.</td></tr>
                     {{end}}
                 </tbody>
             </table>
@@ -282,12 +285,12 @@
 
 <!-- pagination -->
 <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-gray-500 dark:text-gray-500 sm:px-6 lg:px-8">
-    <p class="tabular-nums">Showing <span class="font-medium text-gray-900 dark:text-gray-50">{{add (mul .ItemsPerPage (add .CurrentPage -1)) 1}}–{{if gt (mul .ItemsPerPage .CurrentPage) .TotalLines}}{{.TotalLines}}{{else}}{{mul .ItemsPerPage .CurrentPage}}{{end}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalLines}}</span></p>
+    <p class="tabular-nums">Showing <span class="font-medium text-gray-900 dark:text-gray-50">{{if .JSONLogs}}{{add (mul .ItemsPerPage (add .CurrentPage -1)) 1}}–{{if gt (mul .ItemsPerPage .CurrentPage) .TotalLines}}{{.TotalLines}}{{else}}{{mul .ItemsPerPage .CurrentPage}}{{end}}{{else}}0{{end}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalLines}}</span></p>
     <nav aria-label="Pagination">
         <ul class="flex items-center gap-1">
             {{if gt .CurrentPage 1}}
                 <li>
-                    <a href="/domains/log/{{.DomainName}}?page={{add .CurrentPage -1}}" aria-label="Previous page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 size-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"></path></svg></a>
+                    <a href="/domains/log/{{.DomainName}}?page={{add .CurrentPage -1}}{{$.FilterQuery}}" aria-label="Previous page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 size-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"></path></svg></a>
                 </li>
             {{end}}
 
@@ -299,7 +302,7 @@
 
             {{if gt $start 1}}
                 <li>
-                    <a href="/domains/log/{{.DomainName}}?page=1" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq .CurrentPage 1}} aria-current="page"{{end}}>1</a>
+                    <a href="/domains/log/{{.DomainName}}?page=1{{$.FilterQuery}}" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq .CurrentPage 1}} aria-current="page"{{end}}>1</a>
                 </li>
                 {{if gt $start 2}}
                     <li><span class="px-1" aria-hidden="true">&hellip;</span></li>
@@ -308,7 +311,7 @@
 
             {{range $p := seq $start $end}}
                 <li>
-                    <a href="/domains/log/{{$domainName}}?page={{$p}}" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq $p $.CurrentPage}} aria-current="page"{{end}}>{{$p}}</a>
+                    <a href="/domains/log/{{$domainName}}?page={{$p}}{{$.FilterQuery}}" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq $p $.CurrentPage}} aria-current="page"{{end}}>{{$p}}</a>
                 </li>
             {{end}}
 
@@ -317,13 +320,13 @@
                     <li><span class="px-1" aria-hidden="true">&hellip;</span></li>
                 {{end}}
                 <li>
-                    <a href="/domains/log/{{.DomainName}}?page={{.TotalPages}}" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq .CurrentPage .TotalPages}} aria-current="page"{{end}}>{{.TotalPages}}</a>
+                    <a href="/domains/log/{{.DomainName}}?page={{.TotalPages}}{{$.FilterQuery}}" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"{{if eq .CurrentPage .TotalPages}} aria-current="page"{{end}}>{{.TotalPages}}</a>
                 </li>
             {{end}}
 
             {{if lt .CurrentPage .TotalPages}}
                 <li>
-                    <a href="/domains/log/{{.DomainName}}?page={{add .CurrentPage 1}}" aria-label="Next page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 size-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"></path></svg></a>
+                    <a href="/domains/log/{{.DomainName}}?page={{add .CurrentPage 1}}{{$.FilterQuery}}" aria-label="Next page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 size-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"></path></svg></a>
                 </li>
             {{end}}
         </ul>

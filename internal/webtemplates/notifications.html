@@ -294,7 +294,14 @@ document.addEventListener('keydown', function (e) {
         {{if .LinkHref}}<a href="{{.LinkHref}}"{{if .LinkExternal}} target="_blank" rel="noopener"{{end}} class="ml-1 text-blue-500 hover:underline hover:underline-offset-4">{{.LinkText}}</a>{{end}}
         {{if .More}}
         <div><button type="button" aria-expanded="false" class="nt-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-show">Show details</span><span class="nt-hide">Hide details</span></button></div>
-        <pre class="nt-body mt-2 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200">{{.More}}</pre>
+        {{if .RateLimited}}
+        <div class="nt-body mt-2 space-y-2">
+            {{range .RateLimited}}<div>
+                <p><span class="font-medium text-gray-900 dark:text-gray-50">{{.Domain}}</span>: {{.Text}}</p>
+                <p class="text-xs"><a href="{{.LogHref}}" class="text-blue-500 hover:underline hover:underline-offset-4">View blocked requests</a> · <a href="{{.LimitHref}}" class="text-blue-500 hover:underline hover:underline-offset-4">Edit limit</a></p>
+            </div>{{end}}
+        </div>
+        {{else}}<pre class="nt-body mt-2 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200">{{.More}}</pre>{{end}}
         {{end}}
     </div>
 {{end}}

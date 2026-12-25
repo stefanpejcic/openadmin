@@ -11,7 +11,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div x-data="rateLimitPage()" x-init="loadStats(false)">
+<div x-data="rateLimitPage()" x-init="start('{{jsq .QueryDomain}}'{{if .EditRow}}, {{toJSON .EditRow}}{{end}})">
 
 <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
     <header>
@@ -59,7 +59,7 @@
 </div>
 {{end}}
 
-<div x-data="{ q: '', user: '' }" class="space-y-3">
+<div x-data="{ q: '{{jsq .Query}}', user: '' }" class="space-y-3">
     <div class="flex px-4 pt-4 sm:px-6 lg:px-8 flex-wrap items-center justify-between gap-2 sm:gap-x-6">
         <div class="flex w-full flex-col gap-2 sm:w-fit sm:flex-row sm:items-center">
             <div class="relative w-full sm:max-w-[250px] sm:[&amp;>input]:h-[30px]">
@@ -89,11 +89,11 @@
             <thead>
                 <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
                     {{template "bulk_head_checkbox" .}}
-                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "Domain" "Key" "domain" "Base" "/domains/ratelimit" "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
-                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "User" "Key" "owner" "Base" "/domains/ratelimit" "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
-                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "Setting" "Key" "mode" "Base" "/domains/ratelimit" "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
-                    <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs" title="Limit per visitor IP, requests per minute">{{template "sort_header" (dict "Label" "Per IP" "Key" "per_ip" "Base" "/domains/ratelimit" "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
-                    <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs" title="Limit for the whole domain, requests per minute">{{template "sort_header" (dict "Label" "Per domain" "Key" "per_site" "Base" "/domains/ratelimit" "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "Domain" "Key" "domain" "Base" "/domains/ratelimit" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "User" "Key" "owner" "Base" "/domains/ratelimit" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs">{{template "sort_header" (dict "Label" "Setting" "Key" "mode" "Base" "/domains/ratelimit" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs" title="Limit per visitor IP, requests per minute">{{template "sort_header" (dict "Label" "Per IP" "Key" "per_ip" "Base" "/domains/ratelimit" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
+                    <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs" title="Limit for the whole domain, requests per minute">{{template "sort_header" (dict "Label" "Per domain" "Key" "per_site" "Base" "/domains/ratelimit" "Extra" $.SortExtra "SortCol" .SortCol "SortDirection" .SortDirection)}}</th>
                     <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs" title="Requests in the last 24h">{{template "client_sort_header" (dict "Label" "Requests" "Key" "requests")}}</th>
                     <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs" title="Busiest minute from a single IP, compare it to the per IP limit">{{template "client_sort_header" (dict "Label" "Peak/min per IP" "Key" "peak_ip_minute")}}</th>
                     <th scope="col" class="border-b px-4 text-right font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs" title="Busiest minute for the whole domain, compare it to the per domain limit">{{template "client_sort_header" (dict "Label" "Peak/min domain" "Key" "peak_minute")}}</th>
@@ -136,7 +136,7 @@
 <div x-show="edit" x-cloak x-transition:enter="transition duration-150 ease-snappy" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition duration-100 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @click.self="edit = null" @keydown.escape.window="edit = null" role="dialog" aria-modal="true" aria-labelledby="domains-ratelimit-dialog-1-title" x-trap.noscroll="edit">
     <div class="relative w-full max-w-lg overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-900 dark:bg-raised">
         <template x-if="edit">
-        <form method="POST" action="/domains/ratelimit">
+        <form method="POST" action="/domains/ratelimit{{if .Query}}?q={{.Query}}{{end}}">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
             <input type="hidden" name="action" value="domain">
             <input type="hidden" name="domain" :value="edit.domain">
@@ -202,6 +202,17 @@ function rateLimitPage() {
         statsError: '',
         edit: null,
         showDefault: window.location.hash === '#default',
+        // opened for one domain, its numbers come first and the rest follow
+        start(domain, row) {
+            if (row) this.openEdit(row);
+            if (!domain) { this.loadStats(false); return; }
+            this.loading = true;
+            fetch('/domains/ratelimit/stats?domain=' + encodeURIComponent(domain), { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(d => { if (!d.error) { this.stats = d.stats || {}; this.updated = d.updated || 0; } })
+                .catch(() => {})
+                .finally(() => { this.loadStats(false); });
+        },
         loadStats(refresh) {
             this.loading = true;
             this.statsError = '';

@@ -434,3 +434,28 @@ func TestNotificationSettingKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestNotificationsRateLimitLinksPerDomain(t *testing.T) {
+	path := withScratchNotificationsLog(t)
+	os.WriteFile(path, []byte(`{"time":"2026-01-01 10:00:00","status":"unread","severity":"warning","category":"traffic","source":"sentinel","title":"Rate limit reached","message":"Visitors got 429 Too Many Requests on 2 domain(s) in the last 6h:\n- a.example.com: 160 of 6759 requests blocked, most from 192.0.2.1 (160)\n- b.example.com: 3 of 10 requests blocked"}`+"\n"), 0644)
+	srv := httptest.NewServer(newNotificationsMux(&Notifications{Sessions: auth.NewManager("test-secret", false)}))
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/notifications")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	for _, want := range []string{
+		"160 of 6759 requests blocked, most from 192.0.2.1 (160)",
+		`href="/domains/log/a.example.com?status=429"`, `href="/domains/ratelimit?domain=a.example.com"`,
+		`href="/domains/log/b.example.com?status=429"`, `href="/domains/ratelimit?domain=b.example.com"`, "</html>",
+	} {
+		if !strings.Contains(string(body), want) {
+			t.Errorf("page is missing %q", want)
+		}
+	}
+	if parseRateLimitedDomains(Notification{Title: "Rate limit reached", Message: "Visitors got 429:\nsomething else"}) != nil {
+		t.Error("unknown lines should fall back to the plain text")
+	}
+}

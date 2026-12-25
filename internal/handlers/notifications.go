@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -161,6 +162,36 @@ type notificationRow struct {
 	ManageHref    string
 	ManageText    string
 	SettingKey    string
+	RateLimited   []rateLimitedDomain
+}
+
+// rateLimitedDomain is one domain line of a "Rate limit reached" alert
+type rateLimitedDomain struct {
+	Domain, Text, LogHref, LimitHref string
+}
+
+var rateLimitedLineRe = regexp.MustCompile(`^- (\S+): (\d+ of \d+ requests blocked.*)$`)
+
+// parseRateLimitedDomains reads sentinel's domain lines, nil when a line looks different so the plain text shows instead
+func parseRateLimitedDomains(n Notification) []rateLimitedDomain {
+	if strings.TrimSpace(n.Title) != "Rate limit reached" {
+		return nil
+	}
+	_, lines, _ := strings.Cut(strings.TrimSpace(n.Message), "\n")
+	var out []rateLimitedDomain
+	for _, line := range strings.Split(strings.TrimSpace(lines), "\n") {
+		m := rateLimitedLineRe.FindStringSubmatch(strings.TrimSpace(line))
+		if m == nil || !isDomain(m[1]) {
+			return nil
+		}
+		out = append(out, rateLimitedDomain{
+			Domain:    m[1],
+			Text:      m[2],
+			LogHref:   "/domains/log/" + url.PathEscape(m[1]) + "?status=429",
+			LimitHref: "/domains/ratelimit?domain=" + url.QueryEscape(m[1]),
+		})
+	}
+	return out
 }
 
 // newNotificationRow adds what the template needs on top of the stored entry
@@ -202,6 +233,7 @@ func newNotificationRow(n Notification, index int) notificationRow {
 		}
 	}
 	row.ManageText, row.ManageHref = notificationPageLink(n)
+	row.RateLimited = parseRateLimitedDomains(n)
 	row.SettingKey = notificationSettingKey(n)
 	if until, snoozed := currentNotificationSnooze(n.Title); snoozed {
 		row.Snoozed = true
@@ -230,6 +262,9 @@ func notificationPageLink(n Notification) (text, href string) {
 	case t == "New OpenPanel update is available":
 		return "Update Now", "/settings/updates#update-now"
 	case t == "Rate limit reached":
+		if hits := parseRateLimitedDomains(n); len(hits) == 1 {
+			return "Rate limiting", rateLimitPageURL(hits[0].Domain)
+		}
 		return "Rate limiting", "/domains/ratelimit"
 	case t == "Mail delivery problems":
 		if strings.Contains(n.Message, "is not running") {

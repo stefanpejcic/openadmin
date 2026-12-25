@@ -3,7 +3,10 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
+	"html/template"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -51,6 +54,27 @@ func clampSlice(logs []map[string]interface{}, start, end int) []map[string]inte
 		return []map[string]interface{}{}
 	}
 	return logs[s:e]
+}
+
+// filterAccessLog keeps entries with this status and client IP, empty means any
+func filterAccessLog(logs []map[string]interface{}, status, ip string) []map[string]interface{} {
+	if status == "" && ip == "" {
+		return logs
+	}
+	out := []map[string]interface{}{}
+	for _, e := range logs {
+		if status != "" && fmt.Sprint(e["status"]) != status {
+			continue
+		}
+		if ip != "" {
+			req, _ := e["request"].(map[string]interface{})
+			if req == nil || fmt.Sprint(req["client_ip"]) != ip {
+				continue
+			}
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // ServeAccessLog handles GET /domains/log, GET /domains/log/ and GET /domains/log/{domain_name}.
@@ -122,6 +146,21 @@ func (h *AccessLogs) ServeAccessLog(w http.ResponseWriter, r *http.Request) {
 		jsonLogs[i], jsonLogs[j] = jsonLogs[j], jsonLogs[i]
 	}
 
+	// ?status= and ?ip= look through the whole log, the search box only sees the current page
+	status, ip := strings.TrimSpace(r.URL.Query().Get("status")), strings.TrimSpace(r.URL.Query().Get("ip"))
+	jsonLogs = filterAccessLog(jsonLogs, status, ip)
+	filter := url.Values{}
+	if status != "" {
+		filter.Set("status", status)
+	}
+	if ip != "" {
+		filter.Set("ip", ip)
+	}
+	filterQuery := ""
+	if len(filter) > 0 {
+		filterQuery = "&" + filter.Encode()
+	}
+
 	totalLogs := len(jsonLogs)
 	showAll := r.URL.Query().Get("show_all") == "true"
 
@@ -152,6 +191,9 @@ func (h *AccessLogs) ServeAccessLog(w http.ResponseWriter, r *http.Request) {
 		"Domains":                     nil,
 		"DomainName":                  domainName,
 		"JSONLogs":                    paginated,
+		"FilterStatus":                status,
+		"FilterIP":                    ip,
+		"FilterQuery":                 template.URL(filterQuery),
 		"ShowAll":                     showAll,
 		"CurrentPage":                 page,
 		"ItemsPerPage":                itemsPerPage,

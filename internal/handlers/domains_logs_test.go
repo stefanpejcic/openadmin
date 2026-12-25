@@ -268,3 +268,48 @@ func TestPythonSliceMatchesPythonSemantics(t *testing.T) {
 		t.Fatalf("expected an out-of-range start beyond len() to be empty, got %d entries", len(got))
 	}
 }
+
+func TestAccessLogsFiltersWholeLog(t *testing.T) {
+	dir := withScratchAccessLogsDir(t)
+	mysqlDB, _, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mysqlDB.Close()
+
+	// the blocked requests are older than a full page of normal ones
+	var b strings.Builder
+	for i := 0; i < AccessLogPageSize+1; i++ {
+		b.WriteString(`{"ts":1.0,"status":429,"request":{"client_ip":"1.2.3.4","method":"GET","uri":"/blocked"}}` + "\n")
+	}
+	b.WriteString(`{"ts":1.5,"status":429,"request":{"client_ip":"5.6.7.8","method":"GET","uri":"/other-ip"}}` + "\n")
+	for i := 0; i < AccessLogPageSize; i++ {
+		b.WriteString(`{"ts":2.0,"status":200,"request":{"client_ip":"1.2.3.4","method":"GET","uri":"/fine"}}` + "\n")
+	}
+	os.MkdirAll(filepath.Join(dir, "example.com"), 0755)
+	os.WriteFile(filepath.Join(dir, "example.com", "access.log"), []byte(b.String()), 0644)
+
+	srv, client := newAccessLogsTestServer(t, &AccessLogs{MySQL: mysqlDB})
+	get := func(q string) string {
+		resp, err := client.Get(srv.URL + "/domains/log/example.com" + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return string(body)
+	}
+	got := get("?status=429")
+	if !strings.Contains(got, "/blocked") || !strings.Contains(got, "/other-ip") || strings.Contains(got, "/fine") {
+		t.Fatal("status filter should show only the 429s")
+	}
+	if !strings.Contains(got, `?page=2&amp;status=429"`) {
+		t.Fatal("page links should keep the filter")
+	}
+	if got = get("?status=429&ip=5.6.7.8"); !strings.Contains(got, "/other-ip") || strings.Contains(got, "/blocked") {
+		t.Fatal("ip filter should show only that address")
+	}
+	if got = get("?status=500"); !strings.Contains(got, "match this filter") || !strings.Contains(got, "</html>") {
+		t.Fatal("expected the empty filter message")
+	}
+}

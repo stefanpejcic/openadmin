@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"os/exec"
 	"regexp"
 	"sort"
@@ -104,6 +105,17 @@ func readRateLimitStats(refresh bool) ([]rateLimitStats, time.Time, error) {
 	return stats, c.at, nil
 }
 
+// readRateLimitDomainStats reads one domain's logs only, so a page opened for that domain doesn't wait for all the others
+func readRateLimitDomainStats(domain string) ([]rateLimitStats, time.Time, error) {
+	out, err := rateLimitRun("stats", domain, "--json")
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	var stats []rateLimitStats
+	err = json.Unmarshal([]byte(strings.TrimSpace(out)), &stats)
+	return stats, time.Now(), err
+}
+
 var rateLimitOK = regexp.MustCompile(`^Updated: (\S+) `)
 
 // rateLimitApply runs one opencli change for all domains at once and reports per domain from its Updated:/ERROR lines
@@ -189,12 +201,21 @@ func parseLimit(s string) (int, bool) {
 	return n, err == nil && n >= 0 && n <= 1000000
 }
 
+// rateLimitPageURL opens the page searched for q
+func rateLimitPageURL(q string) string {
+	if q == "" {
+		return "/domains/ratelimit"
+	}
+	return "/domains/ratelimit?q=" + url.QueryEscape(q)
+}
+
 // ServeRateLimit handles GET/POST /domains/ratelimit: the server default form and the per-domain table
 func (h *DomainsRateLimit) ServeRateLimit(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		r.ParseForm()
 		h.handlePOST(w, r)
-		http.Redirect(w, r, "/domains/ratelimit", http.StatusSeeOther)
+		// keep the search so the admin lands back on the same domain
+		http.Redirect(w, r, rateLimitPageURL(r.URL.Query().Get("q")), http.StatusSeeOther)
 		return
 	}
 
@@ -225,7 +246,34 @@ func (h *DomainsRateLimit) ServeRateLimit(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// ?q= fills the search, ?domain= also opens that domain's Edit window
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	editDomain := strings.TrimSpace(r.URL.Query().Get("domain"))
+	if editDomain != "" {
+		query = editDomain
+	}
+	var editRow *rateLimitRow
+	// only an exact match gets its usage read ahead of the rest
+	exact := ""
+	for i, d := range st.Domains {
+		if strings.EqualFold(d.Domain, query) {
+			exact = d.Domain
+			if editDomain != "" {
+				editRow = &st.Domains[i]
+			}
+		}
+	}
+
+	sortExtra := map[string][]string{}
+	if query != "" {
+		sortExtra["q"] = []string{query}
+	}
+
 	data := mergeChrome(map[string]interface{}{
+		"Query":         query,
+		"QueryDomain":   exact,
+		"EditRow":       editRow,
+		"SortExtra":     sortExtra,
 		"Status":        st,
 		"StatusError":   err != nil,
 		"Users":         users,
@@ -294,12 +342,23 @@ func (h *DomainsRateLimit) handlePOST(w http.ResponseWriter, r *http.Request) {
 
 // ServeRateLimitStats handles GET /domains/ratelimit/stats, the page loads usage after rendering so it never waits on the logs
 func (h *DomainsRateLimit) ServeRateLimitStats(w http.ResponseWriter, r *http.Request) {
-	stats, at, err := readRateLimitStats(r.URL.Query().Get("refresh") == "1")
+	scope := scopeFor(r, h.MySQL)
+	var stats []rateLimitStats
+	var at time.Time
+	var err error
+	if domain := r.URL.Query().Get("domain"); domain != "" {
+		if !isDomain(domain) || !scope.AllowsDomain(domain) {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "Invalid domain."})
+			return
+		}
+		stats, at, err = readRateLimitDomainStats(domain)
+	} else {
+		stats, at, err = readRateLimitStats(r.URL.Query().Get("refresh") == "1")
+	}
 	if err != nil {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": "Reading usage failed: " + err.Error()})
 		return
 	}
-	scope := scopeFor(r, h.MySQL)
 	byDomain := make(map[string]rateLimitStats, len(stats))
 	for _, s := range stats {
 		if scope.AllowsDomain(s.Domain) {

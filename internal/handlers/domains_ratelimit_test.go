@@ -261,3 +261,45 @@ func TestSortRateLimitRows(t *testing.T) {
 		t.Fatalf("unknown column must keep the order: %s", got)
 	}
 }
+
+func TestServeRateLimitOpensSearched(t *testing.T) {
+	stubRateLimitRun(t, `{"default":{"per_ip":300,"per_site":6000},"domains":[{"domain":"a.com","mode":"default","per_ip":300,"per_site":6000}]}`)
+	srv, client := newRateLimitTestServer(t)
+	resp, err := client.Get(srv.URL + "/domains/ratelimit?domain=a.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(body), "start('a.com', {") || !strings.Contains(string(body), "q: 'a.com'") {
+		t.Error("?domain= should fill the search and open Edit")
+	}
+	for q, want := range map[string]string{"a.com": "start('a.com')", "a.c": "start('')"} {
+		resp, err := client.Get(srv.URL + "/domains/ratelimit?q=" + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		for _, w := range []string{want, "q: '" + q + "'", `action="/domains/ratelimit?q=` + q + `"`, "&q=" + q, "</html>"} {
+			if !strings.Contains(string(body), w) {
+				t.Errorf("q=%s: page is missing %q", q, w)
+			}
+		}
+	}
+}
+
+func TestServeRateLimitStatsOneDomain(t *testing.T) {
+	stubRateLimitRun(t, `[{"domain":"a.com","hours":24,"requests":10,"blocked":2}]`)
+	srv, client := newRateLimitTestServer(t)
+	for q, code := range map[string]int{"a.com": http.StatusOK, "--all": http.StatusBadRequest} {
+		resp, err := client.Get(srv.URL + "/domains/ratelimit/stats?domain=" + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != code {
+			t.Errorf("domain=%s: status %d, want %d", q, resp.StatusCode, code)
+		}
+	}
+}
