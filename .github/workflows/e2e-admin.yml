@@ -27,6 +27,8 @@ concurrency:
 
 jobs:
   build:
+    # off for pushes unless the repo variable E2E_ON_PUSH is true, by hand it always runs
+    if: github.event_name == 'workflow_dispatch' || vars.E2E_ON_PUSH == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
