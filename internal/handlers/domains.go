@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/gorilla/csrf"
 
@@ -187,6 +188,7 @@ func annotateDomainsWithWebserverInfo(db *sql.DB, domains []paneldb.RowMap) {
 type domainsListPageData struct {
 	webtemplates.Chrome
 	Domains       []paneldb.RowMap
+	Traffic       map[string]*trafficSpark
 	PHPVersions   map[string]interface{}
 	MySQLIsDown   bool
 	Reasons       []suspensionTemplate
@@ -210,8 +212,14 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 	})
 
 	tlsIndex := getCaddyTLSIndex()
+	traffic, now := loadDomainTraffic(), time.Now()
+	sparks := map[string]*trafficSpark{}
 	for _, dom := range domains {
 		domainURL, _ := dom["domain_url"].(string)
+		if t := traffic.Domains[domainURL]; t != nil {
+			sparks[domainURL] = t.spark(now)
+			dom["requests_24h"] = int64(sparks[domainURL].Total)
+		}
 		conf := readDomainConf(domainURL)
 		dom["ssl"] = conf.SSL
 		dom["status"] = conf.Status
@@ -237,7 +245,7 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 		"id": "domain_id", "name": "domain_url", "docroot": "docroot",
 		"status": "status", "php": "php_version", "waf": "waf",
 		"ssl": "ssl", "hsts": "hsts", "owner": "username",
-		"webserver": "webserver",
+		"webserver": "webserver", "requests": "requests_24h",
 	}
 	if sortCol := r.URL.Query().Get("sort"); sortCol != "" {
 		if key, ok := columnKeyMap[sortCol]; ok {
@@ -256,6 +264,7 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 	renderGzip(w, r, "domains_list.html", domainsListPageData{
 		Chrome:        chrome,
 		Domains:       domains,
+		Traffic:       sparks,
 		PHPVersions:   phpVersionsEOL(),
 		MySQLIsDown:   mysqlIsDown,
 		Reasons:       listSuspensionTemplates(),

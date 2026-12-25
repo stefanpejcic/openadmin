@@ -397,6 +397,13 @@ function userSearch() {
                                 </li>
                                 <li>
                                     <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
+                                        <span>Requests (24h)</span>
+                                        <input type="checkbox" role="switch" x-model="columns.requests" x-on:change="saveColumns" class="peer sr-only">
+                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+                                    </label>
+                                </li>
+                                <li>
+                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
                                         <span>PHP version</span>
                                         <input type="checkbox" role="switch" x-model="columns.php" x-on:change="saveColumns" class="peer sr-only">
                                         <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
@@ -489,6 +496,10 @@ function userSearch() {
                                 {{if and (eq .SortCol "status") (eq .SortDirection "asc")}}<a href="/domains?sort=status&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Status<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "status") (eq .SortDirection "desc")}}<a href="/domains?sort=status&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Status<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/domains?sort=status&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Status<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
                             </th>
 
+                            <th scope="col" x-show="columns.requests" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">
+                                {{if and (eq .SortCol "requests") (eq .SortDirection "asc")}}<a href="/domains?sort=requests&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Requests (24h)<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "requests") (eq .SortDirection "desc")}}<a href="/domains?sort=requests&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Requests (24h)<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/domains?sort=requests&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Requests (24h)<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
+                            </th>
+
                             <th scope="col" x-show="columns.php" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">
                                 {{if and (eq .SortCol "php") (eq .SortDirection "asc")}}<a href="/domains?sort=php&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">PHP version<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "php") (eq .SortDirection "desc")}}<a href="/domains?sort=php&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">PHP version<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/domains?sort=php&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">PHP version<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
                             </th>
@@ -549,6 +560,15 @@ function userSearch() {
                 <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20">Unknown</span>
                 {{end}}
             </span>
+            </td>
+
+            <td x-show="columns.requests" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-left">
+                {{with index $root.Traffic $domainURL}}
+                {{if $root.IsAdmin}}<a href="/domains/log/{{$domainURL}}" aria-label="{{.Total}} requests to {{$domainURL}} in 24 hours, open access log" class="inline-flex items-center gap-3 rounded outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{else}}<span class="inline-flex items-center gap-3">{{end}}
+                    <svg viewBox="0 0 96 24" width="96" height="24" aria-hidden="true" class="shrink-0" data-traffic="{{.Counts}}" data-from="{{.From}}"><path d="M0 23.5h95" stroke="currentColor" opacity=".25"/><path d="{{.Bars}}" fill="#3b82f6"/><path d="{{.Failed}}" fill="#ef4444"/></svg>
+                    <span class="tabular-nums text-gray-900 dark:text-gray-50">{{.Total}}</span>
+                {{if $root.IsAdmin}}</a>{{else}}</span>{{end}}
+                {{else}}<span class="text-gray-400 dark:text-gray-600" title="Not counted yet">—</span>{{end}}
             </td>
 
             <td x-show="columns.php" class="group relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left" data-php-domain="{{$domainURL}}" data-php-owner="{{$username}}" data-php-version="{{index . "php_version"}}">
@@ -746,13 +766,13 @@ function userSearch() {
 
 {{else if .MySQLIsDown}}
 <tr>
-    <td colspan="12" class="px-4 py-8 text-center">
+    <td colspan="13" class="px-4 py-8 text-center">
         {{template "partial_mysql_error" .}}
     </td>
 </tr>
 {{else}}
 <tr>
-    <td colspan="12" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
+    <td colspan="13" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
         No domains yet. <button type="button" @click="showSection = !showSection" class="ml-2 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Add domain for a user</button>
     </td>
 </tr>
@@ -1057,6 +1077,28 @@ function domainRowMatches(row, query) {
     addEventListener('resize', () => hide());
 })();
 
+// one tooltip for all the traffic graphs
+(function () {
+    const tip = document.createElement('div');
+    tip.className = 'rounded-md border border-gray-200 bg-white px-2 py-1 text-xs whitespace-nowrap text-gray-900 shadow-md dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50';
+    tip.style.cssText = 'position:fixed;z-index:50;pointer-events:none;display:none';
+    document.body.appendChild(tip);
+    const hh = t => String(new Date(t * 1000).getUTCHours()).padStart(2, '0') + ':00';
+    document.addEventListener('mousemove', e => {
+        const svg = e.target.closest && e.target.closest('svg[data-traffic]');
+        if (!svg) { tip.style.display = 'none'; return; }
+        const box = svg.getBoundingClientRect();
+        const hours = svg.dataset.traffic.split(',');
+        const i = Math.max(0, Math.min(hours.length - 1, Math.floor((e.clientX - box.left) / box.width * hours.length)));
+        const [all, bad] = hours[i].split('/');
+        const from = Number(svg.dataset.from) + i * 3600;
+        tip.textContent = hh(from) + '–' + hh(from + 3600) + ' UTC: ' + all + (all === '1' ? ' request' : ' requests') + (bad ? ', ' + bad + ' with a server error (5xx)' : '');
+        tip.style.display = 'block';
+        tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+        tip.style.top = (box.top - tip.offsetHeight - 6) + 'px';
+    });
+})();
+
 function domainsTable() {
     return {
         searchQuery: '',
@@ -1066,6 +1108,7 @@ function domainsTable() {
             domain: true,
             docroot: false,
             status: true,
+            requests: true,
             php: true,
             webserver: true,
             ssl: true,
@@ -1116,7 +1159,8 @@ function domainsTable() {
             const saved = localStorage.getItem('domainscolumnsVisibility');
             if (saved) {
                 try {
-                    this.columns = JSON.parse(saved);
+                    // a column added later keeps its default
+                    this.columns = { ...this.columns, ...JSON.parse(saved) };
                 } catch (e) {
                     console.warn("Failed to parse domainscolumnsVisibility from localStorage", e);
                 }

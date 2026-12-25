@@ -101,6 +101,15 @@ func main() {
 		os.Exit(dailySummaryCLI(os.Args[2:]))
 	}
 
+	// started by OpenAdmin itself every 10 minutes, counts the new requests in the access logs
+	if len(os.Args) > 1 && os.Args[1] == "domain-traffic" {
+		if err := handlers.CollectDomainTraffic(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	// opencli api list, prints the endpoints and exits before anything starts
 	if len(os.Args) > 1 && os.Args[1] == "api-endpoints" {
 		base := "https://localhost:2087"
@@ -133,6 +142,7 @@ func main() {
 	bootstrap.ExitIfDisabled(appLog)
 	bootstrap.RunStartupHousekeeping(appLog)
 	webtemplates.LoadEmailOverrides(appLog)
+	go handlers.DomainTrafficLoop()
 
 	hostname := bootstrap.ReadHostnameBlock(appLog)
 	host := hostname.Domain
