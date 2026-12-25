@@ -13,17 +13,32 @@ function formatBytes(bytes) {
     return (bytes / Math.pow(1024, i)).toFixed(2) + ' ' + sizes[i];
 }
 
-// label on the left, value on the right
-function tipRow(label, value) {
-    return `<div class="flex justify-between gap-6 py-0.5 whitespace-nowrap"><span class="text-gray-500">${label}</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50">${value}</span></div>`;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const toneText = pct => pct >= 100 ? "text-red-600 dark:text-red-500" : pct >= 70 ? "text-yellow-600 dark:text-yellow-500" : "text-gray-900 dark:text-gray-50";
+const toneStroke = pct => pct >= 100 ? "stroke-red-500 dark:stroke-red-500" : pct >= 70 ? "stroke-yellow-500 dark:stroke-yellow-500" : "stroke-gray-900 dark:stroke-gray-50";
+
+// label on the left, value on the right, a percent colours the value
+function tipRow(label, value, pct = 0) {
+    return `<div class="flex min-w-0 items-baseline justify-between gap-4 py-0.5"><span class="truncate text-gray-500" title="${esc(label)}">${esc(label)}</span><span class="shrink-0 font-medium tabular-nums ${toneText(pct)}">${esc(value)}</span></div>`;
 }
 
-// heading line for data tooltips with several rows
-function tipTitle(text) {
-    return `<p class="mb-1 font-medium text-gray-900 dark:text-gray-50">${text}</p>`;
+// a circle with the percent used, the title with the value next to it and the rows below
+function showCard(key, { title, pct, tone = pct, value, note, rows }) {
+    const body = document.querySelector(`#tooltip-sse_${key} [data-usage-body]`);
+    const icon = document.getElementById("sse_" + key).parentElement.querySelector("[data-usage-icon] path");
+    const p = Math.max(0, Math.min(100, pct || 0));
+    body.innerHTML = `<div class="flex items-center gap-3">
+        <span class="relative inline-grid size-12 shrink-0 place-items-center">
+            <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true"><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="${p} 100" class="${toneStroke(tone)}"></circle></svg>
+            <svg class="absolute size-[1.125rem] text-gray-500 dark:text-gray-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${icon.dataset.icon || icon.getAttribute("d")}"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+            <span class="flex items-baseline justify-between gap-3 text-sm"><span class="font-medium text-gray-900 dark:text-gray-50">${esc(title)}</span><span class="font-semibold tabular-nums ${toneText(tone)}">${esc(value)}</span></span>
+            <span class="mt-0.5 block truncate tabular-nums text-gray-500">${esc(note)}</span>
+        </span>
+    </div>` + (rows ? `<div class="mt-3 max-h-56 overflow-y-auto border-t border-gray-200 pt-2 dark:border-gray-800">${rows}</div>` : "");
 }
-
-const tipArrow = "";
+const coresText = n => n + (n === 1 ? " core" : " cores");
 
 // a number and its icon turn yellow from 70% and red from 100%
 const TONES = ["text-yellow-600", "dark:text-yellow-500", "text-red-600", "dark:text-red-500"];
@@ -43,7 +58,7 @@ function toneByPercent(el, pct) {
 const ALERT_ICON = 'M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z';
 function flagUsage(key, level, message) {
     const value = document.getElementById('sse_' + key);
-    const tip = document.getElementById('tooltip-sse_' + key);
+    const tip = document.querySelector('#tooltip-sse_' + key + ' [data-usage-body]');
     if (!value || !tip) return;
     const path = value.parentElement.querySelector('[data-usage-icon] path');
     if (path) {
@@ -57,9 +72,9 @@ function flagUsage(key, level, message) {
     if (level) {
         const p = document.createElement('p');
         p.dataset.usageAlert = '';
-        p.className = 'mb-1.5 w-0 min-w-full whitespace-normal border-b border-gray-200 pb-1.5 font-medium dark:border-gray-800 ' + (level === 'error' ? 'text-red-600 dark:text-red-500' : 'text-yellow-700 dark:text-yellow-500');
+        p.className = 'mt-2 font-medium ' + (level === 'error' ? 'text-red-600 dark:text-red-500' : 'text-yellow-700 dark:text-yellow-500');
         p.textContent = message;
-        tip.prepend(p);
+        tip.firstElementChild.after(p);
     }
 }
 function usageLevel(pct) { return pct >= 100 ? 'error' : pct >= 90 ? 'warning' : ''; }
@@ -85,86 +100,111 @@ function flagLoad(data) {
         : `Load ${worst.load.toFixed(2)}${on} is above the ${worst.cores} CPU cores`);
 }
 
+// more load than cores is yellow and twice as much red
+const loadTone = pct => pct >= 200 ? 100 : pct >= 100 ? 70 : 0;
+function showLoad() {
+    if (!shownLoad) return;
+    document.getElementById("sse_load").textContent = shownLoad.load1min.toFixed(2);
+    if (shownLoad.servers) {
+        const pctOf = s => usageCores[s.name] ? s.load1min / usageCores[s.name] * 100 : 0;
+        const servers = [...shownLoad.servers].sort((a, b) => pctOf(b) - pctOf(a) || b.load1min - a.load1min);
+        const top = servers[0];
+        showCard("load", { title: "Load", pct: top ? pctOf(top) : 0, tone: top ? loadTone(pctOf(top)) : 0, value: shownLoad.load1min.toFixed(2), note: "Last 1, 5 and 15 minutes",
+            rows: servers.map(s => tipRow(s.name, `${s.load1min.toFixed(2)} / ${s.load5min.toFixed(2)} / ${s.load15min.toFixed(2)}`, loadTone(pctOf(s)))).join("") });
+    } else {
+        const cores = usageCores[''] || 0;
+        const pct = cores ? shownLoad.load1min / cores * 100 : 0;
+        const time = (label, v) => `<div class="rounded-md bg-gray-50 px-2 py-1.5 text-center dark:bg-gray-900"><div class="font-semibold tabular-nums text-sm text-gray-900 dark:text-gray-50">${v.toFixed(2)}</div><div class="text-gray-500">${label}</div></div>`;
+        showCard("load", { title: "Load", pct, tone: loadTone(pct), value: shownLoad.load1min.toFixed(2), note: cores ? `${pct.toFixed(0)}% of ${coresText(cores)}` : "Last minute",
+            rows: `<div class="mb-1.5 grid grid-cols-3 gap-1.5 pt-1">${time("1 min", shownLoad.load1min)}${time("5 min", shownLoad.load5min)}${time("15 min", shownLoad.load15min)}</div>` + (shownLoad.io_wait !== undefined ? tipRow("Time spent waiting for the disk", shownLoad.io_wait.toFixed(1) + "%", shownLoad.io_wait) : "") });
+    }
+    flagLoad(shownLoad);
+}
+
 function updateSSEUI(data) {
     if (data.cpu !== undefined) {
-        const cpuTooltip = document.getElementById("tooltip-sse_cpu");
+        const el = document.getElementById("sse_cpu");
         // a master gets every member's average and shows the busiest one
         if (Array.isArray(data.cpu.servers)) {
             const servers = [...data.cpu.servers].sort((a, b) => b.avg - a.avg);
-            const top = servers.length ? servers[0].avg : 0;
-            document.getElementById("sse_cpu").textContent = top.toFixed(0) + "%";
-            toneByPercent(document.getElementById("sse_cpu"), top);
-            cpuTooltip.innerHTML = tipTitle("CPU usage") + servers.map(s => tipRow(s.name, `${s.avg.toFixed(1)}% (${s.cores} ${s.cores === 1 ? 'core' : 'cores'})`)).join("") + tipArrow;
+            const busy = servers[0];
+            const top = busy ? busy.avg : 0;
+            el.textContent = top.toFixed(0) + "%";
+            toneByPercent(el, top);
+            showCard("cpu", { title: "CPU", pct: top, value: top.toFixed(1) + "%", note: busy ? `Busiest server: ${busy.name}` : "", rows: servers.map(s => tipRow(`${s.name} (${coresText(s.cores)})`, s.avg.toFixed(1) + "%", s.avg)).join("") });
             usageCores = {};
             servers.forEach(s => { usageCores[s.name] = s.cores; });
-            const busy = servers[0];
             flagUsage('cpu', busy ? usageLevel(busy.avg) : '', busy ? `CPU on ${busy.name} is at ${busy.avg.toFixed(0)}%` : '');
-            if (shownLoad) flagLoad(shownLoad);
         } else {
-            const cpuValues = Object.values(data.cpu);
-            const avg = cpuValues.reduce((a,b)=>a+b,0)/cpuValues.length;
-            document.getElementById("sse_cpu").textContent = avg.toFixed(0) + "%";
-            toneByPercent(document.getElementById("sse_cpu"), avg);
-            cpuTooltip.innerHTML = tipTitle("CPU usage per core") +
-                Object.entries(data.cpu)
-                      .sort(([, a], [, b]) => b - a)
-                      .map(([core, val]) => tipRow(core.replace(/_/g, ' ').replace(/^c/, 'C'), `${val.toFixed(1)}%`))
-                      .join("") + tipArrow;
-            usageCores = { '': cpuValues.length };
+            const cores = Object.entries(data.cpu).map(([name, val]) => [parseInt(name.replace(/\D/g, ''), 10), val]).sort((a, b) => a[0] - b[0]);
+            const avg = cores.reduce((a, c) => a + c[1], 0) / (cores.length || 1);
+            el.textContent = avg.toFixed(0) + "%";
+            toneByPercent(el, avg);
+            showCard("cpu", { title: "CPU", pct: avg, value: avg.toFixed(1) + "%", note: `Average of ${coresText(cores.length)}`,
+                rows: `<div class="grid grid-cols-2 gap-x-6">${cores.map(([n, val]) => tipRow("Core " + n, val.toFixed(1) + "%", val)).join("")}</div>` });
+            usageCores = { '': cores.length };
             flagUsage('cpu', usageLevel(avg), `CPU is at ${avg.toFixed(0)}%`);
-            if (shownLoad) flagLoad(shownLoad);
         }
+        showLoad();
     }
 
     if (data.memory !== undefined) {
         const mem = data.memory.human_readable;
-        document.getElementById("sse_memory").textContent = parseFloat(mem.ram.percent).toFixed(0) + "%";
-        toneByPercent(document.getElementById("sse_memory"), parseFloat(mem.ram.percent));
-        const memTooltip = document.getElementById("tooltip-sse_memory");
+        const pct = parseFloat(mem.ram.percent);
+        document.getElementById("sse_memory").textContent = pct.toFixed(0) + "%";
+        toneByPercent(document.getElementById("sse_memory"), pct);
         if (data.memory.servers) {
             const servers = [...data.memory.servers].sort((a, b) => parseFloat(b.ram.percent) - parseFloat(a.ram.percent));
-            memTooltip.innerHTML = tipTitle("RAM usage") + servers.map(s => tipRow(s.name, `${s.ram.used} / ${s.ram.total} (${s.ram.percent})`)).join("") + tipArrow;
+            showCard("memory", { title: "RAM", pct, value: mem.ram.percent, note: servers.length ? `Fullest server: ${servers[0].name}` : "", rows: servers.map(s => tipRow(s.name, `${s.ram.used} of ${s.ram.total}`, parseFloat(s.ram.percent))).join("") });
         } else {
-            memTooltip.innerHTML = tipTitle("RAM usage") + tipRow("RAM", `${mem.ram.used} / ${mem.ram.total} (${mem.ram.percent})`) + tipRow("Swap", `${mem.swap.used} / ${mem.swap.total} (${mem.swap.percent})`) + tipArrow;
+            showCard("memory", { title: "RAM", pct, value: mem.ram.percent, note: `${mem.ram.used} of ${mem.ram.total} used`,
+                rows: tipRow("Available", mem.ram.available) + (parseFloat(mem.swap.total) ? tipRow("Swap", `${mem.swap.used} of ${mem.swap.total}`, parseFloat(mem.swap.percent)) : tipRow("Swap", "None")) });
         }
-        const ramPct = parseFloat(mem.ram.percent);
-        flagUsage('memory', usageLevel(ramPct), `RAM is ${ramPct.toFixed(0)}% used`);
+        flagUsage('memory', usageLevel(pct), `RAM is ${pct.toFixed(0)}% used`);
     }
 
     if (data.load !== undefined) {
-        document.getElementById("sse_load").textContent = data.load.load1min.toFixed(2);
-        const loadTooltip = document.getElementById("tooltip-sse_load");
-        if (data.load.servers) {
-            const servers = [...data.load.servers].sort((a, b) => b.load1min - a.load1min);
-            loadTooltip.innerHTML = tipTitle("Load (1, 5, 15 min)") + servers.map(s => tipRow(s.name, `${s.load1min.toFixed(2)} / ${s.load5min.toFixed(2)} / ${s.load15min.toFixed(2)}`)).join("") + tipArrow;
-        } else {
-            loadTooltip.innerHTML = tipTitle("Load average") + tipRow("1 minute", data.load.load1min.toFixed(2)) + tipRow("5 minutes", data.load.load5min.toFixed(2)) + tipRow("15 minutes", data.load.load15min.toFixed(2)) + tipArrow;
-        }
         shownLoad = data.load;
-        flagLoad(shownLoad);
+        showLoad();
     }
 
     if (data.disk !== undefined) {
-        const rootDisk = data.disk.find(d => d.mountpoint === "/");
-
-        if (rootDisk) {
-            document.getElementById("sse_disk").textContent = rootDisk.percent.toFixed(0) + "%";
-            toneByPercent(document.getElementById("sse_disk"), rootDisk.percent);
-        }
-
-        const diskTooltip = document.getElementById("tooltip-sse_disk");
+        const root = data.disk.find(d => d.mountpoint === "/");
         // a master's first entry is only the number shown in the header
-        if (data.disk[0] && data.disk[0].device === "Fullest server") {
-            const servers = data.disk.slice(1).sort((a, b) => b.percent - a.percent);
-            diskTooltip.innerHTML = tipTitle("Disk usage") + servers.map(d => tipRow(d.device, `${formatBytes(d.used)} / ${formatBytes(d.total)} (${d.percent}%)`)).join("") + tipArrow;
-        } else {
-            const filteredDisks = data.disk.filter(d => !d.mountpoint.startsWith("/mnt")).sort((a, b) => b.percent - a.percent);
-            diskTooltip.innerHTML = tipTitle("Disk usage") + filteredDisks.map(d => tipRow(`${d.device} on ${d.mountpoint}`, `${formatBytes(d.used)} / ${formatBytes(d.total)} (${d.percent}%)`)).join("") + tipArrow;
+        const cluster = data.disk[0] && data.disk[0].device === "Fullest server";
+        const disks = (cluster ? data.disk.slice(1) : data.disk.filter(d => !d.mountpoint.startsWith("/mnt"))).sort((a, b) => b.percent - a.percent);
+        if (root) {
+            document.getElementById("sse_disk").textContent = root.percent.toFixed(0) + "%";
+            toneByPercent(document.getElementById("sse_disk"), root.percent);
+            showCard("disk", { title: "Disk", pct: root.percent, value: root.percent.toFixed(1) + "%", note: cluster ? (disks[0] ? `Fullest server: ${disks[0].device}` : "") : `${formatBytes(root.used)} of ${formatBytes(root.total)} used`,
+                rows: cluster ? disks.map(d => tipRow(d.device, `${formatBytes(d.used)} of ${formatBytes(d.total)}`, d.percent)).join("")
+                    : tipRow("Free", formatBytes(root.free)) + tipRow("Partition", root.device) + disks.filter(d => d !== root).map(d => tipRow(d.mountpoint, `${formatBytes(d.used)} of ${formatBytes(d.total)}`, d.percent)).join("") });
+            flagUsage('disk', usageLevel(root.percent), `Disk ${cluster ? 'on the fullest server' : '/'} is ${root.percent.toFixed(0)}% full`);
         }
-        if (rootDisk) flagUsage('disk', usageLevel(rootDisk.percent), `Disk ${rootDisk.mountpoint === '/' && rootDisk.device !== 'Fullest server' ? '/' : 'on the fullest server'} is ${rootDisk.percent.toFixed(0)}% full`);
     }
 
 }
+
+// the cards stay open while the mouse is over them, so their links can be clicked
+document.querySelectorAll("[data-usage-item]").forEach(item => {
+    const card = item.querySelector("[data-usage-card]");
+    let timer;
+    const set = open => { clearTimeout(timer); card.classList.toggle("invisible", !open); card.classList.toggle("opacity-0", !open); };
+    const isOpen = () => !card.classList.contains("invisible");
+    const show = () => { document.querySelectorAll("[data-usage-item]").forEach(o => { if (o !== item) o.dispatchEvent(new Event("usage:close")); }); set(true); };
+    item.addEventListener("usage:close", () => set(false));
+    item.addEventListener("pointerenter", e => { if (e.pointerType === "touch") return; clearTimeout(timer); timer = setTimeout(show, 100); });
+    item.addEventListener("pointerleave", e => { if (e.pointerType === "touch") return; clearTimeout(timer); timer = setTimeout(() => set(false), 250); });
+    item.addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) show(); });
+    item.addEventListener("focusout", e => { if (!item.contains(e.relatedTarget)) set(false); });
+    item.addEventListener("keydown", e => { if (e.key === "Escape") set(false); });
+    // on a phone the first tap opens the card, its links go on from there
+    let touch = false;
+    const link = item.querySelector("a");
+    link.addEventListener("pointerdown", e => { touch = e.pointerType === "touch"; });
+    link.addEventListener("click", e => { if (touch && !isOpen()) { e.preventDefault(); show(); } });
+    document.addEventListener("pointerdown", e => { if (!item.contains(e.target)) set(false); });
+});
 
 if (Object.keys(cachedData).length) {
     try { updateSSEUI(cachedData); } catch (e) { cachedData = {}; localStorage.removeItem("sseData"); }

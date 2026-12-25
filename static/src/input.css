@@ -362,8 +362,8 @@ html.dark .driver-popover-arrow-side-right { border-right-color: var(--color-rai
 html.dark .driver-popover-arrow-side-top { border-top-color: var(--color-raised); }
 html.dark .driver-popover-arrow-side-bottom { border-bottom-color: var(--color-raised); }
 
-/* the resource bar is fixed to the bottom up to 1200px (fixed-mobile in _layout.html), so pages leave room for it */
-@media (max-width: 1200px) {
+/* the resource bar is fixed to the bottom on phones (fixed-mobile in _layout.html), so pages leave room for it */
+@media (max-width: 767.98px) {
   main { padding-bottom: 3.5rem; }
 }
 
@@ -447,9 +447,20 @@ html[data-dashboard] { overflow-y: scroll; }
 /* room for the numbers that come in after the page */
 #tour-resource-usage [id^="sse_"] { min-width: 2rem; }
 /* thin lines between them, gone next to the one that's pointed at */
-#tour-resource-usage a:not(:first-of-type)::before { content: ""; position: absolute; left: -2.5px; top: 25%; height: 50%; width: 1px; background: var(--color-gray-300); transition: opacity 150ms; }
-.dark #tour-resource-usage a::before { background: var(--color-gray-700); }
-#tour-resource-usage a:hover::before, #tour-resource-usage a:hover + [role="tooltip"] + a::before { opacity: 0; }
+#tour-resource-usage [data-usage-item] + [data-usage-item]::before { content: ""; position: absolute; left: -2.5px; top: 25%; height: 50%; width: 1px; background: var(--color-gray-300); transition: opacity 150ms; }
+.dark #tour-resource-usage [data-usage-item]::before { background: var(--color-gray-700); }
+#tour-resource-usage [data-usage-item]:hover::before, #tour-resource-usage [data-usage-item]:hover + [data-usage-item]::before { opacity: 0; }
+/* the padding keeps the mouse inside on the way to the card, on phones the bar is at the bottom and cards open upwards over its whole width */
+[data-usage-card] { top: 100%; padding-top: 0.625rem; }
+@media (max-width: 767.98px) {
+  [data-usage-card] { top: auto; bottom: 100%; padding: 0 0 0.625rem; }
+  [data-usage-item] { position: static; }
+  #tour-resource-usage [data-usage-item] + [data-usage-item] { border-left: 1px solid var(--color-gray-300); }
+  .dark #tour-resource-usage [data-usage-item] + [data-usage-item] { border-color: var(--color-gray-700); }
+  #tour-resource-usage [data-usage-item]::before { display: none; }
+  #tour-resource-usage [data-usage-card] { left: 0.5rem; right: 0.5rem; }
+  [data-usage-card] > div { width: auto; }
+}
 
 /* gap works only in a flex badge */
 .text-xs.ring-1.ring-inset:not([class*="inline-flex"], .font-mono, .rounded-full):is([class*="ring-emerald-600/"], [class*="ring-red-600/"], [class*="ring-yellow-600/"], [class*="ring-orange-600/"], [class*="ring-blue-600/"], [class*="ring-gray-500/"], [class*="ring-gray-600/"]):not(:has(> .rounded-full, > svg:first-child))::before { margin-right: 0.375rem; }
