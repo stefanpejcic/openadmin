@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -23,6 +24,8 @@ import (
 
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
+	"openadmin/internal/config"
+	"openadmin/internal/iplookup"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/webtemplates"
 )
@@ -831,6 +834,40 @@ func readEnvFile(context string) map[string]string {
 		out[strings.TrimSpace(key)] = strings.Trim(strings.TrimSpace(value), `"`)
 	}
 	return out
+}
+
+// an ip's country doesn't change, so each one is looked up once a day and a failed lookup is retried after 10 minutes
+var countryCodeCache struct {
+	mu sync.Mutex
+	m  map[string]countryCodeEntry
+}
+
+type countryCodeEntry struct {
+	code string
+	at   time.Time
+}
+
+func countryCodeForIP(ip string) string {
+	if ip == "" {
+		return ""
+	}
+	// a changed service in Settings > OpenPanel is asked right away
+	service := config.Load(OpenpanelSettingsConfigPath).Get("PANEL", iplookup.CountryKey, "")
+	key := service + " " + ip
+	countryCodeCache.mu.Lock()
+	e, hit := countryCodeCache.m[key]
+	countryCodeCache.mu.Unlock()
+	if hit && (time.Since(e.at) < 10*time.Minute || (e.code != "" && time.Since(e.at) < 24*time.Hour)) {
+		return e.code
+	}
+	code := iplookup.Country(context.Background(), service, ip)
+	countryCodeCache.mu.Lock()
+	if countryCodeCache.m == nil {
+		countryCodeCache.m = map[string]countryCodeEntry{}
+	}
+	countryCodeCache.m[key] = countryCodeEntry{code: code, at: time.Now()}
+	countryCodeCache.mu.Unlock()
+	return code
 }
 
 // ServeDetail handles GET /users/{username}.

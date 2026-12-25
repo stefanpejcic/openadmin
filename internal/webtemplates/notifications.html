@@ -136,48 +136,6 @@ document.addEventListener('keydown', function (e) {
         if (e.target.matches('form[data-undo]')) { e.preventDefault(); post(e.target).then(function () { show(n, false); }).catch(function () { location.reload(); }); }
     });
 
-    // flag in front of every IP, the server sends the countries it knows and is asked only for the rest
-    document.addEventListener('DOMContentLoaded', function () {
-        var known = {{.Countries}}, ips = Object.keys(known || {});
-        if (!ips.length) return;
-        var names = null;
-        try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) { }
-        ips.sort(function (a, b) { return b.length - a.length; });
-        var re = new RegExp('(?<![\\w.:])(?:' + ips.map(function (ip) { return ip.replace(/\./g, '\\.'); }).join('|') + ')(?![\\w:]|\\.\\d)', 'g'), spots = {};
-        document.querySelectorAll('.nt-brief, .nt-toggle').forEach(function (box) {
-            var walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), texts = [], t;
-            while (t = walk.nextNode()) if (!t.parentElement.closest('pre, code, button') && t.data.search(re) >= 0 && texts.indexOf(t) < 0) texts.push(t);
-            texts.forEach(function (text) {
-                if (text.parentElement.closest('.nt-ip')) return;
-                var last = 0, out = document.createDocumentFragment();
-                text.data.replace(re, function (ip, at) {
-                    out.append(text.data.slice(last, at));
-                    var span = document.createElement('span');
-                    span.className = 'nt-ip'; span.textContent = ip;
-                    out.append(span); last = at + ip.length;
-                    (spots[ip] = spots[ip] || []).push(span);
-                });
-                out.append(text.data.slice(last));
-                text.replaceWith(out);
-            });
-        });
-        function flags(codes) {
-            Object.keys(codes).forEach(function (ip) {
-                if (codes[ip]) (spots[ip] || []).forEach(function (span) {
-                    var img = document.createElement('img'), name = codes[ip];
-                    try { name = names.of(codes[ip]); } catch (e) { }
-                    img.className = 'nt-flag'; img.alt = img.title = name;
-                    img.onerror = function () { img.remove(); };
-                    img.src = '/static/dist/img/flags/' + codes[ip].toLowerCase() + '.svg';
-                    span.prepend(img);
-                });
-            });
-        }
-        flags(known);
-        var ask = ips.filter(function (ip) { return !known[ip] && spots[ip]; }).slice(0, 100);
-        if (ask.length) fetch('/notifications/countries?' + ask.map(function (ip) { return 'ip=' + encodeURIComponent(ip); }).join('&'))
-            .then(function (r) { return r.ok ? r.json() : {}; }).then(flags).catch(function () { });
-    });
     // the list on the left follows the scroll like on Security center, clicking a row scrolls to it
     document.addEventListener('DOMContentLoaded', function () {
         var list = document.querySelector('.nt-list'), rows = Array.from(document.querySelectorAll('tr[data-n]')), items = Array.from(document.querySelectorAll('article[data-n]')), sel = -1, held = 0;
@@ -233,7 +191,6 @@ document.addEventListener('keydown', function (e) {
 /* no room for icons in the narrow list */
 .nt-list #bulk-actions-bar [data-bulk-action] svg { display: none; }
 .nt-list #bulk-actions-bar > div { flex-wrap: nowrap; }
-.nt-flag { display: inline-block; width: 1em; height: 1em; margin-right: .3em; border-radius: 3px; vertical-align: -.125em; }
 .nt-list #bulk-actions-bar form { flex-direction: column; align-items: stretch; }
 .nt-list #bulk-actions-bar form > :last-child { justify-content: flex-end; }
 .nt-list thead th { border: 0; box-shadow: inset 0 -1px var(--color-gray-200); }
@@ -375,7 +332,7 @@ document.addEventListener('keydown', function (e) {
 									<button type="button" class="nt-title min-w-0 flex-1 cursor-pointer truncate rounded text-left outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if .Unread}}font-semibold text-gray-900 dark:text-gray-50{{else}}text-gray-600 dark:text-gray-400{{end}}" title="{{.DisplayTitle}}">{{.DisplayTitle}}</button>
 									<time datetime="{{.Time}}" title="{{.Time}}" class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.ShortWhen}}</time>
 								</div>
-								<p class="mt-0.5 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500"><span class="size-1.5 shrink-0 rounded-full {{if .ResolvedAt}}bg-emerald-500{{else if eq .Severity "critical"}}bg-red-500{{else if eq .Severity "warning"}}bg-yellow-500{{else}}bg-blue-500{{end}}" title="{{if .ResolvedAt}}Resolved{{else}}{{titleWords .Severity}}{{end}}"></span><span class="nt-brief truncate">{{if .ResolvedAt}}Resolved · {{end}}{{.View.Brief}}</span></p>
+								<p class="mt-0.5 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500"><span class="size-1.5 shrink-0 rounded-full {{if .ResolvedAt}}bg-emerald-500{{else if eq .Severity "critical"}}bg-red-500{{else if eq .Severity "warning"}}bg-yellow-500{{else}}bg-blue-500{{end}}" title="{{if .ResolvedAt}}Resolved{{else}}{{titleWords .Severity}}{{end}}"></span><span class="truncate">{{if .ResolvedAt}}Resolved · {{end}}{{.View.Brief}}</span></p>
 							</td>
 						</tr>
 {{end}}{{else}}

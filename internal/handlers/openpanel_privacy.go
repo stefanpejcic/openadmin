@@ -38,7 +38,7 @@ var privacyServices = []privacyService{
 		serviceFacts: serviceFacts{Sends: "nothing, the service only sees the IP of this server", For: "DNS records of new domains", IfOff: "the current IP is saved here, change it if the server gets a new one"},
 		Default:      iplookup.DefaultIPURL, Hint: "It must return only the IP address. You can also enter the IP of this server.", Guide: docsURL + "articles/dev-experience/selfhosted-ip-and-country-api/"},
 	{Key: iplookup.CountryKey, Name: "Country lookup", On: iplookup.DefaultCountryURL,
-		serviceFacts: serviceFacts{Sends: "IP addresses users log in from, and those in notifications", For: "country in the login history, login emails and notifications", IfOff: "no country is shown"},
+		serviceFacts: serviceFacts{Sends: "IP addresses users log in from", For: "country in the login history and login emails", IfOff: "no country is shown"},
 		Default:      iplookup.DefaultCountryURL, Hint: "The IP is added at the end, or in place of {ip}.", Guide: docsURL + "articles/dev-experience/selfhosted-ip-and-country-api/"},
 	{Key: "screenshots", Name: "Website screenshots", On: "local",
 		serviceFacts: serviceFacts{Sends: "domains of websites", For: "pictures of websites in OpenPanel", IfOff: "no pictures"},
