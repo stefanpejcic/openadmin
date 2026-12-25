@@ -40,31 +40,20 @@ function showCard(key, { title, pct, tone = pct, value, note, rows }) {
 }
 const coresText = n => n + (n === 1 ? " core" : " cores");
 
-// a number and its icon turn yellow from 70% and red from 100%
+// a number turns yellow from 70% and red from 100%, its icon stays as it is
 const TONES = ["text-yellow-600", "dark:text-yellow-500", "text-red-600", "dark:text-red-500"];
 function toneByPercent(el, pct) {
     if (!el) return;
-    const icon = el.parentElement.querySelector("[data-usage-icon]");
-    for (const e of [el, icon]) {
-        if (!e) continue;
-        e.classList.remove(...TONES);
-        if (pct >= 100) e.classList.add("text-red-600", "dark:text-red-500");
-        else if (pct >= 70) e.classList.add("text-yellow-600", "dark:text-yellow-500");
-    }
-    if (icon) ["text-gray-500", "dark:text-gray-400"].forEach(c => icon.classList.toggle(c, pct < 70));
+    el.classList.remove(...TONES);
+    if (pct >= 100) el.classList.add("text-red-600", "dark:text-red-500");
+    else if (pct >= 70) el.classList.add("text-yellow-600", "dark:text-yellow-500");
 }
 
-// an exclamation in place of the icon, yellow from 90% and red from 100%, the reason goes first in its tooltip
-const ALERT_ICON = 'M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z';
+// the reason for a warning goes first in the card, yellow from 90% and red from 100%
 function flagUsage(key, level, message) {
     const value = document.getElementById('sse_' + key);
     const tip = document.querySelector('#tooltip-sse_' + key + ' [data-usage-body]');
     if (!value || !tip) return;
-    const path = value.parentElement.querySelector('[data-usage-icon] path');
-    if (path) {
-        path.dataset.icon = path.dataset.icon || path.getAttribute('d');
-        path.setAttribute('d', level ? ALERT_ICON : path.dataset.icon);
-    }
     // load has no percent of its own, its colour comes from the level
     if (key === 'load') toneByPercent(value, level === 'error' ? 100 : level ? 70 : 0);
     const old = tip.querySelector('[data-usage-alert]');
