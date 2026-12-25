@@ -712,7 +712,7 @@ func (m *Manager) undoMove(job Job) string {
 		var src accountInfo
 		err := m.retryCallOut(job.From, "account_info", accountArgs{Account: job.Account}, &src)
 		// suspend renames the account, so when its name is gone the move died with the source stopped
-		if err == nil && !src.Exists {
+		if err == nil && (!src.Exists || src.Cutover) {
 			if err = m.call(job.From, "account_restore", accountArgs{Account: job.Account}, nil); err == nil {
 				notes = append(notes, "account started again on "+job.FromName)
 			}
@@ -736,6 +736,12 @@ func (m *Manager) undoMove(job Job) string {
 		return ""
 	}
 	return ", " + strings.Join(notes, ", ")
+}
+
+// switched is true when visitors were on the destination already, it has newer data than the source and can't be rolled back
+func (m *Manager) switched(job Job) bool {
+	var src accountInfo
+	return job.Live && m.retryCallOut(job.From, "account_info", accountArgs{Account: job.Account}, &src) == nil && src.Switched
 }
 
 // unitGone is true when the transfer's unit isn't there anymore, a var for tests

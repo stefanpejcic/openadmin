@@ -277,7 +277,12 @@ type accountInfo struct {
 	Owner       string   `json:"owner,omitempty"`
 	DedicatedIP bool     `json:"dedicated_ip,omitempty"`
 	Domains     []string `json:"domains,omitempty"`
+	// left by a live transfer: Cutover while it was switching visitors, Switched once the destination had them
+	Cutover  bool `json:"cutover,omitempty"`
+	Switched bool `json:"switched,omitempty"`
 }
+
+var transferMarks = "/var/lib/openpanel-transfer"
 
 // transferDied is the exit code of a transfer that was killed before it could write one
 const transferDied = -1
@@ -286,6 +291,11 @@ type transferState struct {
 	Done bool   `json:"done"`
 	RC   int    `json:"rc"`
 	Log  string `json:"log"`
+}
+
+// transferMark is a file opencli user-transfer keeps on the source server
+func transferMark(account, kind string) string {
+	return filepath.Join(transferMarks, account+"."+kind)
 }
 
 func transferLog(job string) string {
@@ -523,9 +533,13 @@ func (m *Manager) listAccounts() ([]string, error) {
 
 func (m *Manager) accountInfo(account string) (accountInfo, error) {
 	info := accountInfo{}
+	_, err := os.Stat(transferMark(account, "cutover"))
+	info.Cutover = err == nil
+	_, err = os.Stat(transferMark(account, "switched"))
+	info.Switched = err == nil
 	var owner *string
 	var id int64
-	err := m.MySQL.QueryRow(`SELECT id, owner FROM users WHERE username = ?`, account).Scan(&id, &owner)
+	err = m.MySQL.QueryRow(`SELECT id, owner FROM users WHERE username = ?`, account).Scan(&id, &owner)
 	if errors.Is(err, sql.ErrNoRows) {
 		return info, nil
 	}
@@ -628,6 +642,7 @@ func transferStart(a accountArgs) error {
 	if !accountRe.MatchString(a.Account) || !ipRe.MatchString(a.DestIP) || !tagRe.MatchString(a.Job) {
 		return errors.New("invalid transfer request")
 	}
+	os.Remove(transferMark(a.Account, "switched"))
 	logPath, rcPath := transferLog(a.Job), transferRC(a.Job)
 	if err := os.MkdirAll(filepath.Dir(logPath), 0755); err != nil {
 		return err
@@ -674,6 +689,13 @@ func readTransferState(job string) transferState {
 
 // restoreSource undoes a live move's cutover, suspend kept the original vhosts and the transfer kept the original zones
 func (m *Manager) restoreSource(account string) error {
+	if _, err := os.Stat(transferMark(account, "cutover")); err == nil {
+		out, err := exec.Command("opencli", "user-transfer", "--undo", "--account", account).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("user-transfer --undo failed: %s", strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
 	rows, err := m.MySQL.Query(`SELECT d.domain_url FROM domains d JOIN users u ON d.user_id = u.id WHERE u.username = ? OR u.username LIKE ?`, account, `SUSPENDED\_%\_`+account)
 	if err != nil {
 		return err

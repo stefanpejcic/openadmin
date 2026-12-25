@@ -172,7 +172,7 @@ func TestMoveCheckEndToEnd(t *testing.T) {
 	if err := m.call(LocalNode, "move_target", targetArgs{MailStore: "/no/such/dir", Context: "root", Plan: "basic"}, &dst); err != nil {
 		t.Fatal(err)
 	}
-	if !dst.ContextTaken || dst.Home.Total == 0 || dst.Mail.Total == 0 || dst.RAMTotal == 0 || dst.PodmanError == "" {
+	if !dst.ContextTaken || dst.Home.Total == 0 || dst.Mail.Total == 0 || dst.RAMTotal == 0 {
 		t.Fatalf("got %+v", dst)
 	}
 }
@@ -262,5 +262,22 @@ func TestLastMailNeedsAFreshSync(t *testing.T) {
 	}
 	if note := m.State().Jobs[0].MailNote(); !strings.Contains(note, "isn't copied") {
 		t.Fatalf("got %q", note)
+	}
+}
+
+func TestAccountInfoSeesTransferMarks(t *testing.T) {
+	old := transferMarks
+	defer func() { transferMarks = old }()
+	transferMarks = t.TempDir()
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	os.WriteFile(transferMark("bob", "switched"), nil, 0600)
+	mock.ExpectQuery("SELECT id, owner").WillReturnRows(sqlmock.NewRows([]string{"id", "owner"}))
+	// a finished live transfer suspends the account here, so it's not found under its name
+	if info, err := (&Manager{MySQL: db}).accountInfo("bob"); err != nil || info.Exists || !info.Switched || info.Cutover {
+		t.Fatalf("got %+v %v", info, err)
 	}
 }

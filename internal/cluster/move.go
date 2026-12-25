@@ -297,13 +297,17 @@ func (m *Manager) watchMove(job Job) {
 			continue
 		}
 		m.revokeWithRetry(job)
+		late := ""
 		if st.RC != 0 {
 			msg := fmt.Sprintf("user-transfer exited with code %d", st.RC)
 			if st.RC == transferDied {
 				msg = "the transfer was cut off on " + job.FromName
 			}
-			m.failMove(job, errors.New(msg+m.undoMove(job)))
-			return
+			if !m.switched(job) {
+				m.failMove(job, errors.New(msg+m.undoMove(job)))
+				return
+			}
+			late = msg + " after the visitors were switched, so the copy was kept. Check it before you finish the move"
 		}
 		resellerErr := m.finishReseller(job)
 		// a dedicated ip belongs to the old server, the copy goes on the new server's shared ip
@@ -317,6 +321,9 @@ func (m *Manager) watchMove(job Job) {
 			}
 			if ipErr != nil {
 				j.Error = strings.TrimPrefix(j.Error+"; ", "; ") + "the account moved but couldn't be switched to the shared ip: " + ipErr.Error()
+			}
+			if late != "" {
+				j.Error = strings.TrimPrefix(j.Error+"; ", "; ") + late
 			}
 			if down != "" {
 				j.Error = strings.TrimPrefix(j.Error+"; ", "; ") + down
