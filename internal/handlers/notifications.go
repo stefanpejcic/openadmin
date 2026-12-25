@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"crypto/md5"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -236,6 +237,9 @@ func newNotificationRow(n Notification, index int) notificationRow {
 	row.RateLimited = parseRateLimitedDomains(n)
 	row.SettingKey = notificationSettingKey(n)
 	if until, snoozed := currentNotificationSnooze(n.Title); snoozed {
+		row.Snoozed = true
+		row.SnoozedUntil = until.Format("Jan 2, 15:04")
+	} else if until, err := time.ParseInLocation(notificationTimeFormat, n.MutedUntil, time.Local); err == nil && until.After(time.Now()) && n.ResolvedAt == "" && !n.Unread() {
 		row.Snoozed = true
 		row.SnoozedUntil = until.Format("Jan 2, 15:04")
 	}
@@ -699,8 +703,7 @@ func (n *Notifications) HandleMarkAsRead(w http.ResponseWriter, r *http.Request)
 		for i, l := range lines {
 			lines[i] = markNotificationLineRead(l)
 		}
-	} else if lineNumber >= 1 && lineNumber <= len(lines) {
-		idx := len(lines) - lineNumber
+	} else if idx := notificationLineIndex(r, lines, lineNumber); idx >= 0 {
 		lines[idx] = markNotificationLineRead(lines[idx])
 	} else {
 		http.Error(w, "Invalid line number", http.StatusBadRequest)
@@ -709,6 +712,54 @@ func (n *Notifications) HandleMarkAsRead(w http.ResponseWriter, r *http.Request)
 
 	if err := writeNotificationLines(lines); err != nil {
 		http.Error(w, "Error marking notification as read: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	notificationDone(w, r)
+}
+
+// HandleMarkAsUnread is the Undo next to an acknowledged notification
+func (n *Notifications) HandleMarkAsUnread(w http.ResponseWriter, r *http.Request) {
+	lineNumber, _ := strconv.Atoi(r.PathValue("line_number"))
+	unlock := lockNotifications()
+	defer unlock()
+	lines, err := readNotificationLines()
+	if err != nil {
+		http.Error(w, "Log file not found", http.StatusBadRequest)
+		return
+	}
+	idx := notificationLineIndex(r, lines, lineNumber)
+	if idx < 0 {
+		http.Error(w, "Invalid line number", http.StatusBadRequest)
+		return
+	}
+	lines[idx] = markNotificationLineUnread(lines[idx])
+	if err := writeNotificationLines(lines); err != nil {
+		http.Error(w, "Error marking notification as unread: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	notificationDone(w, r)
+}
+
+// notificationLineIndex goes by the id when the form has one, line numbers move when a new notification comes in
+func notificationLineIndex(r *http.Request, lines []string, lineNumber int) int {
+	if id := r.FormValue("id"); id != "" {
+		for i := len(lines) - 1; i >= 0; i-- {
+			if strings.Contains(lines[i], id) && parseNotification(lines[i]).ID == id {
+				return i
+			}
+		}
+		return -1
+	}
+	if lineNumber < 1 || lineNumber > len(lines) {
+		return -1
+	}
+	return len(lines) - lineNumber
+}
+
+// notificationDone answers the page's own request without loading the whole list again
+func notificationDone(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("X-Requested-With") == "fetch" {
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	http.Redirect(w, r, "/notifications", http.StatusSeeOther)
@@ -774,6 +825,33 @@ func (n *Notifications) HandleSnooze(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/notifications", http.StatusSeeOther)
 }
 
+// unmuteNotifications ends the quiet time an acknowledge gave this title
+func unmuteNotifications(title string) {
+	unlock := lockNotifications()
+	defer unlock()
+	lines, err := readNotificationLines()
+	if err != nil {
+		return
+	}
+	changed := false
+	for i, l := range lines {
+		if !strings.Contains(l, `"muted_until"`) || parseNotification(l).Title != title {
+			continue
+		}
+		var m map[string]json.RawMessage
+		if json.Unmarshal([]byte(l), &m) != nil {
+			continue
+		}
+		delete(m, "muted_until")
+		if out, err := json.Marshal(m); err == nil {
+			lines[i], changed = string(out), true
+		}
+	}
+	if changed {
+		writeNotificationLines(lines)
+	}
+}
+
 // removes the title's snooze flag so it can fire again right away
 func (n *Notifications) HandleUnsnooze(w http.ResponseWriter, r *http.Request) {
 	lineNumber, _ := strconv.Atoi(r.PathValue("line_number"))
@@ -783,6 +861,7 @@ func (n *Notifications) HandleUnsnooze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	os.Remove(notificationSnoozeFlagPath(title))
+	unmuteNotifications(title)
 	auth.AddFlash(w, r, n.Sessions, "Alert unsnoozed.", "success")
 	http.Redirect(w, r, "/notifications", http.StatusSeeOther)
 }

@@ -119,7 +119,7 @@ func TestBuildModernNavServerAndSystem(t *testing.T) {
 
 func TestBuildModernNavSingleTabKeepsBarForDocs(t *testing.T) {
 	_, tabs := BuildModernNav(&Chrome{CurrentPath: "/license", IsAdmin: true})
-	if len(tabs) != 1 || func() bool { d, _ := HelpDocFor(tabs, "/license"); return d != "admin/license" }() {
+	if len(tabs) != 1 || HelpURL(tabs, "/license") != "https://openpanel.com/docs/admin/license/" {
 		t.Errorf("expected License & Support to keep its tab bar for the docs button, got %+v", tabs)
 	}
 }
@@ -137,40 +137,23 @@ func TestBuildModernNavSystemStartsWithServerTime(t *testing.T) {
 	}
 }
 
-func TestHelpDocForUsersSplitsTheDoc(t *testing.T) {
+func TestHelpURLOpensThePagesSection(t *testing.T) {
 	for path, want := range map[string]string{
-		"/users":        "until:Single User",
-		"/users/":       "until:Single User",
-		"/user/new":     "until:Single User",
-		"/users/stefan": "from:Single User",
+		"/users":                          "accounts/users/",
+		"/user/new":                       "accounts/users/",
+		"/users/stefan":                   "accounts/users/#single-user",
+		"/security/waf":                   "security/waf/",
+		"/security/waf/rules":             "security/waf/#rules",
+		"/security/waf/rules/example.com": "security/waf/#domains",
+		"/security/waf/logs/alice":        "security/waf/#logs",
 	} {
 		_, tabs := BuildModernNav(&Chrome{CurrentPath: path, IsAdmin: true})
-		if doc, part := HelpDocFor(tabs, path); doc != "admin/accounts/users" || part != want {
-			t.Errorf("%s: got %q %q, want admin/accounts/users %q", path, doc, part, want)
+		if got := HelpURL(tabs, path); got != "https://openpanel.com/docs/admin/"+want {
+			t.Errorf("%s: got %q", path, got)
 		}
 	}
-}
-
-func TestHelpDocForWAFOpensTheTabSection(t *testing.T) {
-	for path, want := range map[string]string{
-		"/security/waf":                   "until:Rules",
-		"/security/waf/rules":             "from:Rules",
-		"/security/waf/domains":           "from:Domains",
-		"/security/waf/rules/example.com": "from:Domains",
-		"/security/waf/logs":              "from:Logs",
-		"/security/waf/logs/alice":        "from:Logs",
-	} {
-		_, tabs := BuildModernNav(&Chrome{CurrentPath: path})
-		if doc, part := HelpDocFor(tabs, path); doc != "admin/security/waf" || part != want {
-			t.Errorf("%s: got %q %q, want admin/security/waf %q", path, doc, part, want)
-		}
-	}
-}
-
-func TestHelpDocForResellerAccountOpensItsSection(t *testing.T) {
-	tabs := []NavLink{{Href: "/account", Active: true}}
-	if doc, part := HelpDocFor(tabs, "/account"); doc != "admin/accounts/resellers" || part != "from:Reseller Account" {
-		t.Fatalf("got %q %q", doc, part)
+	if got := HelpURL([]NavLink{{Href: "/account", Active: true}}, "/account"); got != "https://openpanel.com/docs/admin/accounts/resellers/#reseller-account" {
+		t.Errorf("/account: got %q", got)
 	}
 }
 

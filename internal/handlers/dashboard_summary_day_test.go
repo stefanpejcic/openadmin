@@ -92,7 +92,7 @@ func TestSummaryDayNavigation(t *testing.T) {
 		t.Fatalf("dates: %v", dates)
 	}
 	nav := buildSummaryNav(dates, "2026-11-11", "2026-11-10")
-	if nav.Date != "2026-11-10" || nav.Prev != "2026-11-08" || nav.Next != "2026-11-11" || !nav.Picked || nav.Label != "Tuesday, 10 November 2026" {
+	if nav.Date != "2026-11-10" || nav.Prev != "2026-11-08" || nav.Next != "2026-11-11" || !nav.Picked || nav.Label != "Tue, 10 Nov 2026" {
 		t.Fatalf("nav: %+v", nav)
 	}
 	if nav = buildSummaryNav(dates, "2026-11-11", ""); nav.Prev != "2026-11-10" || nav.Next != "" || nav.Picked {
@@ -109,7 +109,7 @@ func TestSummaryDayNavigation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"summaryDayPicker(", "Sunday, 8 November 2026", `href="/dashboard/summary?date=2026-11-10"`, `href="/dashboard/summary"`} {
+	for _, want := range []string{"summaryDayPicker(", "Sun, 8 Nov 2026", `href="/dashboard/summary?date=2026-11-10"`, `href="/dashboard/summary"`} {
 		if !strings.Contains(picker, want) {
 			t.Fatalf("day picker missing %q", want)
 		}
@@ -121,7 +121,7 @@ func TestSummaryDayNavigation(t *testing.T) {
 		t.Fatalf("the picker should be in the tab bar: %v", err)
 	}
 	empty, err := webtemplates.RenderToString("dashboard_summary.html", dashboardPageData{Nav: buildSummaryNav(dates, "", "2026-11-09")})
-	if err != nil || !strings.Contains(empty, "No account has a summary for Monday, 9 November 2026") {
+	if err != nil || !strings.Contains(empty, "No account has a summary for Mon, 9 Nov 2026") {
 		t.Fatalf("picked day without data: %v", err)
 	}
 }

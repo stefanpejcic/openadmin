@@ -35,7 +35,7 @@
 </div>
 
 <!-- detail toggles in the rows, one delegated listener instead of an Alpine component each -->
-<style>.nt-menu>summary::-webkit-details-marker{display:none}.nt-toggle:not(.is-open) .nt-body,.nt-toggle:not(.is-open) .nt-hide,.nt-toggle.is-open .nt-show{display:none}.nt-full:not(.is-open) .nt-full-text,.nt-full:not(.is-open) .nt-full-less,.nt-full.is-open .nt-full-short,.nt-full.is-open .nt-full-more{display:none}</style>
+<style>tr[data-ack]{background-image:linear-gradient(var(--color-gray-400),var(--color-gray-400));background-repeat:no-repeat;background-position:left bottom;background-size:0 2px}tr[data-ack].ack-run{background-size:100% 2px;transition:background-size 3s linear}.nt-menu>summary::-webkit-details-marker{display:none}.nt-toggle:not(.is-open) .nt-body,.nt-toggle:not(.is-open) .nt-hide,.nt-toggle.is-open .nt-show{display:none}.nt-full:not(.is-open) .nt-full-text,.nt-full:not(.is-open) .nt-full-less,.nt-full.is-open .nt-full-short,.nt-full.is-open .nt-full-more{display:none}</style>
 <script>
 document.addEventListener('click', function (e) {
     // a long message shows its first 150 characters with a link to the rest
@@ -78,6 +78,46 @@ document.addEventListener('keydown', function (e) {
     var d = document.querySelector('details.nt-menu[open]');
     if (d) { d.open = false; d.querySelector('summary').focus(); }
 });
+// resting the mouse on an unread row fills the line under it, then acknowledges it, leaving the row before that cancels
+(function () {
+    var WAIT = 3000, timer = null, row = null;
+    function stop() { clearTimeout(timer); if (row) row.classList.remove('ack-run'); timer = row = null; }
+    function post(form) {
+        return fetch(form.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { 'X-Requested-With': 'fetch' }, redirect: 'error' }).then(function (r) { if (!r.ok) throw r; });
+    }
+    function show(tr, read) {
+        var undo = tr.querySelector('form[data-undo]');
+        tr.querySelector('form[data-ack-form]').style.display = read ? 'none' : '';
+        undo.classList.toggle('hidden', !read); undo.classList.toggle('flex', read);
+        var bar = tr.querySelector('td > .absolute.w-1'); if (bar) bar.classList.toggle('invisible', read);
+        var n = document.querySelector('#tour-notifications-link > span:last-child:not(:first-child)'), v = n ? parseInt(n.textContent, 10) : NaN;
+        if (!isNaN(v)) { v += read ? -1 : 1; n.textContent = v; n.style.display = v < 1 ? 'none' : ''; }
+    }
+    function ack(tr) {
+        tr.removeAttribute('data-ack');
+        post(tr.querySelector('form[data-ack-form]')).then(function () { show(tr, true); }).catch(function () { });
+    }
+    if (matchMedia('(hover: hover)').matches) {
+        // mousemove and not mouseover, so a row that only scrolled under the mouse doesn't count
+        document.addEventListener('mousemove', function (e) {
+            var tr = e.target.closest ? e.target.closest('tr[data-ack]') : null;
+            if (tr === row) return;
+            stop();
+            if (!tr || document.querySelector('details.nt-menu[open], .bulk-select-box:checked')) return;
+            row = tr; tr.classList.add('ack-run');
+            timer = setTimeout(function () { stop(); ack(tr); }, WAIT);
+        });
+        document.addEventListener('mouseleave', stop);
+        document.addEventListener('visibilitychange', stop);
+        document.addEventListener('scroll', stop, true);
+        document.addEventListener('click', stop, true);
+    }
+    document.addEventListener('submit', function (e) {
+        var tr = e.target.closest('tr');
+        if (e.target.matches('form[data-ack-form]')) { e.preventDefault(); ack(tr); }
+        if (e.target.matches('form[data-undo]')) { e.preventDefault(); post(e.target).then(function () { show(tr, false); }).catch(function () { location.reload(); }); }
+    });
+})();
 </script>
 <section aria-label="Notifications">
 <form id="notifications-filter" method="GET" action="/notifications">{{if ne .PerPage 100}}<input type="hidden" name="per_page" value="{{.PerPage}}">{{end}}</form>
@@ -191,7 +231,7 @@ document.addEventListener('keydown', function (e) {
 {{if .Notifications}}
 
         {{range .Notifications}}
-                <tr class="max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] max-xl:*:first:row-span-2 *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 has-[.bulk-select-box:checked]:bg-gray-50 dark:has-[.bulk-select-box:checked]:bg-gray-900">
+                <tr {{if .Unread}}data-ack{{end}} class="max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] max-xl:*:first:row-span-2 *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 has-[.bulk-select-box:checked]:bg-gray-50 dark:has-[.bulk-select-box:checked]:bg-gray-900">
 {{$skip := "mark_as_read"}}{{if .Unread}}{{$skip = ""}}{{end}}
 {{$bar := ""}}{{if .Unread}}{{$bar = "bg-blue-500"}}{{if eq .Severity "critical"}}{{$bar = "bg-red-500"}}{{else if eq .Severity "warning"}}{{$bar = "bg-yellow-500"}}{{end}}{{end}}
 {{template "bulk_row_checkbox" (dict "Key" (printf "%v" .Index) "Label" .Title "Skip" $skip "Bar" $bar "Top" true)}}
@@ -310,9 +350,16 @@ document.addEventListener('keydown', function (e) {
 							<td class="whitespace-nowrap p-4 text-sm text-gray-600 dark:text-gray-400 align-top"><div class="-mt-1.5 flex items-center justify-end gap-1">
                                 {{if .Unread}}
 
-                                <form method="post" id="notification_{{.Index}}" action="/notifications/mark_as_read/{{.Index}}" class="inline">
+                                <form method="post" data-ack-form id="notification_{{.Index}}" action="/notifications/mark_as_read/{{.Index}}" class="inline">
                                     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                                        <button type="submit" aria-label="Acknowledge {{.Title}}" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg></button>
+                                    {{with .ID}}<input type="hidden" name="id" value="{{.}}">{{end}}
+                                        <button type="submit" title="Acknowledge{{if .Mutes}} and mute for 24 hours{{end}}" aria-label="Acknowledge {{.Title}}" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg></button>
+                                    </form>
+                                    <form method="post" action="/notifications/mark_as_unread/{{.Index}}" data-undo class="hidden items-center gap-1.5 text-xs">
+                                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                                        {{with .ID}}<input type="hidden" name="id" value="{{.}}">{{end}}
+                                        <span role="status">{{if .Mutes}}Muted for 24h{{else}}Acknowledged{{end}}</span>
+                                        <button type="submit" class="cursor-pointer font-medium text-gray-900 underline underline-offset-4 dark:text-gray-50">Undo</button>
                                     </form>
                                 {{end}}
                                 {{if .Snoozed}}<form method="post" action="/notifications/unsnooze/{{.Index}}" class="inline">

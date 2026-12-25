@@ -314,7 +314,7 @@ var helpDocs = map[string]string{
 	"/plans":                         "admin/plans/hosting_plans",
 	"/plans/resellers":               "admin/plans/reseller_packages",
 	"/features":                      "admin/plans/feature-manager",
-	"/domains":                       "admin/domains/domains",
+	"/domains":                       "admin/domains",
 	"/domains/dns":                   "admin/domains/dns",
 	"/domains/dns-cluster":           "admin/domains/dns-cluster",
 	"/domains/zone-templates":        "admin/domains/dns_templates",
@@ -326,7 +326,7 @@ var helpDocs = map[string]string{
 	"/databases":                     "admin/databases/mysql",
 	"/databases/postgresql":          "admin/databases/postgresql",
 	"/databases/mongodb":             "admin/databases/mongodb",
-	"/emails/accounts":               "admin/emails/emails",
+	"/emails/accounts":               "admin/emails",
 	"/emails/queue":                  "admin/emails/queue",
 	"/emails/reports":                "admin/emails/summary",
 	"/emails/domain-limits":          "admin/emails/domain-limits",
@@ -366,7 +366,7 @@ var helpDocs = map[string]string{
 	"/server/reboot":                 "admin/system/reboot",
 	"/server/swap":                   "admin/system/swap",
 	"/server/migrate":                "admin/system/migrate",
-	"/server/cluster":                "admin/system/multi-server/index",
+	"/server/cluster":                "admin/system/multi-server",
 	"/settings/general":              "admin/settings/general",
 	"/settings/open-panel":           "admin/settings/openpanel",
 	"/settings/defaults":             "admin/settings/defaults",
@@ -378,48 +378,44 @@ var helpDocs = map[string]string{
 	"/settings/locales":              "admin/settings/locales",
 	"/settings/custom-code":          "admin/settings/custom_code",
 	"/license":                       "admin/license",
-	"/dashboard":                     "admin/001_dashboard",
-	"/notifications":                 "admin/002_notifications",
-	"/dashboard/summary":             "admin/003_daily-summary",
+	"/dashboard":                     "admin/dashboard",
+	"/notifications":                 "admin/notifications",
+	"/dashboard/summary":             "admin/daily-summary",
 }
 
-// helpSection picks the part of doc a page shows, "until:X" keeps what's before the X heading and "from:X" keeps that section
+// helpSection is the heading in doc that a page belongs to, "" for the top of the doc
 func helpSection(doc, path string) string {
 	switch doc {
 	case "admin/accounts/resellers":
-		// a reseller's own account page shows just its section of the resellers doc
 		if strings.HasPrefix(path, "/account") {
-			return "from:Reseller Account"
+			return "#reseller-account"
 		}
-		return ""
 	case "admin/accounts/users":
 		if strings.HasPrefix(path, "/users/") && strings.Trim(path, "/") != "users" {
-			return "from:Single User"
+			return "#single-user"
 		}
-		return "until:Single User"
 	case "admin/security/waf":
-		// each WAF tab opens its own section, per-domain and per-user rule pages live under the Domains tab
+		// per-domain and per-user rule pages live under the Domains tab
 		switch {
 		case strings.HasPrefix(path, "/security/waf/logs"):
-			return "from:Logs"
+			return "#logs"
 		case strings.HasPrefix(path, "/security/waf/domains"), strings.HasPrefix(path, "/security/waf/rules/"):
-			return "from:Domains"
+			return "#domains"
 		case strings.HasPrefix(path, "/security/waf/rules"):
-			return "from:Rules"
+			return "#rules"
 		}
-		return "until:Rules"
 	}
 	return ""
 }
 
-// HelpDocFor returns the docs page for the active tab plus the part of it to show, "" when there's none
-func HelpDocFor(tabs []NavLink, path string) (doc, section string) {
+// HelpURL links the active tab to its page on openpanel.com/docs, "" when there's none
+func HelpURL(tabs []NavLink, path string) string {
 	for _, t := range tabs {
-		if t.Active && helpDocs[t.Href] != "" {
-			return helpDocs[t.Href], helpSection(helpDocs[t.Href], path)
+		if doc := helpDocs[t.Href]; t.Active && doc != "" {
+			return "https://openpanel.com/docs/" + doc + "/" + helpSection(doc, path)
 		}
 	}
-	return "", ""
+	return ""
 }
 
 // DashboardTabs puts the dashboard, notifications, daily summary and license pages under one tab bar, nil on other pages

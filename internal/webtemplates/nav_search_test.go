@@ -30,7 +30,7 @@ func TestSearchIndexCoversModernMenu(t *testing.T) {
 	}
 }
 
-// every modern tab should have a docs page behind its Documentation button
+// every modern tab should have a docs page behind its Documentation link
 func TestModernTabsHaveHelpDocs(t *testing.T) {
 	for _, c := range []*Chrome{
 		{IsAdmin: true, LicenseType: "Enterprise", EnabledModules: []string{"dns"}},

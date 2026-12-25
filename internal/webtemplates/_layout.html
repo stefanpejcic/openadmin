@@ -28,35 +28,6 @@
     {{/* the MySQL, MariaDB, PostgreSQL and MongoDB logos are dark navy, lighten them on a dark background */}}<style>html.dark svg[role="img"] [fill="#003545"]{fill:#cbd5e1}</style>
     {{/* page titles keep one height so the header's bottom border lines up with the sidebar line under Notifications */}}<style>#no_margin_for_iframe .op-page-header.border-b h1.mb-1{margin-bottom:0}#no_margin_for_iframe .op-page-header h1.flex{height:1.75rem;align-items:center}@media (min-width:640px){#no_margin_for_iframe div.op-page-header.pt-4:not(.border-b){padding-top:calc(23px + 2*var(--head-pad))}}@media (min-width:768px){#no_margin_for_iframe .op-page-header.border-b{padding-block:calc(2rem + var(--head-pad))}}:root{--head-pad:17px}#sidebar #top-menu{margin-top:-.5rem;padding-block:.25rem}#sidebar #top-menu ul{row-gap:0}</style>
     <style>
-      .help-open #no_margin_for_iframe>:not(#page-help){display:none!important}
-      .op-help{line-height:1.6;color:var(--color-gray-700)}
-      .dark .op-help{color:var(--color-gray-300)}
-      .op-help h1{font-size:1.125rem;font-weight:600;margin:0 0 .75rem}
-      .op-help h2{font-size:1rem;font-weight:600;margin:1.5rem 0 .5rem}
-      .op-help h3,.op-help h4{font-weight:600;margin:1.25rem 0 .5rem}
-      .op-help h1,.op-help h2,.op-help h3,.op-help h4{color:var(--color-gray-900)}
-      .dark .op-help h1,.dark .op-help h2,.dark .op-help h3,.dark .op-help h4{color:var(--color-gray-50)}
-      .op-help p,.op-help ul,.op-help ol,.op-help pre,.op-help table,.op-help blockquote{margin:0 0 .75rem}
-      .op-help ul{list-style:disc;padding-left:1.25rem}
-      .op-help ol{list-style:decimal;padding-left:1.25rem}
-      .op-help li{margin:.2rem 0}
-      .op-help a{color:var(--color-blue-500)}
-      .op-help a:hover{text-decoration:underline;text-underline-offset:4px}
-      .op-help img{max-width:100%;height:auto;margin:.75rem 0;border:1px solid var(--color-gray-200);border-radius:var(--radius-md)}
-      .dark .op-help img{border-color:var(--color-gray-800)}
-      .op-help code{font-family:var(--font-mono);font-size:.8125em;background:var(--color-gray-100);color:var(--color-gray-900);padding:.1rem .35rem;border-radius:var(--radius-sm)}
-      .dark .op-help code{background:var(--color-gray-800);color:var(--color-gray-50)}
-      .op-help pre{background:var(--color-gray-50);border:1px solid var(--color-gray-200);padding:.75rem 1rem;border-radius:var(--radius-md);overflow-x:auto;font-size:.75rem;line-height:1.25rem}
-      .dark .op-help pre{background:var(--color-gray-900);border-color:var(--color-gray-800)}
-      .op-help pre code{background:none;padding:0}
-      .op-help blockquote{background:var(--color-blue-50);color:var(--color-blue-900);padding:.75rem 1rem;border-radius:var(--radius-md)}
-      .dark .op-help blockquote{background:color-mix(in oklab,var(--color-blue-950) 70%,transparent);color:var(--color-blue-400)}
-      .op-help blockquote p:last-child{margin:0}
-      .op-help table{border-collapse:collapse;width:100%}
-      .op-help th,.op-help td{border-bottom:1px solid var(--color-gray-200);padding:.5rem .75rem;text-align:left}
-      .op-help th{font-weight:600;color:var(--color-gray-900)}
-      .dark .op-help th,.dark .op-help td{border-color:var(--color-gray-800)}
-      .dark .op-help th{color:var(--color-gray-50)}
     </style>
     <script>(function(){const sidebarState=sessionStorage.getItem('sidebarOpen');const isMobile=window.innerWidth<768;let isOpen=!isMobile&&sidebarState!=='false';if(isOpen){document.documentElement.classList.add('sidebar-open');}else{document.documentElement.classList.remove('sidebar-open');}})();</script>
     <style>#sidebar{display:none;width:16rem}#header,#no_margin_for_iframe{margin-left:0;transition:margin .15s cubic-bezier(0.16,1,0.3,1)}.sidebar-open #sidebar{display:block}.sidebar-open #header,.sidebar-open #no_margin_for_iframe{margin-left:16rem}@media (max-width:767px){.sidebar-open #header,.sidebar-open #no_margin_for_iframe{margin-left:0}.sidebar-open body::after{content:'';position:fixed;inset:0;z-index:40;background:rgb(3 7 18/.4)}} html.sidebar-open button[onclick="toggleSidebar()"] {cursor: w-resize;} html:not(.sidebar-open) button[onclick="toggleSidebar()"] {cursor: e-resize;}</style>
@@ -142,10 +113,10 @@
 
             <div data-sidebar="sidebar" class="flex h-full w-full flex-col" style="max-width: 16em;">
                 <div data-sidebar="header" class="truncate flex flex-col gap-2 p-2 px-3 py-4 h-16">
-                    <div class="brand flex items-center gap-3"><a href="/dashboard" aria-label="Dashboard" class="flex size-9 shrink-0 items-center justify-center rounded-md bg-white p-1.5 shadow-xs ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800"><svg width="24" height="24" class="align-middle text-black dark:text-white" viewBox="0 0 213 215" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><mask id="brand-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="213" height="215"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z" transform="translate(0,215) scale(0.1,-0.1)" fill="#fff"/><path d="M1195 1510 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z" transform="translate(0,215) scale(0.1,-0.1)" fill="#000"/><polygon class="brand-lid" points="63.5,88 102.5,111 102.5,155.5 63.5,132.5" fill="#000"/></mask><rect width="213" height="215" fill="currentColor" mask="url(#brand-mask)"/></svg></a>
+                    <div class="brand flex items-center gap-3 pl-1">
                         <div id="logo_brand_name" class="min-w-0">
-                            <span class="block text-sm font-semibold text-gray-900 dark:text-gray-50"><a href="/" id="hostname" class="truncate">{{if .ForceDomainValue}}{{.ForceDomainValue}}{{else}}{{.PublicIP}}{{end}}</a></span>
-                            <span class="block text-xs text-gray-900 dark:text-gray-50">{{if eq .LicenseType "Enterprise"}}Enterprise license{{else}}OpenPanel {{.LicenseType}} license{{end}}</span></div>
+                            <span class="block text-sm font-semibold text-gray-900 dark:text-gray-50"><a href="/dashboard" id="hostname" class="truncate">{{if .ForceDomainValue}}{{.ForceDomainValue}}{{else}}{{.PublicIP}}{{end}}</a></span>
+                            <span class="flex items-center gap-1 text-xs text-gray-900 dark:text-gray-50"><svg width="12" height="12" class="size-3 shrink-0" viewBox="0 0 213 215" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><mask id="brand-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="213" height="215"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z" transform="translate(0,215) scale(0.1,-0.1)" fill="#fff"/><path d="M1195 1510 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z" transform="translate(0,215) scale(0.1,-0.1)" fill="#000"/><polygon class="brand-lid" points="63.5,88 102.5,111 102.5,155.5 63.5,132.5" fill="#000"/></mask><rect width="213" height="215" fill="currentColor" mask="url(#brand-mask)"/></svg>{{.LicenseType}} license</span></div>
                         </div>
                     </div>
 
@@ -1035,7 +1006,7 @@
             if (a) {
                 const s = a.querySelector(':scope > span') || a;
                 wrap(s);
-                a.dataset.tip = s.textContent.trim();
+                a.dataset.railTip = s.textContent.trim();
                 [...a.children].forEach((c) => { if (c !== s) c.setAttribute('data-nav-badge', ''); });
                 return;
             }
@@ -1060,11 +1031,11 @@
             if (!rail()) return;
             const li = e.target.closest('[data-rail-group]');
             if (li) { hideTip(); open(li); return; }
-            const a = e.target.closest('[data-tip]');
+            const a = e.target.closest('[data-rail-tip]');
             if (!a) return;
             if (!tip) { tip = document.createElement('div'); tip.id = 'rail-tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
             const r = a.getBoundingClientRect();
-            tip.textContent = a.dataset.tip;
+            tip.textContent = a.dataset.railTip;
             tip.style.left = (r.right + 10) + 'px';
             tip.style.top = (r.top + r.height / 2) + 'px';
             tip.hidden = false;
@@ -1379,37 +1350,7 @@
 
 {{template "chrome_shortcuts" .}}
 
-<div x-data="{ helpOpen: false, y: 0, toggle(open) {
-    if (open === this.helpOpen) return;
-    if (open) this.y = window.scrollY;
-    this.helpOpen = open;
-    document.documentElement.classList.toggle('help-open', open);
-    const b = document.getElementById('page-help-button');
-    this.$nextTick(() => {
-        window.scrollTo(0, open ? 0 : this.y);
-        if (open) { OPPageHelp.load(this.$refs.helpBody, b.dataset.doc, b.dataset.part); this.$refs.helpBack.focus({ preventScroll: true }); }
-        else b.focus({ preventScroll: true });
-    });
-} }">
-{{if .HelpDoc}}{{/* takes the place of the page, the sidebar and tabs stay */}}<template x-teleport="#no_margin_for_iframe">
-<section id="page-help" x-show="helpOpen" x-cloak aria-label="Documentation" @keydown.escape.window="toggle(false)">
-    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
-        <div class="flex items-center justify-between gap-4">
-            <div>
-                <h1 class="text-lg font-semibold text-gray-900 dark:text-gray-50">Documentation</h1>
-                <p class="text-sm text-gray-500 dark:text-gray-500">How this page works, from openpanel.com/docs.</p>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-                <a href="https://openpanel.com/docs/{{.HelpDoc}}/" target="_blank" rel="noopener" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 max-sm:hidden">Open on openpanel.com<svg class="remixicon size-3.5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
-                <button type="button" x-ref="helpBack" @click="toggle(false)" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Back to page</button>
-            </div>
-        </div>
-    </div>
-    <div x-ref="helpBody" class="op-help max-w-5xl px-4 py-6 text-sm text-gray-700 sm:px-6 lg:px-8 dark:text-gray-300">Loading documentation...</div>
-</section>
-</template>{{end}}
-<div class="relative mb-2 flex items-center justify-end gap-x-4 bottom-0 right-0 ">{{if .HelpDoc}}<button type="button" id="page-help-button" data-doc="{{.HelpDoc}}" data-part="{{.HelpPart}}" @click="toggle(!helpOpen)" :aria-expanded="helpOpen" class="flex items-center gap-x-1 rounded-sm text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 max-sm:mr-4"><svg class="remixicon size-4 shrink-0 text-inherit" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 15H13V17H11V15ZM13 13.3551V14H11V12.5C11 11.9477 11.4477 11.5 12 11.5C12.8284 11.5 13.5 10.8284 13.5 10C13.5 9.17157 12.8284 8.5 12 8.5C11.2723 8.5 10.6656 9.01823 10.5288 9.70577L8.56731 9.31346C8.88637 7.70919 10.302 6.5 12 6.5C13.933 6.5 15.5 8.067 15.5 10C15.5 11.5855 14.4457 12.9248 13 13.3551Z"/></svg>Documentation</button>{{end}}<a id="tour-report-bug-link" class="group hidden items-center sm:flex space-x-0.5 text-xs text-gray-500 hover:text-gray-700" href="https://github.com/stefanpejcic/OpenPanel/issues/new?template=1_Bug_report.yaml&affected-versions={{.PanelVersion}}&os=Ubuntu&title=Bug%20in%20OpenAdmin%20UI" target="_blank" rel="noopener noreferrer"><span class="text-inherit">Found a bug? Let us know</span><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-4 text-inherit"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"></path></svg></a></div>
-</div>
+<div class="relative mb-2 flex items-center justify-end gap-x-4 bottom-0 right-0 ">{{if .HelpURL}}<a href="{{.HelpURL}}" target="_blank" rel="noopener" class="flex items-center gap-x-1 rounded-sm text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 max-sm:mr-4"><svg class="remixicon size-4 shrink-0 text-inherit" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 15H13V17H11V15ZM13 13.3551V14H11V12.5C11 11.9477 11.4477 11.5 12 11.5C12.8284 11.5 13.5 10.8284 13.5 10C13.5 9.17157 12.8284 8.5 12 8.5C11.2723 8.5 10.6656 9.01823 10.5288 9.70577L8.56731 9.31346C8.88637 7.70919 10.302 6.5 12 6.5C13.933 6.5 15.5 8.067 15.5 10C15.5 11.5855 14.4457 12.9248 13 13.3551Z"/></svg>Documentation</a>{{end}}<a id="tour-report-bug-link" class="group hidden items-center sm:flex space-x-0.5 text-xs text-gray-500 hover:text-gray-700" href="https://github.com/stefanpejcic/OpenPanel/issues/new?template=1_Bug_report.yaml&affected-versions={{.PanelVersion}}&os=Ubuntu&title=Bug%20in%20OpenAdmin%20UI" target="_blank" rel="noopener noreferrer"><span class="text-inherit">Found a bug? Let us know</span><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-4 text-inherit"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"></path></svg></a></div>
 {{end}}
 
 {{define "macro_tooltip"}}
@@ -1466,7 +1407,6 @@
          `module` to write to, then promotes the export to a real global. -->
     <script>window.module = { exports: {} };</script>
     <script src="{{asset "/static/vendor/punycode/punycode.min.js"}}"></script>
-    <script src="{{asset "/static/dist/js/page-help.js"}}"></script>
     <script>window.punycode = window.module.exports; delete window.module;</script>
     <script defer src="{{asset "/static/dist/js/idn_domains.js"}}"></script>
 {{end}}

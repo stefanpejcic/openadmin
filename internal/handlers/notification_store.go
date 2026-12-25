@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // Notification is one line of NotificationsLogPath, written by opencli's lib/notifications.sh as JSON.
@@ -21,6 +22,7 @@ type Notification struct {
 	Message    string               `json:"message"`
 	Details    *NotificationDetails `json:"details,omitempty"`
 	ResolvedAt string               `json:"resolved_at,omitempty"`
+	MutedUntil string               `json:"muted_until,omitempty"`
 }
 
 // NotificationDetails is the structured data behind the special renderings on the Notifications page.
@@ -74,11 +76,46 @@ func parseNotification(raw string) Notification {
 	return n
 }
 
+// how long an acknowledged problem stays quiet, sentinel reports it sooner if it gets worse or comes back after it was resolved
+const acknowledgeMutes = 24 * time.Hour
+
+const notificationTimeFormat = "2006-01-02 15:04:05"
+
+// Mutes is whether acknowledging it also silences repeats, only for a problem that lasts, a new login or a reboot is always news
+func (n Notification) Mutes() bool {
+	if n.ID == "" || !n.Unread() || (n.Severity != "critical" && n.Severity != "warning") {
+		return false
+	}
+	switch {
+	case n.Category == "security", n.Category == "action", n.Category == "update", n.Title == "SYSTEM REBOOT!", n.Title == "Rate limit reached":
+		return false
+	}
+	return n.Details == nil || n.Details.Kind != "oom"
+}
+
+// markNotificationLineUnread takes back an acknowledge, with its mute
+func markNotificationLineUnread(raw string) string {
+	var m map[string]json.RawMessage
+	if json.Unmarshal([]byte(raw), &m) != nil {
+		return strings.Replace(raw, " READ ", " UNREAD ", 1)
+	}
+	m["status"] = json.RawMessage(`"unread"`)
+	delete(m, "muted_until")
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return string(out)
+}
+
 // markNotificationLineRead sets status to read without touching fields this code doesn't know about
 func markNotificationLineRead(raw string) string {
 	if strings.HasPrefix(raw, "{") {
 		var m map[string]json.RawMessage
 		if json.Unmarshal([]byte(raw), &m) == nil {
+			if parseNotification(raw).Mutes() {
+				m["muted_until"], _ = json.Marshal(time.Now().Add(acknowledgeMutes).Format(notificationTimeFormat))
+			}
 			m["status"] = json.RawMessage(`"read"`)
 			if out, err := json.Marshal(m); err == nil {
 				return string(out)

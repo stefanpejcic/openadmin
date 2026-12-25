@@ -402,13 +402,14 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /imav/{path...}":          func(r *http.Request) string { return "Changed ImunifyAV" },
 
 	// notifications
-	"POST /notifications/delete/{line_number}":       func(r *http.Request) string { return "Deleted a notification" },
-	"POST /notifications/mark_as_read/{line_number}": func(r *http.Request) string { return "Marked a notification as read" },
-	"POST /notifications/pause":                      func(r *http.Request) string { return "Paused notifications" },
-	"POST /notifications/resume":                     func(r *http.Request) string { return "Resumed notifications" },
-	"POST /notifications/snooze/{line_number}":       func(r *http.Request) string { return "Snoozed a notification" },
-	"POST /notifications/unsnooze/{line_number}":     func(r *http.Request) string { return "Unsnoozed a notification" },
-	"POST /settings/notifications":                   func(r *http.Request) string { return "Changed notification settings" },
+	"POST /notifications/delete/{line_number}":         func(r *http.Request) string { return "Deleted a notification" },
+	"POST /notifications/mark_as_read/{line_number}":   func(r *http.Request) string { return "Marked a notification as read" },
+	"POST /notifications/pause":                        func(r *http.Request) string { return "Paused notifications" },
+	"POST /notifications/resume":                       func(r *http.Request) string { return "Resumed notifications" },
+	"POST /notifications/mark_as_unread/{line_number}": func(r *http.Request) string { return "Marked a notification as unread" },
+	"POST /notifications/snooze/{line_number}":         func(r *http.Request) string { return "Snoozed a notification" },
+	"POST /notifications/unsnooze/{line_number}":       func(r *http.Request) string { return "Unsnoozed a notification" },
+	"POST /settings/notifications":                     func(r *http.Request) string { return "Changed notification settings" },
 
 	// settings
 	"POST /dashboard/usage-consent": func(r *http.Request) string {

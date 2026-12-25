@@ -182,7 +182,7 @@ func buildChrome(r *http.Request, title string) webtemplates.Chrome {
 	}
 	if c.MenuStyle == "modern" {
 		c.NavItems, c.PageTabs = webtemplates.BuildModernNav(&c)
-		c.HelpDoc, c.HelpPart = webtemplates.HelpDocFor(c.PageTabs, c.CurrentPath)
+		c.HelpURL = webtemplates.HelpURL(c.PageTabs, c.CurrentPath)
 	}
 	// these pages share a tab bar in both menu styles
 	c.SummaryTab = summaryEnabled()
@@ -192,7 +192,7 @@ func buildChrome(r *http.Request, title string) webtemplates.Chrome {
 			tabs = webtemplates.DashboardTabs(&c)
 		}
 		c.PageTabs = tabs
-		c.HelpDoc, c.HelpPart = webtemplates.HelpDocFor(c.PageTabs, c.CurrentPath)
+		c.HelpURL = webtemplates.HelpURL(c.PageTabs, c.CurrentPath)
 	}
 	if c.MenuStyle == "modern" {
 		for i, item := range c.NavItems {
@@ -252,7 +252,6 @@ func mergeChrome(data map[string]interface{}, r *http.Request, title string) map
 	data["PageTabs"] = c.PageTabs
 	data["AreaLabel"] = c.AreaLabel
 	data["AreaHref"] = c.AreaHref
-	data["HelpDoc"] = c.HelpDoc
-	data["HelpPart"] = c.HelpPart
+	data["HelpURL"] = c.HelpURL
 	return data
 }
