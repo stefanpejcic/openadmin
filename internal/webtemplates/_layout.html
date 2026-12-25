@@ -64,7 +64,7 @@
     html:not(.sidebar-open) #sidebar [data-sidebar="menu"]>li>:is(a,button){font-size:0}
     html:not(.sidebar-open) #sidebar [data-sidebar="menu"]>li>button>svg:last-child,html:not(.sidebar-open) #sidebar [data-sidebar="menu"]>li:not(:has(*)){display:none!important}
     html:not(.sidebar-open) #sidebar [data-sidebar="menu"]>li:not(.rail-open)>ul{display:none!important}
-    html:not(.sidebar-open) #sidebar [data-sidebar="header"]>div{justify-content:center}
+    html:not(.sidebar-open) #sidebar [data-sidebar="header"]>div{justify-content:center;padding-left:0}
     html:not(.sidebar-open) #sidebar [data-sidebar="header"]{padding-left:.5rem;padding-right:.5rem}
     html:not(.sidebar-open) #sidebar [data-sidebar="content"]{scrollbar-width:none}
     html:not(.sidebar-open) #sidebar [data-sidebar="content"]::-webkit-scrollbar{display:none}
@@ -85,7 +85,7 @@
     html:not(.sidebar-open) #sidebar [data-sidebar="footer"]>[x-data]{position:relative}
     html:not(.sidebar-open) #sidebar #popup-menu{position:absolute;left:calc(100% + .75rem);bottom:0;z-index:60}
     html:not(.sidebar-open) #sidebar #user-btn-info{justify-content:center}
-    html:not(.sidebar-open) #sidebar #rail-search{display:flex}
+    html:not(.sidebar-open) #sidebar :is(#rail-search,#rail-logo){display:flex}
     html:not(.sidebar-open) #sidebar #sidebar-search-box{align-items:center;padding-bottom:.375rem}
     html:not(.sidebar-open) #sidebar #sidebar-search-box>[data-rail-panel]{display:none}
     html:not(.sidebar-open) #sidebar #sidebar-search-box.rail-open>[data-rail-panel]{display:block;position:fixed;left:calc(4rem + .25rem);z-index:60;width:18rem;padding:.375rem;border:1px solid var(--color-gray-200);border-radius:.375rem;background:var(--color-white);box-shadow:0 10px 24px -12px rgb(0 0 0 / .25)}
@@ -113,10 +113,11 @@
 
             <div data-sidebar="sidebar" class="flex h-full w-full flex-col" style="max-width: 16em;">
                 <div data-sidebar="header" class="truncate flex flex-col gap-2 p-2 px-3 py-4 h-16">
-                    <div class="brand flex items-center gap-3 pl-1">
+                    <div class="flex items-center gap-3 pl-1">
+                        <a id="rail-logo" href="/dashboard" aria-label="Dashboard" class="hidden text-gray-900 dark:text-gray-50 rounded outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg width="28" height="28" class="size-7 shrink-0" viewBox="0 0 213 215" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z M1195 1510 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z" transform="translate(0,215) scale(0.1,-0.1)"/></svg></a>
                         <div id="logo_brand_name" class="min-w-0">
                             <span class="block text-sm font-semibold text-gray-900 dark:text-gray-50"><a href="/dashboard" id="hostname" class="truncate">{{if .ForceDomainValue}}{{.ForceDomainValue}}{{else}}{{.PublicIP}}{{end}}</a></span>
-                            <span class="flex items-center gap-1 text-xs text-gray-900 dark:text-gray-50"><svg width="12" height="12" class="size-3 shrink-0" viewBox="0 0 213 215" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><mask id="brand-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="213" height="215"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z" transform="translate(0,215) scale(0.1,-0.1)" fill="#fff"/><path d="M1195 1510 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z" transform="translate(0,215) scale(0.1,-0.1)" fill="#000"/><polygon class="brand-lid" points="63.5,88 102.5,111 102.5,155.5 63.5,132.5" fill="#000"/></mask><rect width="213" height="215" fill="currentColor" mask="url(#brand-mask)"/></svg>{{.LicenseType}} license</span></div>
+                            <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">OpenPanel {{.LicenseType}}{{with .PanelVersion}} <span aria-hidden="true">·</span> <span class="tabular-nums">{{.}}</span>{{end}}</span></div>
                         </div>
                     </div>
 
