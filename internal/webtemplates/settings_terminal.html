@@ -9,7 +9,7 @@
         {{template "chrome_topbar" .}}
 
     <main id="no_margin_for_iframe" class="flex h-[calc(100svh-4rem)] min-h-[30rem] flex-col bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50">
-        <style>#page-links { display: none; } #terminal .xterm { height: 100%; padding: 0.75rem 0 0.75rem 1rem; } @media (min-width: 640px) { #terminal .xterm { padding-left: 1.5rem; } } @media (min-width: 1024px) { #terminal .xterm { padding-left: 2rem; } }</style>
+        <style>#page-links { display: none; } #terminal .xterm { height: 100%; padding: 0.75rem 0 0.75rem 1rem; }</style>
         {{template "chrome_flashes" .}}
 
   <!-- xterm 5.3.0 + fit 0.8.0 + web-links 0.9.0, vendored under static/vendor/xterm so the terminal has no CDN dependency and works offline -->
@@ -68,10 +68,14 @@
     </header>
   </div>
 
-  <!-- fills the page under the header, up to the menu and the bottom -->
-  <!-- always dark, also in light mode -->
-  <div class="dark relative min-h-0 flex-1 bg-black [color-scheme:dark]">
-    <div id="terminal" class="absolute inset-0 overflow-hidden bg-black"></div>
+  <!-- fills the page under the header, framed on the sides and the bottom -->
+  <div class="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8">
+    <div class="flex min-h-0 flex-1 overflow-hidden rounded-b-md border border-t-0 border-gray-200 dark:border-gray-800">
+      <!-- always dark, also in light mode -->
+      <div class="dark relative flex-1 bg-black [color-scheme:dark]">
+        <div id="terminal" class="absolute inset-0 overflow-hidden bg-black"></div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -94,7 +98,7 @@
       if (!ov) {
         ov = document.createElement('div');
         ov.id = 'term-auth';
-        ov.className = 'absolute inset-0 z-20 flex items-center justify-center p-4';
+        ov.className = 'absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]';
         ov.innerHTML = `<form class="w-full max-w-sm rounded-md border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
             <label for="term-auth-pw" class="block text-sm font-medium text-gray-900 dark:text-gray-50">Password</label>
             <div class="mt-2 flex gap-2">
