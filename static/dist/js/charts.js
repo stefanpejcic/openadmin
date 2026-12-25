@@ -77,7 +77,35 @@
         });
     }
 
-    window.opChart = { series: SERIES, order: ORDER, rgb: rgb, nth: nth, theme: theme, tooltip: tooltip, isDark: isDark };
+    // black on white, white on black
+    function ink(alpha) {
+        return rgb(isDark() ? '250,250,250' : '23,23,23', alpha);
+    }
+
+    // backgroundColor that fades down from the line
+    function fade(c) {
+        var a = c.chart.chartArea;
+        if (!a) return 'transparent';
+        var g = c.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+        g.addColorStop(0, ink(0.22));
+        g.addColorStop(1, ink(0));
+        return g;
+    }
+
+    // thin line under the pointer
+    var cursor = { id: 'cursor', afterDatasetsDraw: function (c) {
+        var at = c.getActiveElements()[0];
+        if (!at) return;
+        c.ctx.save();
+        c.ctx.strokeStyle = theme().grid;
+        c.ctx.beginPath();
+        c.ctx.moveTo(at.element.x, c.chartArea.top);
+        c.ctx.lineTo(at.element.x, c.chartArea.bottom);
+        c.ctx.stroke();
+        c.ctx.restore();
+    } };
+
+    window.opChart = { ink: ink, fade: fade, cursor: cursor, series: SERIES, order: ORDER, rgb: rgb, nth: nth, theme: theme, tooltip: tooltip, isDark: isDark };
     applyDefaults();
     new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 })();

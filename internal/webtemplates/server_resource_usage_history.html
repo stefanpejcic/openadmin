@@ -12,6 +12,7 @@
         {{template "chrome_flashes" .}}
 
 <!-- START templates/server/resource_usage_history.html -->
+<style>@media (min-width:1024px){#view-line h2[id]{scroll-margin-top:12rem!important}}</style>
 
 <div class="min-h-screen">
 
@@ -75,54 +76,101 @@
       {{template "section_menu"}}
       <div class="section-body space-y-4">
 
-      <!-- CPU + Load chart -->
-      <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
-        <div class="flex items-start justify-between gap-4 mb-3">
-          <div><h2 id="cpu" class="text-sm font-semibold text-gray-900 dark:text-gray-50">CPU &amp; load average</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">CPU use in percent, with the 1 and 5 minute load average.</p></div>
-          <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500">
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-usage-500 inline-block rounded"></span>CPU %</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-orange-500 inline-block rounded"></span>1m load</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-amber-500 inline-block rounded"></span>5m load</span>
-          </div>
-        </div>
-        <div style="position:relative;height:200px"><canvas id="chart-cpu"></canvas></div>
+      <div id="usage-tiles" class="lg:sticky top-16 z-[5] -mx-2 hidden grid-cols-2 gap-3 bg-white px-2 py-3 xl:grid-cols-4 dark:bg-gray-950">
+            <div data-tile="cpu" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+                <span class="relative inline-grid size-12 shrink-0 place-items-center">
+                    <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                        <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                        <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+                    </svg>
+                    <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18H18V6H6V18ZM14 20H10V22H8V20H5C4.44772 20 4 19.5523 4 19V16H2V14H4V10H2V8H4V5C4 4.44772 4.44772 4 5 4H8V2H10V4H14V2H16V4H19C19.5523 4 20 4.44772 20 5V8H22V10H20V14H22V16H20V19C20 19.5523 19.5523 20 19 20H16V22H14V20ZM8 8H16V16H8V8Z"/></svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">CPU</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+                    <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+                </span>
+            </div>
+            <div data-tile="ram" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+                <span class="relative inline-grid size-12 shrink-0 place-items-center">
+                    <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                        <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                        <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+                    </svg>
+                    <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3V7ZM2 5C1.44772 5 1 5.44772 1 6V18C1 18.5523 1.44772 19 2 19H22C22.5523 19 23 18.5523 23 18V6C23 5.44772 22.5523 5 22 5H2ZM11 9H5V12H11V9ZM13 9H19V12H13V9Z"/></svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">RAM</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+                    <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+                </span>
+            </div>
+            <div data-tile="swap" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+                <span class="relative inline-grid size-12 shrink-0 place-items-center">
+                    <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                        <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                        <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+                    </svg>
+                    <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4C14.7486 4 17.1749 5.38626 18.6156 7.5H16V9.5H22V3.5H20V5.99936C18.1762 3.57166 15.2724 2 12 2C6.47715 2 2 6.47715 2 12H4C4 7.58172 7.58172 4 12 4ZM20 12C20 16.4183 16.4183 20 12 20C9.25144 20 6.82508 18.6137 5.38443 16.5H8V14.5H2V20.5H4V18.0006C5.82381 20.4283 8.72764 22 12 22C17.5228 22 22 17.5228 22 12H20Z"/></svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">Swap</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+                    <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+                </span>
+            </div>
+            <div data-tile="disk" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+                <span class="relative inline-grid size-12 shrink-0 place-items-center">
+                    <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                        <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                        <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+                    </svg>
+                    <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 2C4.99568 2 4.57028 2.37554 4.50772 2.87597L3.00772 14.876C3.00258 14.9171 3 14.9585 3 15V21C3 21.5523 3.44772 22 4 22H20C20.5523 22 21 21.5523 21 21V15C21 14.9585 20.9974 14.9171 20.9923 14.876L19.4923 2.87597C19.4297 2.37554 19.0043 2 18.5 2H5.5ZM5 16H19V20H5V16ZM15 17H17V19H15V17ZM13 17H11V19H13V17Z"/></svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">Disk</span><span data-usage-value class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span></span>
+                    <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
+                </span>
+            </div>
       </div>
 
-      <!-- Memory + Swap chart -->
-      <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
-        <div class="flex items-start justify-between gap-4 mb-3">
-          <div><h2 id="memory" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Memory &amp; swap</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">RAM and swap in use, in percent of the total.</p></div>
-          <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500">
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-violet-500 inline-block rounded"></span>RAM %</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-pink-500 inline-block rounded"></span>Swap %</span>
-          </div>
+      <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
+        <div class="mb-3 flex items-start justify-between gap-4">
+          <div><h2 id="cpu" class="text-sm font-semibold text-gray-900 dark:text-gray-50">CPU usage</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">CPU use in percent.</p></div>
         </div>
-        <div style="position:relative;height:180px"><canvas id="chart-mem"></canvas></div>
+        <div class="relative" style="height:200px"><canvas id="chart-cpu" role="img" aria-label="CPU usage"></canvas></div>
       </div>
 
-      <!-- Disk + Web connections chart -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
-          <div class="mb-3"><h2 id="disk" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Disk usage</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Space used on the root disk, in percent.</p></div>
-          <div style="position:relative;height:160px"><canvas id="chart-disk"></canvas></div>
+      <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
+        <div class="mb-3 flex items-start justify-between gap-4">
+          <div><h2 id="load" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Load average</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">The 1 and 5 minute load average.</p></div>
+          <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>1m</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>5m</span></div>
         </div>
-        <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
-          <div class="mb-3"><h2 id="connections" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Web connections</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Open connections to the web server.</p></div>
-          <div style="position:relative;height:160px"><canvas id="chart-conn"></canvas></div>
+        <div class="relative" style="height:200px"><canvas id="chart-load" role="img" aria-label="Load average"></canvas></div>
+      </div>
+      <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
+        <div class="mb-3 flex items-start justify-between gap-4">
+          <div><h2 id="memory" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Memory &amp; swap</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">RAM and swap in use, in percent.</p></div>
+          <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>RAM</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Swap</span></div>
         </div>
+        <div class="relative" style="height:200px"><canvas id="chart-mem" role="img" aria-label="Memory &amp; swap"></canvas></div>
+      </div>
+      <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
+        <div class="mb-3 flex items-start justify-between gap-4">
+          <div><h2 id="disk" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Disk usage</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Space used on the root disk, in percent.</p></div>
+        </div>
+        <div class="relative" style="height:200px"><canvas id="chart-disk" role="img" aria-label="Disk usage"></canvas></div>
+      </div>
+      <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
+        <div class="mb-3 flex items-start justify-between gap-4">
+          <div><h2 id="connections" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Web connections</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Open connections to the web server.</p></div>
+        </div>
+        <div class="relative" style="height:200px"><canvas id="chart-conn" role="img" aria-label="Web connections"></canvas></div>
       </div>
 
-      <!-- Check results over time -->
-      <div class="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
-        <div class="flex items-start justify-between gap-4 mb-3">
+      <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
+        <div class="mb-3 flex items-start justify-between gap-4">
           <div><h2 id="checks" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Health checks</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Checks that passed, warned or failed at each snapshot.</p></div>
-          <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500">
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-emerald-500 inline-block rounded"></span>Pass</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-yellow-500 inline-block rounded"></span>Warn</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-red-500 inline-block rounded"></span>Fail</span>
-          </div>
+          <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Pass</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-yellow-500"></span>Warn</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-red-500"></span>Fail</span></div>
         </div>
-        <div style="position:relative;height:160px"><canvas id="chart-checks"></canvas></div>
+        <div class="relative" style="height:200px"><canvas id="chart-checks" role="img" aria-label="Health checks"></canvas></div>
       </div>
     </div>
 
@@ -321,177 +369,122 @@
     // ts looks like "2026-06-09 11:17:51", over a day show date+time, otherwise just time
     const mins = {{.Minutes}};
     if (mins > 1440) return ts.replace(" ", " ").slice(5, 16); // "MM-DD HH:MM"
-    return ts.split(" ")[1] || ts; // "HH:MM:SS"
+    return (ts.split(" ")[1] || ts).slice(0, 5); // "HH:MM"
   }
   function fmtMb(mb) {
     return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB";
   }
 
 
-  // Detect dark mode for chart colors
-  const th = opChart.theme();
-  const gridColor  = th.grid;
-  const tickColor  = th.tick;
-
-  const CHART_DEFAULTS = {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: "index", intersect: false },
-    plugins: {
-      legend: { display: false },
-      tooltip: opChart.tooltip()
-    },
-    scales: {
-      x: {
-        ticks: { color: tickColor, maxTicksLimit: 8 },
-        grid: { display: false }
-      },
-      y: {
-        ticks: { color: tickColor },
-        grid: { color: gridColor }
-      }
-    }
-  };
-
-  function mergeDeep(a, b) {
-    const out = Object.assign({}, a);
-    for (const k in b) {
-      if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k])) {
-        out[k] = mergeDeep(a[k] || {}, b[k]);
-      } else {
-        out[k] = b[k];
-      }
+  // up to 240 points, each keeps the highest values of its snapshots so short peaks stay visible
+  function squeeze(rows, per) {
+    const out = [];
+    for (let end = rows.length; end > 0; end -= per) {
+      const part = rows.slice(Math.max(0, end - per), end);
+      const top = pick => Math.max(...part.map(s => Number(pick(s)) || 0));
+      out.unshift({
+        ts: part[0].ts, cpu_pct: top(s => s.cpu_pct), load: { "1m": top(s => s.load["1m"]), "5m": top(s => s.load["5m"]) },
+        mem: { pct: top(s => s.mem.pct) }, swap: { pct: top(s => s.swap.pct) }, disk_pct: top(s => s.disk_pct),
+        web_conn: top(s => s.web_conn), pass: top(s => s.pass), warn: top(s => s.warn), fail: top(s => s.fail)
+      });
     }
     return out;
   }
 
-  function lineDataset(label, data, color, opts = {}) {
-    return Object.assign({
-      label, data,
-      borderColor: color,
-      backgroundColor: color.replace(")", ",0.1)").replace("rgb", "rgba"),
-      borderWidth: 2,
-      pointRadius: 0,
-      pointHoverRadius: 4,
-      tension: 0.3,
-      fill: false
-    }, opts);
-  }
+  const TILES = { cpu: s => s.cpu_pct, ram: s => s.mem.pct, swap: s => s.swap.pct, disk: s => s.disk_pct };
+  const pctText = v => (Math.round(v * 10) / 10) + "%";
+  const charts = [];
+  let showTiles = () => {};
 
-  // ── No-data guard ─────────────────────────────────────────────────
-  function drawSingle(RAW) {
-  if (!RAW || RAW.length === 0) {
-    document.getElementById("no-data").classList.remove("hidden");
-    document.getElementById("content-area").classList.add("hidden");
-    return;
-  }
-
-  const snapshots = RAW.slice(); // server returns oldest → newest (file is read top-to-bottom)
-  const labels    = snapshots.map(s => fmtTs(s.ts));
-
-  // ── Charts (line view) ────────────────────────────────────────────
-  if (VIEW === "line") {
-    // CPU & Load
-    new Chart(document.getElementById("chart-cpu"), {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          lineDataset("CPU %",   snapshots.map(s => s.cpu_pct),              opChart.rgb("blue")),
-          lineDataset("Load 1m", snapshots.map(s => parseFloat(s.load["1m"])), opChart.rgb("orange")),
-          lineDataset("Load 5m", snapshots.map(s => parseFloat(s.load["5m"])), opChart.rgb("amber"))
-        ]
-      },
-      options: mergeDeep(CHART_DEFAULTS, {
-        scales: { y: { min: 0, suggestedMax: 100 } }
-      })
+  // pointing at one chart shows the same moment in all of them
+  function point(i, from) {
+    showTiles(i);
+    charts.forEach(c => {
+      if (c === from) return;
+      c.setActiveElements(i === undefined ? [] : c.data.datasets.map((_, d) => ({ datasetIndex: d, index: i })));
+      c.draw();
     });
+  }
 
-    // Memory & Swap
-    new Chart(document.getElementById("chart-mem"), {
+  function chart(id, labels, datasets, y, legend) {
+    const th = opChart.theme();
+    const canvas = document.getElementById(id);
+    const c = new Chart(canvas, {
       type: "line",
-      data: {
-        labels,
-        datasets: [
-          lineDataset("RAM %",  snapshots.map(s => s.mem.pct),  opChart.rgb("violet")),
-          lineDataset("Swap %", snapshots.map(s => s.swap.pct), opChart.rgb("pink"))
-        ]
-      },
-      options: mergeDeep(CHART_DEFAULTS, {
+      data: { labels, datasets },
+      plugins: [opChart.cursor],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        onHover: (e, els) => point(els.length ? els[0].index : undefined, c),
+        plugins: { legend: { display: !!legend, position: "top", align: "end", labels: { color: th.tick } }, tooltip: opChart.tooltip() },
         scales: {
-          y: { min: 0, max: 100,
-               ticks: { callback: v => v + "%" } }
+          x: { ticks: { color: th.tick, maxTicksLimit: 8, maxRotation: 0, autoSkipPadding: 16 }, grid: { display: false } },
+          y: Object.assign({ min: 0, grid: { color: th.grid } }, y, { ticks: Object.assign({ color: th.tick, maxTicksLimit: 6 }, y && y.ticks) })
         }
-      })
+      }
     });
-
-    // Disk
-    new Chart(document.getElementById("chart-disk"), {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          lineDataset("Disk %", snapshots.map(s => s.disk_pct), opChart.rgb("amber"), { fill: true })
-        ]
-      },
-      options: mergeDeep(CHART_DEFAULTS, {
-        scales: { y: { min: 0, max: 100 } }
-      })
-    });
-
-    // Web connections
-    new Chart(document.getElementById("chart-conn"), {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          lineDataset("Connections", snapshots.map(s => s.web_conn), opChart.rgb("cyan"), { fill: true })
-        ]
-      },
-      options: CHART_DEFAULTS
-    });
-
-    // Health checks
-    new Chart(document.getElementById("chart-checks"), {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          lineDataset("Pass", snapshots.map(s => s.pass), opChart.rgb("emerald")),
-          lineDataset("Warn", snapshots.map(s => s.warn), opChart.rgb("yellow")),
-          lineDataset("Fail", snapshots.map(s => s.fail), opChart.rgb("red"))
-        ]
-      },
-      options: mergeDeep(CHART_DEFAULTS, {
-        scales: { y: { min: 0, ticks: { stepSize: 1 } } }
-      })
-    });
+    canvas.addEventListener("mouseleave", () => { c.setActiveElements([]); point(undefined); });
+    charts.push(c);
   }
+
+  const LINE = { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: "monotone", fill: false, spanGaps: true };
+  const line = (label, data, color, opts) => Object.assign({ label, data, borderColor: color, pointHoverBackgroundColor: color, backgroundColor: color }, LINE, opts);
+  const INK = () => opChart.ink(), GRAY = () => opChart.rgb("gray");
+  const area = { fill: "start", backgroundColor: opChart.fade };
+  const percent = { max: 100, ticks: { callback: v => v + "%" } };
+
+  function drawSingle(RAW) {
+    if (!RAW || RAW.length === 0) {
+      document.getElementById("no-data").classList.remove("hidden");
+      document.getElementById("content-area").classList.add("hidden");
+      return;
+    }
+    if (VIEW !== "line") return;
+    const latest = RAW[RAW.length - 1]; // oldest first
+    const rows = squeeze(RAW, Math.ceil(RAW.length / 240));
+    const labels = rows.map(s => fmtTs(s.ts));
+
+    const tiles = document.getElementById("usage-tiles");
+    tiles.classList.replace("hidden", "grid");
+    showTiles = i => Object.keys(TILES).forEach(k => {
+      const box = tiles.querySelector('[data-tile="' + k + '"]'), ring = box.querySelector("[data-usage-ring]");
+      const v = TILES[k](i === undefined ? latest : rows[i]);
+      box.querySelector("[data-usage-value]").textContent = pctText(v);
+      box.querySelector("[data-usage-note]").textContent = i === undefined ? "Peak " + pctText(Math.max(...rows.map(TILES[k]))) : "At " + labels[i];
+      ring.setAttribute("stroke-dasharray", Math.min(100, v) + " 100");
+      ring.setAttribute("class", v >= 90 ? "stroke-red-500" : v >= 70 ? "stroke-yellow-500" : "stroke-gray-900 dark:stroke-gray-50");
+    });
+    showTiles();
+
+    chart("chart-cpu", labels, [line("CPU %", rows.map(s => s.cpu_pct), INK, area)], { suggestedMax: 50, ticks: percent.ticks });
+    chart("chart-load", labels, [line("Load 1m", rows.map(s => s.load["1m"]), INK), line("Load 5m", rows.map(s => s.load["5m"]), GRAY)], { suggestedMax: 1 });
+    chart("chart-mem", labels, [line("RAM %", rows.map(s => s.mem.pct), INK, area), line("Swap %", rows.map(s => s.swap.pct), GRAY)], percent);
+    chart("chart-disk", labels, [line("Disk %", rows.map(s => s.disk_pct), INK, area)], percent);
+    chart("chart-conn", labels, [line("Connections", rows.map(s => s.web_conn), INK, area)], { ticks: { precision: 0 } });
+    chart("chart-checks", labels, [line("Pass", rows.map(s => s.pass), GRAY), line("Warn", rows.map(s => s.warn), opChart.rgb("yellow")), line("Fail", rows.map(s => s.fail), opChart.rgb("red"))], { ticks: { precision: 0 } });
   }
 
   // one line per server for each chart, like the dashboard widget
   function drawPerServer(perServer) {
-    const longest = perServer.reduce((a, p) => p.snapshots.length > a.snapshots.length ? p : a, perServer[0]);
-    const labels = longest.snapshots.map(s => fmtTs(s.ts));
-    const per = (pick, opts) => perServer.map((p, i) => {
-      const pad = longest.snapshots.length - p.snapshots.length;
-      const data = labels.map((_, j) => { const s = p.snapshots[j - pad]; return s ? pick(s) : null; });
-      return lineDataset(p.name, data, opChart.nth(i), Object.assign({ spanGaps: true }, opts || {}));
-    });
-    const legend = { plugins: { legend: { display: true, position: "top", align: "end", labels: { color: tickColor } } } };
     if (VIEW !== "line") return;
-    // the static legends name metric colors, per-server lines use server colors instead
+    const size = Math.ceil(Math.max(...perServer.map(p => p.snapshots.length)) / 240);
+    const servers = perServer.map(p => ({ name: p.name, rows: squeeze(p.snapshots, size) }));
+    const longest = servers.reduce((a, p) => p.rows.length > a.rows.length ? p : a, servers[0]).rows;
+    const labels = longest.map(s => fmtTs(s.ts));
+    const per = pick => servers.map((p, i) => {
+      const pad = longest.length - p.rows.length;
+      return line(p.name, labels.map((_, j) => { const s = p.rows[j - pad]; return s ? pick(s) : null; }), opChart.nth(i));
+    });
+    // the static legends name the metrics, here a color is a server
     document.querySelectorAll("[data-static-legend]").forEach(el => el.classList.add("hidden"));
-    new Chart(document.getElementById("chart-cpu"), { type: "line", data: { labels, datasets: per(s => s.cpu_pct) },
-      options: mergeDeep(mergeDeep(CHART_DEFAULTS, legend), { scales: { y: { min: 0, suggestedMax: 100 } } }) });
-    new Chart(document.getElementById("chart-mem"), { type: "line", data: { labels, datasets: per(s => s.mem.pct) },
-      options: mergeDeep(mergeDeep(CHART_DEFAULTS, legend), { scales: { y: { min: 0, max: 100, ticks: { callback: v => v + "%" } } } }) });
-    new Chart(document.getElementById("chart-disk"), { type: "line", data: { labels, datasets: per(s => s.disk_pct) },
-      options: mergeDeep(mergeDeep(CHART_DEFAULTS, legend), { scales: { y: { min: 0, max: 100 } } }) });
-    new Chart(document.getElementById("chart-conn"), { type: "line", data: { labels, datasets: per(s => s.web_conn) },
-      options: mergeDeep(CHART_DEFAULTS, legend) });
-    new Chart(document.getElementById("chart-checks"), { type: "line", data: { labels, datasets: per(s => s.fail) },
-      options: mergeDeep(mergeDeep(CHART_DEFAULTS, legend), { scales: { y: { min: 0, ticks: { stepSize: 1 } } } }) });
+    chart("chart-cpu", labels, per(s => s.cpu_pct), { suggestedMax: 50, ticks: percent.ticks }, true);
+    chart("chart-load", labels, per(s => s.load["1m"]), { suggestedMax: 1 }, true);
+    chart("chart-mem", labels, per(s => s.mem.pct), percent, true);
+    chart("chart-disk", labels, per(s => s.disk_pct), percent, true);
+    chart("chart-conn", labels, per(s => s.web_conn), { ticks: { precision: 0 } }, true);
+    chart("chart-checks", labels, per(s => s.fail), { ticks: { precision: 0 } }, true);
   }
 
   // on a master the data route answers for every server, a lone server just keeps its own rows

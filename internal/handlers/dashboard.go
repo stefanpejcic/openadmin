@@ -1420,6 +1420,9 @@ func (d *Dashboard) ServeResourceUsageHistory(w http.ResponseWriter, r *http.Req
 		view = "line"
 	}
 	minutes := 60
+	if r.URL.Query().Get("output") != "json" {
+		minutes = 1440
+	}
 	if m, err := strconv.Atoi(r.URL.Query().Get("minutes")); err == nil {
 		minutes = m
 	}
