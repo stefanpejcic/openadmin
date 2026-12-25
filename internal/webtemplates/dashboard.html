@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="h-full" style="color-scheme: ">
+<html lang="en" class="h-full" style="color-scheme: " data-dashboard>
 {{template "chrome_head" .}}
 {{/* the only pages that use jquery, the layout no longer loads it */}}
 <script src="/static/dist/js/jquery361.min.js"></script>
@@ -59,7 +59,7 @@
                     {{if .More}}<a href="/notifications" class="shrink-0 text-gray-500 hover:underline hover:underline-offset-4">+{{.More}} more</a>{{end}}
                 </p>
                 {{end}}{{else}}
-                <p class="truncate text-sm text-gray-500 dark:text-gray-500" x-text="message"></p>
+                <p class="truncate text-sm text-gray-500 dark:text-gray-500" x-text="message">&nbsp;</p>
                 {{end}}
             </div>
 
@@ -186,7 +186,7 @@
 {{end}}
 
 
-<dl id="dashboard-widgets" class="{{if .IsReseller}}-mx-6 -mb-4{{else}}-mx-6 -my-4{{end}} grid grid-cols-1 gap-px sm:grid-cols-1 md:grid-flow-row-dense md:grid-cols-2 lg:grid-cols-6">
+<dl id="dashboard-widgets" {{if not .IsReseller}}data-loading {{end}}class="{{if .IsReseller}}-mx-6 -mb-4{{else}}-mx-6 -my-4{{end}} grid grid-cols-1 gap-px sm:grid-cols-1 md:grid-flow-row-dense md:grid-cols-2 lg:grid-cols-6">
 
 
 
@@ -1152,6 +1152,7 @@ const renderNewsItems = (items) => {
     }
 
     apply();
+    requestAnimationFrame(function () { grid.removeAttribute('data-loading'); });
 })();
 </script>
 {{end}}

@@ -401,10 +401,25 @@ a:is(.text-blue-500, .text-blue-600), button:is(.text-blue-500, .text-blue-600) 
 /* the accent is white in dark mode, so the knob of a switch that is on is black */
 .dark [role="switch"][aria-checked="true"] > span { background-color: var(--color-on-accent); }
 
-/* a soft glow in the corner of one widget in dark mode, like 2FA on the user's dashboard, news gets it when the other one isn't there */
-.dark #dashboard-widgets > [data-widget="improve"],
-.dark #dashboard-widgets:not(:has(> [data-widget="improve"])) > [data-widget="news"] {
-  background-image: radial-gradient(circle 280px at 100% -40px, color-mix(in srgb, var(--color-gray-50) 14%, transparent), transparent);
+/* a soft glow behind the title of the hovered widget, like 2FA on the user's dashboard */
+@property --glow { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+#dashboard-widgets [data-widget-head] {
+  margin-top: -1.25rem;
+  padding-top: 1.25rem;
+  background-image: radial-gradient(circle 280px at 100% -40px, color-mix(in srgb, var(--color-gray-950) var(--glow), transparent), transparent);
+  transition: --glow 250ms ease-out;
 }
+#dashboard-widgets > :hover [data-widget-head] { --glow: 9%; }
+.dark #dashboard-widgets [data-widget-head] { background-image: radial-gradient(circle 280px at 100% -40px, color-mix(in srgb, var(--color-gray-50) var(--glow), transparent), transparent); }
+.dark #dashboard-widgets > :hover [data-widget-head] { --glow: 14%; }
+
+/* the widgets show once the script has set their widths, or after 2s if it never does */
+@keyframes widgets-show { to { visibility: visible; } }
+#dashboard-widgets[data-loading] { visibility: hidden; animation: widgets-show 0s 2s forwards; }
+/* the scrollbar is there from the start, it moved the page when it came up */
+html[data-dashboard] { overflow-y: scroll; }
+/* room for the numbers that come in after the page */
+#tour-resource-usage [id^="sse_"] { min-width: 2.5rem; }
+
 /* gap works only in a flex badge */
 .text-xs.ring-1.ring-inset:not([class*="inline-flex"], .font-mono, .rounded-full):is([class*="ring-emerald-600/"], [class*="ring-red-600/"], [class*="ring-yellow-600/"], [class*="ring-orange-600/"], [class*="ring-blue-600/"], [class*="ring-gray-500/"], [class*="ring-gray-600/"]):not(:has(> .rounded-full, > svg:first-child))::before { margin-right: 0.375rem; }
