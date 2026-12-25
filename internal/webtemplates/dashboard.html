@@ -590,14 +590,14 @@ document.addEventListener('DOMContentLoaded', function () {
     <div id="custom_message" class="">
             <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Latest news</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">From the OpenPanel blog.</p></div></div>
 
-        <div class="overflow-y-auto pr-3 [scrollbar-gutter:stable] mt-2 divide-y divide-gray-200 dark:divide-gray-800" id="news-content" style="height:60vh"></div>
+        <div class="overflow-y-auto pr-3 [scrollbar-gutter:stable] mt-2" id="news-content" style="height:60vh"></div>
     </div>
 </div>
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const newsContent = document.getElementById('news-content');
-    const CACHE_KEY = "cachedNews3";
+    const CACHE_KEY = "cachedNews4";
     const CACHE_EXPIRY_KEY = "cachedNewsExpiry";
     const CACHE_DURATION = 1000 * 60 * 60 * 6; // 6 hours
 
@@ -634,9 +634,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const title = field('title') || 'No Title';
         const description = field('description');
         const slug = field('slug');
-        const image = field('image');
         const tags = field('tags').replace(/^\[|\]$/g, '').split(',').map(tag => tag.trim().toLowerCase());
-        return { title, description, slug, image, tags };
+        return { title, description, slug, tags };
     };
 
     const fetchAndProcessData = async () => {
@@ -656,8 +655,8 @@ document.addEventListener("DOMContentLoaded", function () {
             const info = await fetchRequiredLines(fileUrl);
             if (!info.tags.includes('existing')) { continue; }
             const dateStr = file.name.split('-').slice(0, 3).join('-');
-            const formattedDate = new Date(dateStr).toLocaleDateString(undefined, {
-                year: 'numeric', month: 'long'
+            const formattedDate = new Date(dateStr).toLocaleDateString('en-US', {
+                year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'
             });
             content.push({ ...info, formattedDate });
         }
@@ -668,47 +667,24 @@ document.addEventListener("DOMContentLoaded", function () {
 
 const renderNewsItems = (items) => {
     newsContent.innerHTML = '';
-    items.forEach(({ title, description, slug, image, formattedDate }) => {
-        const newsItemDiv = document.createElement('div');
-        newsItemDiv.classList.add('flex', 'items-start', 'py-2.5');
+    items.forEach(({ title, description, slug, formattedDate }) => {
+        // the date in a filled block on the left, then the title
+        const newsItemDiv = document.createElement('a');
+        newsItemDiv.href = `https://openpanel.com/blog/${slug}`;
+        newsItemDiv.target = '_blank';
+        newsItemDiv.title = description;
+        newsItemDiv.className = 'mb-3 flex overflow-hidden rounded-md border border-gray-200 text-sm transition hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900';
 
-        if (image) {
-            const imgLink = document.createElement('a');
-            imgLink.href = `https://openpanel.com/blog/${slug}`;
-            imgLink.target = '_blank';
-            const imgElement = document.createElement('img');
-            imgElement.src = image;
-            imgElement.alt = title;
-            imgElement.classList.add('news-img', 'h-12', 'shrink-0', 'rounded-md', 'object-cover', 'me-3', 'ring-1', 'ring-gray-200', 'dark:ring-gray-800');
-            imgElement.onerror = () => imgLink.remove();
-            imgLink.appendChild(imgElement);
-            newsItemDiv.appendChild(imgLink);
-        }
-
-        const contentDiv = document.createElement('div');
-        contentDiv.classList.add('flex-1');
-
-        const titleElement = document.createElement('h3');
-        titleElement.classList.add('text-sm', 'leading-snug');
-        const titleLink = document.createElement('a');
-        titleLink.href = `https://openpanel.com/blog/${slug}`;
-        titleLink.target = '_blank';
-        titleLink.classList.add('text-sm', 'font-medium', 'text-gray-900', 'dark:text-gray-50', 'hover:underline');
-        titleLink.textContent = title;
-        titleElement.appendChild(titleLink);
-
-        const dateElement = document.createElement('p');
-        dateElement.classList.add('text-xs', 'text-gray-500', 'dark:text-gray-400', 'mt-0.5');
+        const dateElement = document.createElement('time');
+        dateElement.className = 'flex shrink-0 items-center justify-center bg-gray-900 px-3 py-2.5 font-mono text-xs text-white dark:bg-gray-50 dark:text-gray-900';
+        dateElement.style.width = '7rem';
         dateElement.textContent = formattedDate;
 
-        const descriptionElement = document.createElement('p');
-        descriptionElement.classList.add('text-xs', 'text-gray-600', 'dark:text-gray-400', 'mt-0.5', 'line-clamp-2');
-        descriptionElement.textContent = description;
+        const titleElement = document.createElement('span');
+        titleElement.className = 'min-w-0 flex-1 px-3 py-2.5 font-medium leading-snug text-gray-900 dark:text-gray-50';
+        titleElement.textContent = title;
 
-        contentDiv.appendChild(titleElement);
-        contentDiv.appendChild(dateElement);
-        contentDiv.appendChild(descriptionElement);
-        newsItemDiv.appendChild(contentDiv);
+        newsItemDiv.append(dateElement, titleElement);
         newsContent.appendChild(newsItemDiv);
     });
 };
@@ -738,7 +714,7 @@ const renderNewsItems = (items) => {
 
 
     <div id="tour-system-info" data-widget="info" data-os-move="{{if .OSMoveHint}}1{{end}}" class="">
-                    <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">System information</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">Information about your server configuration.</p><select id="system-info-server" aria-label="Show system information for" class="mt-2 hidden w-full max-w-60 rounded-md border border-gray-300 bg-white px-2 py-1.5 font-medium text-gray-600 sm:text-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 outline-hidden"></select></div></div>
+                    <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">System information</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">Your server's configuration.</p><select id="system-info-server" aria-label="Show system information for" class="mt-2 hidden w-full max-w-60 rounded-md border border-gray-300 bg-white px-2 py-1.5 font-medium text-gray-600 sm:text-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 outline-hidden"></select></div></div>
 
 
                     <div id="system-os-eol" class="hidden mt-2 flex gap-3 rounded-md p-4 text-sm" role="status"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
@@ -877,6 +853,8 @@ const renderNewsItems = (items) => {
         '#dashboard-widgets .widget-heights{opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity 150ms,transform 200ms cubic-bezier(0.16,1,0.3,1)}' +
         '#dashboard-widgets .widget-heights.show{opacity:1;pointer-events:auto;transform:none}' +
         '#dashboard-widgets.sorting .widget-heights{opacity:0;pointer-events:none}' +
+        // a title with a link next to it was 4px taller than one without
+        '#dashboard-widgets [data-widget-head] h3{line-height:1.5rem}' +
         '[data-widget] .widget-hidden{display:none!important}' +
         // long lists take the height of the other widgets in their row and scroll inside, never shorter than 24rem
         '#dashboard-widgets>[data-widget="activity"],#dashboard-widgets>[data-widget="news"]{align-self:stretch;display:flex;flex-direction:column;min-height:24rem}' +
@@ -885,9 +863,7 @@ const renderNewsItems = (items) => {
         '#dashboard-widgets>[data-widget].is-collapsed{align-self:start;grid-row:auto;min-height:0}' +
         // a collapsed widget is just its title row, without the description or the line under it
         '#dashboard-widgets>.is-collapsed [data-widget-head]{border-bottom:0;margin-bottom:0;padding-bottom:0}' +
-        '#dashboard-widgets>.is-collapsed [data-widget-head] h3~:not(a){display:none}' +
-        // wider news gets bigger pictures
-        '@media (min-width:1024px){#dashboard-widgets>[data-widget="news"][data-size="2"] .news-img{height:6rem}#dashboard-widgets>[data-widget="news"][data-size="3"] .news-img{height:8rem}}';
+        '#dashboard-widgets>.is-collapsed [data-widget-head] h3~:not(a){display:none}';
     document.head.appendChild(style);
 
     function header(w) {
@@ -970,9 +946,26 @@ const renderNewsItems = (items) => {
     }
 
     // after layout a widget with empty cells right of it in its row widens into them so the row has no hole
+    // title rows of widgets next to each other are as tall as the tallest one, so the lines under them meet
+    function alignHeads(list) {
+        var heads = list.map(function (w) { var h = w.querySelector('[data-widget-head]'); if (h) { h.style.minHeight = ''; } return h; });
+        if (window.innerWidth < 1024) { return; }
+        var rows = {};
+        list.forEach(function (w, i) {
+            if (!heads[i] || w.classList.contains('is-collapsed')) { return; }
+            var top = Math.round(w.getBoundingClientRect().top);
+            (rows[top] = rows[top] || []).push(heads[i]);
+        });
+        Object.keys(rows).forEach(function (top) {
+            var tallest = Math.max.apply(null, rows[top].map(function (h) { return h.getBoundingClientRect().height; }));
+            rows[top].forEach(function (h) { h.style.minHeight = tallest + 'px'; });
+        });
+    }
+
     function fit() {
         var list = widgets();
         list.forEach(function (w) { w.style.gridColumn = ''; });
+        alignHeads(list);
         if (window.innerWidth < 1024) { return; }
         var gb = grid.getBoundingClientRect();
         var cs = getComputedStyle(grid);
