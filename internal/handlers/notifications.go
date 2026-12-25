@@ -131,6 +131,7 @@ type Notifications struct {
 type notificationsPageData struct {
 	webtemplates.Chrome
 	Notifications            []notificationRow
+	Countries                map[string]string
 	Counts                   notificationCounts
 	Categories               []string
 	NotificationsPaused      bool
@@ -652,6 +653,7 @@ func (n *Notifications) ServeView(w http.ResponseWriter, r *http.Request) {
 		PrevURL: pageURL(page - 1), NextURL: pageURL(page + 1),
 		Chrome:                   chrome,
 		Notifications:            rows,
+		Countries:                notificationCountries(rows),
 		Counts:                   counts,
 		Categories:               categories,
 		NotificationsPaused:      isPaused,
