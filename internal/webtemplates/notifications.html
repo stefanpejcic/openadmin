@@ -194,10 +194,25 @@ document.addEventListener('keydown', function (e) {
         }
         function spy() {
             if (Date.now() < held) return;
+            if (hovered()) return;
             if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) return select(items.length - 1);
             var i = items.findIndex(function (a) { return a.getBoundingClientRect().bottom > 100; });
             select(i < 0 ? items.length - 1 : i);
         }
+        // the one under the mouse wins over the first one on the screen
+        var mouse = null;
+        function hovered() {
+            var el = mouse && document.elementFromPoint(mouse.x, mouse.y), a = el && el.closest('article[data-n]');
+            if (a) select(items.indexOf(a));
+            return !!a;
+        }
+        document.addEventListener('mousemove', function (e) {
+            // browsers send this after a scroll too, without the mouse moving
+            if (mouse && mouse.x === e.clientX && mouse.y === e.clientY) return;
+            mouse = { x: e.clientX, y: e.clientY };
+            hovered();
+        }, { passive: true });
+        document.documentElement.addEventListener('mouseleave', function () { mouse = null; });
         function go(i) { select(i); held = Date.now() + 300; items[i].scrollIntoView({ block: 'start' }); }
         addEventListener('scroll', spy, { passive: true });
         spy();
