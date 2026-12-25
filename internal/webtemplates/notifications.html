@@ -78,9 +78,9 @@ document.addEventListener('keydown', function (e) {
     var d = document.querySelector('details.nt-menu[open]');
     if (d) { d.open = false; d.querySelector('summary').focus(); }
 });
-// resting the mouse on an unread row fills the line under it, then acknowledges it, leaving the row before that cancels
+// resting the mouse on an unread row fills the line under it, then acknowledges it, only leaving the row cancels, clicks and copying in it don't
 (function () {
-    var WAIT = 3000, timer = null, row = null;
+    var WAIT = 3000, timer = null, row = null, x = 0, y = 0;
     function stop() { clearTimeout(timer); if (row) row.classList.remove('ack-run'); timer = row = null; }
     function post(form) {
         return fetch(form.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { 'X-Requested-With': 'fetch' }, redirect: 'error' }).then(function (r) { if (!r.ok) throw r; });
@@ -94,12 +94,14 @@ document.addEventListener('keydown', function (e) {
         if (!isNaN(v)) { v += read ? -1 : 1; n.textContent = v; n.style.display = v < 1 ? 'none' : ''; }
     }
     function ack(tr) {
+        if (tr === row) stop();
         tr.removeAttribute('data-ack');
         post(tr.querySelector('form[data-ack-form]')).then(function () { show(tr, true); }).catch(function () { });
     }
     if (matchMedia('(hover: hover)').matches) {
         // mousemove and not mouseover, so a row that only scrolled under the mouse doesn't count
         document.addEventListener('mousemove', function (e) {
+            x = e.clientX; y = e.clientY;
             var tr = e.target.closest ? e.target.closest('tr[data-ack]') : null;
             if (tr === row) return;
             stop();
@@ -109,8 +111,9 @@ document.addEventListener('keydown', function (e) {
         });
         document.addEventListener('mouseleave', stop);
         document.addEventListener('visibilitychange', stop);
-        document.addEventListener('scroll', stop, true);
-        document.addEventListener('click', stop, true);
+        document.addEventListener('scroll', function () { if (row && !row.contains(document.elementFromPoint(x, y))) stop(); }, true);
+        // delete, snooze and the rest of the menu do their own thing
+        document.addEventListener('submit', stop, true);
     }
     document.addEventListener('submit', function (e) {
         var tr = e.target.closest('tr');
