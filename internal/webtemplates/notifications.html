@@ -89,48 +89,88 @@ document.addEventListener('keydown', function (e) {
 // resting the mouse on an unread row fills the line under it, then acknowledges it, only leaving the row cancels, clicks and copying in it don't
 (function () {
     var WAIT = 3000, timer = null, row = null, x = 0, y = 0;
-    function stop() { clearTimeout(timer); if (row) row.classList.remove('ack-run'); timer = row = null; }
+    function stop() { clearTimeout(timer); if (row) part('tr', row).classList.remove('ack-run'); timer = row = null; }
+    // the row in the list and the opened notification next to it count as one
+    function over(el) { var e = el && el.closest ? el.closest('tr[data-n], article[data-n]') : null; return e ? e.dataset.n : null; }
     function post(form) {
         return fetch(form.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { 'X-Requested-With': 'fetch' }, redirect: 'error' }).then(function (r) { if (!r.ok) throw r; });
     }
-    function show(tr, read) {
-        var undo = tr.querySelector('form[data-undo]');
-        tr.querySelector('form[data-ack-form]').style.display = read ? 'none' : '';
+    function part(sel, n) { return document.querySelector(sel + '[data-n="' + n + '"]'); }
+    function show(n, read) {
+        var tr = part('tr', n), pane = part('article', n), undo = pane.querySelector('form[data-undo]'), title = tr.querySelector('.nt-title');
+        pane.querySelector('form[data-ack-form]').style.display = read ? 'none' : '';
         undo.classList.toggle('hidden', !read); undo.classList.toggle('flex', read);
+        ['font-semibold', 'text-gray-900', 'dark:text-gray-50'].forEach(function (c) { title.classList.toggle(c, !read); });
+        ['text-gray-600', 'dark:text-gray-400'].forEach(function (c) { title.classList.toggle(c, read); });
         var bar = tr.querySelector('td > .absolute.w-1'); if (bar) bar.classList.toggle('invisible', read);
-        var n = document.querySelector('#tour-notifications-link > span:last-child:not(:first-child)'), v = n ? parseInt(n.textContent, 10) : NaN;
-        if (!isNaN(v)) { v += read ? -1 : 1; n.textContent = v; n.style.display = v < 1 ? 'none' : ''; }
+        var b = document.querySelector('#tour-notifications-link > span:last-child:not(:first-child)'), v = b ? parseInt(b.textContent, 10) : NaN;
+        var left = document.getElementById('nt-unread'); if (left) left.textContent = Math.max(0, parseInt(left.textContent, 10) + (read ? -1 : 1));
+        if (!isNaN(v) && !/\+/.test(b.textContent)) { v += read ? -1 : 1; b.textContent = v; b.style.display = v < 1 ? 'none' : ''; }
     }
-    function ack(tr) {
-        if (tr === row) stop();
-        tr.removeAttribute('data-ack');
-        post(tr.querySelector('form[data-ack-form]')).then(function () { show(tr, true); }).catch(function () { });
+    function ack(n) {
+        if (n === row) stop();
+        part('tr', n).removeAttribute('data-ack'); part('article', n).removeAttribute('data-ack');
+        post(part('article', n).querySelector('form[data-ack-form]')).then(function () { show(n, true); }).catch(function () { });
     }
     if (matchMedia('(hover: hover)').matches) {
         // mousemove and not mouseover, so a row that only scrolled under the mouse doesn't count
         document.addEventListener('mousemove', function (e) {
             x = e.clientX; y = e.clientY;
-            var tr = e.target.closest ? e.target.closest('tr[data-ack]') : null;
-            if (tr === row) return;
+            var n = over(e.target);
+            if (n === row) return;
             stop();
-            if (!tr || document.querySelector('details.nt-menu[open], .bulk-select-box:checked')) return;
-            row = tr; tr.classList.add('ack-run');
-            timer = setTimeout(function () { stop(); ack(tr); }, WAIT);
+            if (!n || !part('tr', n).hasAttribute('data-ack') || document.querySelector('details.nt-menu[open], .bulk-select-box:checked')) return;
+            row = n; part('tr', n).classList.add('ack-run');
+            timer = setTimeout(function () { stop(); ack(n); }, WAIT);
         });
         document.addEventListener('mouseleave', stop);
         document.addEventListener('visibilitychange', stop);
-        document.addEventListener('scroll', function () { if (row && !row.contains(document.elementFromPoint(x, y))) stop(); }, true);
+        document.addEventListener('scroll', function () { if (row && over(document.elementFromPoint(x, y)) !== row) stop(); }, true);
         // delete, snooze and the rest of the menu do their own thing
         document.addEventListener('submit', stop, true);
     }
     document.addEventListener('submit', function (e) {
-        var tr = e.target.closest('tr');
-        if (e.target.matches('form[data-ack-form]')) { e.preventDefault(); ack(tr); }
-        if (e.target.matches('form[data-undo]')) { e.preventDefault(); post(e.target).then(function () { show(tr, false); }).catch(function () { location.reload(); }); }
+        var n = over(e.target);
+        if (e.target.matches('form[data-ack-form]')) { e.preventDefault(); ack(n); }
+        if (e.target.matches('form[data-undo]')) { e.preventDefault(); post(e.target).then(function () { show(n, false); }).catch(function () { location.reload(); }); }
+    });
+
+    // clicking a row opens it on the right, on phones it takes the place of the list
+    var split;
+    function open(tr, byUser) {
+        split.querySelectorAll('tr[aria-selected=true]').forEach(function (o) { o.setAttribute('aria-selected', 'false'); });
+        split.querySelectorAll('article:not([hidden])').forEach(function (o) { o.hidden = true; });
+        tr.setAttribute('aria-selected', 'true');
+        part('article', tr.dataset.n).hidden = false;
+        split.querySelector('.nt-panes').scrollTop = 0;
+        if (byUser) { split.classList.add('is-open'); try { sessionStorage.setItem('nt-open', tr.dataset.id); } catch (e) { } }
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        split = document.querySelector('.nt-split');
+        var rows = Array.from(split.querySelectorAll('tr[data-n]')), last = null;
+        if (!rows.length) return;
+        try { last = sessionStorage.getItem('nt-open'); } catch (e) { }
+        var first = rows.find(function (t) { return last && t.dataset.id === last; }) || rows[0];
+        open(first);
+        if (first !== rows[0]) first.scrollIntoView({ block: 'nearest' });
+        split.addEventListener('click', function (e) {
+            if (e.target.closest('.nt-back')) { split.classList.remove('is-open'); return; }
+            var tr = e.target.closest('tr[data-n]');
+            if (tr && !e.target.closest('input, label')) open(tr, true);
+        });
+        split.addEventListener('keydown', function (e) {
+            var tr = e.target.closest('tr[data-n]'), next = tr && { ArrowDown: tr.nextElementSibling, ArrowUp: tr.previousElementSibling }[e.key];
+            if (!next) return;
+            e.preventDefault(); open(next, true); next.querySelector('.nt-title').focus();
+        });
     });
 })();
 </script>
 <style>
+.nt-list thead th { border: 0; box-shadow: inset 0 -1px var(--color-gray-200); }
+.dark .nt-list thead th { box-shadow: inset 0 -1px var(--color-gray-800); }
+@media (min-width: 64rem) { .nt-split { height: calc(100dvh - 20.5rem); min-height: 30rem; } }
+@media (max-width: 63.99rem) { .nt-split:not(.is-open) .nt-panes, .nt-split.is-open .nt-list { display: none; } }
 #tour-notifications-filters select[name="category"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.9042 2.1001L20.8037 3.51431L22.2179 13.4138L13.0255 22.6062C12.635 22.9967 12.0019 22.9967 11.6113 22.6062L1.71184 12.7067C1.32131 12.3162 1.32131 11.683 1.71184 11.2925L10.9042 2.1001ZM11.6113 4.22142L3.83316 11.9996L12.3184 20.4849L20.0966 12.7067L19.036 5.28208L11.6113 4.22142ZM13.7327 10.5854C12.9516 9.80433 12.9516 8.538 13.7327 7.75695C14.5137 6.9759 15.78 6.9759 16.5611 7.75695C17.3421 8.538 17.3421 9.80433 16.5611 10.5854C15.78 11.3664 14.5137 11.3664 13.7327 10.5854Z'/%3E%3C/svg%3E"); }
 #tour-notifications-filters select[name="status"] option[value="unread"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.1 3C16.0344 3.32311 16 3.65753 16 4C16 4.34247 16.0344 4.67689 16.1 5H4.51146L12.0619 11.662L17.1098 7.14141C17.5363 7.66888 18.0679 8.10787 18.6728 8.42652L12.0718 14.338L4 7.21594V19H20V8.89998C20.3231 8.96557 20.6575 9 21 9C21.3425 9 21.6769 8.96557 22 8.89998V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H16.1ZM21 1C22.6569 1 24 2.34315 24 4C24 5.65685 22.6569 7 21 7C19.3431 7 18 5.65685 18 4C18 2.34315 19.3431 1 21 1Z'/%3E%3C/svg%3E"); }
 #tour-notifications-filters select[name="status"] option[value="resolved"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11.0026 16L6.75999 11.7574L8.17421 10.3431L11.0026 13.1716L16.6595 7.51472L18.0737 8.92893L11.0026 16Z'/%3E%3C/svg%3E"); }
@@ -243,32 +283,59 @@ document.addEventListener('keydown', function (e) {
 
 
 
-		<div id="tour-notifications-table" class="relative overflow-y-auto">
-			<div class="border-t border-gray-200 dark:border-gray-800">
+		<div id="tour-notifications-table" class="nt-split border-y border-gray-200 lg:flex dark:border-gray-800">
+			<div class="nt-list lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-gray-200 lg:dark:border-gray-800">
 				{{template "bulk_open" (dict "Table" "#notifications_table" "Endpoint" "/notifications/bulk")}}
-				<table class="max-xl:block w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="notifications_table">
-					<thead class="max-xl:block">
-						<tr class="max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] max-xl:*:first:row-span-2 *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8">
+				<table class="w-full table-fixed" id="notifications_table">
+					<colgroup><col class="w-10 sm:w-12 lg:w-14"><col></colgroup>
+					<thead class="sticky top-0 z-10 bg-white dark:bg-gray-950">
+						<tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8">
 {{template "bulk_head_checkbox" .}}
-							<th scope="col" class="xl:w-[26rem] border-b border-gray-200 dark:border-gray-800 px-4 py-3.5 text-left text-sm font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Notification</th>
-							<th scope="col" id="tour-notification-details" class="max-xl:hidden border-b border-gray-200 dark:border-gray-800 px-4 py-3.5 text-left text-sm font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">Details</th>
-							<th scope="col" id="tour-notification-actions" class="w-10 border-b border-gray-200 dark:border-gray-800 px-4 py-3.5 text-left text-sm font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50"><span class="sr-only">Actions</span></th>
+							<th scope="col" class="border-b border-gray-200 px-2 py-2.5 text-left text-xs font-medium text-gray-500 dark:border-gray-800 dark:text-gray-500">{{.Matched}} notification{{if ne .Matched 1}}s{{end}}{{if .Counts.Unread}} · <span id="nt-unread">{{.Counts.Unread}}</span> unread{{end}}</th>
 						</tr>
 					</thead>
-					<tbody class="max-xl:block divide-y divide-gray-200 dark:divide-gray-800">
-{{if .Notifications}}
-
-        {{range .Notifications}}
-                <tr {{if .Unread}}data-ack{{end}} class="max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] max-xl:*:first:row-span-2 *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 has-[.bulk-select-box:checked]:bg-gray-50 dark:has-[.bulk-select-box:checked]:bg-gray-900">
+					<tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+{{if .Notifications}}{{range .Notifications}}
 {{$skip := "mark_as_read"}}{{if .Unread}}{{$skip = ""}}{{end}}
 {{$bar := ""}}{{if .Unread}}{{$bar = "bg-blue-500"}}{{if eq .Severity "critical"}}{{$bar = "bg-red-500"}}{{else if eq .Severity "warning"}}{{$bar = "bg-yellow-500"}}{{end}}{{end}}
+						<tr data-n="{{.Index}}" data-id="{{.ID}}" {{if .Unread}}data-ack{{end}} class="group cursor-pointer *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 aria-selected:bg-gray-100 dark:aria-selected:bg-gray-900">
 {{template "bulk_row_checkbox" (dict "Key" (printf "%v" .Index) "Label" .Title "Skip" $skip "Bar" $bar "Top" true)}}
+							<td class="py-2.5 pr-4 pl-2 text-sm">
+								<div class="flex items-baseline gap-3">
+									<button type="button" class="nt-title min-w-0 flex-1 cursor-pointer truncate rounded text-left outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if .Unread}}font-semibold text-gray-900 dark:text-gray-50{{else}}text-gray-600 dark:text-gray-400{{end}}" title="{{.DisplayTitle}}">{{.DisplayTitle}}</button>
+									<time datetime="{{.Time}}" title="{{.Time}}" class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.ShortWhen}}</time>
+								</div>
+								<p class="mt-0.5 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500"><span class="size-1.5 shrink-0 rounded-full {{if .ResolvedAt}}bg-emerald-500{{else if eq .Severity "critical"}}bg-red-500{{else if eq .Severity "warning"}}bg-yellow-500{{else}}bg-blue-500{{end}}" title="{{if .ResolvedAt}}Resolved{{else}}{{titleWords .Severity}}{{end}}"></span><span class="truncate">{{if .ResolvedAt}}Resolved · {{end}}{{.View.Brief}}</span></p>
+							</td>
+						</tr>
+{{end}}{{else}}
+						<tr><td colspan="2" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">{{if .Counts.All}}No notifications match these filters. <a href="/notifications" class="text-blue-500 hover:underline hover:underline-offset-4">Show all</a>{{else}}No notifications yet.{{end}}</td></tr>
+{{end}}
+					</tbody>
+				</table>
+{{template "bulk_bar" .}}
+        {{if gt .TotalPages 1}}
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-xs text-gray-500 dark:text-gray-500 ">
+            <p class="tabular-nums">Page <span class="font-medium text-gray-900 dark:text-gray-50">{{.Page}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalPages}}</span> &middot; <span class="font-medium text-gray-900 dark:text-gray-50">{{.Matched}}</span> notifications</p>
+            <nav aria-label="Pagination" class="flex items-center gap-1">
+                {{if gt .Page 1}}<a href="{{.PrevURL}}" aria-label="Previous page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg></a>{{end}}
+                <span aria-current="page" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Page}}</span>
+                {{if lt .Page .TotalPages}}<a href="{{.NextURL}}" aria-label="Next page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"/></svg></a>{{end}}
+            </nav>
+        </div>
+        {{end}}
+				</div>
+			</div>
 
-								<td class="p-4 text-sm text-gray-600 dark:text-gray-400 align-top"><div class="flex items-start gap-3">
-                                    {{template "notif_tile" .View}}
-                                    <div class="min-w-0">
-                                    <p class="font-semibold text-gray-900 dark:text-gray-50">{{.DisplayTitle}}</p>
-                                    <div class="mt-1 flex flex-wrap items-center gap-1.5">
+			<div class="nt-panes min-w-0 flex-1 lg:overflow-y-auto">
+{{range .Notifications}}
+				<article hidden data-n="{{.Index}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" class="min-h-full p-4 sm:p-6 lg:p-8">
+					<button type="button" class="nt-back mb-4 inline-flex items-center gap-1 text-sm text-gray-600 lg:hidden dark:text-gray-400"><svg class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg>All notifications</button>
+					<div class="flex items-start gap-4">
+						{{template "notif_tile" .View}}
+						<div class="min-w-0 flex-1">
+							<h2 class="break-words text-base font-semibold text-gray-900 dark:text-gray-50">{{.DisplayTitle}}</h2>
+							<div class="mt-1 flex flex-wrap items-center gap-1.5">
                                         {{if eq .Severity "critical"}}
                                         <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Critical</span>
                                         {{else if eq .Severity "warning"}}
@@ -283,21 +350,14 @@ document.addEventListener('keydown', function (e) {
                                         <time datetime="{{.Time}}" title="{{.Time}}" class="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.When}}</time>
                                     </div>
                                     {{if gt .Count 1}}<p class="mt-1 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.Count}}× · last {{.LastSeen}}</p>{{end}}
-                                    </div></div>
-                                </td>
-
-<td class="max-xl:col-span-2 max-xl:col-start-2 max-xl:row-start-2 max-xl:pt-0 max-xl:pl-4 break-words p-4 text-sm text-gray-600 dark:text-gray-400 align-top">
-
-{{template "notif_view" .View}}
-
-</td>
-							<td class="whitespace-nowrap p-4 text-sm text-gray-600 dark:text-gray-400 align-top"><div class="-mt-1.5 flex items-center justify-end gap-1">
+						</div>
+						<div class="flex shrink-0 items-center gap-1">
                                 {{if .Unread}}
 
                                 <form method="post" data-ack-form id="notification_{{.Index}}" action="/notifications/mark_as_read/{{.Index}}" class="inline">
                                     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                                     {{with .ID}}<input type="hidden" name="id" value="{{.}}">{{end}}
-                                        <button type="submit" title="Acknowledge{{if .Mutes}} and mute for 24 hours{{end}}" aria-label="Acknowledge {{.Title}}" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg></button>
+                                        <button type="submit" title="Acknowledge{{if .Mutes}} and mute for 24 hours{{end}}" aria-label="Acknowledge {{.Title}}" class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-900 shadow-xs transition hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg><span class="max-sm:hidden">Acknowledge</span></button>
                                     </form>
                                     <form method="post" action="/notifications/mark_as_unread/{{.Index}}" data-undo class="hidden items-center gap-1.5 text-xs">
                                         <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
@@ -333,35 +393,14 @@ document.addEventListener('keydown', function (e) {
                                     </div>
                                 </details>
                                 </div>
-								</td>
-						</tr>
+					</div>
+					<div class="mt-6 border-t border-gray-200 pt-6 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-400">
+						{{template "notif_view" .View}}
+					</div>
+				</article>
 {{end}}
-{{else}}
-
-<tr class="max-xl:block">
-    <td colspan="4" class="max-xl:block px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
-        {{if .Counts.All}}No notifications match these filters. <a href="/notifications" class="text-blue-500 hover:underline hover:underline-offset-4">Show all</a>{{else}}No notifications yet.{{end}}
-    </td>
-</tr>
-
-{{end}}
-
-										</tbody>
-									</table>
-{{template "bulk_bar" .}}
-        {{if gt .TotalPages 1}}
-        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-gray-500 dark:text-gray-500 sm:px-6 lg:px-8">
-            <p class="tabular-nums">Page <span class="font-medium text-gray-900 dark:text-gray-50">{{.Page}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalPages}}</span> &middot; <span class="font-medium text-gray-900 dark:text-gray-50">{{.Matched}}</span> notifications</p>
-            <nav aria-label="Pagination" class="flex items-center gap-1">
-                {{if gt .Page 1}}<a href="{{.PrevURL}}" aria-label="Previous page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg></a>{{end}}
-                <span aria-current="page" class="inline-flex size-8 items-center justify-center rounded-md text-sm tabular-nums text-gray-600 hover:bg-gray-100 aria-[current=page]:bg-gray-100 aria-[current=page]:font-semibold aria-[current=page]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:aria-[current=page]:bg-gray-900 dark:aria-[current=page]:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Page}}</span>
-                {{if lt .Page .TotalPages}}<a href="{{.NextURL}}" aria-label="Next page" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"/></svg></a>{{end}}
-            </nav>
-        </div>
-        {{end}}
-</div>
-								</div>
-							</div>
+			</div>
+		</div>
 </section>
 
     </main>
@@ -386,7 +425,7 @@ document.addEventListener('keydown', function (e) {
 
 {{define "notif_view"}}
 <div class="nt-toggle min-w-0 max-w-2xl">
-    {{if .Value}}<p class="break-words font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{if .ValueHref}}<a href="{{.ValueHref}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Value}}</a>{{else}}{{.Value}}{{end}}{{with .Label}} <span class="font-normal text-gray-600 dark:text-gray-400">{{.}}</span>{{end}}</p>
+    {{if .Value}}<p class="break-words text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{if .ValueHref}}<a href="{{.ValueHref}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Value}}</a>{{else}}{{.Value}}{{end}}{{with .Label}} <span class="text-sm font-normal text-gray-600 dark:text-gray-400">{{.}}</span>{{end}}</p>
     {{with .Note}}<p class="mt-1 break-words text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.}}</p>{{end}}{{end}}
     {{if .Text}}<div{{if .Value}} class="mt-2"{{end}}>{{template "notif_text" .Text}}</div>{{end}}
     {{if .Stats}}<dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2">

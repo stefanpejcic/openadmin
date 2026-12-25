@@ -211,6 +211,20 @@ func notificationWhen(stamp string, now time.Time) string {
 // DisplayTitle has "2 users" where the log has "2 user(s)"
 func (r notificationRow) DisplayTitle() string { return oneOrMany(r.Title) }
 
+// ShortWhen is only the time for today and only the date for older ones, the list is narrow
+func (r notificationRow) ShortWhen() string {
+	if hm, ok := strings.CutPrefix(r.When, "Today "); ok {
+		return hm
+	}
+	if strings.HasPrefix(r.When, "Yesterday ") {
+		return "Yesterday"
+	}
+	if i := strings.LastIndex(r.When, ", "); i > 0 {
+		return r.When[:i]
+	}
+	return r.When
+}
+
 // newNotificationRow adds what the template needs on top of the stored entry
 func newNotificationRow(n Notification, index int) notificationRow {
 	row := notificationRow{Notification: n, Index: index}

@@ -357,9 +357,12 @@ func TestNotificationsViewFiltersAndPages(t *testing.T) {
 		resp.Body.Close()
 		return string(body)
 	}
-	// each unread row has its title five times: the row, the bulk checkbox label and the acknowledge, snooze and delete button labels
+	// a row in the list and its opened version next to it
 	rows := func(got string) int {
-		return (strings.Count(got, "Routine check") + strings.Count(got, "Disk failing")) / 5
+		if a, b := strings.Count(got, "<tr data-n="), strings.Count(got, "<article hidden data-n="); a != b {
+			t.Errorf("%d rows but %d opened versions", a, b)
+		}
+		return strings.Count(got, "<tr data-n=")
 	}
 	if got := get(""); rows(got) != 100 || !strings.Contains(got, `aria-current="page" class="inline-flex size-8`) || !strings.Contains(got, `aria-label="Next page"`) {
 		t.Errorf("first page should hold 100 of 250, got %d", rows(got))

@@ -164,7 +164,7 @@ function updateNow() {
                         <span class="font-semibold tabular-nums text-gray-900 group-hover:underline group-hover:underline-offset-4 dark:text-gray-50">{{.Version}}</span>{{with .What}} <span class="text-gray-600 dark:text-gray-400">{{.}}</span>{{end}}
                         {{with .Problem}}<span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-500" title="{{.}}">{{.}}</span>{{end}}
                     </span>
-                    {{if .State}}<span class="flex shrink-0 items-center gap-2 text-xs font-medium text-gray-900 dark:text-gray-50"><span class="size-1.5 rounded-full {{if eq .State "ok"}}bg-emerald-500{{else if eq .State "warning"}}bg-yellow-500{{else if eq .State "error"}}bg-red-500{{else}}bg-blue-500{{end}}" aria-hidden="true"></span>{{.StateText}}</span>{{end}}
+                    {{if .State}}<span class="flex w-24 shrink-0 items-center gap-2 text-xs font-medium text-gray-900 dark:text-gray-50"><span class="size-1.5 rounded-full {{if eq .State "ok"}}bg-emerald-500{{else if eq .State "warning"}}bg-yellow-500{{else if eq .State "error"}}bg-red-500{{else}}bg-blue-500{{end}}" aria-hidden="true"></span>{{.StateText}}</span>{{end}}
                     <time datetime="{{.Time}}" title="{{.Time}}" class="w-32 shrink-0 text-right text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.When}}</time>
                 </a>
             </li>{{end}}

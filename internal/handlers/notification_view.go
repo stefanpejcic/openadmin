@@ -40,6 +40,18 @@ type notifLink struct {
 
 func (v notifView) IconPath() string { return notifIcons[v.Icon] }
 
+// Brief is the second line in the list
+func (v notifView) Brief() string {
+	if v.Value == "" {
+		return v.Text
+	}
+	s := strings.TrimSpace(v.Value + " " + v.Label)
+	if v.Note != "" {
+		s += " · " + v.Note
+	}
+	return s
+}
+
 // FirstItems and MoreItems keep long lists short until they are opened
 func (v notifView) FirstItems() []notifItem {
 	if len(v.Items) > 5 {
