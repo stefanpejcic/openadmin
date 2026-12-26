@@ -38,5 +38,9 @@ func (h *GoAccessStats) ServeStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", reportCSP)
 	w.Write(content)
 }
+
+// reportCSP is for pages built from what visitors and senders put in the logs, a script that gets in there can't reach OpenAdmin
+const reportCSP = "sandbox allow-scripts allow-popups"

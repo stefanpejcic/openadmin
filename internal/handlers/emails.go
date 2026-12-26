@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/hmac"
 	cryptorand "crypto/rand"
@@ -1229,6 +1230,9 @@ func (e *Emails) ServeShowReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", reportCSP)
+	// a sandboxed page has no localStorage, so the theme follows the browser
+	raw = bytes.Replace(raw, []byte("localStorage.getItem('color-theme')==='dark'||(!('color-theme' in localStorage)&&"), []byte("(("), 1)
 	w.Write(prepareMailReportHTML(raw))
 }
 
