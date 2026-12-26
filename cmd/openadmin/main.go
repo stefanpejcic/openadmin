@@ -337,6 +337,11 @@ func newHandler(d appDeps) (http.Handler, error) {
 	}
 
 	sessions := auth.NewManager(d.SecretKey, d.UseTLS)
+	if d.AdminDB != nil {
+		if err := auth.LoadOldLogins(d.AdminDB); err != nil && d.Logger != nil {
+			d.Logger.Printf("logins from before the update have to log in again: %v", err)
+		}
+	}
 	loginRateLimiter := auth.NewPerIPLimiter(d.LoginRatePerMin, 5)
 
 	login := handlers.NewLogin(d.AdminDB, sessions, loginRateLimiter, d.LoginBlockLimit)

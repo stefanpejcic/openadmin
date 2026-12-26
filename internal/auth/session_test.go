@@ -342,3 +342,70 @@ func TestSessionEndsWithPasswordOrAccount(t *testing.T) {
 		t.Fatalf("a deleted account's session became %q", got)
 	}
 }
+
+func TestLoginsFromBeforeTheUpdateStay(t *testing.T) {
+	db := withScratchAdminDB(t)
+	orig := OldLoginsPath
+	OldLoginsPath = filepath.Join(t.TempDir(), "old_logins.json")
+	t.Cleanup(func() { OldLoginsPath, oldLogins = orig, oldLoginStamps{} })
+	if err := db.CreateUser("admin", "h0", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CreateUser("bob", "h1", "reseller"); err != nil {
+		t.Fatal(err)
+	}
+	bob, _ := db.UserByUsername("bob")
+	mgr := NewManager("test-secret", false)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/old-login", func(w http.ResponseWriter, r *http.Request) {
+		s, _ := mgr.Get(r)
+		s.Values["user_id"] = bob.ID
+		s.Save(r, w)
+	})
+	mux.HandleFunc("/whoami", func(w http.ResponseWriter, r *http.Request) {
+		if cu := CurrentUser(r); cu != nil {
+			io.WriteString(w, cu.Username)
+		}
+	})
+	srv := httptest.NewServer(WithUserLoader(mgr, db)(mux))
+	defer srv.Close()
+	client := newClient(t)
+	get := func(p string) string {
+		resp, err := client.Get(srv.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return string(b)
+	}
+	start := func() {
+		if err := LoadOldLogins(db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get("/old-login")
+	if get("/whoami") != "" {
+		t.Fatal("a login without a stamp works without the file")
+	}
+	start()
+	if got := get("/whoami"); got != "bob" {
+		t.Fatalf("the update logged bob out: %q", got)
+	}
+	start()
+	if get("/whoami") != "bob" {
+		t.Fatal("a restart logged bob out")
+	}
+	db.UpdatePasswordHash("bob", "h2")
+	start()
+	if got := get("/whoami"); got != "" {
+		t.Fatalf("an old login outlived the password and a restart: %q", got)
+	}
+	db.DeleteUser("bob")
+	if err := db.CreateUser("carol", "h9", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if got := get("/whoami"); got != "" {
+		t.Fatalf("a deleted account's old login became %q", got)
+	}
+}

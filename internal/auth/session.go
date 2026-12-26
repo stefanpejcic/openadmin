@@ -115,7 +115,13 @@ func loginStamp(u *admindb.User) string {
 
 // SameLogin tells if the session was made for this account with its current password
 func SameLogin(sess *sessions.Session, u *admindb.User) bool {
-	stamp, _ := sess.Values["login"].(string)
+	v, stamped := sess.Values["login"]
+	if !stamped && oldLoginOK(u) {
+		// the next Save makes it a normal login
+		sess.Values["login"] = loginStamp(u)
+		return true
+	}
+	stamp, _ := v.(string)
 	return subtle.ConstantTimeCompare([]byte(stamp), []byte(loginStamp(u))) == 1
 }
 
