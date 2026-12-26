@@ -208,7 +208,7 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 		if admins.updatePasswordForUser(username, newPassword, currentUser) {
 			return true, "Password changed for reseller user: " + username
 		}
-		return false, "Failed changing password for reseller user: " + username
+		return false, "Failed changing password for reseller user: " + username + ". It must be 6-30 characters without spaces."
 
 	case "disable_2fa":
 		if admins.disable2FAForUser(username, currentUser) {

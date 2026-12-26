@@ -136,7 +136,7 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 		if ok {
 			message = "Password changed for reseller user: " + username
 		} else {
-			message = "Failed changing password for reseller user: " + username
+			message = "Failed changing password for reseller user: " + username + ". It must be 6-30 characters without spaces."
 		}
 
 	case "disable_2fa":
