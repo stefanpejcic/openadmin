@@ -10,6 +10,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -85,7 +86,7 @@ func (h *CaddyFileEditor) ServeEditCaddyFile(w http.ResponseWriter, r *http.Requ
 					return err
 				}
 			}
-			if err := os.WriteFile(bindFilePath, []byte(bindContentForm), 0644); err != nil {
+			if err := safefile.Write(bindFilePath, []byte(bindContentForm), 0644); err != nil {
 				return err
 			}
 

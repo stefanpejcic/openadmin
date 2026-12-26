@@ -17,6 +17,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/cluster"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -685,7 +686,7 @@ func writeNotificationLines(lines []string) error {
 		b.WriteString(l)
 		b.WriteString("\n")
 	}
-	return os.WriteFile(NotificationsLogPath, []byte(b.String()), 0644)
+	return safefile.Write(NotificationsLogPath, []byte(b.String()), 0644)
 }
 
 // line_number counts from 1 at the newest entry at the bottom

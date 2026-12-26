@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 )
 
 // APIUsers bundles the /api/users handlers.
@@ -533,7 +534,7 @@ func (a *APIUsers) ServeAutologin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := generateRandomToken(30)
-	if err := os.WriteFile(filepath.Join(tokenDir, "logintoken.txt"), []byte(token), 0600); err != nil {
+	if err := safefile.Write(filepath.Join(tokenDir, "logintoken.txt"), []byte(token), 0600); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}

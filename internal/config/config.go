@@ -3,6 +3,7 @@ package config
 
 import (
 	"bufio"
+	"openadmin/internal/safefile"
 	"os"
 	"sort"
 	"strings"
@@ -95,7 +96,7 @@ func Save(path string, data Data) error {
 		b.WriteString("\n")
 	}
 
-	return os.WriteFile(path, []byte(b.String()), 0644)
+	return safefile.Write(path, []byte(b.String()), 0644)
 }
 
 // vars so tests can point them at fixtures

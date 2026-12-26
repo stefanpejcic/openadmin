@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 )
 
 // where applying the default backup.env to existing accounts writes, vars so tests use temp dirs
@@ -46,7 +47,7 @@ func secureBackupEnv() error {
 
 // writeBackupEnv saves the default backup.env, WriteFile keeps an existing file's mode so it's secured after
 func writeBackupEnv(data []byte) error {
-	if err := os.WriteFile(BackupEnvPath, data, 0600); err != nil {
+	if err := safefile.Write(BackupEnvPath, data, 0600); err != nil {
 		return err
 	}
 	return secureBackupEnv()

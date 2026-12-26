@@ -28,6 +28,7 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -132,11 +133,11 @@ func botSetRateLimit(ctx context.Context, n int) error {
 		return nil
 	}
 	// written in place, caddy has the file bind-mounted
-	if err := os.WriteFile(BotControlConfPath, updated, 0o644); err != nil {
+	if err := safefile.Write(BotControlConfPath, updated, 0o644); err != nil {
 		return err
 	}
 	if err := botReloadCaddy(ctx); err != nil {
-		_ = os.WriteFile(BotControlConfPath, old, 0o644)
+		_ = safefile.Write(BotControlConfPath, old, 0o644)
 		return fmt.Errorf("caddy rejected the change, nothing was changed: %w", err)
 	}
 	return nil
@@ -193,7 +194,7 @@ func botSetModuleEnabled(ctx context.Context, enable bool) (restarted bool, err 
 		}
 		out += newLine + "\n"
 	}
-	if err := os.WriteFile(ModulesConfigFilePath, []byte(out), 0o644); err != nil {
+	if err := safefile.Write(ModulesConfigFilePath, []byte(out), 0o644); err != nil {
 		return false, err
 	}
 
@@ -371,7 +372,7 @@ func botApplyPolicy(ctx context.Context, domains []string, p botPolicy) (changed
 	var written []saved
 	restore := func() {
 		for _, w := range written {
-			_ = os.WriteFile(w.path, w.old, 0o644)
+			_ = safefile.Write(w.path, w.old, 0o644)
 		}
 	}
 	for _, d := range domains {
@@ -389,7 +390,7 @@ func botApplyPolicy(ctx context.Context, domains []string, p botPolicy) (changed
 		if updated == string(old) {
 			continue
 		}
-		if werr := os.WriteFile(path, []byte(updated), 0o644); werr != nil {
+		if werr := safefile.Write(path, []byte(updated), 0o644); werr != nil {
 			restore()
 			return 0, skipped, werr
 		}

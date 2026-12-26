@@ -14,6 +14,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -141,7 +142,7 @@ func writeDomainRuleNoReload(username string, limit int, domain string) (bool, s
 		final = newRule
 	}
 
-	if err := os.WriteFile(PostfwdConfigPath, []byte(final), 0644); err != nil {
+	if err := safefile.Write(PostfwdConfigPath, []byte(final), 0644); err != nil {
 		return false, err.Error()
 	}
 	return true, "OK: " + username + " limit=" + strconv.Itoa(limit) + "/hr domain=" + domain
@@ -368,7 +369,7 @@ func emailDomainLimitsBulkRoute(action, value, domain string) (*BulkCall, BulkRe
 func (e *Emails) ServeDomainLimitsSaveRaw(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	content := r.PostFormValue("raw_content")
-	if err := os.WriteFile(PostfwdConfigPath, []byte(content), 0644); err != nil {
+	if err := safefile.Write(PostfwdConfigPath, []byte(content), 0644); err != nil {
 		auth.AddFlash(w, r, e.Sessions, "Save failed: "+err.Error(), "danger")
 	} else {
 		hupPostfwdRun()
@@ -455,7 +456,7 @@ func (e *Emails) ServeDomainLimitsAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSONOkMsg(w, http.StatusOK, ok, out)
 
 	case "delete-all":
-		if err := os.WriteFile(PostfwdConfigPath, []byte(""), 0644); err != nil {
+		if err := safefile.Write(PostfwdConfigPath, []byte(""), 0644); err != nil {
 			writeJSONOkMsg(w, http.StatusOK, false, err.Error())
 			return
 		}

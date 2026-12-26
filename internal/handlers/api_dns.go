@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"openadmin/internal/safefile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,7 +72,7 @@ func (a *APIDNS) ServeDomainDNSZone(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
-			if err := os.WriteFile(bindFilePath, []byte(bindContent), 0644); err != nil {
+			if err := safefile.Write(bindFilePath, []byte(bindContent), 0644); err != nil {
 				crashErr = err
 				return
 			}
@@ -323,7 +324,7 @@ func (a *APIDNS) ServeDNSZoneTemplates(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
-			os.WriteFile(item.path, []byte(s), 0644)
+			safefile.Write(item.path, []byte(s), 0644)
 		}
 		writeJSON(w, map[string]interface{}{"success": true, "message": "Template updated successfully!"})
 		return

@@ -11,6 +11,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/bootstrap"
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -144,7 +145,7 @@ func (s *SecurityToggles) ServeBlacklistUseragents(w http.ResponseWriter, r *htt
 
 		if newList := r.FormValue("blacklist_useragents"); newList != "" {
 			updated = true
-			if err := os.WriteFile(BlacklistUseragentsFilePath, []byte(newList), 0644); err == nil {
+			if err := safefile.Write(BlacklistUseragentsFilePath, []byte(newList), 0644); err == nil {
 				list = newList
 			}
 		}

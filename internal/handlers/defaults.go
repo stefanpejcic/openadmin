@@ -23,6 +23,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/extdata"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -628,7 +629,7 @@ func (d *Defaults) ServeDefaults(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if err := os.WriteFile(DefaultsEnvPath, []byte(strings.Join(finalLines, "")), 0644); err != nil {
+		if err := safefile.Write(DefaultsEnvPath, []byte(strings.Join(finalLines, "")), 0644); err != nil {
 			auth.AddFlash(w, r, d.Sessions, "Failed to update defaults: "+err.Error(), "error")
 		} else {
 			auth.AddFlash(w, r, d.Sessions, "New defaults saved successfully!", "success")
@@ -639,7 +640,7 @@ func (d *Defaults) ServeDefaults(w http.ResponseWriter, r *http.Request) {
 			if sqlChoice != "" {
 				updated = setDefaultsComposePercona(updated, sqlChoice == "percona")
 			}
-			os.WriteFile(DefaultsComposeFilePath, []byte(updated), 0644)
+			safefile.Write(DefaultsComposeFilePath, []byte(updated), 0644)
 		}
 
 		// added in 1.7.58 to allow admin to set autostart services
@@ -665,7 +666,7 @@ func (d *Defaults) ServeDefaults(w http.ResponseWriter, r *http.Request) {
 		if len(uniqueSorted) > 0 {
 			content += "\n"
 		}
-		os.WriteFile(DefaultsAutostartServicesPath, []byte(content), 0644)
+		safefile.Write(DefaultsAutostartServicesPath, []byte(content), 0644)
 	}
 
 	defaults := readDefaultsEnvGroups()
@@ -797,13 +798,13 @@ func (d *Defaults) ServeDefaultsFiles(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		r.ParseForm()
 		if formHasKey(r, "env") {
-			os.WriteFile(DefaultsEnvPath, []byte(r.PostFormValue("env")), 0644)
+			safefile.Write(DefaultsEnvPath, []byte(r.PostFormValue("env")), 0644)
 		}
 		if formHasKey(r, "compose") {
-			os.WriteFile(DefaultsComposeFilePath, []byte(strings.ReplaceAll(r.PostFormValue("compose"), "\r\n", "\n")), 0644)
+			safefile.Write(DefaultsComposeFilePath, []byte(strings.ReplaceAll(r.PostFormValue("compose"), "\r\n", "\n")), 0644)
 		}
 		if formHasKey(r, "autostart") {
-			os.WriteFile(DefaultsAutostartServicesPath, []byte(r.PostFormValue("autostart")), 0644)
+			safefile.Write(DefaultsAutostartServicesPath, []byte(r.PostFormValue("autostart")), 0644)
 		}
 		auth.AddFlash(w, r, d.Sessions, "Files updated successfully!", "success")
 
@@ -848,13 +849,13 @@ func (d *Defaults) handleDefaultsFilesPreview(w http.ResponseWriter, r *http.Req
 	composePath := filepath.Join(DefaultsTmpDir, "docker-compose.yml")
 
 	if formHasKey(r, "env") {
-		if err := os.WriteFile(envPath, []byte(r.PostFormValue("env")), 0644); err != nil {
+		if err := safefile.Write(envPath, []byte(r.PostFormValue("env")), 0644); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 	}
 	if formHasKey(r, "compose") {
-		if err := os.WriteFile(composePath, []byte(r.PostFormValue("compose")), 0644); err != nil {
+		if err := safefile.Write(composePath, []byte(r.PostFormValue("compose")), 0644); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -910,7 +911,7 @@ func (d *Defaults) handleDefaultsFilesReset(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if status == http.StatusOK {
-			os.WriteFile(item.path, []byte(body), 0644)
+			safefile.Write(item.path, []byte(body), 0644)
 		} else {
 			allSuccess = false
 			auth.AddFlash(w, r, d.Sessions, fmt.Sprintf("Failed to fetch %s file from Github. Status code: %d", item.key, status), "error")

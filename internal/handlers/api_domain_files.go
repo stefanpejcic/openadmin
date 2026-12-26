@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"openadmin/internal/safefile"
 	"os"
 	"path/filepath"
 )
@@ -55,7 +56,7 @@ func (a *APIDomainFiles) ServeDomainCaddyConfig(w http.ResponseWriter, r *http.R
 					return
 				}
 			}
-			if err := os.WriteFile(bindFilePath, []byte(bindContent), 0644); err != nil {
+			if err := safefile.Write(bindFilePath, []byte(bindContent), 0644); err != nil {
 				crashErr = err
 				return
 			}
@@ -221,7 +222,7 @@ func serveAPITemplateFiles(w http.ResponseWriter, r *http.Request, keys []string
 				writeJSONError(w, http.StatusBadRequest, key+" must be a string")
 				return
 			}
-			os.WriteFile(domainTemplateFilePaths[key], []byte(s), 0644)
+			safefile.Write(domainTemplateFilePaths[key], []byte(s), 0644)
 		}
 		writeJSON(w, map[string]interface{}{"success": true, "message": "Templates updated successfully!"})
 		return

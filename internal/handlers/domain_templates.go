@@ -9,6 +9,7 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -42,7 +43,7 @@ func saveTemplateFiles(r *http.Request, keys []string) {
 	for _, key := range keys {
 		if formHasKey(r, key) {
 			// browsers submit textareas with CRLF, which breaks every $-anchored sed/awk run over the vhosts made from these
-			os.WriteFile(domainTemplateFilePaths[key], []byte(strings.ReplaceAll(r.PostFormValue(key), "\r\n", "\n")), 0644)
+			safefile.Write(domainTemplateFilePaths[key], []byte(strings.ReplaceAll(r.PostFormValue(key), "\r\n", "\n")), 0644)
 		}
 	}
 }

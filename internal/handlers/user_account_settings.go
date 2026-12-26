@@ -12,6 +12,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 )
 
 // userWebserverOptions is what the user's own compose file defines as webservers, with the current one kept in so the select still shows it
@@ -45,7 +46,7 @@ func setUserEnvValue(context, key, value string) error {
 			lines[i] = key + `="` + value + "\"\n"
 		}
 	}
-	return os.WriteFile(path, []byte(strings.Join(lines, "")), 0644)
+	return safefile.Write(path, []byte(strings.Join(lines, "")), 0644)
 }
 
 // userDomainCount is how many domains username has, ownership already checked

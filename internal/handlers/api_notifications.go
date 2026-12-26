@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 )
 
 // APINotifications holds the /api/notifications and /api/usage/disk handlers
@@ -74,7 +75,7 @@ func writeRawNotificationLines(lines []string) error {
 	if len(lines) > 0 {
 		content += "\n"
 	}
-	return os.WriteFile(NotificationsLogPath, []byte(content), 0644)
+	return safefile.Write(NotificationsLogPath, []byte(content), 0644)
 }
 
 // notificationCommandParam is the command query param, else a command field in the JSON body, bad JSON ignored

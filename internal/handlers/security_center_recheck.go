@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 )
 
 // secMailLayers are the rows read from the mail server's own settings
@@ -283,7 +284,7 @@ func secMergeLayers(checked []string, fresh []secLayer) {
 func secSaveReport(rep *secReport) {
 	if b, err := json.Marshal(rep); err == nil {
 		_ = os.MkdirAll(filepath.Dir(SecurityCenterCachePath), 0o700)
-		_ = os.WriteFile(SecurityCenterCachePath, b, 0o600)
+		_ = safefile.Write(SecurityCenterCachePath, b, 0o600)
 	}
 }
 

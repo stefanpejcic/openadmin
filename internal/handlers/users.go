@@ -27,6 +27,7 @@ import (
 	"openadmin/internal/config"
 	"openadmin/internal/iplookup"
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -1762,11 +1763,11 @@ func (u *Users) HandleCustomMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if body.CustomMessage != nil && *body.CustomMessage != "" {
-			os.WriteFile(path, []byte(*body.CustomMessage), 0644)
+			safefile.Write(path, []byte(*body.CustomMessage), 0644)
 			writeJSON(w, map[string]string{"message": "Custom message for user " + username + " saved successfully."})
 		} else {
 			// an empty custom_message writes an empty file instead of deleting it
-			os.WriteFile(path, []byte(""), 0644)
+			safefile.Write(path, []byte(""), 0644)
 			writeJSON(w, map[string]string{"message": "Custom message for user " + username + " deleted successfully."})
 		}
 		return

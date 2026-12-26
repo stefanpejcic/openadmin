@@ -4,7 +4,7 @@ package handlers
 
 import (
 	"net/http"
-	"os"
+	"openadmin/internal/safefile"
 )
 
 // APISettingsCustomCode bundles the /api/settings/custom-code handler.
@@ -36,7 +36,7 @@ func (a *APISettingsCustomCode) handlePost(w http.ResponseWriter, r *http.Reques
 		if !isString {
 			continue
 		}
-		if err := os.WriteFile(customCodeFilePaths[key], customCodeContent(key, strVal), 0644); err != nil {
+		if err := safefile.Write(customCodeFilePaths[key], customCodeContent(key, strVal), 0644); err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}

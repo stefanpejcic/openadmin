@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"net/http"
-	"os"
+	"openadmin/internal/safefile"
 	"path/filepath"
 )
 
@@ -29,7 +29,7 @@ func (a *APISettingsPHP) handlePost(w http.ResponseWriter, r *http.Request) {
 
 	if optionsVal, present := data["options"]; present && optionsVal != nil {
 		if s, isString := optionsVal.(string); isString {
-			if err := os.WriteFile(phpOptionsPath, []byte(s), 0644); err != nil {
+			if err := safefile.Write(phpOptionsPath, []byte(s), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
@@ -52,7 +52,7 @@ func (a *APISettingsPHP) handlePost(w http.ResponseWriter, r *http.Request) {
 		if !isString {
 			continue
 		}
-		if err := os.WriteFile(filepath.Join(phpIniDir, label+".ini"), []byte(s), 0644); err != nil {
+		if err := safefile.Write(filepath.Join(phpIniDir, label+".ini"), []byte(s), 0644); err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}

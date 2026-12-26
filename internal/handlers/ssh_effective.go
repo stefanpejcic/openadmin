@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bufio"
+	"openadmin/internal/safefile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -77,7 +78,7 @@ func sshDropInContent(s sshSettings) string {
 // restoreFile puts back what was there before, or removes it if there was nothing
 func restoreFile(path string, old []byte, existed bool) {
 	if existed {
-		_ = os.WriteFile(path, old, 0644)
+		_ = safefile.Write(path, old, 0644)
 	} else {
 		_ = os.Remove(path)
 	}

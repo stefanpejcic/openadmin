@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 )
 
 // APISettingsNotifications bundles the /api/settings/notifications handler.
@@ -181,7 +182,7 @@ func (a *APISettingsNotifications) handlePost(w http.ResponseWriter, r *http.Req
 			for _, ip := range validIPs {
 				b.WriteString(ip + "\n")
 			}
-			if err := os.WriteFile(SSHWhitelistPath, []byte(b.String()), 0644); err != nil {
+			if err := safefile.Write(SSHWhitelistPath, []byte(b.String()), 0644); err != nil {
 				writeJSONError(w, http.StatusInternalServerError, "Error updating SSH whitelist: "+err.Error())
 				return
 			}

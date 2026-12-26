@@ -20,6 +20,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -551,7 +552,7 @@ func (n *NotificationSettings) updateSSHWhitelist(w http.ResponseWriter, r *http
 	for _, ip := range validIPs {
 		b.WriteString(ip + "\n")
 	}
-	return os.WriteFile(SSHWhitelistPath, []byte(b.String()), 0644)
+	return safefile.Write(SSHWhitelistPath, []byte(b.String()), 0644)
 }
 
 type invalidCIDRError struct{ ip string }

@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -130,7 +131,7 @@ func sshReadConfig() (string, error) {
 
 // writes the whole sshd_config from the client and restarts sshd
 var sshUpdateConfigRun = func(newConfig string) error {
-	if err := os.WriteFile(SSHDConfigPath, []byte(newConfig), 0644); err != nil {
+	if err := safefile.Write(SSHDConfigPath, []byte(newConfig), 0644); err != nil {
 		return err
 	}
 	sshRestartServiceRun()
@@ -170,17 +171,17 @@ var sshUpdateSettingsRun = func(newSettings sshSettings) error {
 		}
 	}
 	dropIn, dropInExisted := os.ReadFile(SSHDDropInPath)
-	if err := os.WriteFile(SSHDConfigPath, []byte(out.String()), 0644); err != nil {
+	if err := safefile.Write(SSHDConfigPath, []byte(out.String()), 0644); err != nil {
 		return err
 	}
 	if sshUsesDropIns(raw) {
-		if err := os.WriteFile(SSHDDropInPath, []byte(sshDropInContent(merged)), 0644); err != nil {
-			_ = os.WriteFile(SSHDConfigPath, []byte(raw), 0644)
+		if err := safefile.Write(SSHDDropInPath, []byte(sshDropInContent(merged)), 0644); err != nil {
+			_ = safefile.Write(SSHDConfigPath, []byte(raw), 0644)
 			return err
 		}
 	}
 	if err := sshValidateRun(); err != nil {
-		_ = os.WriteFile(SSHDConfigPath, []byte(raw), 0644)
+		_ = safefile.Write(SSHDConfigPath, []byte(raw), 0644)
 		restoreFile(SSHDDropInPath, dropIn, dropInExisted == nil)
 		return fmt.Errorf("sshd refused the new config, nothing was changed: %w", err)
 	}
@@ -248,7 +249,7 @@ var sshRemoveAuthorizedKeyRun = func(keyToRemove string) error {
 			out.WriteString(line + "\n")
 		}
 	}
-	return os.WriteFile(SSHAuthorizedKeysPath, []byte(out.String()), 0600)
+	return safefile.Write(SSHAuthorizedKeysPath, []byte(out.String()), 0600)
 }
 
 // ServeSSH handles GET/POST /server/ssh.

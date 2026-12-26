@@ -17,6 +17,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -82,7 +83,7 @@ func copyFileWithMode(src, dst string) error {
 	if info, statErr := os.Stat(src); statErr == nil {
 		mode = info.Mode()
 	}
-	return os.WriteFile(dst, data, mode)
+	return safefile.Write(dst, data, mode)
 }
 
 // a resource record line: "name TTL IN TYPE" or an indented "IN TYPE" continuing the previous name
@@ -193,7 +194,7 @@ func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request)
 					return err
 				}
 			}
-			if err := os.WriteFile(bindFilePath, []byte(bindContentForm), 0644); err != nil {
+			if err := safefile.Write(bindFilePath, []byte(bindContentForm), 0644); err != nil {
 				return err
 			}
 

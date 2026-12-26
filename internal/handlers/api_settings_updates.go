@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 )
 
 // APISettingsUpdates bundles the /api/settings/updates* handlers.
@@ -45,7 +46,7 @@ func (a *APISettingsUpdates) handlePost(w http.ResponseWriter, r *http.Request) 
 		content = strings.ReplaceAll(content, key+"=on", key+"="+value)
 		content = strings.ReplaceAll(content, key+"=off", key+"="+value)
 	}
-	if err := os.WriteFile(UpdatesConfigFilePath, []byte(content), 0644); err != nil {
+	if err := safefile.Write(UpdatesConfigFilePath, []byte(content), 0644); err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}

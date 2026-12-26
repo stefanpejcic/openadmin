@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"openadmin/internal/safefile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -139,7 +140,7 @@ func secVulnSaveLocked() {
 	}
 	if b, err := json.Marshal(secVulnSaved{c.findings, c.versions, c.patched, c.at}); err == nil {
 		_ = os.MkdirAll(filepath.Dir(SecVulnCachePath), 0o755)
-		_ = os.WriteFile(SecVulnCachePath, b, 0o600)
+		_ = safefile.Write(SecVulnCachePath, b, 0o600)
 	}
 }
 

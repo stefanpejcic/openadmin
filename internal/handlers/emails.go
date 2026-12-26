@@ -27,6 +27,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 )
 
 // Emails bundles all /emails/* handlers.
@@ -316,7 +317,7 @@ func updateEnvVariables(vals map[string]string) error {
 	for _, k := range keys {
 		lines = append(lines, k+"="+vals[k])
 	}
-	return os.WriteFile(EmailsMailserverEnvFile, []byte(strings.Join(lines, "\n")+"\n"), mode)
+	return safefile.Write(EmailsMailserverEnvFile, []byte(strings.Join(lines, "\n")+"\n"), mode)
 }
 
 // relayHostRe allows a host, an IP or postfix's [host]:port form

@@ -16,6 +16,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -398,7 +399,7 @@ func (f *FTP) ServeSettings(w http.ResponseWriter, r *http.Request) {
 		if previous, err := os.ReadFile(FTPConfPath); err == nil {
 			_ = os.WriteFile(FTPConfPath+".bak", previous, 0644)
 		}
-		if err := os.WriteFile(FTPConfPath, []byte(newContent), 0644); err != nil {
+		if err := safefile.Write(FTPConfPath, []byte(newContent), 0644); err != nil {
 			auth.AddFlash(w, r, f.Sessions, "Error reading or updating config file. - Check openadmin error log", "error")
 			f.renderSettings(w, r, "error", "")
 			return

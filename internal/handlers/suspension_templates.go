@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"openadmin/internal/safefile"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -93,7 +94,7 @@ func saveSuspensionTemplate(slug, name, content string) error {
 		return err
 	}
 	data := "<!-- name: " + cleanSuspensionName(name) + " -->\n" + content
-	return os.WriteFile(filepath.Join(SuspensionTemplatesDir, slug+".html"), []byte(data), 0644)
+	return safefile.Write(filepath.Join(SuspensionTemplatesDir, slug+".html"), []byte(data), 0644)
 }
 
 // suspensionTemplateInUse lists domains currently serving this page, deleting it would 404 them

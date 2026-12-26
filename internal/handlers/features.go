@@ -15,6 +15,7 @@ import (
 
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -149,7 +150,7 @@ func (f *Features) serveIndex(w http.ResponseWriter, r *http.Request, currentUse
 		}
 
 		if _, err := os.Stat(filePath); os.IsNotExist(err) {
-			if err := os.WriteFile(filePath, []byte(""), 0644); err != nil {
+			if err := safefile.Write(filePath, []byte(""), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
@@ -228,14 +229,14 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 			for _, k := range keys {
 				b.WriteString(k + "\n")
 			}
-			if err := os.WriteFile(configFilePath, []byte(b.String()), 0644); err != nil {
+			if err := safefile.Write(configFilePath, []byte(b.String()), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
 			auth.AddFlash(w, r, f.Sessions, "Features updated successfully.", "success")
 
 		case "disable_all":
-			if err := os.WriteFile(configFilePath, []byte(""), 0644); err != nil {
+			if err := safefile.Write(configFilePath, []byte(""), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
@@ -258,7 +259,7 @@ func (f *Features) servePlan(w http.ResponseWriter, r *http.Request, plan string
 				name, _ := feat["name"].(string)
 				b.WriteString(name + "\n")
 			}
-			if err := os.WriteFile(configFilePath, []byte(b.String()), 0644); err != nil {
+			if err := safefile.Write(configFilePath, []byte(b.String()), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}

@@ -18,6 +18,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -112,7 +113,7 @@ func (p *PHP) ServePHP(w http.ResponseWriter, r *http.Request) {
 		} else if handled {
 			// nothing else is in that form
 		} else if options := r.PostFormValue("options"); options != "" {
-			if err := os.WriteFile(phpOptionsPath, []byte(unixLines(options)), 0644); err != nil {
+			if err := safefile.Write(phpOptionsPath, []byte(unixLines(options)), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
@@ -122,7 +123,7 @@ func (p *PHP) ServePHP(w http.ResponseWriter, r *http.Request) {
 				key := phpVersionKey(label)
 				if content, ok := r.PostForm[key]; ok {
 					path := filepath.Join(phpIniDir, label+".ini")
-					if err := os.WriteFile(path, []byte(unixLines(content[0])), 0644); err != nil {
+					if err := safefile.Write(path, []byte(unixLines(content[0])), 0644); err != nil {
 						http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 						return
 					}

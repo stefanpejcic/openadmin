@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"openadmin/internal/safefile"
 	"openadmin/internal/sieveparser"
 )
 
@@ -166,7 +167,7 @@ func writeEmailSieve(path, content string) error {
 		chownLike(mailbox, ref)
 		chownLike(home, ref)
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := safefile.Write(path, []byte(content), 0o644); err != nil {
 		return err
 	}
 	chownLike(path, ref)

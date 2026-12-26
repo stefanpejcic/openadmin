@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -109,7 +110,7 @@ func saveEmailToFile(subject, recipient, body string) error {
 		return err
 	}
 	filename := safeMailLogName(recipient) + "_" + safeMailLogName(subject) + ".txt"
-	return os.WriteFile(filepath.Join(MailerEmailLogDir, filename), []byte(body), 0644)
+	return safefile.Write(filepath.Join(MailerEmailLogDir, filename), []byte(body), 0644)
 }
 
 var mailLogNameUnsafe = regexp.MustCompile(`[^A-Za-z0-9@._ -]+`)

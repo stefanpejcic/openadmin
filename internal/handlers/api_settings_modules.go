@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"openadmin/internal/safefile"
 	"os"
 	"strings"
 )
@@ -43,7 +44,7 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 			lines[i] = `enabled_modules="` + enabledModulesValue + "\"\n"
 		}
 	}
-	if err := os.WriteFile(ModulesConfigFilePath, []byte(strings.Join(lines, "")), 0644); err != nil {
+	if err := safefile.Write(ModulesConfigFilePath, []byte(strings.Join(lines, "")), 0644); err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}

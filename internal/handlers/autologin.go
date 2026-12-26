@@ -18,6 +18,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/bootstrap"
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 )
 
 // Autologin bundles the /login/token/{username} handler.
@@ -160,7 +161,7 @@ func (a *Autologin) ServeLoginToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	randomToken := generateRandomToken(30)
-	if err := os.WriteFile(filepath.Join(tokenDir, "logintoken.txt"), []byte(randomToken), 0600); err != nil {
+	if err := safefile.Write(filepath.Join(tokenDir, "logintoken.txt"), []byte(randomToken), 0600); err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}

@@ -23,6 +23,7 @@ import (
 	"openadmin/internal/activity"
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -436,7 +437,7 @@ func backupsApplyExclusions(db *sql.DB, exclude map[string]bool) (int, error) {
 		}
 		marker := filepath.Join(home, backupExcludeFile)
 		if want {
-			err = os.WriteFile(marker, []byte("excluded from opencli docker-backup via OpenAdmin\n"), 0644)
+			err = safefile.Write(marker, []byte("excluded from opencli docker-backup via OpenAdmin\n"), 0644)
 		} else {
 			err = os.Remove(marker)
 		}

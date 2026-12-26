@@ -24,6 +24,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -422,7 +423,7 @@ func wafSaveDomain(domain, engine string, rules, tags []string) error {
 	if s == string(content) {
 		return nil
 	}
-	if err := os.WriteFile(path, []byte(s), 0o644); err != nil {
+	if err := safefile.Write(path, []byte(s), 0o644); err != nil {
 		return err
 	}
 	caddyReloadRun()
@@ -468,7 +469,7 @@ func wafWriteGlobalExclusions(rules, tags []string) error {
 	for _, t := range tags {
 		b.WriteString("SecRuleRemoveByTag \"" + t + "\"\n")
 	}
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+	if err := safefile.Write(path, []byte(b.String()), 0o644); err != nil {
 		return err
 	}
 	wafRulesReloadRun()

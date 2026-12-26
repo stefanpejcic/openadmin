@@ -14,6 +14,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -88,7 +89,7 @@ func updateServiceInDockerCompose(serviceName string, enable bool) {
 	}
 
 	newContent := pattern.ReplaceAllString(string(raw), replacement)
-	os.WriteFile(ModulesDockerComposePath, []byte(newContent), 0644)
+	safefile.Write(ModulesDockerComposePath, []byte(newContent), 0644)
 }
 
 // enabledModulesCache keeps the parsed enabled_modules until openpanel.config changes, every page's menu needs it
@@ -154,7 +155,7 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 				lines[i] = `enabled_modules="` + enabledModulesValue + "\"\n"
 			}
 		}
-		if err := os.WriteFile(ModulesConfigFilePath, []byte(strings.Join(lines, "")), 0644); err != nil {
+		if err := safefile.Write(ModulesConfigFilePath, []byte(strings.Join(lines, "")), 0644); err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}

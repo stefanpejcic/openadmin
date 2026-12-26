@@ -12,6 +12,7 @@ import (
 
 	"openadmin/internal/bootstrap"
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 )
 
 // APISecurity bundles the admin-level /api/security/* handlers.
@@ -85,7 +86,7 @@ func (s *APISecurity) ServeBlacklistUseragents(w http.ResponseWriter, r *http.Re
 
 		if data.BlacklistUseragents != "" {
 			updated = true
-			os.WriteFile(BlacklistUseragentsFilePath, []byte(data.BlacklistUseragents), 0644)
+			safefile.Write(BlacklistUseragentsFilePath, []byte(data.BlacklistUseragents), 0644)
 		}
 
 		if data.Enabled != "" && enabled != data.Enabled {

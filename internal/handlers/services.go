@@ -22,6 +22,7 @@ import (
 	"openadmin/internal/bootstrap"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/server"
 	"openadmin/internal/webtemplates"
 )
@@ -644,7 +645,7 @@ func (s *Services) ServeEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		pretty, _ := json.MarshalIndent(parsed, "", "    ")
-		if err := os.WriteFile(ServicesConfigPath, pretty, 0644); err != nil {
+		if err := safefile.Write(ServicesConfigPath, pretty, 0644); err != nil {
 			auth.AddFlash(w, r, s.Sessions, "Error saving the file: "+err.Error()+". Please edit via terminal: "+ServicesConfigPath, "error")
 		} else {
 			auth.AddFlash(w, r, s.Sessions, "Config file updated successfully.", "success")

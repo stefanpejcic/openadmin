@@ -13,6 +13,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -108,7 +109,7 @@ func writeResellerPlan(p ResellerPlan) error {
 	if err := os.MkdirAll(ResellerPlansDir, 0755); err != nil {
 		return err
 	}
-	return os.WriteFile(resellerPlanPath(p.Name), out, 0644)
+	return safefile.Write(resellerPlanPath(p.Name), out, 0644)
 }
 
 // parsePlanIDList turns "1,2,3" into ids, skipping junk
