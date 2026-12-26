@@ -459,6 +459,7 @@ type websiteTypeCount struct {
 
 type websitesPageData struct {
 	webtemplates.Chrome
+	Pager         *listPager
 	FaviconBase   string
 	Imunify       bool // imunify is installed, shows the ImunifyAV column
 	GitEnabled    bool // the OpenPanel git module is on, shows the Git column and actions
@@ -644,6 +645,7 @@ func (ws *Websites) ServeList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sites, pager := pageRows(r, sites, func(s websiteRow) string { return s.SiteName + " " + s.Owner + " " + s.Domain + " " + s.AdminEmail }, nil)
 	chrome := buildChrome(r, "Websites")
 	gitEnabled := gitModuleEnabled()
 	chrome.BulkActions = WebsitesBulkActions(imunify, gitEnabled)
@@ -653,6 +655,7 @@ func (ws *Websites) ServeList(w http.ResponseWriter, r *http.Request) {
 		Imunify:       imunify,
 		GitEnabled:    gitEnabled,
 		Sites:         sites,
+		Pager:         pager,
 		Types:         types,
 		TypeNames:     typeNames,
 		MySQLIsDown:   mysqlIsDown,

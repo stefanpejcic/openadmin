@@ -1,0 +1,15 @@
+{{/* bar over a list with more rows than one page shows, takes a *listPager, nothing without one */}}
+{{define "list_pager"}}{{with .}}
+<div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900 sm:px-6 dark:border-gray-800 dark:bg-blue-950/70 dark:text-blue-400" data-list-pager>
+    <span class="tabular-nums">{{if .Found}}{{.From}}-{{.To}} of {{.Found}}{{else}}Nothing found{{end}}{{if ne .Found .Total}} (out of {{.Total}}){{end}}. The other search and filters only look at these rows.</span>
+    <form method="GET" action="{{.Base}}" class="flex items-center gap-2">
+        {{range $k, $v := .Keep}}<input type="hidden" name="{{$k}}" value="{{index $v 0}}">{{end}}
+        <input type="search" name="q" value="{{.Query}}" aria-label="Search all rows" placeholder="Search all {{.Total}}" class="block w-56 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50">
+        <button type="submit" class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Search</button>
+    </form>
+    {{if or .Prev .Next}}<nav aria-label="Pages" class="ml-auto flex gap-3 font-medium">
+        {{if .Prev}}<a href="{{.Prev}}" rel="prev" class="hover:underline">Previous</a>{{end}}
+        {{if .Next}}<a href="{{.Next}}" rel="next" class="hover:underline">Next</a>{{end}}
+    </nav>{{end}}
+</div>
+{{end}}{{end}}

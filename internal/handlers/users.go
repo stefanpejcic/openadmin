@@ -508,6 +508,7 @@ func (u *Users) resellerScope(r *http.Request) string {
 
 type usersListPageData struct {
 	webtemplates.Chrome
+	Pager         *listPager
 	Users         []paneldb.RowMap
 	Plans         []paneldb.RowMap
 	MySQLIsDown   bool
@@ -697,6 +698,15 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	planNames, ownerNames, hasNoOwner := userFilterOptions(users)
+	plan, owner := r.URL.Query().Get("plan"), r.URL.Query().Get("owner")
+	if owner == "" {
+		owner = r.URL.Query().Get("reseller")
+	}
+	alerts := buildUsersUsageAlerts(widgets)
+	users, pager := pageRows(r, users, func(row paneldb.RowMap) string { return rowText(row, "username", "email", "owner", "server") }, func(row paneldb.RowMap) bool {
+		rowPlan, _ := row["name"].(string)
+		return (plan == "" || rowPlan == plan) && (owner == "" || rowText(row, "owner") == owner+" ")
+	})
 	chrome := buildChrome(r, "Users")
 	chrome.BulkActions = u.withImunifyScan(r, UsersBulkActions(plans, serverPublicIPs()))
 	// transfer runs through the admin-only /import/transfer routes, so resellers don't get it
@@ -709,10 +719,11 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 		HasNoOwner:    hasNoOwner,
 		Chrome:        chrome,
 		Users:         users,
+		Pager:         pager,
 		Plans:         plans,
 		MySQLIsDown:   mysqlIsDown,
 		Widgets:       widgets,
-		UsageAlerts:   buildUsersUsageAlerts(widgets),
+		UsageAlerts:   alerts,
 		Notes:         notesMapFor(users),
 		SortCol:       sortCol,
 		SortDirection: direction,

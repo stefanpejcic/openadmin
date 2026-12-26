@@ -1088,11 +1088,14 @@ func (bc *BotControl) ServeBotControl(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	total := len(rows)
+	rows, pager := pageRows(r, rows, func(d BotDomainRow) string { return d.Domain + " " + stripSuspendedPrefix(d.Owner) }, nil)
 	webtemplates.Render(w, "security_bot_control.html", mergeChrome(map[string]any{
+		"Pager":          pager,
 		"ModuleEnabled":  state["module_enabled"],
 		"RateLimit":      state["rate_limit"],
 		"Domains":        rows,
-		"TotalDomains":   len(rows),
+		"TotalDomains":   total,
 		"PolicyCounts":   state["policy_counts"],
 		"Report":         report,
 		"SelectedDomain": selectedDomain,

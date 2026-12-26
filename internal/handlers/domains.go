@@ -187,6 +187,7 @@ func annotateDomainsWithWebserverInfo(db *sql.DB, domains []paneldb.RowMap) {
 
 type domainsListPageData struct {
 	webtemplates.Chrome
+	Pager         *listPager
 	Domains       []paneldb.RowMap
 	Traffic       map[string]*trafficSpark
 	PHPVersions   map[string]interface{}
@@ -263,11 +264,17 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ssl, owner := r.URL.Query().Get("ssl"), r.URL.Query().Get("owner")
+	domains, pager := pageRows(r, domains, func(row paneldb.RowMap) string { return rowText(row, "domain_url", "username", "docroot") }, func(row paneldb.RowMap) bool {
+		problem, _ := row["ssl_problem"].(string)
+		return (ssl == "" || problem != "") && (owner == "" || strings.Contains(rowText(row, "username"), owner))
+	})
 	chrome := buildChrome(r, "Domains")
 	chrome.BulkActions = DomainsBulkActions(d.ownerPHPVersions(domains))
 	renderGzip(w, r, "domains_list.html", domainsListPageData{
 		Chrome:        chrome,
 		Domains:       domains,
+		Pager:         pager,
 		Traffic:       sparks,
 		PHPVersions:   phpVersionsEOL(),
 		MySQLIsDown:   mysqlIsDown,

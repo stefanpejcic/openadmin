@@ -19,7 +19,7 @@
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">User accounts</h1>
                     <p class="text-sm text-gray-500 dark:text-gray-500">
                         {{if .Users}}
-                            <b>{{len .Users}}</b> {{if gt (len .Users) 1}}user accounts{{else}}user account{{end}} on this server.
+                            <b>{{if .Pager}}{{.Pager.Total}}{{else}}{{len .Users}}{{end}}</b> {{if gt (len .Users) 1}}user accounts{{else}}user account{{end}} on this server.
                         {{else if .MySQLIsDown}}
                             Unable to check users count from database.
                         {{else}}
@@ -174,6 +174,7 @@
             </div>
             <div class="relative overflow-y-auto">
                 {{template "bulk_open" (dict "Table" "#exiting_users" "Endpoint" "/users/bulk")}}
+                {{template "list_pager" .Pager}}
                 <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users">
                     <thead class="">
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">

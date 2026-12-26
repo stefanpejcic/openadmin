@@ -145,12 +145,14 @@ func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request)
 			u, _ := row["domain_url"].(string)
 			return scope.AllowsDomain(u)
 		})
+		domains, pager := pageRows(r, domains, func(row paneldb.RowMap) string { return rowText(row, "domain_url", "username") }, nil)
 		for _, row := range domains {
 			u, _ := row["domain_url"].(string)
 			addZoneSummary(row, u)
 		}
 		webtemplates.Render(w, "domains_dns_zone_editor.html", mergeChrome(map[string]interface{}{
 			"Domains":     domains,
+			"Pager":       pager,
 			"MySQLIsDown": mysqlIsDown,
 			"DomainName":  "",
 			"CSRFToken":   csrf.Token(r),

@@ -19,7 +19,7 @@
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Domains</h1>
                     <p class="text-sm text-gray-500 dark:text-gray-500">
                         {{if .Domains}}
-                            <b>{{len .Domains}}</b> {{if gt (len .Domains) 1}}domains{{else}}domain{{end}} hosted on this server.
+                            <b>{{if .Pager}}{{.Pager.Total}}{{else}}{{len .Domains}}{{end}}</b> {{if gt (len .Domains) 1}}domains{{else}}domain{{end}} hosted on this server.
                         {{else}}
                             {{if .MySQLIsDown}}
                                 Unable to check domains count from database.
@@ -504,6 +504,7 @@ function userSearch() {
         }
     }" @open-bulk-suspend.window="openBulkSuspend($event.detail.items)" class="relative overflow-y-auto min-h-screen" id="domains">
                 {{template "bulk_open" (dict "Table" "#domains_table" "Endpoint" "/domains/bulk")}}
+                {{template "list_pager" .Pager}}
                 <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="domains_table">
                     <thead class="">
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
