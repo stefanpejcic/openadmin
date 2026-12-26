@@ -1291,7 +1291,7 @@ func (p *Podman) ServePodmanImageActionStatus(w http.ResponseWriter, r *http.Req
 // one quick digest check for a row's Check button, no polling needed, result goes into podmanUpdateStatusCache for the next render
 func (p *Podman) ServePodmanImageCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	ref := r.URL.Query().Get("ref")
-	if ref == "" {
+	if ref == "" || strings.HasPrefix(ref, "-") {
 		writeJSONError(w, http.StatusBadRequest, "ref is required")
 		return
 	}

@@ -62,7 +62,7 @@ func (a *APIDomains) HandleAddDomain(w http.ResponseWriter, r *http.Request) {
 		Docroot  string `json:"docroot"`
 	}
 	if json.NewDecoder(r.Body).Decode(&body) != nil {
-		writeJSONError(w, http.StatusInternalServerError, "Invalid JSON body")
+		writeJSONError(w, http.StatusBadRequest, "Invalid JSON body")
 		return
 	}
 
@@ -175,7 +175,7 @@ func (a *APIDomains) ServeDomainDocroot(w http.ResponseWriter, r *http.Request) 
 			Docroot string `json:"docroot"`
 		}
 		if json.NewDecoder(r.Body).Decode(&body) != nil {
-			writeJSONError(w, http.StatusInternalServerError, "Invalid JSON body")
+			writeJSONError(w, http.StatusBadRequest, "Invalid JSON body")
 			return
 		}
 		if body.Docroot == "" {

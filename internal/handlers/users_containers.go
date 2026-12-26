@@ -805,6 +805,11 @@ func (u *Users) ServeContainerInspect(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
+	// podman would read --out=<file> as an option
+	if !terminalNameRe.MatchString(r.PathValue("container_name")) {
+		http.Error(w, "Invalid container name", http.StatusBadRequest)
+		return
+	}
 	context, _ := queryContextByUsername(u.MySQL, username)
 	raw, err := containerInspectRun(context, r.PathValue("container_name"))
 	if err != nil {

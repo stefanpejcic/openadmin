@@ -1385,6 +1385,12 @@ func (u *Users) handleCreateUserPost(w http.ResponseWriter, r *http.Request) {
 		email = username
 	}
 
+	if msg := newAccountError(username, password, email, planName); msg != "" {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(w, "Error: %s\n\n", msg)
+		return
+	}
+
 	command := []string{"opencli", "user-add", username, password, email, planName, "--debug"}
 
 	currentUser := auth.CurrentUser(r)
@@ -1411,7 +1417,7 @@ func (u *Users) handleCreateUserPost(w http.ResponseWriter, r *http.Request) {
 		command = append(command, "--send-email")
 	}
 
-	if slave != "" && userCreateIPv4Re.MatchString(slave) {
+	if slave != "" && userCreateIPv4Re.MatchString(slave) && (currentUser == nil || currentUser.Role != "reseller") {
 		command = append(command, "--server="+slave)
 	}
 
@@ -1488,6 +1494,8 @@ func logUserAction(username, ip, action string) {
 	}
 	defer f.Close()
 	timestamp := time.Now().Format("2006-01-02 15:04:05")
+	// one action is one line
+	action = strings.NewReplacer("\r", " ", "\n", " ").Replace(action)
 	_, _ = f.WriteString(timestamp + "  " + ip + " " + action + "\n")
 }
 

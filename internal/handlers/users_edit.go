@@ -105,6 +105,11 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 		}
 	}
 
+	if badOpencliValue(newPassword) || badOpencliValue(newEmail) || badOpencliValue(newUsername) {
+		fail("saving changes", "invalid username, email or password")
+		return
+	}
+
 	if newEmail != "" && newEmail != oldEmail {
 		success, output := runOpenCLI("", "opencli", "user-email", username, newEmail)
 		if !opencliChangeSucceeded(success, output) {

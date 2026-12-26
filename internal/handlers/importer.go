@@ -613,7 +613,7 @@ var importerTestConnectionRun = func(server, port, username, password string, ac
 	if password == "" {
 		sshArgs = append(sshArgs, "-o", "BatchMode=yes")
 	}
-	sshArgs = append(sshArgs, username+"@"+server, remote)
+	sshArgs = append(sshArgs, "--", username+"@"+server, remote)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
