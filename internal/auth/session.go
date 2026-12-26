@@ -60,7 +60,17 @@ func WithUserLoader(mgr *Manager, db *admindb.DB) func(http.Handler) http.Handle
 				if uid, ok := sessionInt64(sess.Values["user_id"]); ok {
 					// a suspended account's open sessions stop working too
 					if u, err := db.UserByID(uid); err == nil && u.IsActive && SameLogin(sess, u) {
+						if adopted, _ := sess.Values["adopted"].(bool); adopted {
+							// a login from before the update gets a cookie of its own that a logout can end
+							delete(sess.Values, "adopted")
+							_ = sess.Save(r, w)
+						}
 						r = r.WithContext(context.WithValue(r.Context(), userContextKey, u))
+					} else if err == nil {
+						// a later save would give a refused cookie a new date
+						for _, k := range []string{"user_id", "login", "sid", "old"} {
+							delete(sess.Values, k)
+						}
 					}
 				}
 			}
@@ -103,6 +113,8 @@ func LoginUser(w http.ResponseWriter, r *http.Request, mgr *Manager, u *admindb.
 	sess, _ := mgr.Get(r)
 	sess.Values["user_id"] = u.ID
 	sess.Values["login"] = loginStamp(u)
+	sess.Values["sid"] = newSessionID()
+	delete(sess.Values, "old")
 	sess.Values["user_ip"] = clientIP
 	return sess.Save(r, w)
 }
@@ -117,11 +129,16 @@ func loginStamp(u *admindb.User) string {
 func SameLogin(sess *sessions.Session, u *admindb.User) bool {
 	v, stamped := sess.Values["login"]
 	if !stamped && oldLoginOK(u) {
-		// the next Save makes it a normal login
 		sess.Values["login"] = loginStamp(u)
+		sess.Values["sid"] = newSessionID()
+		sess.Values["old"], sess.Values["adopted"] = true, true
 		return true
 	}
 	stamp, _ := v.(string)
+	id, _ := sess.Values["sid"].(string)
+	if id == "" || isLoggedOut(id) {
+		return false
+	}
 	return subtle.ConstantTimeCompare([]byte(stamp), []byte(loginStamp(u))) == 1
 }
 
@@ -132,7 +149,7 @@ func KeepLogin(r *http.Request, mgr *Manager, u *admindb.User) {
 	}
 }
 
-// LogoutUser clears the session and expires the cookie.
+// LogoutUser clears the session and expires the cookie, EndLogin makes copies of it useless too.
 func LogoutUser(w http.ResponseWriter, r *http.Request, mgr *Manager) error {
 	sess, err := mgr.Get(r)
 	if err != nil {

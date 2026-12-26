@@ -3,7 +3,7 @@ package auth
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
+	"sync"
 	"time"
 
 	"openadmin/internal/admindb"
@@ -17,11 +17,15 @@ type oldLoginStamps struct {
 	Logins map[int64]string `json:"logins"`
 }
 
-// set once at startup, only read after that
-var oldLogins oldLoginStamps
+var (
+	oldLogins   oldLoginStamps
+	oldLoginsMu sync.RWMutex
+)
 
 // LoadOldLogins writes the file once and never again, or a restart after a password change would let the old logins back in
 func LoadOldLogins(db *admindb.DB) error {
+	oldLoginsMu.Lock()
+	defer oldLoginsMu.Unlock()
 	oldLogins = oldLoginStamps{}
 	raw, err := os.ReadFile(OldLoginsPath)
 	if err == nil {
@@ -39,13 +43,7 @@ func LoadOldLogins(db *admindb.DB) error {
 	for i := range users {
 		o.Logins[users[i].ID] = loginStamp(&users[i])
 	}
-	if raw, err = json.Marshal(o); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(OldLoginsPath), 0o755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(OldLoginsPath, raw, 0o600); err != nil {
+	if err := writeJSON(OldLoginsPath, o); err != nil {
 		return err
 	}
 	oldLogins = o
@@ -54,5 +52,18 @@ func LoadOldLogins(db *admindb.DB) error {
 
 // oldLoginOK is for a login without a stamp: the account must be the one it was at the update, with the same password
 func oldLoginOK(u *admindb.User) bool {
+	oldLoginsMu.RLock()
+	defer oldLoginsMu.RUnlock()
 	return time.Now().Before(oldLogins.Until) && oldLogins.Logins[u.ID] == loginStamp(u)
+}
+
+// dropOldLogin ends the logins from before the update that have no id of their own, a logout can't tell them apart
+func dropOldLogin(id int64) error {
+	oldLoginsMu.Lock()
+	defer oldLoginsMu.Unlock()
+	if _, ok := oldLogins.Logins[id]; !ok {
+		return nil
+	}
+	delete(oldLogins.Logins, id)
+	return writeJSON(OldLoginsPath, oldLogins)
 }

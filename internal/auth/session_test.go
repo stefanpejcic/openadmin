@@ -379,7 +379,13 @@ func TestLoginsFromBeforeTheUpdateStay(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		return string(b)
 	}
+	origOut := LoggedOutPath
+	LoggedOutPath = filepath.Join(t.TempDir(), "logged_out.json")
+	t.Cleanup(func() { LoggedOutPath = origOut; loggedOut.until = map[string]int64{} })
 	start := func() {
+		if err := LoadLoggedOut(); err != nil {
+			t.Fatal(err)
+		}
 		if err := LoadOldLogins(db); err != nil {
 			t.Fatal(err)
 		}
@@ -407,5 +413,96 @@ func TestLoginsFromBeforeTheUpdateStay(t *testing.T) {
 	}
 	if got := get("/whoami"); got != "" {
 		t.Fatalf("a deleted account's old login became %q", got)
+	}
+}
+
+// a copied cookie is as good as the original until it expires, a logout has to end both
+func TestLogoutEndsCopiedCookies(t *testing.T) {
+	db := withScratchAdminDB(t)
+	dir := t.TempDir()
+	a, b := OldLoginsPath, LoggedOutPath
+	OldLoginsPath, LoggedOutPath = filepath.Join(dir, "old.json"), filepath.Join(dir, "out.json")
+	t.Cleanup(func() {
+		OldLoginsPath, LoggedOutPath = a, b
+		oldLogins, loggedOut.until = oldLoginStamps{}, map[string]int64{}
+	})
+	if err := db.CreateUser("bob", "h1", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	bob, _ := db.UserByUsername("bob")
+	start := func() {
+		if err := LoadLoggedOut(); err != nil {
+			t.Fatal(err)
+		}
+		if err := LoadOldLogins(db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start()
+	mgr := NewManager("test-secret", false)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) { LoginUser(w, r, mgr, bob, "203.0.113.1") })
+	mux.HandleFunc("/old-login", func(w http.ResponseWriter, r *http.Request) {
+		s, _ := mgr.Get(r)
+		s.Values["user_id"] = bob.ID
+		s.Save(r, w)
+	})
+	mux.HandleFunc("/whoami", func(w http.ResponseWriter, r *http.Request) {
+		if cu := CurrentUser(r); cu != nil {
+			io.WriteString(w, cu.Username)
+		}
+	})
+	mux.HandleFunc("/logout", func(w http.ResponseWriter, r *http.Request) {
+		s, _ := mgr.Get(r)
+		EndLogin(s, CurrentUser(r))
+		LogoutUser(w, r, mgr)
+	})
+	mux.HandleFunc("/flash", func(w http.ResponseWriter, r *http.Request) { AddFlash(w, r, mgr, "x", "info") })
+	srv := httptest.NewServer(WithUserLoader(mgr, db)(mux))
+	defer srv.Close()
+	get := func(c *http.Client, p string) string {
+		t.Helper()
+		resp, err := c.Get(srv.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return string(raw)
+	}
+	u, _ := url.Parse(srv.URL)
+	steal := func(from *http.Client) *http.Client {
+		c := newClient(t)
+		c.Jar.SetCookies(u, from.Jar.Cookies(u))
+		return c
+	}
+	for _, login := range []string{"/login", "/old-login"} {
+		victim, other := newClient(t), newClient(t)
+		get(victim, login)
+		get(other, "/login")
+		before := steal(victim)
+		if get(victim, "/whoami") != "bob" {
+			t.Fatalf("%s: not logged in", login)
+		}
+		after := steal(victim)
+		if get(after, "/whoami") != "bob" {
+			t.Fatalf("%s: the copy doesn't work, the test proves nothing", login)
+		}
+		get(victim, "/logout")
+		for i := 0; i < 2; i++ {
+			for name, c := range map[string]*http.Client{"before": before, "after": after, "own": victim} {
+				if got := get(c, "/whoami"); got != "" {
+					t.Fatalf("%s: the cookie copied %s is still %q", login, name, got)
+				}
+				get(c, "/flash")
+				if got := get(c, "/whoami"); got != "" {
+					t.Fatalf("%s: a flash brought the cookie back", login)
+				}
+			}
+			start()
+		}
+		if get(other, "/whoami") != "bob" {
+			t.Fatalf("%s: the other device was logged out too", login)
+		}
 	}
 }

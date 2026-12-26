@@ -547,6 +547,9 @@ func (l *Login) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	// cut any live web terminal this admin left open, the session cookie is about to go away
 	if u := auth.CurrentUser(r); u != nil {
 		closeWebTerminalsForAdmin(u.Username)
+		if sess, err := l.Sessions.Get(r); err == nil {
+			auth.EndLogin(sess, u)
+		}
 	}
 	_ = auth.LogoutUser(w, r, l.Sessions)
 	auth.AddFlash(w, r, l.Sessions, "Logged out successfully", "success")

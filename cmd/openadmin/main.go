@@ -337,6 +337,9 @@ func newHandler(d appDeps) (http.Handler, error) {
 	}
 
 	sessions := auth.NewManager(d.SecretKey, d.UseTLS)
+	if err := auth.LoadLoggedOut(); err != nil && d.Logger != nil {
+		d.Logger.Printf("the list of logged out sessions could not be read: %v", err)
+	}
 	if d.AdminDB != nil {
 		if err := auth.LoadOldLogins(d.AdminDB); err != nil && d.Logger != nil {
 			d.Logger.Printf("logins from before the update have to log in again: %v", err)
