@@ -1115,7 +1115,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 			logUserAction(username, clientIP(r), "Administrator "+currentUser.Username+" suspended user "+username)
 			auth.AddFlash(w, r, u.Sessions, "User '"+username+"' suspended successfully", "info")
 		} else {
-			auth.AddFlash(w, r, u.Sessions, "Error suspending user "+username, "error")
+			auth.AddFlash(w, r, u.Sessions, "Error suspending user "+username+busyReason(output), "error")
 		}
 
 	case "unsuspend":
@@ -1129,7 +1129,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 			logUserAction(plain, clientIP(r), "Administrator "+currentUser.Username+" unsuspended user "+plain)
 			auth.AddFlash(w, r, u.Sessions, "User '"+plain+"' unsuspended successfully", "info")
 		} else {
-			auth.AddFlash(w, r, u.Sessions, "Error unsuspending user "+plain, "error")
+			auth.AddFlash(w, r, u.Sessions, "Error unsuspending user "+plain+busyReason(output), "error")
 		}
 
 	case "delete":
@@ -1137,11 +1137,11 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Bad Request", http.StatusBadRequest)
 			return
 		}
-		success, _ := runOpenCLI("", "opencli", "user-delete", username, "-y")
+		success, output := runOpenCLI("", "opencli", "user-delete", username, "-y")
 		if success {
 			auth.AddFlash(w, r, u.Sessions, "User '"+username+"' deleted successfully", "info")
 		} else {
-			auth.AddFlash(w, r, u.Sessions, "Error deleting user "+username, "error")
+			auth.AddFlash(w, r, u.Sessions, "Error deleting user "+username+busyReason(output), "error")
 			http.Redirect(w, r, "/users", http.StatusSeeOther)
 			return
 		}
@@ -1786,4 +1786,14 @@ func cpuCoresUsed(stats map[string]interface{}) string {
 		return statString(stats, "cpu", "usage", "human")
 	}
 	return fmt.Sprintf("%.1f cores", statFloat(stats, "cpu", "usage", "pct")*total/10000)
+}
+
+// busyReason says why opencli refused to touch an account another command is working on, "" for other errors
+func busyReason(output string) string {
+	for _, l := range strings.Split(output, "\n") {
+		if _, why, ok := strings.Cut(l, "' is busy ("); ok {
+			return " (" + why
+		}
+	}
+	return ""
 }
