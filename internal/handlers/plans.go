@@ -31,7 +31,7 @@ type Plans struct {
 	LicenseChecker *license.Checker // nil on Community
 }
 
-// mayAccessPlan lets admins and users do anything, resellers see only allowed_plans and change one only if every account on it is theirs since edit and delete hit all of them
+// mayAccessPlan lets admins and users do anything, resellers see only allowed_plans and change one only if they made it and every account on it is theirs since edit and delete hit all of them
 func mayAccessPlan(db *sql.DB, user *admindb.User, planID string, modify bool) bool {
 	if user == nil {
 		return false
@@ -49,6 +49,9 @@ func mayAccessPlan(db *sql.DB, user *admindb.User, planID string, modify bool) b
 	}
 	if !modify {
 		return true
+	}
+	if !slices.Contains(paneldb.OwnPlansForReseller(user.Username), id) {
+		return false
 	}
 	foreign, err := paneldb.PlanHasUsersNotOwnedBy(db, strconv.Itoa(id), user.Username)
 	return err == nil && !foreign
@@ -115,6 +118,12 @@ func (p *Plans) ServeList(w http.ResponseWriter, r *http.Request) {
 		sortRowMaps(plans, sortCol, desc)
 	}
 
+	if currentUser.Role == "reseller" {
+		own := paneldb.OwnPlansForReseller(currentUser.Username)
+		for _, plan := range plans {
+			plan["read_only"] = !slices.ContainsFunc(own, func(id int) bool { return sqlIDMatches(plan["id"], strconv.Itoa(id)) })
+		}
+	}
 	p.renderList(w, r, plans, mysqlIsDown)
 }
 
@@ -308,7 +317,7 @@ func (p *Plans) HandleDelete(w http.ResponseWriter, r *http.Request) {
 	if currentUser := auth.CurrentUser(r); currentUser == nil || currentUser.Role == "reseller" {
 		planID, err := paneldb.GetPlanIDByName(p.MySQL, planName)
 		if err != nil || !mayAccessPlan(p.MySQL, currentUser, planID, true) {
-			auth.AddFlash(w, r, p.Sessions, "You can't delete plan "+planName+", it isn't yours or other owners' accounts use it.", "error")
+			auth.AddFlash(w, r, p.Sessions, "You can't delete plan "+planName+", you can only delete plans you created, and only while no other owner's accounts use them.", "error")
 			http.Redirect(w, r, "/plans", http.StatusSeeOther)
 			return
 		}
@@ -350,7 +359,7 @@ func (p *Plans) ServeEdit(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method == http.MethodPost {
 		if !mayAccessPlan(p.MySQL, currentUser, planID, true) {
-			auth.AddFlash(w, r, p.Sessions, "You can't edit this plan, accounts of other owners use it.", "error")
+			auth.AddFlash(w, r, p.Sessions, "You can't edit this plan, you can only edit plans you created, and only while no other owner's accounts use them.", "error")
 			http.Redirect(w, r, r.URL.Path, http.StatusSeeOther)
 			return
 		}

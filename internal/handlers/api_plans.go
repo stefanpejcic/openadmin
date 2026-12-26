@@ -202,7 +202,7 @@ func (p *APIPlans) ServeDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodGet && !mayAccessPlan(p.MySQL, user, planIDStr, true) {
-		writeJSONError(w, http.StatusForbidden, "Forbidden: accounts of other owners use this plan")
+		writeJSONError(w, http.StatusForbidden, "Forbidden: you didn't create this plan or accounts of other owners use it")
 		return
 	}
 

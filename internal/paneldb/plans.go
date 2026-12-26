@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 // var so tests can point it at a fixture
 var ResellerConfigDir = "/etc/openpanel/openadmin/resellers"
+
+// ResellerPlansDir has the reseller packages
+var ResellerPlansDir = "/etc/openpanel/openadmin/reseller_plans"
 
 // ResellerTemplatePath is copied for new resellers
 var ResellerTemplatePath = "/etc/openpanel/openadmin/config/reseller_template.json"
@@ -52,6 +56,41 @@ func AllowedPlansForReseller(reseller string) ([]int, bool) {
 		return nil, false
 	}
 	return []int(parsed.AllowedPlans), true
+}
+
+// OwnPlansForReseller is the plans the reseller made themselves, own_plans from the same file, same rules as opencli's reseller.OwnPlans
+func OwnPlansForReseller(reseller string) []int {
+	type limits struct {
+		AllowedPlans PlanIDs  `json:"allowed_plans"`
+		OwnPlans     *PlanIDs `json:"own_plans"`
+		Package      string   `json:"reseller_plan"`
+	}
+	read := func(path string) (l limits, ok bool) {
+		raw, err := os.ReadFile(path)
+		return l, err == nil && json.Unmarshal(raw, &l) == nil
+	}
+	l, ok := read(fmt.Sprintf("%s/%s.json", ResellerConfigDir, reseller))
+	if !ok {
+		return nil
+	}
+	if l.OwnPlans != nil {
+		return []int(*l.OwnPlans)
+	}
+	// older files don't track it, what the reseller's package doesn't give is their own
+	if l.Package == "" || strings.ContainsAny(l.Package, "/\\") {
+		return nil
+	}
+	pkg, ok := read(fmt.Sprintf("%s/%s.json", ResellerPlansDir, l.Package))
+	if !ok {
+		return nil
+	}
+	var own []int
+	for _, id := range l.AllowedPlans {
+		if !slices.Contains(pkg.AllowedPlans, id) {
+			own = append(own, id)
+		}
+	}
+	return own
 }
 
 // every plan column plus user_count, limited to allowedPlanIDs, nil for admins

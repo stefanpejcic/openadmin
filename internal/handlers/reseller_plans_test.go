@@ -15,11 +15,11 @@ import (
 func withScratchResellerPlans(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
-	origPlans, origResellers := ResellerPlansDir, paneldb.ResellerConfigDir
-	ResellerPlansDir = filepath.Join(dir, "reseller_plans")
+	origPlans, origResellers := paneldb.ResellerPlansDir, paneldb.ResellerConfigDir
+	paneldb.ResellerPlansDir = filepath.Join(dir, "reseller_plans")
 	paneldb.ResellerConfigDir = filepath.Join(dir, "resellers")
 	os.MkdirAll(paneldb.ResellerConfigDir, 0755)
-	t.Cleanup(func() { ResellerPlansDir, paneldb.ResellerConfigDir = origPlans, origResellers })
+	t.Cleanup(func() { paneldb.ResellerPlansDir, paneldb.ResellerConfigDir = origPlans, origResellers })
 }
 
 func postResellerPlansAPI(t *testing.T, body string) (int, map[string]interface{}) {

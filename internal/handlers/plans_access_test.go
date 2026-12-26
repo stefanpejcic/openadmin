@@ -45,7 +45,7 @@ func resellerAllowedPlans(t *testing.T, reseller string, ids ...int) {
 	orig := paneldb.ResellerConfigDir
 	paneldb.ResellerConfigDir = dir
 	t.Cleanup(func() { paneldb.ResellerConfigDir = orig })
-	raw, _ := json.Marshal(map[string]interface{}{"allowed_plans": ids})
+	raw, _ := json.Marshal(map[string]interface{}{"allowed_plans": ids, "own_plans": ids})
 	if err := os.WriteFile(filepath.Join(dir, reseller+".json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -173,6 +173,53 @@ func TestPlansResellerCanEditOwnPlan(t *testing.T) {
 	resp.Body.Close()
 	if got := callsWith(calls(), "plan-edit id=5"); len(got) != 1 {
 		t.Fatalf("expected plan-edit to run once for the reseller's own plan, got %v", calls())
+	}
+}
+
+// a plan the admin made is only for assigning, even when nobody else uses it
+func TestPlansResellerCannotChangeAdminsPlan(t *testing.T) {
+	calls := fakeOpenCLI(t)
+	resellerAllowedPlans(t, "caller", 5, 6)
+	file := filepath.Join(paneldb.ResellerConfigDir, "caller.json")
+	pkgDir := paneldb.ResellerPlansDir
+	paneldb.ResellerPlansDir = t.TempDir()
+	t.Cleanup(func() { paneldb.ResellerPlansDir = pkgDir })
+	os.WriteFile(filepath.Join(paneldb.ResellerPlansDir, "basic.json"), []byte(`{"allowed_plans":[5]}`), 0o600)
+
+	for _, config := range []string{
+		`{"allowed_plans":[5,6],"own_plans":[6]}`,
+		`{"allowed_plans":[5,6],"own_plans":["6"]}`,
+		`{"allowed_plans":[5,6],"own_plans":[]}`,
+		`{"allowed_plans":[5,6]}`,
+		`{"allowed_plans":[5,6],"reseller_plan":"basic"}`,
+		`{"allowed_plans":[5,6],"reseller_plan":"../basic"}`,
+	} {
+		os.WriteFile(file, []byte(config), 0o600)
+		mysqlDB, mock, err := sqlmock.New()
+		if err != nil {
+			t.Fatal(err)
+		}
+		mock.MatchExpectationsInOrder(false)
+		mock.ExpectQuery(`SELECT id FROM plans WHERE name = \?`).WithArgs("admins").
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("5"))
+		mock.ExpectQuery(`SELECT 1 FROM users WHERE plan_id = \?`).WithArgs("5", "caller").
+			WillReturnRows(sqlmock.NewRows([]string{"1"}))
+		srv, client := newPlansTestServer(t, &Plans{MySQL: mysqlDB}, "reseller")
+		for path, form := range map[string]url.Values{"/plans/5": {"name": {"admins"}, "cpu": {"0"}}, "/plan/delete/admins": {}} {
+			resp, err := client.PostForm(srv.URL+path, form)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+		}
+		mysqlDB.Close()
+	}
+	if got := callsWith(calls(), "plan-"); len(got) != 0 {
+		t.Fatalf("a reseller changed the admin's plan: %v", got)
+	}
+	os.WriteFile(file, []byte(`{"allowed_plans":[5,6],"reseller_plan":"basic"}`), 0o600)
+	if own := paneldb.OwnPlansForReseller("caller"); len(own) != 1 || own[0] != 6 {
+		t.Fatalf("a file without own_plans: got %v", own)
 	}
 }
 
