@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -70,5 +71,17 @@ func TestContainerInspectNameIsAName(t *testing.T) {
 	}
 	if !strings.Contains(string(src), `terminalNameRe.MatchString(r.PathValue("container_name"))`) {
 		t.Error("inspect doesn't check the name")
+	}
+}
+
+func TestUploadLeavesRoomOnTheDisk(t *testing.T) {
+	old := importUploadReserve
+	defer func() { importUploadReserve = old }()
+	for reserve, want := range map[uint64]error{1: nil, 1 << 62: errNoRoom} {
+		importUploadReserve = reserve
+		b, err := io.ReadAll(&roomReader{r: strings.NewReader("backup"), dir: t.TempDir()})
+		if err != want || (want == nil && string(b) != "backup") {
+			t.Errorf("reserve %d: %q %v", reserve, b, err)
+		}
 	}
 }
