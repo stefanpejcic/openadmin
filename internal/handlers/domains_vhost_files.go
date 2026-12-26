@@ -2,10 +2,10 @@ package handlers
 
 import (
 	"bufio"
+	"bytes"
 	"database/sql"
 	"errors"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -28,13 +28,12 @@ var VHostHomeDir = "/home"
 // getWebserverFor reads WEB_SERVER from /home/<context>/.env, a missing .env returns the text ".env file not found." which then goes into the restart and the flash, old quirk kept
 func getWebserverFor(context string) string {
 	envPath := filepath.Join(VHostHomeDir, context, ".env")
-	f, err := os.Open(envPath)
+	raw, err := readHomeFile(envPath)
 	if err != nil {
 		return ".env file not found."
 	}
-	defer f.Close()
 
-	scanner := bufio.NewScanner(f)
+	scanner := bufio.NewScanner(bytes.NewReader(raw))
 	for scanner.Scan() {
 		trimmed := strings.TrimSpace(scanner.Text())
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {

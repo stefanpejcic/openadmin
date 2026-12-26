@@ -18,6 +18,7 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -276,7 +277,7 @@ func setDefaultLocale(locale string) localeActionResult {
 
 	err := os.MkdirAll(filepath.Dir(DefaultLocaleFilePath), 0755)
 	if err == nil {
-		err = os.WriteFile(DefaultLocaleFilePath, []byte(baseLocale), 0644)
+		err = safefile.Write(DefaultLocaleFilePath, []byte(baseLocale), 0644)
 	}
 	if err != nil {
 		return localeFail(http.StatusInternalServerError, fmt.Sprintf("Failed to set default locale: %s", err))

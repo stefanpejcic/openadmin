@@ -115,6 +115,19 @@ func TestSuspensionTemplatesFormAddRenameDelete(t *testing.T) {
 	}
 }
 
+func TestSuspendedServices(t *testing.T) {
+	orig := SuspendedDomainsDir
+	SuspendedDomainsDir = t.TempDir()
+	t.Cleanup(func() { SuspendedDomainsDir = orig })
+	os.WriteFile(filepath.Join(SuspendedDomainsDir, "a.com.json"), []byte(`{"services":["ftp","mail"],"by":"admin","comment":"c"}`), 0644)
+	if s, c := suspendedServices("a.com"); s != "Email, FTP" || c != "c" {
+		t.Fatal(s, c)
+	}
+	if s, _ := suspendedServices("b.com"); s != "" {
+		t.Fatal(s)
+	}
+}
+
 func TestHandleDomainActionSuspendPassesAdminAndTemplate(t *testing.T) {
 	withScratchSuspensionTemplatesDir(t)
 	saveSuspensionTemplate("dmca", "DMCA", "x")
@@ -140,6 +153,20 @@ func TestHandleDomainActionSuspendPassesAdminAndTemplate(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("unknown template should be 400, got %d", resp.StatusCode)
+	}
+
+	for body, want := range map[string]string{
+		`{"services":["ftp","mail"]}`: "--only=mail,ftp",
+		`{"services":["web"]}`:        "--by=admin",
+		`{"services":["x"]}`:          "",
+		`{"services":[]}`:             "",
+	} {
+		got = []string{""}
+		resp, _ = client.Post(srv.URL+"/api/domains/suspend/a.com", "application/json", strings.NewReader(body))
+		resp.Body.Close()
+		if got[len(got)-1] != want || (want == "") != (resp.StatusCode == http.StatusBadRequest) {
+			t.Fatalf("%s: got %v, %d", body, got, resp.StatusCode)
+		}
 	}
 
 	resp, _ = client.Post(srv.URL+"/api/domains/unsuspend/a.com", "application/json", nil)

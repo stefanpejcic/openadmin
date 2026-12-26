@@ -21,6 +21,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -337,7 +338,7 @@ func ensureSwapFstabEntry() {
 	if !strings.HasSuffix(content, "\n") {
 		content += "\n"
 	}
-	_ = os.WriteFile("/etc/fstab", []byte(content+entry), 0644)
+	_ = safefile.Write("/etc/fstab", []byte(content+entry), 0644)
 }
 
 // swapoff -a then swapon -a like sentinel.sh, pulls swapped pages back into RAM, swapped in tests

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 )
 
 // APIEmails bundles the /api/emails/* handlers.
@@ -445,7 +446,7 @@ func (a *APIEmails) ServeDomainLimits(w http.ResponseWriter, r *http.Request) {
 
 	if rawContentVal, ok := data["raw_content"]; ok {
 		content, _ := rawContentVal.(string)
-		if err := os.WriteFile(PostfwdConfigPath, []byte(content), 0644); err != nil {
+		if err := safefile.Write(PostfwdConfigPath, []byte(content), 0644); err != nil {
 			writeJSONError2(w, http.StatusInternalServerError, "Save failed: "+err.Error())
 			return
 		}
@@ -509,7 +510,7 @@ func (a *APIEmails) ServeDomainLimits(w http.ResponseWriter, r *http.Request) {
 		writeJSONOkMsg(w, http.StatusOK, ok, out)
 
 	case "delete-all":
-		if err := os.WriteFile(PostfwdConfigPath, []byte(""), 0644); err != nil {
+		if err := safefile.Write(PostfwdConfigPath, []byte(""), 0644); err != nil {
 			writeJSONOkMsg(w, http.StatusOK, false, err.Error())
 			return
 		}

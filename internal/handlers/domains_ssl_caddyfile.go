@@ -5,6 +5,7 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"openadmin/internal/safefile"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -229,23 +230,23 @@ func applyCaddyfileCustomSSL(domainName, certificate, privateKey string) (messag
 	// OpenPanel, OpenAdmin and the mailserver use whatever cert is here, so put the old one back if Caddy rejects the new pair
 	restoreCert, restoreKey := snapshotFile(certPath), snapshotFile(keyPath)
 	revert := func() {
-		os.WriteFile(sslMainCaddyfilePath, original, 0o644)
+		safefile.Write(sslMainCaddyfilePath, original, 0o644)
 		restoreCert()
 		restoreKey()
 		os.Remove(certDir) // only when it was created just now and is empty again
 	}
-	if writeErr := os.WriteFile(certPath, []byte(certificate), 0o644); writeErr != nil {
+	if writeErr := safefile.Write(certPath, []byte(certificate), 0o644); writeErr != nil {
 		restoreCert()
 		return "", writeErr
 	}
-	if writeErr := os.WriteFile(keyPath, []byte(privateKey), 0o600); writeErr != nil {
+	if writeErr := safefile.Write(keyPath, []byte(privateKey), 0o600); writeErr != nil {
 		restoreCert()
 		restoreKey()
 		return "", writeErr
 	}
 
 	newContent := strings.Join(setCaddyfileCustomTLS(lines, block, certPath, keyPath), "\n")
-	if writeErr := os.WriteFile(sslMainCaddyfilePath, []byte(newContent), 0o644); writeErr != nil {
+	if writeErr := safefile.Write(sslMainCaddyfilePath, []byte(newContent), 0o644); writeErr != nil {
 		revert()
 		return "", writeErr
 	}
@@ -293,7 +294,7 @@ func snapshotFile(path string) func() {
 	if st, statErr := os.Stat(path); statErr == nil {
 		mode = st.Mode().Perm()
 	}
-	return func() { os.WriteFile(path, old, mode) }
+	return func() { safefile.Write(path, old, mode) }
 }
 
 // drops the tls line so Caddy gets the certificate itself, and deletes the pasted one
@@ -310,16 +311,16 @@ func removeCaddyfileCustomSSL(domainName string) (message string, err error) {
 
 	if dir, hasTLS := findTLSDirective(lines, block.headerLine+1, block.closeLine-1); hasTLS {
 		updated := append(append([]string{}, lines[:dir.startLine]...), lines[dir.endLine+1:]...)
-		if writeErr := os.WriteFile(sslMainCaddyfilePath, []byte(strings.Join(updated, "\n")), 0o644); writeErr != nil {
+		if writeErr := safefile.Write(sslMainCaddyfilePath, []byte(strings.Join(updated, "\n")), 0o644); writeErr != nil {
 			return "", writeErr
 		}
 		_, stderr, exitCode, verr := caddyValidateRun()
 		if verr != nil {
-			os.WriteFile(sslMainCaddyfilePath, original, 0o644)
+			safefile.Write(sslMainCaddyfilePath, original, 0o644)
 			return "", verr
 		}
 		if exitCode != 0 {
-			os.WriteFile(sslMainCaddyfilePath, original, 0o644)
+			safefile.Write(sslMainCaddyfilePath, original, 0o644)
 			return "", fmt.Errorf("Caddyfile validation failed, changes reverted: %s", caddyValidateReason(stderr))
 		}
 	}

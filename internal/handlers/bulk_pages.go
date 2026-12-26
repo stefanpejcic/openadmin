@@ -199,8 +199,7 @@ func DomainsBulkActions(phpVersions []string) []webtemplates.BulkAction {
 			Input: &webtemplates.BulkInput{Type: "select", Options: []webtemplates.BulkOption{{Value: "default", Label: "Server default"}, {Value: "off", Label: "No limits"}}}},
 		{Key: "cloudflare", Icon: "cloud", Label: "Cloudflare", Confirm: "Cloudflare-only access for the selected domains, restricted domains not proxied through Cloudflare return 403 to visitors:",
 			Input: &webtemplates.BulkInput{Type: "select", Options: cfOpts}},
-		{Key: "suspend", Icon: "pause", Label: "Suspend", Confirm: "Suspend the selected domains, users can't unsuspend them. Reason:",
-			Input: &webtemplates.BulkInput{Type: "select", Options: suspensionReasonOptions()}},
+		{Key: "suspend", Icon: "pause", Label: "Suspend", Modal: "open-bulk-suspend"},
 		{Key: "unsuspend", Icon: "play", Label: "Unsuspend", Confirm: "Unsuspend the selected domains?"},
 		{Key: "delete", Icon: "trash", Label: "Delete", Confirm: "Permanently delete the selected domains? Their files are kept, but DNS zones, SSL and web server config are removed.", Danger: true},
 	}
@@ -253,14 +252,6 @@ func phpVersionLess(a, b string) bool {
 	return ci < di
 }
 
-func suspensionReasonOptions() []webtemplates.BulkOption {
-	opts := []webtemplates.BulkOption{{Value: "default", Label: "Default suspended page"}}
-	for _, t := range listSuspensionTemplates() {
-		opts = append(opts, webtemplates.BulkOption{Value: t.Slug, Label: t.Name})
-	}
-	return opts
-}
-
 func onOffOptions(on, off string) []webtemplates.BulkOption {
 	return []webtemplates.BulkOption{{Value: "on", Label: on}, {Value: "off", Label: off}}
 }
@@ -307,10 +298,22 @@ func domainsBulkRoute(action, value, domain string) (*BulkCall, BulkResult) {
 	case "waf":
 		return toggle("waf", url.Values{"modsec_action": {bulkOnOff(value, "On", "Off")}})
 	case "suspend":
-		if value != "default" && !suspensionTemplateExists(value) {
+		// the dialog sends its form, just a reason suspends the website
+		form := url.Values{"template": {value}}
+		if strings.Contains(value, "=") {
+			f, err := url.ParseQuery(value)
+			if err != nil {
+				return BulkSkip("Invalid value.")
+			}
+			if _, err := onlyArg(f["services"]); err != nil {
+				return BulkSkip("Error: " + err.Error() + ".")
+			}
+			form = url.Values{"template": {f.Get("template")}, "comment": {f.Get("comment")}, "services": f["services"], "services_shown": {"1"}}
+		}
+		if t := form.Get("template"); t != "" && t != "default" && !suspensionTemplateExists(t) {
 			return BulkSkip("Unknown suspension reason.")
 		}
-		return toggle(action, url.Values{"template": {value}})
+		return toggle(action, form)
 	case "unsuspend", "delete":
 		return toggle(action, url.Values{})
 	}

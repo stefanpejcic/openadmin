@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -106,13 +107,12 @@ func parseWPConfig(content string) (dbName, prefix string, err error) {
 
 // userMySQLCredentials reads the [client] section of the user's my.cnf
 func userMySQLCredentials(userContext string) (user, password string, err error) {
-	f, err := os.Open(filepath.Join(UserHomeDir, userContext, "my.cnf"))
+	raw, err := readHomeFile(filepath.Join(UserHomeDir, userContext, "my.cnf"))
 	if err != nil {
 		return "", "", err
 	}
-	defer f.Close()
 	section := ""
-	scanner := bufio.NewScanner(f)
+	scanner := bufio.NewScanner(bytes.NewReader(raw))
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
@@ -172,7 +172,7 @@ func wpLoginLink(userContext, siteName, docroot string) (string, error) {
 	htmlData := filepath.Join(UserHomeDir, userContext, "docker-data", "volumes", userContext+"_html_data", "_data")
 	realPath := filepath.Join(htmlData, rel)
 
-	config, err := os.ReadFile(findWPConfig(htmlData, realPath))
+	config, err := readHomeFile(findWPConfig(htmlData, realPath))
 	if err != nil {
 		return "", fmt.Errorf("wp-config.php not found in %s", docroot)
 	}
@@ -224,7 +224,7 @@ func wpLoginLink(userContext, siteName, docroot string) (string, error) {
 
 // writeWPLoginPlugin drops the mu-plugin into the site, owned by the user like the rest of their files
 func writeWPLoginPlugin(userContext, htmlData, rel string) error {
-	root, err := os.OpenRoot(htmlData)
+	root, err := openHomeDir(htmlData)
 	if err != nil {
 		return err
 	}

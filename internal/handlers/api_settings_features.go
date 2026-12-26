@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"openadmin/internal/admindb"
+	"openadmin/internal/safefile"
 )
 
 // APISettingsFeatures bundles the /api/settings/features(/{plan}) handler.
@@ -73,7 +74,7 @@ func (f *APISettingsFeatures) serveIndex(w http.ResponseWriter, r *http.Request,
 			writeJSONError(w, http.StatusBadRequest, "Feature set already exists.")
 			return
 		}
-		if err := os.WriteFile(filePath, []byte(""), 0644); err != nil {
+		if err := safefile.Write(filePath, []byte(""), 0644); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -128,13 +129,13 @@ func (f *APISettingsFeatures) servePlan(w http.ResponseWriter, r *http.Request, 
 			for _, feature := range body.Features {
 				b.WriteString(feature + "\n")
 			}
-			if err := os.WriteFile(configFilePath, []byte(b.String()), 0644); err != nil {
+			if err := safefile.Write(configFilePath, []byte(b.String()), 0644); err != nil {
 				writeJSONError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 
 		case "disable_all":
-			if err := os.WriteFile(configFilePath, []byte(""), 0644); err != nil {
+			if err := safefile.Write(configFilePath, []byte(""), 0644); err != nil {
 				writeJSONError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
@@ -155,7 +156,7 @@ func (f *APISettingsFeatures) servePlan(w http.ResponseWriter, r *http.Request, 
 				name, _ := feat["name"].(string)
 				b.WriteString(name + "\n")
 			}
-			if err := os.WriteFile(configFilePath, []byte(b.String()), 0644); err != nil {
+			if err := safefile.Write(configFilePath, []byte(b.String()), 0644); err != nil {
 				writeJSONError(w, http.StatusInternalServerError, err.Error())
 				return
 			}

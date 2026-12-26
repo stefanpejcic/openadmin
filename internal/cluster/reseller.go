@@ -137,13 +137,16 @@ func (m *Manager) finishReseller(job Job) error {
 	return m.retryCall(job.To, "account_owner", accountArgs{Account: job.Account})
 }
 
+// a var for tests
+var retryPause = 5 * time.Second
+
 func (m *Manager) retryCallOut(id, action string, data, out any) error {
 	var err error
 	for i := 0; i < 12; i++ {
-		if err = m.call(id, action, data, out); err == nil {
-			return nil
+		if err = m.call(id, action, data, out); err == nil || oldServer(err) {
+			return err
 		}
-		time.Sleep(5 * time.Second)
+		time.Sleep(retryPause)
 	}
 	return err
 }

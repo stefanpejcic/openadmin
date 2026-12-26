@@ -2,9 +2,13 @@ package handlers
 
 import (
 	"bufio"
+	"encoding/json"
+	"errors"
+	"openadmin/internal/safefile"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -90,7 +94,7 @@ func saveSuspensionTemplate(slug, name, content string) error {
 		return err
 	}
 	data := "<!-- name: " + cleanSuspensionName(name) + " -->\n" + content
-	return os.WriteFile(filepath.Join(SuspensionTemplatesDir, slug+".html"), []byte(data), 0644)
+	return safefile.Write(filepath.Join(SuspensionTemplatesDir, slug+".html"), []byte(data), 0644)
 }
 
 // suspensionTemplateInUse lists domains currently serving this page, deleting it would 404 them
@@ -104,6 +108,50 @@ func suspensionTemplateInUse(slug string) []string {
 		}
 	}
 	return domains
+}
+
+// SuspendedDomainsDir has a <domain>.json for a domain with suspended email or FTP, opencli domains-suspend writes it
+var SuspendedDomainsDir = "/etc/openpanel/caddy/suspended_domains"
+
+// suspendedServices says what besides the website is suspended, for people
+func suspendedServices(domain string) (services, comment string) {
+	var st struct {
+		Services []string `json:"services"`
+		Comment  string   `json:"comment"`
+	}
+	raw, err := os.ReadFile(filepath.Join(SuspendedDomainsDir, filepath.Base(domain)+".json"))
+	if err != nil || json.Unmarshal(raw, &st) != nil {
+		return "", ""
+	}
+	var names []string
+	for _, s := range []struct{ key, name string }{{"mail", "Email"}, {"ftp", "FTP"}} {
+		if slices.Contains(st.Services, s.key) {
+			names = append(names, s.name)
+		}
+	}
+	return strings.Join(names, ", "), st.Comment
+}
+
+// onlyArg is the opencli flag for the picked services, empty for just the website
+func onlyArg(services []string) (string, error) {
+	var picked []string
+	for _, s := range []string{"web", "mail", "ftp"} {
+		if slices.Contains(services, s) {
+			picked = append(picked, s)
+		}
+	}
+	for _, s := range services {
+		if !slices.Contains(picked, s) {
+			return "", errors.New("unknown service '" + s + "', use web, mail or ftp")
+		}
+	}
+	if len(picked) == 0 {
+		return "", errors.New("pick what to suspend: web, mail or ftp")
+	}
+	if len(picked) == 1 && picked[0] == "web" {
+		return "", nil
+	}
+	return "--only=" + strings.Join(picked, ","), nil
 }
 
 type domainSuspension struct {

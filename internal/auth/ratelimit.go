@@ -14,6 +14,8 @@ type PerIPLimiter struct {
 	burst    int
 }
 
+const maxLimiters = 10000
+
 // NewPerIPLimiter creates a limiter allowing `burst` requests immediately, refilling at `perMinute` requests/minute after
 func NewPerIPLimiter(perMinute, burst int) *PerIPLimiter {
 	return &PerIPLimiter{
@@ -25,9 +27,21 @@ func NewPerIPLimiter(perMinute, burst int) *PerIPLimiter {
 
 // Allow reports whether a request from ip is within the limit.
 func (l *PerIPLimiter) Allow(ip string) bool {
+	ip = limitKey(ip)
 	l.mu.Lock()
 	lim, ok := l.limiters[ip]
 	if !ok {
+		if len(l.limiters) > maxLimiters {
+			// a full bucket is the same as a new one
+			for k, old := range l.limiters {
+				if old.Tokens() >= float64(l.burst) {
+					delete(l.limiters, k)
+				}
+			}
+			if len(l.limiters) > maxLimiters {
+				l.limiters = make(map[string]*rate.Limiter)
+			}
+		}
 		lim = rate.NewLimiter(l.r, l.burst)
 		l.limiters[ip] = lim
 	}

@@ -78,7 +78,7 @@ func installCustomSSL(domainName, certificate, privateKey string) (stdout, stder
 
 	certFile := domainName + "_tmp.crt"
 	keyFile := domainName + "_tmp.key"
-	root, rootErr := os.OpenRoot(dataDir)
+	root, rootErr := openHomeDir(dataDir)
 	if rootErr != nil {
 		return "", "", 0, rootErr
 	}

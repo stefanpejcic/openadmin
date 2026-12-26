@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"openadmin/internal/safefile"
 	"os"
 	"strings"
 )
@@ -105,14 +106,14 @@ func (d *APISettingsDefaults) handlePost(w http.ResponseWriter, r *http.Request,
 		}
 	}
 
-	if err := os.WriteFile(DefaultsEnvPath, []byte(strings.Join(finalLines, "")), 0644); err != nil {
+	if err := safefile.Write(DefaultsEnvPath, []byte(strings.Join(finalLines, "")), 0644); err != nil {
 		writeJSONFailure(w, http.StatusInternalServerError, "Failed to update defaults: "+err.Error())
 		return
 	}
 
 	if composeRaw, composeErr := os.ReadFile(DefaultsComposeFilePath); composeErr == nil {
 		updated := rewriteDefaultsComposeVarnishPort(string(composeRaw), varnishEnabled)
-		os.WriteFile(DefaultsComposeFilePath, []byte(updated), 0644)
+		safefile.Write(DefaultsComposeFilePath, []byte(updated), 0644)
 	}
 
 	if rawServices, ok := data["services"]; ok {
@@ -139,7 +140,7 @@ func (d *APISettingsDefaults) handlePost(w http.ResponseWriter, r *http.Request,
 		if len(uniqueSorted) > 0 {
 			content += "\n"
 		}
-		os.WriteFile(DefaultsAutostartServicesPath, []byte(content), 0644)
+		safefile.Write(DefaultsAutostartServicesPath, []byte(content), 0644)
 	}
 
 	writeJSON(w, map[string]interface{}{"success": true, "message": "New defaults saved successfully!"})
@@ -155,10 +156,10 @@ func (d *APISettingsDefaults) ServeSettingsDefaultsFiles(w http.ResponseWriter, 
 			return
 		}
 		if v, ok := data["env"]; ok && v != nil {
-			os.WriteFile(DefaultsEnvPath, []byte(fmt.Sprintf("%v", v)), 0644)
+			safefile.Write(DefaultsEnvPath, []byte(fmt.Sprintf("%v", v)), 0644)
 		}
 		if v, ok := data["compose"]; ok && v != nil {
-			os.WriteFile(DefaultsComposeFilePath, []byte(strings.ReplaceAll(fmt.Sprintf("%v", v), "\r\n", "\n")), 0644)
+			safefile.Write(DefaultsComposeFilePath, []byte(strings.ReplaceAll(fmt.Sprintf("%v", v), "\r\n", "\n")), 0644)
 		}
 		writeJSON(w, map[string]interface{}{"success": true, "message": "Files updated successfully!"})
 		return
@@ -177,7 +178,7 @@ func (d *APISettingsDefaults) ServeSettingsDefaultsFiles(w http.ResponseWriter, 
 				continue
 			}
 			if status == http.StatusOK {
-				os.WriteFile(item.path, []byte(body), 0644)
+				safefile.Write(item.path, []byte(body), 0644)
 			} else {
 				allSuccess = false
 				errs = append(errs, fmt.Sprintf("Failed to fetch %s file from Github. Status code: %d", item.key, status))
@@ -215,14 +216,20 @@ func (d *APISettingsDefaults) ServeSettingsDefaultsFilesForUser(w http.ResponseW
 			return
 		}
 		if v, ok := data["env"]; ok && v != nil {
-			os.WriteFile(envPath, []byte(fmt.Sprintf("%v", v)), 0644)
+			if err := writeHomeFile(envPath, []byte(fmt.Sprintf("%v", v))); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "Failed to save .env: "+err.Error())
+				return
+			}
 		}
 		if v, ok := data["compose"]; ok && v != nil {
-			os.WriteFile(composePath, []byte(fmt.Sprintf("%v", v)), 0644)
+			if err := writeHomeFile(composePath, []byte(fmt.Sprintf("%v", v))); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "Failed to save docker-compose.yml: "+err.Error())
+				return
+			}
 		}
 	}
 
-	envContent, _ := readFileOrEmpty(envPath)
-	composeContent, _ := readFileOrEmpty(composePath)
-	writeJSON(w, map[string]string{"env": envContent, "compose": composeContent})
+	envContent, _ := readHomeFile(envPath)
+	composeContent, _ := readHomeFile(composePath)
+	writeJSON(w, map[string]string{"env": string(envContent), "compose": string(composeContent)})
 }

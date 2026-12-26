@@ -136,6 +136,12 @@ type Manager struct {
 
 	joinMu sync.Mutex
 
+	moveMu sync.Mutex
+	mailMu sync.Mutex
+	mails  mailRuns
+	sizeMu sync.Mutex
+	sizes  map[string]sizeResult
+
 	masterPeers sync.Map
 }
 

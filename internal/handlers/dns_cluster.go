@@ -15,6 +15,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -172,7 +173,7 @@ func addIPToConfig(path, newIP string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(newContent), 0644)
+	return safefile.Write(path, []byte(newContent), 0644)
 }
 
 // removeIPFromConfig removes ipToRemove from allow-transfer and also-notify
@@ -193,7 +194,7 @@ func removeIPFromConfig(path, ipToRemove string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(newContent), 0644)
+	return safefile.Write(path, []byte(newContent), 0644)
 }
 
 // updateDNSClusterConfigFile comments or uncomments the allow-transfer and also-notify lines
@@ -228,7 +229,7 @@ func updateDNSClusterConfigFile(path string, enable bool) error {
 	if !hadTrailingNewline {
 		out = strings.TrimSuffix(out, "\n")
 	}
-	return os.WriteFile(path, []byte(out), 0644)
+	return safefile.Write(path, []byte(out), 0644)
 }
 
 // fire and forget podman restart, nobody waits for it

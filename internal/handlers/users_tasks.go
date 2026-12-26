@@ -16,6 +16,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 )
 
 // where the account slices live, swapped in tests
@@ -250,7 +251,7 @@ func (u *Users) ServeTasksMax(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// root owned, opencli reads it as root
-		if err := os.WriteFile(path, []byte(strconv.Itoa(n)+"\n"), 0644); err != nil {
+		if err := safefile.Write(path, []byte(strconv.Itoa(n)+"\n"), 0644); err != nil {
 			auth.AddFlash(w, r, u.Sessions, "Failed to write "+path+": "+err.Error(), "error")
 			http.Redirect(w, r, back, http.StatusSeeOther)
 			return

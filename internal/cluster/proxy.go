@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"openadmin/internal/admindb"
+	"openadmin/internal/auth"
 	"openadmin/internal/server"
 )
 
@@ -50,7 +51,7 @@ func (m *Manager) sessionUser(r *http.Request) *admindb.User {
 		return nil
 	}
 	u, err := m.DB.UserByID(id)
-	if err != nil || !u.IsActive {
+	if err != nil || !u.IsActive || !auth.SameLogin(sess, u) {
 		return nil
 	}
 	return u

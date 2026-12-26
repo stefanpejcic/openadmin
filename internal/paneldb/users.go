@@ -10,7 +10,8 @@ func CheckIfOwnerForUser(db *sql.DB, username, actingUsername, actingRole string
 		return true
 	}
 	var exists int
-	err := db.QueryRow(`SELECT 1 FROM users WHERE username = ? AND owner = ? LIMIT 1`, username, actingUsername).Scan(&exists)
+	// a suspended account is renamed, its owner still has to be able to unsuspend or delete it
+	err := db.QueryRow(`SELECT 1 FROM users WHERE (username = ? OR (username REGEXP '^SUSPENDED_[0-9]{14}_' AND SUBSTRING(username, 26) = ?)) AND owner = ? LIMIT 1`, username, username, actingUsername).Scan(&exists)
 	return err == nil
 }
 
@@ -84,7 +85,7 @@ func UserPasskeyCounts(db *sql.DB) map[string]int64 {
 
 // DeleteUserPasskeys removes every passkey of a panel user
 func DeleteUserPasskeys(db *sql.DB, username string) (int64, error) {
-	res, err := db.Exec(`DELETE p FROM user_passkeys p JOIN users u ON p.user_id = u.id WHERE u.username = ?`, username)
+	res, err := db.Exec(`DELETE p FROM user_passkeys p JOIN users u ON p.user_id = u.id WHERE u.username = ? OR (u.username REGEXP '^SUSPENDED_[0-9]{14}_' AND SUBSTRING(u.username, 26) = ?)`, username, username)
 	if err != nil {
 		return 0, err
 	}

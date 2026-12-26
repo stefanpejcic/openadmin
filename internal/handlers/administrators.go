@@ -151,6 +151,11 @@ func (a *Administrators) handlePost(w http.ResponseWriter, r *http.Request, curr
 		activity.SetActor(r.Context(), r.FormValue("new_username"))
 	}
 
+	if success && action == "reset_password" && username == currentUser.Username {
+		if u, err := a.DB.UserByUsername(username); err == nil {
+			auth.KeepLogin(r, a.Sessions, u)
+		}
+	}
 	if success {
 		auth.AddFlash(w, r, a.Sessions, "Success: "+message, "success")
 	} else {
@@ -166,7 +171,7 @@ func (a *Administrators) runAction(action, username, password string, r *http.Re
 		if a.updatePasswordForUser(username, newPassword, currentUser) {
 			return true, "Password changed for admin user: " + username
 		}
-		return false, "Failed changing password for admin user: " + username
+		return false, "Failed changing password for admin user: " + username + ". It must be 6-30 characters without spaces."
 
 	case "disable_2fa":
 		if a.disable2FAForUser(username, currentUser) {
@@ -240,6 +245,11 @@ func (a *Administrators) updatePasswordForUser(username, newPassword string, cur
 			return false
 		}
 	default:
+		return false
+	}
+
+	// every way to change a password ends up here, a request without one would otherwise leave the account with an empty password
+	if !adminPasswordRe.MatchString(newPassword) {
 		return false
 	}
 

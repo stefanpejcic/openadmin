@@ -68,14 +68,15 @@
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">DNS zone editor</h1>
-                    <p class="text-sm text-gray-500 dark:text-gray-500">{{if .Domains}}<span class="tabular-nums">{{len .Domains}}</span> domains. Open one to see and edit its DNS records.{{else}}DNS records for every domain on this server.{{end}}</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-500">{{if .Domains}}<span class="tabular-nums">{{if .Pager}}{{.Pager.Total}}{{else}}{{len .Domains}}{{end}}</span> domains. Open one to see and edit its DNS records.{{else}}DNS records for every domain on this server.{{end}}</p>
                 </div>
             </div>
         </header>
     </div>
     {{if .MySQLIsDown}}
     <div class="px-4 py-6 sm:px-6 lg:px-8">{{template "partial_mysql_error" .}}</div>
-    {{else if .Domains}}
+    {{else if or .Domains .Pager}}
+    {{template "list_pager" .Pager}}
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
         <div class="relative w-full sm:w-72 sm:[&>input]:h-[30px]">
             <input x-model="q" @input="$nextTick(() => shown = $root.querySelectorAll('tbody tr[data-row]:not([hidden])').length)" aria-label="Search domains" class="relative block w-full appearance-none rounded-md border px-2.5 py-1.5 outline-none transition sm:text-sm border-gray-300 dark:border-gray-800 text-gray-900 dark:text-gray-50 placeholder-gray-400 dark:placeholder-gray-500 bg-white dark:bg-gray-950 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-700/30 focus:border-blue-500 dark:focus:border-blue-700 [&amp;::-webkit-search-cancel-button]:hidden [&amp;::-webkit-search-decoration]:hidden pl-8 shadow-xs" placeholder="Search domains or owners…" type="search">

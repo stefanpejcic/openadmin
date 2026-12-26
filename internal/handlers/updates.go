@@ -16,6 +16,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -401,7 +402,7 @@ func writeEnvVersion(version string) error {
 	raw, err := os.ReadFile(UpdatesEnvPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return os.WriteFile(UpdatesEnvPath, []byte(`VERSION="`+version+"\"\n"), 0644)
+			return safefile.Write(UpdatesEnvPath, []byte(`VERSION="`+version+"\"\n"), 0644)
 		}
 		return err
 	}
@@ -420,7 +421,7 @@ func writeEnvVersion(version string) error {
 	if !updated {
 		lines = append(lines, `VERSION="`+version+"\"\n")
 	}
-	return os.WriteFile(UpdatesEnvPath, []byte(strings.Join(lines, "")), 0644)
+	return safefile.Write(UpdatesEnvPath, []byte(strings.Join(lines, "")), 0644)
 }
 
 // ServeUpdateNow handles POST /settings/updates/update_now.
@@ -482,7 +483,7 @@ func (u *Updates) ServeUpdates(w http.ResponseWriter, r *http.Request) {
 				content = strings.ReplaceAll(content, key+"=on", key+"="+value)
 				content = strings.ReplaceAll(content, key+"=off", key+"="+value)
 			}
-			if err := os.WriteFile(UpdatesConfigFilePath, []byte(content), 0644); err != nil {
+			if err := safefile.Write(UpdatesConfigFilePath, []byte(content), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}

@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"openadmin/internal/safefile"
 	"os"
 	"path/filepath"
 	"sort"
@@ -79,7 +80,7 @@ func saveWPProfile(slug, name, plugins, themes string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(WPProfilesDir, slug+".json"), append(data, '\n'), 0644)
+	return safefile.Write(filepath.Join(WPProfilesDir, slug+".json"), append(data, '\n'), 0644)
 }
 
 // saveWPProfilesForm handles the profile rows on /settings/open-panel, returns a flash only when something needs saying

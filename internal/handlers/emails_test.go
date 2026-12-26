@@ -425,6 +425,9 @@ func TestServeShowReportServesRawFile(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || string(body) != "<html>report</html>" {
 		t.Fatalf("expected raw report content, got %d: %s", resp.StatusCode, truncate(string(body)))
 	}
+	if csp := resp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "sandbox") || strings.Contains(csp, "allow-same-origin") {
+		t.Errorf("senders write into the report, it has to be sandboxed: %q", csp)
+	}
 }
 
 func TestServeShowReportMissingFileReturns404(t *testing.T) {

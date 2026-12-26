@@ -13,11 +13,9 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
-
-// ResellerPlansDir is a var so tests can point it somewhere else
-var ResellerPlansDir = "/etc/openpanel/openadmin/reseller_plans"
 
 // same as opencli's reseller_plan_file check
 var resellerPlanNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -42,7 +40,7 @@ func (p ResellerPlan) MaxDiskGB() string {
 }
 
 func resellerPlanPath(name string) string {
-	return filepath.Join(ResellerPlansDir, name+".json")
+	return filepath.Join(paneldb.ResellerPlansDir, name+".json")
 }
 
 func readResellerPlan(name string) (ResellerPlan, bool) {
@@ -63,7 +61,7 @@ func readResellerPlan(name string) (ResellerPlan, bool) {
 
 // listResellerPlans returns all plans sorted by name, each with the resellers currently on it
 func listResellerPlans() []ResellerPlan {
-	entries, _ := os.ReadDir(ResellerPlansDir)
+	entries, _ := os.ReadDir(paneldb.ResellerPlansDir)
 	usage := resellersByPlan()
 	plans := []ResellerPlan{}
 	for _, e := range entries {
@@ -105,10 +103,10 @@ func writeResellerPlan(p ResellerPlan) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(ResellerPlansDir, 0755); err != nil {
+	if err := os.MkdirAll(paneldb.ResellerPlansDir, 0755); err != nil {
 		return err
 	}
-	return os.WriteFile(resellerPlanPath(p.Name), out, 0644)
+	return safefile.Write(resellerPlanPath(p.Name), out, 0644)
 }
 
 // parsePlanIDList turns "1,2,3" into ids, skipping junk

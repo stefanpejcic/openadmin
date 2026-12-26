@@ -268,6 +268,8 @@ type accountArgs struct {
 	DestIP  string `json:"dest_ip,omitempty"`
 	HostKey string `json:"host_key,omitempty"`
 	Live    bool   `json:"live,omitempty"`
+	// where the destination keeps mail, empty from a master that doesn't know
+	MailStore string `json:"mail_store,omitempty"`
 }
 
 type accountInfo struct {
@@ -275,12 +277,35 @@ type accountInfo struct {
 	Owner       string   `json:"owner,omitempty"`
 	DedicatedIP bool     `json:"dedicated_ip,omitempty"`
 	Domains     []string `json:"domains,omitempty"`
+	// left by a live transfer: Cutover while it was switching visitors, Switched once the destination had them
+	Cutover  bool `json:"cutover,omitempty"`
+	Switched bool `json:"switched,omitempty"`
 }
+
+var transferMarks = "/var/lib/openpanel-transfer"
+
+// transferDied is the exit code of a transfer that was killed before it could write one
+const transferDied = -1
 
 type transferState struct {
 	Done bool   `json:"done"`
 	RC   int    `json:"rc"`
 	Log  string `json:"log"`
+}
+
+// transferMark is a file opencli user-transfer keeps on the source server
+func transferMark(account, kind string) string {
+	return filepath.Join(transferMarks, account+"."+kind)
+}
+
+// transferUnfinished is true when a killed live transfer left visitors half switched or the dns with a short ttl
+func transferUnfinished(account string) bool {
+	for _, kind := range []string{"cutover", "ttl"} {
+		if _, err := os.Stat(transferMark(account, kind)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func transferLog(job string) string {
@@ -401,6 +426,18 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 			return nil, errors.New("invalid account")
 		}
 		return m.accountInfo(a.Account)
+	case "move_source":
+		var a accountArgs
+		if err := json.Unmarshal(raw, &a); err != nil || !accountRe.MatchString(a.Account) || a.DestIP != "" && !ipRe.MatchString(a.DestIP) {
+			return nil, errors.New("invalid account")
+		}
+		return m.moveSource(a.Account, a.DestIP)
+	case "move_target":
+		var a targetArgs
+		if err := json.Unmarshal(raw, &a); err != nil || strings.Contains(a.Context, "/") {
+			return nil, errors.New("invalid move")
+		}
+		return m.moveTarget(a)
 	case "domains_taken":
 		var domains []string
 		if err := json.Unmarshal(raw, &domains); err != nil {
@@ -417,6 +454,18 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 			return nil, errors.New("invalid account")
 		}
 		return map[string]bool{"ok": true}, m.mailSync(a)
+	case "mail_start":
+		var a accountArgs
+		if err := json.Unmarshal(raw, &a); err != nil || !accountRe.MatchString(a.Account) || !ipRe.MatchString(a.DestIP) {
+			return nil, errors.New("invalid account")
+		}
+		return m.startMail("account "+a.Account, func() error { return m.sourceMail(a) }), nil
+	case "mail_state":
+		var a accountArgs
+		if err := json.Unmarshal(raw, &a); err != nil || !accountRe.MatchString(a.Account) {
+			return nil, errors.New("invalid account")
+		}
+		return m.mailRun("account " + a.Account), nil
 	case "ssh_authorize":
 		var a sshAuthorizeArgs
 		if err := json.Unmarshal(raw, &a); err != nil {
@@ -494,9 +543,12 @@ func (m *Manager) listAccounts() ([]string, error) {
 
 func (m *Manager) accountInfo(account string) (accountInfo, error) {
 	info := accountInfo{}
+	info.Cutover = transferUnfinished(account)
+	_, err := os.Stat(transferMark(account, "switched"))
+	info.Switched = err == nil
 	var owner *string
 	var id int64
-	err := m.MySQL.QueryRow(`SELECT id, owner FROM users WHERE username = ?`, account).Scan(&id, &owner)
+	err = m.MySQL.QueryRow(`SELECT id, owner FROM users WHERE username = ?`, account).Scan(&id, &owner)
 	if errors.Is(err, sql.ErrNoRows) {
 		return info, nil
 	}
@@ -599,6 +651,7 @@ func transferStart(a accountArgs) error {
 	if !accountRe.MatchString(a.Account) || !ipRe.MatchString(a.DestIP) || !tagRe.MatchString(a.Job) {
 		return errors.New("invalid transfer request")
 	}
+	os.Remove(transferMark(a.Account, "switched"))
 	logPath, rcPath := transferLog(a.Job), transferRC(a.Job)
 	if err := os.MkdirAll(filepath.Dir(logPath), 0755); err != nil {
 		return err
@@ -627,6 +680,7 @@ func transferStart(a accountArgs) error {
 
 func readTransferState(job string) transferState {
 	st := transferState{}
+	gone := unitGone(job) // before the exit code is read, it's written right before the unit ends
 	if raw, err := os.ReadFile(transferLog(job)); err == nil {
 		if len(raw) > 16<<10 {
 			raw = raw[len(raw)-16<<10:]
@@ -636,12 +690,21 @@ func readTransferState(job string) transferState {
 	if raw, err := os.ReadFile(transferRC(job)); err == nil {
 		st.Done = true
 		st.RC, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+	} else if gone {
+		st.Done, st.RC = true, transferDied
 	}
 	return st
 }
 
 // restoreSource undoes a live move's cutover, suspend kept the original vhosts and the transfer kept the original zones
 func (m *Manager) restoreSource(account string) error {
+	if transferUnfinished(account) {
+		out, err := exec.Command("opencli", "user-transfer", "--undo", "--account", account).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("user-transfer --undo failed: %s", strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
 	rows, err := m.MySQL.Query(`SELECT d.domain_url FROM domains d JOIN users u ON d.user_id = u.id WHERE u.username = ? OR u.username LIKE ?`, account, `SUSPENDED\_%\_`+account)
 	if err != nil {
 		return err
@@ -715,7 +778,7 @@ func writeKnownHosts(ip, key string) (string, error) {
 	return path, os.WriteFile(path, []byte(ip+" "+key+"\n"), 0600)
 }
 
-// mailSync copies mail that arrived after the move, it runs right before the source copy is deleted
+// mailSync is for an opencli without --mail-only, it copies everything again
 func (m *Manager) mailSync(a accountArgs) error {
 	if !ipRe.MatchString(a.DestIP) {
 		return errors.New("invalid destination")
@@ -741,10 +804,15 @@ func (m *Manager) mailSync(a accountArgs) error {
 		if strings.HasPrefix(store, "/") {
 			dir = filepath.Join(store, domain)
 		}
+		destDir := dir
+		// same rule as user-transfer, a shared folder there wins over the path used here
+		if strings.HasPrefix(store, "/") && mailPathRe.MatchString(a.MailStore) {
+			destDir = filepath.Join(a.MailStore, domain)
+		}
 		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 			continue
 		}
-		if out, err := exec.Command("rsync", "-azHAX", "--numeric-ids", "-e", remoteShell, dir+"/", "root@"+a.DestIP+":"+dir+"/").CombinedOutput(); err != nil {
+		if out, err := exec.Command("rsync", "-azHAX", "--numeric-ids", "-e", remoteShell, dir+"/", "root@"+a.DestIP+":"+destDir+"/").CombinedOutput(); err != nil {
 			return fmt.Errorf("mail sync for %s failed: %s", domain, strings.TrimSpace(string(out)))
 		}
 	}

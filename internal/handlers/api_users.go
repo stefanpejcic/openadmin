@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 )
 
 // APIUsers bundles the /api/users handlers.
@@ -361,6 +362,11 @@ func (a *APIUsers) handleCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if msg := newAccountError(body.Username, body.Password, body.Email, body.PlanName); msg != "" {
+		writeJSONError(w, http.StatusBadRequest, msg)
+		return
+	}
+
 	args := []string{"opencli", "user-add", body.Username, body.Password, body.Email, body.PlanName}
 	// a reseller always creates for themselves so opencli checks their limits, same as the GUI
 	if acting := APIUserFromContext(r); acting != nil && acting.Role == "reseller" {
@@ -405,6 +411,11 @@ func (a *APIUsers) handleChangePlan(w http.ResponseWriter, r *http.Request, user
 		return
 	}
 
+	if badOpencliValue(body.PlanName) || strings.HasPrefix(body.PlanName, "-") {
+		writeJSONError(w, http.StatusBadRequest, "Invalid plan name.")
+		return
+	}
+
 	output, runErr := apiCheckOutputRun("opencli", "user-change_plan", username, body.PlanName)
 	if runErr == nil {
 		dropOpenpanelFeaturesCache()
@@ -432,6 +443,9 @@ func (a *APIUsers) handlePatch(w http.ResponseWriter, r *http.Request, username 
 	json.NewDecoder(r.Body).Decode(&body)
 
 	switch {
+	case badOpencliValue(body.Password):
+		writeJSONError(w, http.StatusBadRequest, "Invalid password.")
+
 	case body.Password != "":
 		output, runErr := apiCheckOutputRun("opencli", "user-password", username, body.Password)
 		if runErr == nil {
@@ -520,7 +534,7 @@ func (a *APIUsers) ServeAutologin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := generateRandomToken(30)
-	if err := os.WriteFile(filepath.Join(tokenDir, "logintoken.txt"), []byte(token), 0600); err != nil {
+	if err := safefile.Write(filepath.Join(tokenDir, "logintoken.txt"), []byte(token), 0600); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}

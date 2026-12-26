@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 )
 
 // PanelPluginsDir holds one folder per user panel plugin, the folder name is also its module name in enabled_modules
@@ -316,5 +317,5 @@ func removeEnabledModule(configPath, name string) error {
 	if !changed {
 		return nil
 	}
-	return os.WriteFile(configPath, []byte(strings.Join(lines, "")), 0o644)
+	return safefile.Write(configPath, []byte(strings.Join(lines, "")), 0o644)
 }

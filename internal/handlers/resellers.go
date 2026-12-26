@@ -156,6 +156,11 @@ func (rs *Resellers) handlePost(w http.ResponseWriter, r *http.Request, currentU
 		// opencli already moved the log to the new name
 		activity.SetActor(r.Context(), r.FormValue("new_username"))
 	}
+	if success && action == "reset_password" && username == currentUser.Username {
+		if u, err := rs.DB.UserByUsername(username); err == nil {
+			auth.KeepLogin(r, rs.Sessions, u)
+		}
+	}
 	if success {
 		// only failures get the Error: prefix here, success flashes as is
 		auth.AddFlash(w, r, rs.Sessions, message, "success")
@@ -203,7 +208,7 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 		if admins.updatePasswordForUser(username, newPassword, currentUser) {
 			return true, "Password changed for reseller user: " + username
 		}
-		return false, "Failed changing password for reseller user: " + username
+		return false, "Failed changing password for reseller user: " + username + ". It must be 6-30 characters without spaces."
 
 	case "disable_2fa":
 		if admins.disable2FAForUser(username, currentUser) {

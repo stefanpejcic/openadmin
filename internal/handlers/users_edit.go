@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"openadmin/internal/activity"
 	"openadmin/internal/admindb"
@@ -91,7 +92,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 
 	// a form without the reseller field, like a bulk password change, leaves it alone
 	if resellerChanged {
-		if ok, errMsg := u.updateUserReseller(username, newReseller); !ok {
+		if ok, errMsg := u.updateUserReseller(userData.Username, newReseller); !ok {
 			auth.AddFlash(w, r, u.Sessions, "Error: "+errMsg, "error")
 			http.Redirect(w, r, "/users/"+username+"#stats", http.StatusSeeOther)
 			return
@@ -103,6 +104,11 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 			logUserAction(username, clientIP(r), "Administrator "+currentUser.Username+" changed reseller to "+newReseller+" for user "+username)
 			changes = append(changes, "Reseller changed to "+newReseller)
 		}
+	}
+
+	if badOpencliValue(newPassword) || badOpencliValue(newEmail) || badOpencliValue(newUsername) {
+		fail("saving changes", "invalid username, email or password")
+		return
 	}
 
 	if newEmail != "" && newEmail != oldEmail {
@@ -166,7 +172,7 @@ func (u *Users) updateUserReseller(username, newReseller string) (ok bool, errMs
 		}
 
 		ensureResellerLimitsFile(newReseller)
-		limits, limitsPath, ok := readResellerLimits(newReseller)
+		limits, _, ok := readResellerLimits(newReseller)
 		if !ok {
 			return false, "Failed to read limits for reseller '" + newReseller + "'."
 		}
@@ -184,8 +190,6 @@ func (u *Users) updateUserReseller(username, newReseller string) (ok bool, errMs
 		if resellerOverDisk(limits) {
 			return false, fmt.Sprintf("Reseller '%s' has reached the maximum disk usage limit.", newReseller)
 		}
-		limits["current_accounts"] = currentAccounts
-		writeResellerLimits(limitsPath, limits)
 	}
 
 	var err error
@@ -199,12 +203,9 @@ func (u *Users) updateUserReseller(username, newReseller string) (ok bool, errMs
 	}
 
 	if hasReseller {
-		if limits, limitsPath, ok := readResellerLimits(newReseller); ok {
-			var currentAccounts int
-			if err := u.MySQL.QueryRow(`SELECT COUNT(*) FROM users WHERE owner = ?`, newReseller).Scan(&currentAccounts); err == nil {
-				limits["current_accounts"] = currentAccounts
-				writeResellerLimits(limitsPath, limits)
-			}
+		var currentAccounts int
+		if err := u.MySQL.QueryRow(`SELECT COUNT(*) FROM users WHERE owner = ?`, newReseller).Scan(&currentAccounts); err == nil {
+			saveResellerAccounts(newReseller, currentAccounts)
 		}
 	}
 	return true, ""
@@ -263,10 +264,29 @@ func readResellerLimits(reseller string) (limits map[string]interface{}, path st
 	return limits, path, true
 }
 
-func writeResellerLimits(path string, limits map[string]interface{}) {
-	if out, err := json.MarshalIndent(limits, "", "  "); err == nil {
-		os.WriteFile(path, out, 0644)
+// opencliLockDir has the lock files of opencli, see conf.Lock there
+var opencliLockDir = "/run/lock/opencli"
+
+// saveResellerAccounts writes the number of accounts and keeps what opencli may have changed in the file meanwhile
+func saveResellerAccounts(reseller string, accounts int) {
+	path := paneldb.ResellerConfigDir + "/" + reseller + ".json"
+	os.MkdirAll(opencliLockDir, 0700)
+	lock, err := os.OpenFile(opencliLockDir+"/"+strings.ReplaceAll(strings.Trim(path, "/"), "/", "_")+".lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	if err == nil {
+		defer lock.Close()
+		syscall.Flock(int(lock.Fd()), syscall.LOCK_EX)
 	}
+	limits, _, ok := readResellerLimits(reseller)
+	if !ok {
+		return
+	}
+	limits["current_accounts"] = accounts
+	out, err := json.MarshalIndent(limits, "", "  ")
+	if err != nil || os.WriteFile(path+".tmp", out, 0644) != nil {
+		os.Remove(path + ".tmp")
+		return
+	}
+	os.Rename(path+".tmp", path)
 }
 
 // max_accounts can be "unlimited", 0 for no cap, or a number as JSON or string

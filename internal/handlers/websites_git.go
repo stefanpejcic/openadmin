@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -59,7 +58,7 @@ func readGitRepos(userContext string) []gitRepoFile {
 	if userContext == "" || strings.ContainsAny(userContext, "/\\") {
 		return nil
 	}
-	data, err := os.ReadFile(filepath.Join(WebsitesGitHome, userContext, "git", "repos.json"))
+	data, err := readHomeFile(filepath.Join(WebsitesGitHome, userContext, "git", "repos.json"))
 	if err != nil {
 		return nil
 	}

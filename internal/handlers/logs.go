@@ -17,6 +17,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -214,7 +215,7 @@ func (l *Logs) ServeEditLogs(w http.ResponseWriter, r *http.Request) {
 
 		encoded, err := json.MarshalIndent(parsed, "", "    ")
 		if err == nil {
-			err = os.WriteFile(LogPathsFile, encoded, 0644)
+			err = safefile.Write(LogPathsFile, encoded, 0644)
 		}
 		if err != nil {
 			auth.AddFlash(w, r, l.Sessions, "Error saving the file: "+err.Error()+". Please edit via terminal: "+LogPathsFile, "error")

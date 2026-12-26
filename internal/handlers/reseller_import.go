@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 )
 
 // ImportUploadDir holds uploaded backups, one folder per OpenAdmin account, a reseller can only restore from their own folder
@@ -152,9 +153,13 @@ func saveImportUpload(r *http.Request, username string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("Can't save upload: %v", err)
 		}
-		_, copyErr := io.Copy(tmp, part)
+		_, copyErr := io.Copy(tmp, &roomReader{r: part, dir: dir})
 		closeErr := tmp.Close()
 		part.Close()
+		if errors.Is(copyErr, errNoRoom) {
+			os.Remove(tmp.Name())
+			return "", copyErr
+		}
 		if copyErr != nil || closeErr != nil {
 			os.Remove(tmp.Name())
 			return "", errors.New("Upload was interrupted, try again.")
@@ -165,4 +170,30 @@ func saveImportUpload(r *http.Request, username string) (string, error) {
 		}
 		return dst, nil
 	}
+}
+
+var (
+	errNoRoom = errors.New("There isn't enough free disk space on the server for this backup.")
+	// importUploadReserve stays free, an upload must not fill the disk
+	importUploadReserve uint64 = 1 << 30
+)
+
+// roomReader stops an upload before the disk of dir is full
+type roomReader struct {
+	r    io.Reader
+	dir  string
+	left int
+}
+
+func (r *roomReader) Read(p []byte) (int, error) {
+	if r.left <= 0 {
+		var s syscall.Statfs_t
+		if syscall.Statfs(r.dir, &s) == nil && s.Bavail*uint64(s.Bsize) < importUploadReserve {
+			return 0, errNoRoom
+		}
+		r.left = 64 << 20
+	}
+	n, err := r.r.Read(p)
+	r.left -= n
+	return n, err
 }

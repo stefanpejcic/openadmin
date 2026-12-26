@@ -27,6 +27,7 @@ import (
 	"openadmin/internal/config"
 	"openadmin/internal/iplookup"
 	"openadmin/internal/paneldb"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -387,7 +388,12 @@ func readDiskUsageFor(userContext string) (diskUsage, bool) {
 
 // lastLineOf reads backwards from the end of path, resource_usage.txt keeps every snapshot so reading it whole gets slow
 func lastLineOf(path string) []byte {
-	f, err := os.Open(path)
+	root, name, err := openHome(path)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = root.Close() }()
+	f, err := openHomeFile(root, name, os.O_RDONLY)
 	if err != nil {
 		return nil
 	}
@@ -411,6 +417,10 @@ func lastLineOf(path string) []byte {
 		}
 		if chunk == size {
 			return buf
+		}
+		// a snapshot is a few KB, the account can make the file any size
+		if chunk > 1<<20 {
+			return nil
 		}
 	}
 }
@@ -452,7 +462,7 @@ func readUsageStatsAll() map[string]map[string]interface{} {
 
 // readUserNotes is /home/{context}/notes.txt, "" if missing
 func readUserNotes(context string) string {
-	raw, err := os.ReadFile("/home/" + context + "/notes.txt")
+	raw, err := readHomeFile("/home/" + context + "/notes.txt")
 	if err != nil {
 		return ""
 	}
@@ -498,6 +508,7 @@ func (u *Users) resellerScope(r *http.Request) string {
 
 type usersListPageData struct {
 	webtemplates.Chrome
+	Pager         *listPager
 	Users         []paneldb.RowMap
 	Plans         []paneldb.RowMap
 	MySQLIsDown   bool
@@ -687,6 +698,15 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	planNames, ownerNames, hasNoOwner := userFilterOptions(users)
+	plan, owner := r.URL.Query().Get("plan"), r.URL.Query().Get("owner")
+	if owner == "" {
+		owner = r.URL.Query().Get("reseller")
+	}
+	alerts := buildUsersUsageAlerts(widgets)
+	users, pager := pageRows(r, users, func(row paneldb.RowMap) string { return rowText(row, "username", "email", "owner", "server") }, func(row paneldb.RowMap) bool {
+		rowPlan, _ := row["name"].(string)
+		return (plan == "" || rowPlan == plan) && (owner == "" || rowText(row, "owner") == owner+" ")
+	})
 	chrome := buildChrome(r, "Users")
 	chrome.BulkActions = u.withImunifyScan(r, UsersBulkActions(plans, serverPublicIPs()))
 	// transfer runs through the admin-only /import/transfer routes, so resellers don't get it
@@ -699,10 +719,11 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 		HasNoOwner:    hasNoOwner,
 		Chrome:        chrome,
 		Users:         users,
+		Pager:         pager,
 		Plans:         plans,
 		MySQLIsDown:   mysqlIsDown,
 		Widgets:       widgets,
-		UsageAlerts:   buildUsersUsageAlerts(widgets),
+		UsageAlerts:   alerts,
 		Notes:         notesMapFor(users),
 		SortCol:       sortCol,
 		SortDirection: direction,
@@ -800,7 +821,7 @@ func firstIPFor(username string) string {
 }
 
 func userLocale(context string) string {
-	raw, err := os.ReadFile("/home/" + context + "/locale")
+	raw, err := readHomeFile("/home/" + context + "/locale")
 	if err != nil {
 		return ""
 	}
@@ -818,7 +839,7 @@ func userLocale(context string) string {
 
 func readEnvFile(context string) map[string]string {
 	out := map[string]string{}
-	raw, err := os.ReadFile("/home/" + context + "/.env")
+	raw, err := readHomeFile("/home/" + context + "/.env")
 	if err != nil {
 		return out
 	}
@@ -940,7 +961,7 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	featuresPath := FeatureSetPathForPlan(featureSet, userData.Owner.String)
 	hasCustomFeatures := false
-	if _, err := os.Stat(userFeaturesPath(userData.Context)); err == nil {
+	if _, err := readHomeFile(userFeaturesPath(userData.Context)); err == nil {
 		hasCustomFeatures = true
 		featuresPath = userFeaturesPath(userData.Context)
 	}
@@ -1047,7 +1068,7 @@ func (u *Users) HandleNotes(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusBadRequest, "Invalid content type. Expected JSON.")
 			return
 		}
-		if err := os.WriteFile("/home/"+userData.Context+"/notes.txt", []byte(body.Notes), 0644); err != nil {
+		if err := writeHomeFile("/home/"+userData.Context+"/notes.txt", []byte(body.Notes)); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "Failed to save notes")
 			return
 		}
@@ -1106,7 +1127,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 			logUserAction(username, clientIP(r), "Administrator "+currentUser.Username+" suspended user "+username)
 			auth.AddFlash(w, r, u.Sessions, "User '"+username+"' suspended successfully", "info")
 		} else {
-			auth.AddFlash(w, r, u.Sessions, "Error suspending user "+username, "error")
+			auth.AddFlash(w, r, u.Sessions, "Error suspending user "+username+busyReason(output), "error")
 		}
 
 	case "unsuspend":
@@ -1120,7 +1141,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 			logUserAction(plain, clientIP(r), "Administrator "+currentUser.Username+" unsuspended user "+plain)
 			auth.AddFlash(w, r, u.Sessions, "User '"+plain+"' unsuspended successfully", "info")
 		} else {
-			auth.AddFlash(w, r, u.Sessions, "Error unsuspending user "+plain, "error")
+			auth.AddFlash(w, r, u.Sessions, "Error unsuspending user "+plain+busyReason(output), "error")
 		}
 
 	case "delete":
@@ -1128,11 +1149,11 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Bad Request", http.StatusBadRequest)
 			return
 		}
-		success, _ := runOpenCLI("", "opencli", "user-delete", username, "-y")
+		success, output := runOpenCLI("", "opencli", "user-delete", username, "-y")
 		if success {
 			auth.AddFlash(w, r, u.Sessions, "User '"+username+"' deleted successfully", "info")
 		} else {
-			auth.AddFlash(w, r, u.Sessions, "Error deleting user "+username, "error")
+			auth.AddFlash(w, r, u.Sessions, "Error deleting user "+username+busyReason(output), "error")
 			http.Redirect(w, r, "/users", http.StatusSeeOther)
 			return
 		}
@@ -1164,7 +1185,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 		for _, k := range keys {
 			b.WriteString(k + "\n")
 		}
-		if err := os.WriteFile(userFeaturesPath(userData.Context), []byte(b.String()), 0644); err != nil {
+		if err := writeAdminFile(userFeaturesPath(userData.Context), []byte(b.String())); err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
@@ -1376,6 +1397,12 @@ func (u *Users) handleCreateUserPost(w http.ResponseWriter, r *http.Request) {
 		email = username
 	}
 
+	if msg := newAccountError(username, password, email, planName); msg != "" {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(w, "Error: %s\n\n", msg)
+		return
+	}
+
 	command := []string{"opencli", "user-add", username, password, email, planName, "--debug"}
 
 	currentUser := auth.CurrentUser(r)
@@ -1402,7 +1429,7 @@ func (u *Users) handleCreateUserPost(w http.ResponseWriter, r *http.Request) {
 		command = append(command, "--send-email")
 	}
 
-	if slave != "" && userCreateIPv4Re.MatchString(slave) {
+	if slave != "" && userCreateIPv4Re.MatchString(slave) && (currentUser == nil || currentUser.Role != "reseller") {
 		command = append(command, "--server="+slave)
 	}
 
@@ -1479,6 +1506,8 @@ func logUserAction(username, ip, action string) {
 	}
 	defer f.Close()
 	timestamp := time.Now().Format("2006-01-02 15:04:05")
+	// one action is one line
+	action = strings.NewReplacer("\r", " ", "\n", " ").Replace(action)
 	_, _ = f.WriteString(timestamp + "  " + ip + " " + action + "\n")
 }
 
@@ -1512,7 +1541,7 @@ func (u *Users) ServeResourceUsageHistory(w http.ResponseWriter, r *http.Request
 	}
 
 	context, _ := queryContextByUsername(u.MySQL, username)
-	raw, err := os.ReadFile("/home/" + context + "/resource_usage.txt")
+	raw, err := readHomeFile("/home/" + context + "/resource_usage.txt")
 	if err != nil {
 		http.Error(w, "Resource usage file not found.", http.StatusNotFound)
 		return
@@ -1745,11 +1774,11 @@ func (u *Users) HandleCustomMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if body.CustomMessage != nil && *body.CustomMessage != "" {
-			os.WriteFile(path, []byte(*body.CustomMessage), 0644)
+			safefile.Write(path, []byte(*body.CustomMessage), 0644)
 			writeJSON(w, map[string]string{"message": "Custom message for user " + username + " saved successfully."})
 		} else {
 			// an empty custom_message writes an empty file instead of deleting it
-			os.WriteFile(path, []byte(""), 0644)
+			safefile.Write(path, []byte(""), 0644)
 			writeJSON(w, map[string]string{"message": "Custom message for user " + username + " deleted successfully."})
 		}
 		return
@@ -1769,4 +1798,14 @@ func cpuCoresUsed(stats map[string]interface{}) string {
 		return statString(stats, "cpu", "usage", "human")
 	}
 	return fmt.Sprintf("%.1f cores", statFloat(stats, "cpu", "usage", "pct")*total/10000)
+}
+
+// busyReason says why opencli refused to touch an account another command is working on, "" for other errors
+func busyReason(output string) string {
+	for _, l := range strings.Split(output, "\n") {
+		if _, why, ok := strings.Cut(l, "' is busy ("); ok {
+			return " (" + why
+		}
+	}
+	return ""
 }

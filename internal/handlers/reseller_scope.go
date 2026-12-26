@@ -14,7 +14,9 @@ import (
 type resellerScope struct {
 	Reseller string
 	users    map[string]bool
-	domains  map[string]string // domain -> owning username
+	// the same accounts without the suspended prefix
+	plain   map[string]bool
+	domains map[string]string // domain -> owning username
 }
 
 // actingReseller returns the reseller behind a GUI session or API token, "" for administrators
@@ -36,7 +38,7 @@ func scopeFor(r *http.Request, db *sql.DB) *resellerScope {
 	if reseller == "" {
 		return nil
 	}
-	s := &resellerScope{Reseller: reseller, users: map[string]bool{}, domains: map[string]string{}}
+	s := &resellerScope{Reseller: reseller, users: map[string]bool{}, plain: map[string]bool{}, domains: map[string]string{}}
 	if db == nil {
 		return s
 	}
@@ -44,7 +46,7 @@ func scopeFor(r *http.Request, db *sql.DB) *resellerScope {
 		for rows.Next() {
 			var u string
 			if rows.Scan(&u) == nil {
-				s.users[u] = true
+				s.users[u], s.plain[stripSuspendedPrefix(u)] = true, true
 			}
 		}
 		rows.Close()
@@ -67,7 +69,7 @@ func (s *resellerScope) AllowsUser(username string) bool {
 	if s == nil {
 		return true
 	}
-	return s.users[stripSuspendedPrefix(username)] || s.users[username]
+	return s.users[username] || s.plain[stripSuspendedPrefix(username)]
 }
 
 func (s *resellerScope) AllowsDomain(domain string) bool {

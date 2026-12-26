@@ -11,6 +11,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/license"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -70,7 +71,7 @@ func moveLegacyStartupScript() {
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(newPath), 0755); err == nil {
-		_ = os.WriteFile(newPath, old, 0755)
+		_ = safefile.Write(newPath, old, 0755)
 	}
 }
 
@@ -124,7 +125,7 @@ func (c *CustomCode) ServeCustomCode(w http.ResponseWriter, r *http.Request) {
 			if customCodeEnterpriseFields[key] && !enterpriseOK {
 				continue
 			}
-			if err := os.WriteFile(customCodeFilePaths[key], customCodeContent(key, r.PostFormValue(key)), 0644); err != nil {
+			if err := safefile.Write(customCodeFilePaths[key], customCodeContent(key, r.PostFormValue(key)), 0644); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}

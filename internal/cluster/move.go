@@ -36,6 +36,10 @@ type Job struct {
 	Status     string    `json:"status"`
 	Step       string    `json:"step"`
 	Error      string    `json:"error,omitempty"`
+	NeedBytes  int64     `json:"need_bytes,omitempty"`
+	Needs      []string  `json:"needs,omitempty"`
+	MailAt     time.Time `json:"mail_at,omitzero"`
+	MailError  string    `json:"mail_error,omitempty"`
 	Log        string    `json:"log,omitempty"`
 	StartedAt  time.Time `json:"started_at"`
 	FinishedAt time.Time `json:"finished_at,omitempty"`
@@ -175,11 +179,14 @@ func (m *Manager) preflight(account, from, to, reseller string) (string, error) 
 	return owner, nil
 }
 
-// StartMove validates and kicks off an account move in the background
-func (m *Manager) StartMove(account, from, to string, live bool, reseller string) (*Job, error) {
+// StartMove validates and kicks off an account move in the background, accept has the codes of the warnings the admin agreed to
+func (m *Manager) StartMove(account, from, to string, live bool, reseller string, accept []string) (*Job, error) {
 	if !m.IsMaster() {
 		return nil, errors.New("multi-server requires a valid Enterprise license")
 	}
+	// one at a time, so two moves can't both count on the same free space
+	m.moveMu.Lock()
+	defer m.moveMu.Unlock()
 	owner, err := m.preflight(account, from, to, reseller)
 	if err != nil {
 		return nil, err
@@ -189,9 +196,17 @@ func (m *Manager) StartMove(account, from, to string, live bool, reseller string
 			return nil, fmt.Errorf("account %s already has an unfinished move", account)
 		}
 	}
+	check, err := m.waitCheck(account, from, to)
+	if err != nil {
+		return nil, err
+	}
+	if err := check.verdict(accept); err != nil {
+		return nil, err
+	}
 	job := &Job{
 		ID: randomHex(8), Account: account, From: from, To: to, FromName: m.serverName(from), ToName: m.serverName(to),
 		Live: live, Owner: owner, Reseller: reseller, Status: JobRunning, Step: "preparing", StartedAt: time.Now(),
+		NeedBytes: check.Needed, Needs: check.needs,
 	}
 	if err := m.update(func(s *State) error {
 		s.Jobs = append(s.Jobs, job)
@@ -209,11 +224,17 @@ func (m *Manager) StartMove(account, from, to string, live bool, reseller string
 
 func (m *Manager) saveJob(id string, fn func(*Job)) {
 	_ = m.update(func(s *State) error {
-		for _, j := range s.Jobs {
+		// a changed copy, others may still be reading the list they got from State
+		jobs := make([]*Job, len(s.Jobs))
+		for i, j := range s.Jobs {
+			jobs[i] = j
 			if j.ID == id {
-				fn(j)
+				changed := *j
+				fn(&changed)
+				jobs[i] = &changed
 			}
 		}
+		s.Jobs = jobs
 		return nil
 	})
 }
@@ -237,6 +258,12 @@ func (m *Manager) runMove(job Job) {
 		return
 	}
 	m.saveJob(job.ID, func(j *Job) { j.Step = "authorizing ssh" })
+	// without the host key the copy would go as root to a server nobody verified
+	var hostKey string
+	if err := m.call(job.To, "ssh_hostkey", nil, &hostKey); err != nil {
+		m.failMove(job, err)
+		return
+	}
 	var pub string
 	if err := m.call(job.From, "ssh_key", nil, &pub); err != nil {
 		m.failMove(job, err)
@@ -247,9 +274,7 @@ func (m *Manager) runMove(job Job) {
 		return
 	}
 	m.saveJob(job.ID, func(j *Job) { j.Step = "copying account" })
-	args := accountArgs{Account: job.Account, Job: job.ID, DestIP: destIP, Live: job.Live}
-	// a server without an ed25519 host key stays on the old unverified connection
-	_ = m.call(job.To, "ssh_hostkey", nil, &args.HostKey)
+	args := accountArgs{Account: job.Account, Job: job.ID, DestIP: destIP, HostKey: hostKey, Live: job.Live}
 	if err := m.call(job.From, "transfer_start", args, nil); err != nil {
 		_ = m.call(job.To, "ssh_revoke", sshAuthorizeArgs{Tag: job.ID}, nil)
 		m.failMove(job, err)
@@ -272,21 +297,22 @@ func (m *Manager) watchMove(job Job) {
 			continue
 		}
 		m.revokeWithRetry(job)
+		late := ""
 		if st.RC != 0 {
-			// the name wasn't on the destination when we started, so whatever is there now is ours
-			rollbackErr := m.retryCall(job.To, "account_delete", accountArgs{Account: job.Account})
 			msg := fmt.Sprintf("user-transfer exited with code %d", st.RC)
-			if rollbackErr != nil {
-				msg += ", could not remove the partial copy: " + rollbackErr.Error()
-			} else {
-				msg += ", partial copy removed from " + job.ToName
+			if st.RC == transferDied {
+				msg = "the transfer was cut off on " + job.FromName
 			}
-			m.failMove(job, errors.New(msg))
-			return
+			if !m.switched(job) {
+				m.failMove(job, errors.New(msg+m.undoMove(job)))
+				return
+			}
+			late = msg + " after the visitors were switched, so the copy was kept. Check it before you finish the move"
 		}
 		resellerErr := m.finishReseller(job)
 		// a dedicated ip belongs to the old server, the copy goes on the new server's shared ip
 		ipErr := m.retryCall(job.To, "account_shared_ip", accountArgs{Account: job.Account})
+		down := m.servicesAfter(job)
 		m.saveJob(job.ID, func(j *Job) {
 			j.Status, j.Step, j.FinishedAt = JobCopied, "copied, waiting for you to finish", time.Now()
 			Notify("Account copied", job.Account+" is on "+job.ToName+" now, delete it from "+job.FromName+" once DNS has moved, or cancel the move.", "info")
@@ -295,6 +321,12 @@ func (m *Manager) watchMove(job Job) {
 			}
 			if ipErr != nil {
 				j.Error = strings.TrimPrefix(j.Error+"; ", "; ") + "the account moved but couldn't be switched to the shared ip: " + ipErr.Error()
+			}
+			if late != "" {
+				j.Error = strings.TrimPrefix(j.Error+"; ", "; ") + late
+			}
+			if down != "" {
+				j.Error = strings.TrimPrefix(j.Error+"; ", "; ") + down
 			}
 		})
 		return
@@ -305,14 +337,7 @@ func (m *Manager) watchMove(job Job) {
 
 // destination restarts its admin at the end of a transfer, so its first answers can fail
 func (m *Manager) retryCall(id, action string, data any) error {
-	var err error
-	for i := 0; i < 12; i++ {
-		if err = m.call(id, action, data, nil); err == nil {
-			return nil
-		}
-		time.Sleep(5 * time.Second)
-	}
-	return err
+	return m.retryCallOut(id, action, data, nil)
 }
 
 func (m *Manager) revokeWithRetry(job Job) {
@@ -360,9 +385,23 @@ func (m *Manager) finishMove(id string, deleteFromSource bool) error {
 	target, status := job.To, JobCancelled
 	if deleteFromSource {
 		target, status = job.From, JobFinalized
-		if err := m.finalMailSync(*job); err != nil {
+		var there bool
+		if err := m.call(job.To, "has_account", accountArgs{Account: job.Account}, &there); err != nil {
 			return fmt.Errorf("nothing was deleted: %w", err)
 		}
+		if !there {
+			return fmt.Errorf("nothing was deleted: %s isn't on %s anymore", job.Account, job.ToName)
+		}
+		if err := m.lastMail(*job); err != nil {
+			return fmt.Errorf("nothing was deleted: %w", err)
+		}
+	}
+	if !deleteFromSource {
+		if m.mailRun("move " + id).Running {
+			return errors.New("new email is being copied, try again in a few minutes")
+		}
+		// a restart during an email sync can leave its key there
+		_ = m.call(job.To, "ssh_revoke", sshAuthorizeArgs{Tag: job.ID}, nil)
 	}
 	if err := m.call(target, "account_delete", accountArgs{Account: job.Account}, nil); err != nil {
 		return err
@@ -384,35 +423,6 @@ func (m *Manager) finishMove(id string, deleteFromSource bool) error {
 		Notify("Account move cancelled", job.Account+" stays on "+job.FromName+", the copy on "+job.ToName+" was removed.", "info")
 	}
 	return nil
-}
-
-// finalMailSync brings over mail that reached the source while dns was still catching up
-func (m *Manager) finalMailSync(job Job) error {
-	fromIP, err := m.serverIP(job.From)
-	if err != nil {
-		return err
-	}
-	destIP, err := m.serverIP(job.To)
-	if err != nil {
-		return err
-	}
-	var hostKey, pub string
-	if err := m.call(job.To, "ssh_hostkey", nil, &hostKey); err != nil {
-		return err
-	}
-	if err := m.call(job.From, "ssh_key", nil, &pub); err != nil {
-		return err
-	}
-	tag := randomHex(8)
-	if err := m.call(job.To, "ssh_authorize", sshAuthorizeArgs{Pub: pub, From: fromIP, Tag: tag}, nil); err != nil {
-		return err
-	}
-	defer func() {
-		if err := m.retryCall(job.To, "ssh_revoke", sshAuthorizeArgs{Tag: tag}); err != nil {
-			m.saveJob(job.ID, func(j *Job) { j.Error = "ssh key still authorized on " + job.ToName + ": " + err.Error() })
-		}
-	}()
-	return m.call(job.From, "mail_sync", accountArgs{Account: job.Account, DestIP: destIP, HostKey: hostKey}, nil)
 }
 
 // FinalizeMove removes the source copy once dns points at the destination

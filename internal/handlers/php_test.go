@@ -298,8 +298,8 @@ func TestServePHPDefaultVersionResellerNotOwnerDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	mock.ExpectQuery(regexp.QuoteMeta(`SELECT 1 FROM users WHERE username = ? AND owner = ? LIMIT 1`)).
-		WithArgs("bob", "caller").
+	mock.ExpectQuery(regexp.QuoteMeta(`SUBSTRING(username, 26) = ?)) AND owner = ? LIMIT 1`)).
+		WithArgs("bob", "bob", "caller").
 		WillReturnError(sql.ErrNoRows)
 
 	p := &PHP{MySQL: db}

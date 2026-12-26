@@ -12,6 +12,7 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -175,7 +176,7 @@ func (l *Limits) ServeLimits(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if err := os.WriteFile(GlobalEnvPath, []byte(strings.Join(newLines, "")), 0644); err != nil {
+		if err := safefile.Write(GlobalEnvPath, []byte(strings.Join(newLines, "")), 0644); err != nil {
 			auth.AddFlash(w, r, l.Sessions, "Failed to update limits: "+err.Error(), "error")
 		} else {
 			res := applyLimitsLive(changed)

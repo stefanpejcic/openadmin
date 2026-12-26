@@ -328,7 +328,7 @@ func addBackupSizes(run *summaryBackup) {
 		if ctx == "" {
 			ctx = a.Username
 		}
-		raw, err := os.ReadFile(filepath.Join(backupHomeDir, ctx, "available_backups.json"))
+		raw, err := readHomeFile(filepath.Join(backupHomeDir, ctx, "available_backups.json"))
 		if err != nil {
 			continue
 		}

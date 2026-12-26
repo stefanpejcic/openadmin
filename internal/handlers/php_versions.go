@@ -4,7 +4,6 @@ package handlers
 
 import (
 	"net/http"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -153,7 +152,7 @@ var phpFPMServiceRE = regexp.MustCompile(`^php-fpm-(\d+\.\d+)$`)
 
 // reads php-fpm-<version> services straight from the context's docker-compose.yml, sorted, swapped in tests
 var availablePHPVersionsRun = func(context string) ([]string, error) {
-	data, err := os.ReadFile(filepath.Join("/home", context, "docker-compose.yml"))
+	data, err := readHomeFile(filepath.Join("/home", context, "docker-compose.yml"))
 	if err != nil {
 		return nil, err
 	}

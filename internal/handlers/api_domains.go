@@ -62,7 +62,7 @@ func (a *APIDomains) HandleAddDomain(w http.ResponseWriter, r *http.Request) {
 		Docroot  string `json:"docroot"`
 	}
 	if json.NewDecoder(r.Body).Decode(&body) != nil {
-		writeJSONError(w, http.StatusInternalServerError, "Invalid JSON body")
+		writeJSONError(w, http.StatusBadRequest, "Invalid JSON body")
 		return
 	}
 
@@ -116,10 +116,11 @@ func (a *APIDomains) HandleDomainAction(w http.ResponseWriter, r *http.Request) 
 	args := []string{"opencli", cliCmd, domain}
 	switch cliCmd {
 	case "domains-suspend":
-		// body is optional, {"template": "dmca", "comment": "..."}
+		// body is optional, {"template": "dmca", "comment": "...", "services": ["web", "mail", "ftp"]}
 		var body struct {
-			Template string `json:"template"`
-			Comment  string `json:"comment"`
+			Template string   `json:"template"`
+			Comment  string   `json:"comment"`
+			Services []string `json:"services"`
 		}
 		if r.ContentLength != 0 && json.NewDecoder(r.Body).Decode(&body) != nil {
 			writeJSONError(w, http.StatusBadRequest, "Invalid JSON body")
@@ -135,6 +136,16 @@ func (a *APIDomains) HandleDomainAction(w http.ResponseWriter, r *http.Request) 
 		}
 		if c := strings.TrimSpace(body.Comment); c != "" {
 			args = append(args, "--comment="+c)
+		}
+		if body.Services != nil {
+			only, err := onlyArg(body.Services)
+			if err != nil {
+				writeJSONError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			if only != "" {
+				args = append(args, only)
+			}
 		}
 	case "domains-unsuspend":
 		args = append(args, "--by=admin")
@@ -164,7 +175,7 @@ func (a *APIDomains) ServeDomainDocroot(w http.ResponseWriter, r *http.Request) 
 			Docroot string `json:"docroot"`
 		}
 		if json.NewDecoder(r.Body).Decode(&body) != nil {
-			writeJSONError(w, http.StatusInternalServerError, "Invalid JSON body")
+			writeJSONError(w, http.StatusBadRequest, "Invalid JSON body")
 			return
 		}
 		if body.Docroot == "" {

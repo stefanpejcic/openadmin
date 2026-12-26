@@ -448,7 +448,7 @@ func updateContainerRAMOrCPU(context, containerName, action, value string) (cont
 	}
 
 	envPath := filepath.Join(path, ".env")
-	raw, err := os.ReadFile(envPath)
+	raw, err := readHomeFile(envPath)
 	if err != nil {
 		return containerActionResult{IsDict: true, Message: fmt.Sprintf(".env file not found at %s", envPath)}, nil
 	}
@@ -468,14 +468,14 @@ func updateContainerRAMOrCPU(context, containerName, action, value string) (cont
 		}
 		lines = append(lines, envVar+`="`+value+"\"\n")
 	}
-	if err := os.WriteFile(envPath, []byte(strings.Join(lines, "")), 0644); err != nil {
+	if err := writeHomeFile(envPath, []byte(strings.Join(lines, ""))); err != nil {
 		return containerActionResult{IsDict: true, Message: fmt.Sprintf("Failed to update .env: %v", err)}, nil
 	}
 	if lowerAction == "pids" {
 		composePath := filepath.Join(path, "docker-compose.yml")
-		if compose, err := os.ReadFile(composePath); err == nil {
+		if compose, err := readHomeFile(composePath); err == nil {
 			if fixed, changed := pidsFromEnv(string(compose), containerName, envVar); changed {
-				writeKeepingOwner(composePath, fixed)
+				writeHomeFile(composePath, []byte(fixed))
 			}
 		}
 	}
@@ -803,6 +803,11 @@ func (u *Users) ServeContainerInspect(w http.ResponseWriter, r *http.Request) {
 	currentUser := auth.CurrentUser(r)
 	if !paneldb.CheckIfOwnerForUser(u.MySQL, username, currentUser.Username, currentUser.Role) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	// podman would read --out=<file> as an option
+	if !terminalNameRe.MatchString(r.PathValue("container_name")) {
+		http.Error(w, "Invalid container name", http.StatusBadRequest)
 		return
 	}
 	context, _ := queryContextByUsername(u.MySQL, username)

@@ -246,9 +246,18 @@ func validTOTP(user *admindb.User, code string) bool {
 	return valid
 }
 
+// loginTOTP is validTOTP for logging in, an account gets only so many tries. On the page a code works once, a script can log in twice with it
+func loginTOTP(user *admindb.User, code string, once bool) bool {
+	used := ""
+	if once {
+		used = strings.TrimSpace(code)
+	}
+	return auth.Codes.Check(user.ID, used, time.Now(), func() bool { return validTOTP(user, code) })
+}
+
 // apiTOTPOK asks an API login for the 2FA code when the account has it on, and writes the error itself
 func apiTOTPOK(w http.ResponseWriter, user *admindb.User, code string) bool {
-	if !user.TOTPEnabled || validTOTP(user, code) {
+	if !user.TOTPEnabled || (code != "" && loginTOTP(user, code, false)) {
 		return true
 	}
 	if code == "" {
@@ -274,7 +283,7 @@ func (l *Login) HandleTwoFASubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code := strings.TrimSpace(r.FormValue("code"))
-	if !validTOTP(user, code) {
+	if !loginTOTP(user, code, true) {
 		auth.AddFlash(w, r, l.Sessions, "Invalid authentication code. Please try again.", "danger")
 		l.ServeTwoFAPage(w, r)
 		return
@@ -547,6 +556,9 @@ func (l *Login) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	// cut any live web terminal this admin left open, the session cookie is about to go away
 	if u := auth.CurrentUser(r); u != nil {
 		closeWebTerminalsForAdmin(u.Username)
+		if sess, err := l.Sessions.Get(r); err == nil {
+			auth.EndLogin(sess, u)
+		}
 	}
 	_ = auth.LogoutUser(w, r, l.Sessions)
 	auth.AddFlash(w, r, l.Sessions, "Logged out successfully", "success")

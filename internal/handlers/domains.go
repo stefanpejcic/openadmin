@@ -187,6 +187,7 @@ func annotateDomainsWithWebserverInfo(db *sql.DB, domains []paneldb.RowMap) {
 
 type domainsListPageData struct {
 	webtemplates.Chrome
+	Pager         *listPager
 	Domains       []paneldb.RowMap
 	Traffic       map[string]*trafficSpark
 	PHPVersions   map[string]interface{}
@@ -232,6 +233,10 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 			dom["suspended_by"], dom["suspend_reason"], dom["suspend_comment"] = s.By, s.Reason, s.Comment
 		}
 
+		if services, comment := suspendedServices(domainURL); services != "" {
+			dom["suspended_services"], dom["services_comment"] = services, comment
+		}
+
 		health := checkDomainSSLHealth(domainURL, conf.SSL, tlsIndex)
 		dom["ssl_problem"] = health.Status
 		dom["hsts_blocker"] = hstsBlocker(domainURL, conf.SSL, health)
@@ -259,11 +264,17 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ssl, owner := r.URL.Query().Get("ssl"), r.URL.Query().Get("owner")
+	domains, pager := pageRows(r, domains, func(row paneldb.RowMap) string { return rowText(row, "domain_url", "username", "docroot") }, func(row paneldb.RowMap) bool {
+		problem, _ := row["ssl_problem"].(string)
+		return (ssl == "" || problem != "") && (owner == "" || strings.Contains(rowText(row, "username"), owner))
+	})
 	chrome := buildChrome(r, "Domains")
 	chrome.BulkActions = DomainsBulkActions(d.ownerPHPVersions(domains))
 	renderGzip(w, r, "domains_list.html", domainsListPageData{
 		Chrome:        chrome,
 		Domains:       domains,
+		Pager:         pager,
 		Traffic:       sparks,
 		PHPVersions:   phpVersionsEOL(),
 		MySQLIsDown:   mysqlIsDown,
@@ -445,6 +456,18 @@ func (d *Domains) HandleToggleFeature(w http.ResponseWriter, r *http.Request) {
 		}
 		if comment := strings.TrimSpace(r.FormValue("comment")); comment != "" {
 			cliArgs = append(cliArgs, "--comment="+comment)
+		}
+		// only the dialog has the checkboxes, bulk suspends the website
+		if r.FormValue("services_shown") != "" {
+			only, err := onlyArg(r.Form["services"])
+			if err != nil {
+				_ = auth.AddFlash(w, r, d.Sessions, "Error: "+err.Error(), "error")
+				http.Redirect(w, r, "/domains", http.StatusSeeOther)
+				return
+			}
+			if only != "" {
+				cliArgs = append(cliArgs, only)
+			}
 		}
 		action = "executed"
 	case "unsuspend":

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"openadmin/internal/safefile"
 	"openadmin/internal/sieveparser"
 )
 
@@ -75,7 +76,8 @@ func emailFilterCount(mailDir, address string) int {
 	if !ok || mailDir == "" || user == "" || strings.ContainsAny(user+domain, "/\\") || strings.Contains(address, "..") || strings.HasPrefix(user, ".") {
 		return 0
 	}
-	raw, err := os.ReadFile(filepath.Join(mailDir, user, "home", ".dovecot.sieve"))
+	// mailboxes can be in the account's own home
+	raw, err := readUnder(mailDir, filepath.Join(user, "home", ".dovecot.sieve"))
 	if err != nil {
 		return 0
 	}
@@ -165,7 +167,7 @@ func writeEmailSieve(path, content string) error {
 		chownLike(mailbox, ref)
 		chownLike(home, ref)
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := safefile.Write(path, []byte(content), 0o644); err != nil {
 		return err
 	}
 	chownLike(path, ref)

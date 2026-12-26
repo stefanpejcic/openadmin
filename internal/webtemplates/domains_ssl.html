@@ -145,15 +145,17 @@
     const validIcon = `<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Valid</span>`;
     const invalidIcon = `<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Invalid</span>`;
 
+    // a customer's own certificate can have anything in these names
+    const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const row = (k, v) => `<div class="flex flex-col gap-1 py-2.5 sm:flex-row sm:justify-between sm:gap-4"><dt class="text-sm text-gray-600 dark:text-gray-400">${k}</dt><dd class="break-all text-sm font-medium text-gray-900 sm:text-right dark:text-gray-50">${v}</dd></div>`;
     const html = `<dl class="divide-y divide-gray-200 dark:divide-gray-800">`
       + row('Status', isValid ? validIcon : invalidIcon)
       + row('Valid from', formatDate(cert.notBefore.value))
       + row('Valid to', formatDate(cert.notAfter.value))
-      + row('Issuer', formatRDN(cert.issuer))
-      + row('Subject', formatRDN(cert.subject))
+      + row('Issuer', esc(formatRDN(cert.issuer)))
+      + row('Subject', esc(formatRDN(cert.subject)))
       + row('Serial number', `<span class="font-mono">${serialHex}</span>`)
-      + row('Signature algorithm', cert.signatureAlgorithm.algorithmId)
+      + row('Signature algorithm', esc(cert.signatureAlgorithm.algorithmId))
       + `</dl>`;
 
     document.getElementById('certData').innerHTML = html;

@@ -6,9 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -102,12 +100,11 @@ func webserverApply(userContext, ws string) (string, error) {
 
 // saveWebserverFile writes content to path and applies it, saved says whether the new file stayed on disk; a config the webserver rejects is reverted to the previous file
 func saveWebserverFile(path, content, userContext, ws string) (action string, saved bool, err error) {
-	root, err := os.OpenRoot(filepath.Dir(path))
+	root, name, err := openHome(path)
 	if err != nil {
 		return "", false, err
 	}
 	defer func() { _ = root.Close() }()
-	name := filepath.Base(path)
 	old, readErr := readRootFile(root, name)
 	existed := readErr == nil
 	// in place: the main conf is a single-file bind mount, a new inode would never reach the container

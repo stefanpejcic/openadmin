@@ -337,6 +337,14 @@ func newHandler(d appDeps) (http.Handler, error) {
 	}
 
 	sessions := auth.NewManager(d.SecretKey, d.UseTLS)
+	if err := auth.LoadLoggedOut(); err != nil && d.Logger != nil {
+		d.Logger.Printf("the list of logged out sessions could not be read: %v", err)
+	}
+	if d.AdminDB != nil {
+		if err := auth.LoadOldLogins(d.AdminDB); err != nil && d.Logger != nil {
+			d.Logger.Printf("logins from before the update have to log in again: %v", err)
+		}
+	}
 	loginRateLimiter := auth.NewPerIPLimiter(d.LoginRatePerMin, 5)
 
 	login := handlers.NewLogin(d.AdminDB, sessions, loginRateLimiter, d.LoginBlockLimit)
@@ -1266,6 +1274,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 		DashCounts:    handlers.ClusterDashCounts(d.MySQL),
 	}
 	cluster.DropFeaturesCache = handlers.DropFeaturesCache
+	cluster.LowPrio = handlers.LowPrio
 	server.TrustedProxy = clusterManager.IsMasterAddr
 	go clusterManager.LearnMasterAddr()
 	clusterManager.RunBackground()
@@ -1313,6 +1322,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/server/cluster/promote", apiCluster(clusterPage.RequireLicense(clusterPage.HandlePromote)))
 	mux.HandleFunc("POST /api/server/cluster/update", apiCluster(clusterPage.RequireLicense(clusterPage.HandleUpdate)))
 	mux.HandleFunc("POST /api/server/cluster/move", apiCluster(clusterPage.RequireLicense(clusterPage.HandleMove)))
+	mux.HandleFunc("POST /api/server/cluster/move/check", apiCluster(clusterPage.RequireLicense(clusterPage.HandleMoveCheck)))
 	mux.HandleFunc("POST /api/server/cluster/move/{id}/{action}", apiCluster(clusterPage.HandleMoveFinish))
 
 	csrfMiddleware := csrf.Protect(deriveCSRFKey(d.SecretKey),
@@ -1322,6 +1332,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 		csrf.Path("/"),
 		csrf.ErrorHandler(handlers.CSRFErrorHandler()),
 	)
+
+	auth.WriteGuard = handlers.SuspendedGuard(d.MySQL, sessions)
 
 	var handler http.Handler = handlers.NotFoundHandler(mux)
 	handler = handlers.SecurityRecheckMiddleware(handler)

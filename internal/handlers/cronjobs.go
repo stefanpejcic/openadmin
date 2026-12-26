@@ -12,6 +12,7 @@ import (
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -119,7 +120,7 @@ func addOrUpdateCron(lineNumber int, schedule string, loggingEnabled bool) error
 	if trailingNewline {
 		out += "\n"
 	}
-	return os.WriteFile(CronFilePath, []byte(out), 0644)
+	return safefile.Write(CronFilePath, []byte(out), 0644)
 }
 
 type cronsPageData struct {

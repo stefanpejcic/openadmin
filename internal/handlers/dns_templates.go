@@ -3,11 +3,11 @@ package handlers
 
 import (
 	"net/http"
-	"os"
 
 	"github.com/gorilla/csrf"
 
 	"openadmin/internal/auth"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -27,10 +27,10 @@ func (d *DNSTemplates) ServeDNSZoneTemplates(w http.ResponseWriter, r *http.Requ
 	if r.Method == http.MethodPost {
 		r.ParseForm()
 		if formHasKey(r, "zone_template_ipv4") {
-			os.WriteFile(DNSZoneTemplateIPv4Path, []byte(r.PostFormValue("zone_template_ipv4")), 0644)
+			safefile.Write(DNSZoneTemplateIPv4Path, []byte(r.PostFormValue("zone_template_ipv4")), 0644)
 		}
 		if formHasKey(r, "zone_template_ipv6") {
-			os.WriteFile(DNSZoneTemplateIPv6Path, []byte(r.PostFormValue("zone_template_ipv6")), 0644)
+			safefile.Write(DNSZoneTemplateIPv6Path, []byte(r.PostFormValue("zone_template_ipv6")), 0644)
 		}
 		auth.AddFlash(w, r, d.Sessions, "Template updated successfully!", "success")
 	}

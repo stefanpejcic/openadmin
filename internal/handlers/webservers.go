@@ -80,7 +80,11 @@ func orderWebservers(names []string) []string {
 
 // availableWebservers lists the webservers defined in a compose file, or the built-in list if there are none
 func availableWebservers(composePath string) []string {
-	raw, err := os.ReadFile(composePath)
+	read := os.ReadFile
+	if strings.HasPrefix(composePath, "/home/") {
+		read = readHomeFile
+	}
+	raw, err := read(composePath)
 	if err == nil {
 		if names, err := webserverServicesInComposeData(raw); err == nil && len(names) > 0 {
 			return names

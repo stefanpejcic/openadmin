@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 )
 
 // APIServices holds the /api/services and /api/service/{action}/{name} handlers
@@ -46,7 +47,7 @@ func (s *APIServices) ServeServicesFile(w http.ResponseWriter, r *http.Request) 
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if err := os.WriteFile(ServicesConfigPath, pretty, 0644); err != nil {
+	if err := safefile.Write(ServicesConfigPath, pretty, 0644); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

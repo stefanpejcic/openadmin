@@ -17,6 +17,7 @@ import (
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
 
@@ -82,7 +83,7 @@ func copyFileWithMode(src, dst string) error {
 	if info, statErr := os.Stat(src); statErr == nil {
 		mode = info.Mode()
 	}
-	return os.WriteFile(dst, data, mode)
+	return safefile.Write(dst, data, mode)
 }
 
 // a resource record line: "name TTL IN TYPE" or an indented "IN TYPE" continuing the previous name
@@ -144,12 +145,14 @@ func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request)
 			u, _ := row["domain_url"].(string)
 			return scope.AllowsDomain(u)
 		})
+		domains, pager := pageRows(r, domains, func(row paneldb.RowMap) string { return rowText(row, "domain_url", "username") }, nil)
 		for _, row := range domains {
 			u, _ := row["domain_url"].(string)
 			addZoneSummary(row, u)
 		}
 		webtemplates.Render(w, "domains_dns_zone_editor.html", mergeChrome(map[string]interface{}{
 			"Domains":     domains,
+			"Pager":       pager,
 			"MySQLIsDown": mysqlIsDown,
 			"DomainName":  "",
 			"CSRFToken":   csrf.Token(r),
@@ -193,7 +196,7 @@ func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request)
 					return err
 				}
 			}
-			if err := os.WriteFile(bindFilePath, []byte(bindContentForm), 0644); err != nil {
+			if err := safefile.Write(bindFilePath, []byte(bindContentForm), 0644); err != nil {
 				return err
 			}
 

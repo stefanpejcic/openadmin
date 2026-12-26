@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"openadmin/internal/auth"
 	"openadmin/internal/paneldb"
 	"openadmin/internal/podman"
+	"openadmin/internal/safefile"
 )
 
 // userWebserverOptions is what the user's own compose file defines as webservers, with the current one kept in so the select still shows it
@@ -46,7 +46,7 @@ func setUserEnvValue(context, key, value string) error {
 			lines[i] = key + `="` + value + "\"\n"
 		}
 	}
-	return os.WriteFile(path, []byte(strings.Join(lines, "")), 0644)
+	return safefile.Write(path, []byte(strings.Join(lines, "")), 0644)
 }
 
 // userDomainCount is how many domains username has, ownership already checked
@@ -166,10 +166,7 @@ func (u *Users) setUserLocale(context, locale string) (string, error) {
 		return "", fmt.Errorf("unknown or not-installed locale: %s", locale)
 	}
 	path := "/home/" + context + "/locale"
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(path, []byte(locale), 0644); err != nil {
+	if err := writeHomeFile(path, []byte(locale)); err != nil {
 		return "", err
 	}
 	return "changed locale to " + locale + " for user in context " + context, nil

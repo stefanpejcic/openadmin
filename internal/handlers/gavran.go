@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"openadmin/internal/safefile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,7 +63,7 @@ func ensureGavranEnv() error {
 	content := "# made by OpenAdmin, the panel sends GAVRAN_EMBED_SECRET with every request\n" +
 		"GAVRAN_SECRET_KEY=" + base64.StdEncoding.EncodeToString(key) + "\n" +
 		"GAVRAN_EMBED_SECRET=" + hex.EncodeToString(embed) + "\n"
-	return os.WriteFile(GavranEnvPath, []byte(content+string(old)), 0o600)
+	return safefile.Write(GavranEnvPath, []byte(content+string(old)), 0o600)
 }
 
 // syncGavran starts or removes the gavran container after the modules were saved, so it only runs and gets pulled while its module is on
