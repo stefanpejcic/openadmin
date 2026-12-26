@@ -77,15 +77,16 @@ func determineLogStatus(path string) string {
 		return "running"
 	}
 
-	lastLine := strings.TrimSpace(lines[len(lines)-1])
-	switch {
-	case strings.Contains(lastLine, "SUCCESS:"):
-		return "completed"
-	case strings.Contains(lastLine, "FATAL ERROR:"):
-		return "failed"
-	default:
-		return "unknown"
+	// the result isn't always the last line, the scripts still log that they clean up
+	for i := len(lines) - 1; i >= 0; i-- {
+		switch {
+		case strings.Contains(lines[i], "SUCCESS:"):
+			return "completed"
+		case strings.Contains(lines[i], "FATAL ERROR:"):
+			return "failed"
+		}
 	}
+	return "unknown"
 }
 
 // user-restore runs in the background so wait a bit for its log to show up before redirecting, otherwise the admin has to refresh (#1030)

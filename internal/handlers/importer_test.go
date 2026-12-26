@@ -119,6 +119,12 @@ func TestDetermineLogStatusCompletedAndFailed(t *testing.T) {
 		t.Fatalf("expected failed, got %q", got)
 	}
 
+	// what the import scripts log when they stop
+	os.WriteFile(failed, []byte("Starting import\nPID: 999999999\nFATAL ERROR: bad\nCleaning up temporary files and directories\n"), 0644)
+	if got := determineLogStatus(failed); got != "failed" {
+		t.Fatalf("expected failed after the cleanup line, got %q", got)
+	}
+
 	unknown := filepath.Join(dir, "unknown.log")
 	os.WriteFile(unknown, []byte("Starting import\nPID: 999999999\nstill going\n"), 0644)
 	if got := determineLogStatus(unknown); got != "unknown" {
