@@ -208,15 +208,6 @@ var importerRestoreOpenPanelBackupRun = func(backupPath, reseller string) error 
 	return err
 }
 
-// importerRepoURL is where the import script of a panel comes from, the DirectAdmin one is made by the community
-func importerRepoURL(displayName string) string {
-	owner := "stefanpejcic"
-	if displayName == "DirectAdmin" {
-		owner = "caesarmind"
-	}
-	return "https://github.com/" + owner + "/" + displayName + "-to-OpenPanel"
-}
-
 // cpanel, cyberpanel and directadmin, recreates the clone dir, clones the import repo, a failed clone is a warning with git's stderr, then runs the script in the background
 var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (cloneFailed bool, err error) {
 	// not /tmp, where any local account could plant the folder or a symlink before root deletes and runs it
@@ -227,7 +218,7 @@ var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName 
 		return true, err
 	}
 	tempDir := filepath.Join(ImporterScriptsDir, displayName+"-to-OpenPanel")
-	repoURL := importerRepoURL(displayName)
+	repoURL := "https://github.com/stefanpejcic/" + displayName + "-to-OpenPanel"
 	importScript := filepath.Join(tempDir, "cp-import.sh")
 
 	// RemoveAll unlinks a symlink instead of following it

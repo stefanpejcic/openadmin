@@ -933,15 +933,3 @@ var errTestCloneFailed = errCloneFailedForTest{}
 type errCloneFailedForTest struct{}
 
 func (errCloneFailedForTest) Error() string { return "git clone failed" }
-
-func TestImporterRepoURL(t *testing.T) {
-	for name, want := range map[string]string{
-		"cPanel":      "https://github.com/stefanpejcic/cPanel-to-OpenPanel",
-		"CyberPanel":  "https://github.com/stefanpejcic/CyberPanel-to-OpenPanel",
-		"DirectAdmin": "https://github.com/caesarmind/DirectAdmin-to-OpenPanel",
-	} {
-		if got := importerRepoURL(name); got != want {
-			t.Errorf("%s: got %s", name, got)
-		}
-	}
-}
