@@ -278,6 +278,15 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 		}
 		return "POST " + r.URL.Path
 	},
+	"POST /domains/transfer/{domain_name}": func(r *http.Request) string {
+		return actJoin("Started transfer of domain", quoted(actPath(r, "domain_name")))
+	},
+	"POST /domains/transfer/{domain_name}/delete-source": func(r *http.Request) string {
+		return actJoin("Deleted the old files of transferred domain", quoted(actPath(r, "domain_name")))
+	},
+	"POST /domains/transfer/{domain_name}/undo": func(r *http.Request) string {
+		return actJoin("Put back the interrupted transfer of domain", quoted(actPath(r, "domain_name")))
+	},
 	"POST /domains/log/{domain_name}": func(r *http.Request) string {
 		if r.PostFormValue("action") == "current" {
 			return actJoin("Emptied the access log of domain", quoted(actPath(r, "domain_name")))

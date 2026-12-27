@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+    <header>
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div class="grow">
+                <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Transfer <span class="punycode">{{.DomainName}}</span></h1>
+                <p class="text-sm text-gray-500 dark:text-gray-500">Moves the domain and everything on it from <span class="font-medium text-gray-900 dark:text-gray-50">{{.Owner}}</span> to another user.</p>
+            </div>
+            <div class="flex flex-none items-center gap-2">
+                <a href="/domains" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M7.82843 10.9999H20V12.9999H7.82843L13.1924 18.3638L11.7782 19.778L4 11.9999L11.7782 4.22168L13.1924 5.63589L7.82843 10.9999Z"/></svg>Back to domains</a>
+            </div>
+        </div>
+    </header>
+</div>
+
+<div class="px-4 py-6 sm:px-6 lg:px-8" x-data="domainTransfer">
+    {{template "section_menu"}}
+<div class="max-w-7xl space-y-6">
+
+    <div x-show="status.interrupted" x-cloak id="transfer-interrupted" class="relative w-full rounded-md border border-gray-200 bg-white p-4 text-left shadow-xs dark:border-gray-900 dark:bg-raised">
+        <h2 class="text-sm font-semibold text-red-600 dark:text-red-500">The transfer was interrupted</h2>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">The websites are down until everything is put back to how it was before the transfer.</p>
+        <button type="button" @click="post('undo')" :disabled="busy" class="mt-4 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Put everything back</button>
+    </div>
+
+    <div x-show="!status.running && !status.interrupted && status.source" x-cloak id="transfer-source" class="relative w-full rounded-md border border-gray-200 bg-white p-4 text-left shadow-xs dark:border-gray-900 dark:bg-raised">
+        <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">The old copy is still at <span x-text="status.source?.from"></span></h2>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Check that everything works at <span x-text="status.source?.to"></span> first, this can't be undone.</p>
+        <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-400">
+            <template x-for="d in status.source?.dirs || []" :key="d"><li class="break-words" x-text="d"></li></template>
+            <template x-for="d in status.source?.databases || []" :key="d"><li x-text="'Database ' + d"></li></template>
+        </ul>
+        <button type="button" @click="if (confirm('Delete the old files and databases of ' + domain + ' at ' + status.source.from + '? You can\'t undo this.')) post('delete-source')" :disabled="busy" class="mt-4 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-red-600 text-white shadow-xs hover:bg-red-700 disabled:bg-red-300 dark:bg-red-700 dark:hover:bg-red-600 dark:disabled:bg-red-950 dark:disabled:text-red-400">Delete from source</button>
+    </div>
+
+    <div x-show="status.running || status.log || status.error" x-cloak id="transfer-log" class="relative w-full rounded-md border border-gray-200 bg-white p-4 text-left shadow-xs dark:border-gray-900 dark:bg-raised">
+        <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50" x-text="status.creating ? 'Creating user ' + status.creating + '...' : status.running ? 'Running...' : 'Last run'"></h2>
+        <p x-show="status.running" class="mt-1 text-sm text-gray-500 dark:text-gray-500">You can leave this page, it's also in <a href="/tasks" class="text-blue-500 hover:underline hover:underline-offset-4">Tasks</a>.</p>
+        <p x-show="status.error" x-text="status.error" role="alert" class="mt-1 text-sm text-red-600 dark:text-red-500"></p>
+        <pre x-show="status.log" x-ref="log" x-text="status.log" tabindex="0" aria-label="Transfer log" class="mt-3 max-h-96 overflow-auto rounded-md border border-gray-200 bg-gray-50 p-3 font-mono text-xs text-gray-900 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50"></pre>
+    </div>
+
+    <form x-show="!status.running && !status.interrupted" @submit.prevent="check" id="transfer-form" class="relative w-full rounded-md border border-gray-200 bg-white p-4 text-left shadow-xs dark:border-gray-900 dark:bg-raised">
+        <div class="flex items-center gap-6 text-sm">
+            <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="kind" value="" x-model="kind" @change="plan = null"> Existing user</label>
+            <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="kind" value="1" x-model="kind" @change="plan = null"> New user</label>
+        </div>
+        <div x-show="!kind" class="mt-4 max-w-lg">
+            <label for="transfer_user" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">User</label>
+            <select id="transfer_user" x-model="user" @change="plan = null" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] mt-2 w-full">
+                <option value="">Pick a user</option>
+                {{range .Users}}<option value="{{.}}">{{.}}</option>
+                {{end}}
+            </select>
+        </div>
+        <div x-show="kind" x-cloak class="mt-4 max-w-lg space-y-4">
+            <div>
+                <label for="transfer_new_user" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Username</label>
+                <input id="transfer_new_user" type="text" x-model.trim="fresh.username" autocomplete="off" spellcheck="false" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2">
+            </div>
+            <div>
+                <label for="transfer_new_email" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Email <span class="font-normal text-gray-500">(optional)</span></label>
+                <input id="transfer_new_email" type="text" x-model.trim="fresh.email" autocomplete="off" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2">
+            </div>
+            <div>
+                <label for="transfer_new_password" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Password</label>
+                <input id="transfer_new_password" type="password" x-model="fresh.password" autocomplete="new-password" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2">
+            </div>
+            <div>
+                <label for="transfer_new_plan" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Plan</label>
+                <select id="transfer_new_plan" x-model="fresh.plan" @change="plan = null" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] mt-2 w-full">
+                    <option value="">Pick a plan</option>
+                    {{range .Plans}}<option value="{{index . "name"}}">{{index . "name"}}</option>
+                    {{end}}
+                </select>
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">The new user gets the same webserver and database type as the current one.</p>
+            </div>
+        </div>
+        <p x-show="error" x-text="error" role="alert" class="mt-4 text-sm text-red-600 dark:text-red-500"></p>
+        <button type="submit" :disabled="busy || !(kind ? fresh.username && fresh.password && fresh.plan : user)" class="mt-6 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" x-text="busy && !plan ? 'Checking...' : 'Show what moves'">Show what moves</button>
+    </form>
+
+    <div x-show="plan && !status.running && !status.interrupted" x-cloak id="transfer-plan" class="relative w-full rounded-md border border-gray-200 bg-white p-4 text-left shadow-xs dark:border-gray-900 dark:bg-raised">
+        <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">This moves to <span x-text="target()"></span></h2>
+        <dl class="mt-3 divide-y divide-gray-200 text-sm dark:divide-gray-800">
+            <template x-for="i in plan?.items || []" :key="i.key">
+                <div class="py-2.5">
+                    <dt class="font-medium text-gray-900 dark:text-gray-50"><span x-text="i.label"></span> <span class="font-normal text-gray-500" x-text="i.count"></span></dt>
+                    <template x-for="(d, n) in i.details || []" :key="n"><dd class="mt-1 break-words text-gray-600 dark:text-gray-400" x-text="d"></dd></template>
+                </div>
+            </template>
+        </dl>
+        <div x-show="plan?.warnings?.length" class="mt-4">
+            <h3 class="text-sm font-medium text-gray-900 dark:text-gray-50">Check before the transfer</h3>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-400"><template x-for="(m, n) in plan?.warnings || []" :key="n"><li class="break-words" x-text="m"></li></template></ul>
+        </div>
+        <div x-show="plan?.blockers?.length" class="mt-4">
+            <h3 class="text-sm font-medium text-red-600 dark:text-red-500">The transfer is not possible</h3>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-400"><template x-for="(m, n) in plan?.blockers || []" :key="n"><li class="break-words" x-text="m"></li></template></ul>
+        </div>
+        <p x-show="plan?.possible" class="mt-4 text-sm text-gray-500 dark:text-gray-500">Visitors wait for a moment while the last changes are copied. If anything fails everything goes back to {{.Owner}}. The old files and databases stay there until you delete them.</p>
+        <button type="button" x-show="plan?.possible" @click="start" :disabled="busy" class="mt-4 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Transfer domain</button>
+    </div>
+</div>
+</div>
+    </main>
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+<script>
+document.addEventListener('alpine:init', () => {
+    const first = {{.Status}}, domain = {{.DomainName}};
+    const url = '/domains/transfer/' + encodeURIComponent(domain);
+    Alpine.data('domainTransfer', () => ({
+        domain, status: first, plan: null, kind: '', user: '', busy: false, error: '',
+        fresh: { username: '', email: '', password: '', plan: '' },
+        init() { if (first.running) this.poll(); },
+        target() { return this.kind ? this.fresh.username : this.user; },
+        async call(path, options) {
+            this.busy = true;
+            this.error = '';
+            try {
+                const res = await fetch(url + path, options);
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || data.error || 'Something went wrong, try again.');
+                return data;
+            } catch (e) {
+                this.error = e.message;
+                showToast(e.message, 'error');
+            } finally {
+                this.busy = false;
+            }
+        },
+        async check() {
+            this.plan = null;
+            const q = new URLSearchParams(this.kind ? { plan: this.fresh.plan } : { username: this.user });
+            const asked = q.toString() + this.kind;
+            const plan = await this.call('/check?' + q);
+            // the choice can change while it's checking
+            const now = new URLSearchParams(this.kind ? { plan: this.fresh.plan } : { username: this.user }).toString() + this.kind;
+            if (plan && asked === now) this.plan = plan;
+        },
+        start() {
+            this.post('', this.kind ? { new: '1', ...this.fresh } : { username: this.user });
+        },
+        async post(action, body) {
+            const ok = await this.call(action ? '/' + action : '', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content },
+                body: new URLSearchParams(body || {})
+            });
+            if (!ok) return;
+            this.plan = null;
+            this.status = { ...this.status, running: true, log: '', error: '' };
+            this.poll();
+        },
+        async poll() {
+            // the session or the admin service can go away for a moment, just ask again
+            const s = await fetch(url + '?output=json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+            if (s) {
+                // the list of users is for the old owner
+                if (!s.running && s.owner !== first.owner) return location.reload();
+                this.status = s;
+                this.$nextTick(() => { this.$refs.log.scrollTop = this.$refs.log.scrollHeight; });
+                if (!s.running) return;
+            }
+            setTimeout(() => this.poll(), 2000);
+        }
+    }));
+});
+</script>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>
