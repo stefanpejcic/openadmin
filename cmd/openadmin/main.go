@@ -1214,6 +1214,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /emails/api/delete", auth.RequireLogin(sessions, authOpts, emails.ServeDeleteEmails))
 	mux.HandleFunc("POST /emails/api/orphan-delete", auth.RequireLogin(sessions, authOpts, emails.ServeDeleteEmailOrphans))
 	mux.HandleFunc("GET /emails/api/orphans", auth.RequireLogin(sessions, authOpts, emails.ServeEmailOrphans))
+	mux.HandleFunc("GET /emails/api/permissions", auth.RequireLogin(sessions, authOpts, emails.ServeEmailPermissions))
+	mux.HandleFunc("POST /emails/api/fix-permissions", auth.RequireLogin(sessions, authOpts, emails.ServeFixEmailPermissions))
 	mux.HandleFunc("GET /emails/api/filter", auth.RequireLogin(sessions, authOpts, emails.ServeFilter))
 	mux.HandleFunc("POST /emails/api/filter", auth.RequireLogin(sessions, authOpts, emails.ServeFilter))
 	mux.HandleFunc("GET /emails/accounts", auth.RequireLogin(sessions, authOpts, emails.ServeEmailsAccounts))
