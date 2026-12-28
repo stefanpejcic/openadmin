@@ -191,8 +191,7 @@ func (e *Emails) ServeEmailPermissions(w http.ResponseWriter, r *http.Request) {
 // ServeFixEmailPermissions handles POST /emails/api/fix-permissions
 func (e *Emails) ServeFixEmailPermissions(w http.ResponseWriter, r *http.Request) {
 	var body emailsAPIRequest
-	json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body)
-	if len(body.Emails) == 0 {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil || len(body.Emails) == 0 {
 		writeJSONMessage(w, http.StatusBadRequest, "No emails provided.")
 		return
 	}
