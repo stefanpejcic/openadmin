@@ -86,7 +86,8 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 		ServeBulkDispatch(sessions, mux, w, r, CronsBulkActions(), cronsBulkRoute(current))
 	}))
 	mux.HandleFunc("POST /emails/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
-		ServeBulkDispatch(sessions, mux, w, r, EmailAccountsBulkActions(), emailAccountsBulkRoute)
+		s := scopeFor(r, domains.MySQL)
+		serveBulkDispatchOrdered(sessions, mux, w, r, EmailAccountsBulkActions(), emailAccountsBulkRoute, nil, scopedBatch(s, s.AllowsEmail, emailAccountsBulkBatch))
 	}))
 	// the replayed quota route checks the account is on one of the reseller's domains
 	mux.HandleFunc("POST /services/ftp/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
@@ -422,6 +423,7 @@ func EmailAccountsBulkActions() []webtemplates.BulkAction {
 		{Key: "restrict_receive", Icon: "inbox-off", Label: "Restrict receiving", Confirm: "Block the selected email accounts from receiving email?"},
 		{Key: "allow_send", Icon: "send", Label: "Allow sending", Confirm: "Remove the sending restriction from the selected email accounts?"},
 		{Key: "allow_receive", Icon: "inbox", Label: "Allow receiving", Confirm: "Remove the receiving restriction from the selected email accounts?"},
+		fixPermissionsBulkAction,
 		{Key: "delete", Icon: "trash", Label: "Delete", Confirm: "Delete the selected email accounts?", Danger: true,
 			Input: &webtemplates.BulkInput{Type: "checkbox", Default: "0", Placeholder: "Also permanently delete their stored emails"}},
 	}

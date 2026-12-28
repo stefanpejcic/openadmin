@@ -315,6 +315,7 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /emails/api/restrict":           func(r *http.Request) string { return "Changed sending/receiving restrictions of an email account" },
 	"POST /emails/api/delete":             func(r *http.Request) string { return "Deleted an email account" },
 	"POST /emails/api/orphan-delete":      func(r *http.Request) string { return "Deleted the stored emails of a mailbox without an account" },
+	"POST /emails/api/fix-permissions":    func(r *http.Request) string { return "Fixed mailbox permissions" },
 	"POST /emails/api/filter":             func(r *http.Request) string { return "Edited filters of an email account" },
 	"POST /emails/accounts":               func(r *http.Request) string { return "Changed email accounts" },
 	"POST /emails/queue":                  func(r *http.Request) string { return "Changed the mail queue" },
