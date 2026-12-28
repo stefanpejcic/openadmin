@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -52,13 +53,15 @@ var emailPerms struct {
 	checking  bool
 	fixing    int
 	lastError string
+	// why the last check didn't work, wrong is then from the one before it
+	checkError string
 }
 
 func resetEmailPerms() {
 	emailPerms.Lock()
 	defer emailPerms.Unlock()
 	emailPerms.wrong, emailPerms.checkedAt, emailPerms.key = nil, time.Time{}, ""
-	emailPerms.checking, emailPerms.fixing, emailPerms.lastError = false, 0, ""
+	emailPerms.checking, emailPerms.fixing, emailPerms.lastError, emailPerms.checkError = false, 0, "", ""
 }
 
 func emailPermsKey() string {
@@ -82,18 +85,40 @@ func startEmailPermsCheck() {
 	run := emailPermsCheckRun
 	go func() {
 		// exit code 1 only means it found some
-		out, _ := run()
+		out, runErr := run()
 		var res struct {
 			Wrong []emailWrongOwner `json:"wrong"`
 		}
 		err := json.Unmarshal(out, &res)
 		emailPerms.Lock()
 		defer emailPerms.Unlock()
-		emailPerms.checking, emailPerms.checkedAt, emailPerms.key = false, time.Now(), key
-		if err == nil {
-			emailPerms.wrong = res.Wrong
+		emailPerms.checking, emailPerms.checkedAt = false, time.Now()
+		if err != nil {
+			// without a key it's tried again after emailPermsMinAge, not tomorrow
+			emailPerms.key, emailPerms.checkError = "", emailPermsCheckError(runErr)
+			log.Printf("email-quotas --check: %s", emailPerms.checkError)
+			return
+		}
+		emailPerms.wrong, emailPerms.key, emailPerms.checkError = res.Wrong, key, ""
+		if len(res.Wrong) == 0 {
+			// what a fix couldn't do is right by now
+			emailPerms.lastError = ""
 		}
 	}()
+}
+
+// emailPermsCheckError is what a check that didn't print its result wrote to stderr
+func emailPermsCheckError(err error) string {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if msg := strings.TrimSpace(string(exit.Stderr)); msg != "" {
+			return emailPermsError(msg)
+		}
+	}
+	if err != nil {
+		return "opencli email-quotas: " + err.Error()
+	}
+	return "unexpected answer from opencli email-quotas"
 }
 
 // emailPermsError is the last error line of email-quotas without its timestamp
@@ -158,7 +183,7 @@ func (e *Emails) ServeEmailPermissions(w http.ResponseWriter, r *http.Request) {
 	res := map[string]any{"wrong": wrong, "checking": emailPerms.checking, "fixing": emailPerms.fixing > 0}
 	// can name other users' mailboxes
 	if scope == nil {
-		res["error"] = emailPerms.lastError
+		res["error"], res["check_error"] = emailPerms.lastError, emailPerms.checkError
 	}
 	writeJSON(w, res)
 }

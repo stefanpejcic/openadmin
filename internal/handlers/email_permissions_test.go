@@ -78,7 +78,9 @@ func TestEmailPermissionsCheckAndFix(t *testing.T) {
 
 func TestEmailPermissionsFixFails(t *testing.T) {
 	e := permsFixture(t)
-	emailPermsCheckRun = func() ([]byte, error) { return []byte(`{"wrong":[]}`), nil }
+	emailPermsCheckRun = func() ([]byte, error) {
+		return []byte(`{"wrong":[{"email":"info@x.com","reason":"a"}]}`), errors.New("exit status 1")
+	}
 	emailPermsFixRun = func([]string) (string, error) {
 		return "2026-12-27 10:00:00 : Error: read-only file system\n2026-12-27 10:00:00 : 1 errors, not everything was fixed.\n", errors.New("exit status 1")
 	}
@@ -86,6 +88,46 @@ func TestEmailPermissionsFixFails(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	permsGet(t, e, `"error":"read-only file system"`)
+	permsGet(t, e, `"reason":"a"`)
+
+	// the error is gone once a check finds nothing
+	emailPerms.Lock()
+	emailPermsCheckRun = func() ([]byte, error) { return []byte(`{"wrong":[]}`), nil }
+	emailPerms.checkedAt = time.Time{}
+	emailPerms.Unlock()
+	permsGet(t, e, `"error":""`)
+}
+
+func TestEmailPermissionsCheckFails(t *testing.T) {
+	e := permsFixture(t)
+	checks := 0
+	out := `{"wrong":[{"email":"info@x.com","reason":"a"}]}`
+	emailPermsCheckRun = func() ([]byte, error) {
+		checks++
+		return []byte(out), nil
+	}
+	permsGet(t, e, `"reason":"a"`)
+
+	age := func(d time.Duration, answer string) {
+		emailPerms.Lock()
+		defer emailPerms.Unlock()
+		emailPerms.checkedAt, out = time.Now().Add(-d), answer
+	}
+	// an older opencli has no --check and answers with its log
+	age(25*time.Hour, "2026-12-28 09:51:14 : Total mail domains in /var/mail/: [11]")
+	if got := permsGet(t, e, `"check_error":"unexpected answer`); !strings.Contains(got, "info@x.com") {
+		t.Fatalf("what was found before stays: %s", got)
+	}
+	permsGet(t, e, `"checking":false`)
+	if checks != 2 {
+		t.Fatalf("%d checks, a failed one is not repeated on every request", checks)
+	}
+	// nothing changed in the accounts file, it's still tried again before the day is over
+	age(11*time.Minute, `{"wrong":[]}`)
+	permsGet(t, e, `"check_error":"","checking":false,"error":"","fixing":false,"wrong":[]`)
+	if checks != 3 {
+		t.Fatalf("%d checks", checks)
+	}
 }
 
 func TestEmailPermissionsBulkIsOneRun(t *testing.T) {

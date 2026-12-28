@@ -241,7 +241,7 @@
                 const d = await fetch('/emails/api/permissions').then(r => r.ok ? r.json() : null).catch(() => null);
                 if (!d || !Array.isArray(d.wrong)) return;
                 this.wrong = d.wrong; this.fixing = !!d.fixing;
-                this.error = d.error ? 'Could not fix all permissions: ' + d.error : '';
+                this.error = d.error ? 'Could not fix all permissions: ' + d.error : d.check_error ? 'Could not check who owns the mailboxes: ' + d.check_error : '';
                 if (!this.wrong.length) this.open = false;
                 if (d.checking || d.fixing) this.timer = setTimeout(() => this.load(), 5000);
             },
