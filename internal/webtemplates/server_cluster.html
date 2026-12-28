@@ -569,7 +569,10 @@
             var q = '/server/cluster/diff?node=' + encodeURIComponent(id);
             if (document.getElementById('group_secrets').checked) { q += '&secrets=1'; }
             if (document.getElementById('group_ns').checked) { q += '&ns=1'; }
-            fetch(q, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+            fetch(q, { credentials: 'same-origin' }).then(function (r) {
+                // Cloudflare swaps a 502 for its own html page
+                return r.json().catch(function () { return { error: r.status === 502 ? 'This server is offline or not responding.' : 'Could not compare settings (HTTP ' + r.status + ').' }; });
+            }).then(function (d) {
                 box.textContent = '';
                 if (d.error) { btn.textContent = 'Unavailable'; box.appendChild(note(d.error)); return; }
                 var changes = d.changes || [];
