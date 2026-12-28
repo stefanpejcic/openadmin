@@ -197,10 +197,20 @@
         }
         var chevron = css(document.createElement('span'), { flex: 'none', display: 'flex', opacity: '.7' });
         chevron.innerHTML = CHEVRON;
+        chevron.id = 'cluster-chevron';
         row.appendChild(chevron);
         if (state.unsynced > 0) {
             chevron.appendChild(css(document.createElement('span'), { width: '.45rem', height: '.45rem', borderRadius: '9999px', background: '#d97706', alignSelf: 'center' }));
         }
+        // the closed sidebar has room only for the logo, the arrow goes on its corner
+        var style = document.createElement('style');
+        style.textContent = '@media (min-width:768px){' +
+            'html:not(.sidebar-open) #sidebar [data-sidebar="header"]>div{position:relative;width:2.25rem!important;padding:.25rem;margin-inline:auto;gap:0}' +
+            'html:not(.sidebar-open) #cluster-chevron{position:absolute;right:-.25rem;bottom:-.125rem;padding:1px;border-radius:9999px;opacity:1!important;color:var(--color-gray-700);background:var(--color-gray-50);box-shadow:0 0 0 1px var(--color-gray-300)}' +
+            'html:not(.sidebar-open) #sidebar.dark #cluster-chevron,html.dark:not(.sidebar-open) #cluster-chevron{color:var(--color-gray-300);background:var(--color-gray-950);box-shadow:0 0 0 1px var(--color-gray-700)}' +
+            'html:not(.sidebar-open) #cluster-chevron svg{width:12px;height:12px}' +
+            'html:not(.sidebar-open) #cluster-chevron>span{position:absolute;right:-.125rem;top:-1.5rem}}';
+        document.head.appendChild(style);
         bindToggle(row, menu);
         return true;
     }
@@ -588,6 +598,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        // CSF, reports and other pages inside a page, the one around them has all this
+        if (window.self !== window.top) { return; }
         // page warnings marked for it move to the strip at the bottom of the window
         document.querySelectorAll('[data-cluster-bottom]').forEach(function (el) {
             el.classList.remove('mb-6', 'rounded');

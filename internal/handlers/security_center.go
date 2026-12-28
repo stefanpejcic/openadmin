@@ -621,11 +621,13 @@ func secMailServiceLayers(env map[string]string) []secLayer {
 	if on("ENABLE_FAIL2BAN") {
 		f2b.State = "on"
 	}
-	auth := secLayer{ID: "mail_auth", State: "on", Facts: map[string]any{"dkim": on("ENABLE_OPENDKIM"), "dmarc": on("ENABLE_OPENDMARC")}}
+	// Rspamd checks DMARC itself, OpenDMARC is off with it
+	dmarc := on("ENABLE_OPENDMARC") || on("ENABLE_RSPAMD")
+	auth := secLayer{ID: "mail_auth", State: "on", Facts: map[string]any{"dkim": on("ENABLE_OPENDKIM"), "dmarc": dmarc}}
 	switch {
-	case !on("ENABLE_OPENDKIM") && !on("ENABLE_OPENDMARC"):
+	case !on("ENABLE_OPENDKIM") && !dmarc:
 		auth.State = "off"
-	case !on("ENABLE_OPENDKIM") || !on("ENABLE_OPENDMARC"):
+	case !on("ENABLE_OPENDKIM") || !dmarc:
 		auth.State = "partial"
 	}
 	return []secLayer{filter, f2b, auth}

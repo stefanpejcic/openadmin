@@ -365,6 +365,8 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 		}
 		_, err := m.MySQL.Exec(`UPDATE users SET owner = NULL WHERE username = ?`, a.Account)
 		return map[string]bool{"ok": true}, err
+	case "rspamd":
+		return m.RspamdOn != nil && m.RspamdOn(), nil
 	case "summaries":
 		if m.Summaries == nil {
 			return nil, errors.New("summaries are not available")

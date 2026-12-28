@@ -75,6 +75,8 @@ func newEmailsTestServer(t *testing.T, e *Emails) (*httptest.Server, *http.Clien
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /emails/settings", e.ServeEmailsSettings)
 	mux.HandleFunc("POST /emails/settings", e.ServeEmailsSettings)
+	mux.HandleFunc("GET /emails/rspamd", e.ServeRspamd)
+	mux.HandleFunc("POST /emails/rspamd", e.ServeRspamd)
 	mux.HandleFunc("POST /emails/api/update-password", e.ServeUpdatePassword)
 	mux.HandleFunc("POST /emails/api/quota-set", e.ServeQuotaSet)
 	mux.HandleFunc("POST /emails/api/quota-del", e.ServeQuotaDel)

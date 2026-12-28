@@ -111,6 +111,7 @@ type Manager struct {
 	SummariesDay      func(day string) any
 	SummaryHealth     func(day string) any
 	DashCounts        func() any
+	RspamdOn          func() bool
 
 	mu     sync.Mutex
 	state  State

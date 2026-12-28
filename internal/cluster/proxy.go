@@ -119,6 +119,10 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, rspamdServerPrefix) {
+			m.handleRspamdServer(w, r, u, next)
+			return
+		}
 		// a terminal in a stale tab must not reconnect to whichever server is active now
 		if r.Header.Get("Upgrade") != "" {
 			want := LocalNode
@@ -451,6 +455,10 @@ func (m *Manager) SwitcherTag() string {
 
 func (m *Manager) finishProxiedPage(resp *http.Response, r *http.Request, n Node, u *admindb.User, next http.Handler) error {
 	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") || resp.Header.Get("Content-Encoding") != "" {
+		return nil
+	}
+	// Rspamd's interface is a part of a page that has the server menu already
+	if strings.HasPrefix(r.URL.Path, rspamdGUIPath) {
 		return nil
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxHTMLBody))

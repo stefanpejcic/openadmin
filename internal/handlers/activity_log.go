@@ -296,7 +296,14 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	},
 
 	// emails
-	"POST /emails/settings":               func(r *http.Request) string { return "Changed email settings" },
+	"POST /emails/settings": func(r *http.Request) string { return "Changed email settings" },
+	"POST /emails/rspamd": func(r *http.Request) string {
+		if actForm(r, "action") == "enable" {
+			return "Turned on Rspamd"
+		}
+		return "Turned off Rspamd"
+	},
+	"POST /emails/rspamd/gui/{path...}":   func(r *http.Request) string { return "Used the Rspamd interface: " + actPath(r, "path") },
 	"POST /emails/api/update-password":    func(r *http.Request) string { return "Changed password of an email account" },
 	"POST /emails/api/quota-set":          func(r *http.Request) string { return "Set quota of an email account" },
 	"POST /emails/api/quota-del":          func(r *http.Request) string { return "Removed quota of an email account" },

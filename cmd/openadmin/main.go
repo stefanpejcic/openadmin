@@ -1206,6 +1206,11 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /emails/install/status", auth.RequireAdmin(sessions, authOpts, emails.ServeEmailsInstallStatus))
 	mux.HandleFunc("GET /emails/settings", auth.RequireAdmin(sessions, authOpts, emails.ServeEmailsSettings))
 	mux.HandleFunc("POST /emails/settings", auth.RequireAdmin(sessions, authOpts, emails.ServeEmailsSettings))
+	mux.HandleFunc("GET /emails/rspamd", auth.RequireAdmin(sessions, authOpts, emails.ServeRspamd))
+	mux.HandleFunc("POST /emails/rspamd", auth.RequireAdmin(sessions, authOpts, emails.ServeRspamd))
+	mux.HandleFunc("GET /emails/rspamd/status", auth.RequireAdmin(sessions, authOpts, emails.ServeRspamdStatus))
+	mux.HandleFunc("GET /emails/rspamd/gui/{path...}", auth.RequireAdmin(sessions, authOpts, emails.ServeRspamdGUI))
+	mux.HandleFunc("POST /emails/rspamd/gui/{path...}", auth.RequireAdmin(sessions, authOpts, emails.ServeRspamdGUI))
 	// SECURITY: these 5 routes had no auth decorator before, see the comment above ServeUpdatePassword in emails.go, RequireLogin closes that gap
 	mux.HandleFunc("POST /emails/api/update-password", auth.RequireLogin(sessions, authOpts, emails.ServeUpdatePassword))
 	mux.HandleFunc("POST /emails/api/quota-set", auth.RequireLogin(sessions, authOpts, emails.ServeQuotaSet))
@@ -1274,6 +1279,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 		SummariesDay:  handlers.ClusterSummariesDay(d.MySQL),
 		SummaryHealth: handlers.ClusterSummaryHealth(d.MySQL),
 		DashCounts:    handlers.ClusterDashCounts(d.MySQL),
+		RspamdOn:      handlers.RspamdOn,
 	}
 	cluster.DropFeaturesCache = handlers.DropFeaturesCache
 	cluster.LowPrio = handlers.LowPrio
@@ -1344,7 +1350,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	handler = auth.ValidateSessionIPMiddleware(sessions, authOpts)(handler)
 	handler = auth.WithUserLoader(sessions, d.AdminDB)(handler)
 
-	// gorilla/csrf can't skip single routes, so the chain splits here: /send_email, /imav/ and the token routes under /api/ have their own auth
+	// gorilla/csrf can't skip single routes, so the chain splits here: /send_email, /imav/, the Rspamd interface and the token routes under /api/ have their own auth
 	apiCSRFExemptExceptions := map[string]bool{
 		"/api/tour/complete":      true,
 		"/api/quickstart/dismiss": true,
@@ -1354,7 +1360,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	handler = csrfMiddleware(handler)
 	handler = func(csrfProtected, exempt http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/send_email" || strings.HasPrefix(r.URL.Path, "/imav/") ||
+			if r.URL.Path == "/send_email" || strings.HasPrefix(r.URL.Path, "/imav/") || strings.HasPrefix(r.URL.Path, "/emails/rspamd/gui/") ||
 				(strings.HasPrefix(r.URL.Path, "/api/") && !apiCSRFExemptExceptions[r.URL.Path]) {
 				exempt.ServeHTTP(w, r)
 				return

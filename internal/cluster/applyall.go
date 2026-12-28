@@ -31,7 +31,7 @@ var (
 		"/settings/api", "/settings/caddy", "/settings/custom-code", "/settings/defaults", "/settings/locales", "/settings/modules",
 		"/settings/notifications", "/settings/open-panel", "/settings/php", "/settings/updates",
 		"/services/limits", "/services/ftp/settings",
-		"/services/edit", "/emails/settings", "/backups/user/configuration",
+		"/services/edit", "/emails/settings", "/emails/rspamd", "/backups/user/configuration",
 		"/server/crons",
 		"/domains/file-templates", "/domains/vhost-templates", "/domains/zone-templates", "/domains/ratelimit",
 		"/server/timezone", "/server/root-password", "/server/ssh", "/server/ssh/config",
@@ -40,8 +40,8 @@ var (
 	applyPrefixes = []string{"/features/", "/plan/delete/"}
 	applyDenied   = []string{"/settings/notifications/test-", "/settings/updates/log", "/settings/defaults/files"}
 	planEditRe    = regexp.MustCompile(`^/plans/(\d+)$`)
-	// these describe one machine, so sending them everywhere is a choice and not the default
-	perServerDefault = map[string]bool{"/server/timezone": true, "/server/root-password": true, "/server/ssh": true}
+	// these describe one machine or restart its mail server, so sending them everywhere is a choice and not the default
+	perServerDefault = map[string]bool{"/server/timezone": true, "/server/root-password": true, "/server/ssh": true, "/emails/rspamd": true}
 )
 
 func applyPath(path string) bool {

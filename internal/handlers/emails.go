@@ -653,6 +653,8 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 				"ENABLE_POP3", "ENABLE_IMAP", "ENABLE_CLAMAV", "ENABLE_FAIL2BAN",
 				"SMTP_ONLY", "ENABLE_SRS", "SPOOF_PROTECTION",
 			}
+			before, _ := parseEnvFile()
+			rspamdWas := rspamdEnabled(before)
 			var triggeredServices []string
 			for _, key := range checkboxKeys {
 				value := r.PostFormValue(key)
@@ -667,6 +669,10 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 					_ = exec.Command("opencli", "email-server", "postfwd", action).Start()
 				} else {
 					_ = updateEnvVariable(key, value)
+				}
+				// learning from Junk follows Rspamd, but only when it's switched so a value set by hand stays
+				if key == "ENABLE_RSPAMD" && (value == "1") != rspamdWas {
+					_ = updateEnvVariables(map[string]string{"RSPAMD_LEARN": value})
 				}
 				if key == "ENABLE_FAIL2BAN" {
 					triggeredServices = append(triggeredServices, "Fail2Ban")
