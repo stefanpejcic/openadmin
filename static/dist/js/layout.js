@@ -365,7 +365,10 @@ document.addEventListener('click',e=>{if(window.innerWidth<768&&document.documen
 // forms with data-warn-unsaved get the "unsaved changes" bar and a prompt before leaving
 (function(){
     const UNSAVED_BTN='relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-2 text-center text-sm font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-transparent ';
-    let form=null,bar=null;
+    let form=null,bar=null,row=null,rowSeen=false;
+    // the bar steps aside while the form's own [data-save-row] is on screen
+    const watch=new IntersectionObserver(all=>{rowSeen=all[all.length-1].isIntersecting;place();});
+    const place=()=>{if(bar)bar.style.display=form&&!rowSeen?'':'none';};
     const ignored=t=>t.closest('[data-filter]')||(t.getAttribute('x-model')||'').includes('searchQuery');
     const show=f=>{
         form=f;
@@ -380,9 +383,11 @@ document.addEventListener('click',e=>{if(window.innerWidth<768&&document.documen
             bar.querySelector('[data-act=save]').onclick=()=>{if(form)form.requestSubmit();};
             document.body.appendChild(bar);
         }
-        bar.style.display='';
+        const own=f.querySelector('[data-save-row]');
+        if(own!==row){watch.disconnect();row=own;rowSeen=false;if(row)watch.observe(row);}
+        place();
     };
-    const clear=()=>{form=null;if(bar)bar.style.display='none';};
+    const clear=()=>{form=null;place();};
     window.opClearUnsaved=clear;
     const mark=e=>{const t=e.target;if(!t.closest)return;const f=t.form||t.closest('form');if(f&&f.matches('[data-warn-unsaved]')&&!ignored(t))show(f);};
     document.addEventListener('input',mark);
@@ -441,7 +446,7 @@ document.addEventListener('DOMContentLoaded',function(){if(typeof window.initToo
 // product tour, driver.js only loads when the tour starts
 (function(){var loading=null;function css(h){var l=document.createElement('link');l.rel='stylesheet';l.href=h;document.head.appendChild(l);}function js(src){return new Promise(function(ok,fail){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=fail;document.head.appendChild(s);});}function load(){if(!loading){css('/static/dist/css/driverjs131.min.css');loading=js('/static/dist/js/driverjs131.min.js').then(function(){return js('/static/dist/js/tour-steps.js');}).then(function(){return js('/static/dist/js/tour.js');});}return loading;}window.OPTour={start:function(f){load().then(function(){window.OPTour.start(f);});},markComplete:function(){var t=document.querySelector('meta[name="csrf-token"]');fetch('/api/tour/complete',{method:'POST',headers:t?{'X-CSRFToken':t.content}:{}}).catch(function(){});}};if(localStorage.getItem('op_tour_active')==='1')load();})();
 
-// branded stand-in for window.confirm, resolves true or false
+// branded stand-in for window.confirm, resolves true or false, or 'alt' for the extra button from opts.alt
 window.opConfirm = function (message, opts) {
     opts = opts || {};
     const text = String(message || '').trim();
@@ -473,12 +478,20 @@ window.opConfirm = function (message, opts) {
             '</div></div>' +
             '<div class="mt-6 flex flex-col-reverse gap-2 border-t border-gray-200 px-6 py-4 sm:flex-row sm:justify-end dark:border-gray-900">' +
             '<button type="button" data-act="cancel" class="' + btn + ' border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>' +
+            (opts.alt ? '<button type="button" data-act="alt" class="' + btn + ' border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60"></button>' : '') +
             '<button type="button" data-act="ok" class="' + btn + ' ' + okClass + '"></button></div></div>';
         wrap.querySelector('#op-confirm-title').textContent = opts.title || (danger ? 'Are you sure?' : 'Please confirm');
         wrap.querySelector('#op-confirm-text').textContent = text;
+        // opts.extra is an element shown under the text
+        if (opts.extra) wrap.querySelector('#op-confirm-text').after(opts.extra);
         const ok = wrap.querySelector('[data-act=ok]');
         const cancel = wrap.querySelector('[data-act=cancel]');
         ok.textContent = okLabel;
+        const alt = wrap.querySelector('[data-act=alt]');
+        if (alt) {
+            alt.textContent = opts.alt;
+            alt.addEventListener('click', function () { close('alt'); });
+        }
         // type-to-confirm keeps the button disabled until the name matches
         const typed = wrap.querySelector('#op-confirm-input');
         if (typed) {
@@ -497,7 +510,8 @@ window.opConfirm = function (message, opts) {
             if (e.key === 'Escape') { e.preventDefault(); close(false); }
             if (e.key === 'Tab') {
                 e.preventDefault();
-                const stops = [typed, cancel, ok].filter(function (el) { return el && !el.disabled; });
+                const links = opts.extra ? Array.from(opts.extra.querySelectorAll('a')) : [];
+                const stops = links.concat([typed, cancel, alt, ok]).filter(function (el) { return el && !el.disabled; });
                 const at = stops.indexOf(document.activeElement);
                 stops[(at + (e.shiftKey ? stops.length - 1 : 1)) % stops.length].focus();
             }

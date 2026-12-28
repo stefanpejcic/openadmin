@@ -160,6 +160,31 @@ func PlanHasUsersNotOwnedBy(db *sql.DB, planID, owner string) (bool, error) {
 	return err == nil, err
 }
 
+// PlanUserCount is how many accounts are on the plan
+func PlanUserCount(db *sql.DB, planID string) (int, error) {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM users WHERE plan_id = ?`, planID).Scan(&n)
+	return n, err
+}
+
+// PlanUsernames is up to limit accounts on the plan by name
+func PlanUsernames(db *sql.DB, planID string, limit int) ([]string, error) {
+	rows, err := db.Query(`SELECT username FROM users WHERE plan_id = ? ORDER BY username LIMIT ?`, planID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
 // GetPlanIDByName looks up a plan id by its unique name
 func GetPlanIDByName(db *sql.DB, name string) (string, error) {
 	var id string

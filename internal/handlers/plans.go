@@ -203,16 +203,6 @@ func compareAny(a, b interface{}) bool {
 	return false
 }
 
-type newPlanPageData struct {
-	webtemplates.Chrome
-	FormData      map[string]string
-	FeatureSets   []string
-	OtherPlans    []paneldb.RowMap
-	HasEnterprise bool
-	CSRFToken     string
-	Flashes       []auth.Flash
-}
-
 // plans the user may see for the Upsell dropdown, minus excludeID since a plan can't upsell to itself
 func upsellCandidatePlans(db *sql.DB, currentUser *admindb.User, excludeID string) []paneldb.RowMap {
 	if db == nil {
@@ -259,15 +249,28 @@ func sqlIDMatches(rowID interface{}, id string) bool {
 
 // ServeNewForm handles GET /plans/new.
 func (p *Plans) ServeNewForm(w http.ResponseWriter, r *http.Request) {
-	webtemplates.Render(w, "plan_new.html", newPlanPageData{
-		Chrome:        buildChrome(r, "New plan"),
-		FormData:      map[string]string{},
-		FeatureSets:   fetchFeatureSets(auth.CurrentUser(r)),
-		OtherPlans:    upsellCandidatePlans(p.MySQL, auth.CurrentUser(r), ""),
-		HasEnterprise: p.hasEnterpriseAccess(),
-		CSRFToken:     csrf.Token(r),
-		Flashes:       auth.PopFlashes(w, r, p.Sessions),
-	})
+	p.renderNew(w, r, map[string]string{"feature_set": "default", "max_email_quota_unit": "G"}, auth.PopFlashes(w, r, p.Sessions))
+}
+
+func (p *Plans) renderNew(w http.ResponseWriter, r *http.Request, values map[string]string, flashes []auth.Flash) {
+	data := p.planForm(r, "New plan", "", values)
+	data.Flashes = flashes
+	data.CopyFrom = map[string]map[string]string{}
+	user := auth.CurrentUser(r)
+	own := paneldb.OwnPlansForReseller(user.Username)
+	for _, plan := range data.OtherPlans {
+		// a reseller copies only plans they made, not the ones the admin gave them
+		if user.Role == "reseller" && !slices.ContainsFunc(own, func(id int) bool { return sqlIDMatches(plan["id"], strconv.Itoa(id)) }) {
+			continue
+		}
+		data.CopyPlans = append(data.CopyPlans, plan)
+		copied := planValues(plan)
+		for _, k := range []string{"name", "description", "upsell_plan_id", "upsell_url"} {
+			delete(copied, k)
+		}
+		data.CopyFrom[fmt.Sprint(plan["id"])] = copied
+	}
+	webtemplates.Render(w, "plan_new.html", data)
 }
 
 // HandleCreate handles POST /plans/new.
@@ -288,7 +291,11 @@ func (p *Plans) HandleCreate(w http.ResponseWriter, r *http.Request) {
 		if mapped, ok := openCLIKeys[f]; ok {
 			key = mapped
 		}
-		args = append(args, key+"="+r.FormValue(f))
+		value := r.FormValue(f)
+		if f == "max_email_quota" {
+			value = quotaFromForm(r)
+		}
+		args = append(args, key+"="+value)
 	}
 	if currentUser.Role == "reseller" {
 		args = append(args, "reseller="+currentUser.Username)
@@ -305,10 +312,12 @@ func (p *Plans) HandleCreate(w http.ResponseWriter, r *http.Request) {
 			output = "Plan created successfully."
 		}
 		auth.AddFlash(w, r, p.Sessions, output, "success")
-	} else {
-		auth.AddFlash(w, r, p.Sessions, output, "error")
+		http.Redirect(w, r, "/plans", http.StatusSeeOther)
+		return
 	}
-	http.Redirect(w, r, "/plans", http.StatusSeeOther)
+	// back to the form with everything that was typed in
+	w.WriteHeader(http.StatusUnprocessableEntity)
+	p.renderNew(w, r, planValuesFromForm(r), []auth.Flash{{Category: "error", Message: output}})
 }
 
 // HandleDelete handles POST /plan/delete/{plan_name}.
@@ -329,17 +338,6 @@ func (p *Plans) HandleDelete(w http.ResponseWriter, r *http.Request) {
 		auth.AddFlash(w, r, p.Sessions, "Error deleting plan: "+planName, "error")
 	}
 	http.Redirect(w, r, "/plans", http.StatusSeeOther)
-}
-
-type editPlanPageData struct {
-	webtemplates.Chrome
-	PlanID        string
-	Plan          paneldb.RowMap
-	FeatureSets   []string
-	OtherPlans    []paneldb.RowMap
-	HasEnterprise bool
-	CSRFToken     string
-	Flashes       []auth.Flash
 }
 
 // ServeEdit handles GET/POST /plans/{plan_id}.
@@ -377,16 +375,27 @@ func (p *Plans) ServeEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	webtemplates.Render(w, "plan_edit.html", editPlanPageData{
-		Chrome:        buildChrome(r, "Edit plan"),
-		PlanID:        planID,
-		Plan:          plan,
-		FeatureSets:   fetchFeatureSets(auth.CurrentUser(r)),
-		OtherPlans:    upsellCandidatePlans(p.MySQL, auth.CurrentUser(r), planID),
-		HasEnterprise: p.hasEnterpriseAccess(),
-		CSRFToken:     csrf.Token(r),
-		Flashes:       auth.PopFlashes(w, r, p.Sessions),
-	})
+	p.renderEdit(w, r, planID, plan, nil, auth.PopFlashes(w, r, p.Sessions))
+}
+
+// renderEdit shows the saved plan, or what was typed over it when a save failed
+func (p *Plans) renderEdit(w http.ResponseWriter, r *http.Request, planID string, plan paneldb.RowMap, typed map[string]string, flashes []auth.Flash) {
+	saved := planValues(plan)
+	values := saved
+	if typed != nil {
+		values = typed
+	}
+	data := p.planForm(r, "Edit plan", planID, values)
+	data.Saved, data.Unsaved, data.Flashes = saved, typed != nil, flashes
+	data.UserCount, _ = paneldb.PlanUserCount(p.MySQL, planID)
+	// a reseller can open a plan with accounts of others on it, those names aren't theirs to see
+	if data.UserCount > 0 && data.UserCount <= maxPlanUsersListed && mayAccessPlan(p.MySQL, auth.CurrentUser(r), planID, true) {
+		names, _ := paneldb.PlanUsernames(p.MySQL, planID, maxPlanUsersListed)
+		for _, name := range names {
+			data.Usernames = append(data.Usernames, stripSuspendedPrefix(name))
+		}
+	}
+	webtemplates.Render(w, "plan_edit.html", data)
 }
 
 func (p *Plans) handleEditPost(w http.ResponseWriter, r *http.Request, planID string) {
@@ -403,7 +412,7 @@ func (p *Plans) handleEditPost(w http.ResponseWriter, r *http.Request, planID st
 		"name=" + r.FormValue("name"),
 		"description=" + r.FormValue("description"),
 		"emails=" + numericOrDefault("email_limit", "0"),
-		"max_email_quota=" + numericOrDefault("max_email_quota", "0"),
+		"max_email_quota=" + quotaFromForm(r),
 		"max_hourly_email=" + numericOrDefault("max_hourly_email", "0"),
 		"ftp=" + numericOrDefault("ftp_limit", "0"),
 		"domains=" + numericOrDefault("domains_limit", "0"),
@@ -416,6 +425,10 @@ func (p *Plans) handleEditPost(w http.ResponseWriter, r *http.Request, planID st
 		"bandwidth=" + numericOrDefault("bandwidth", "100"),
 		"feature_set=" + numericOrDefault("feature_set", "default"),
 	}
+	// the page asks this when a limit changes on a plan that has users
+	if r.FormValue("apply_existing") == "0" {
+		args = append(args, "--no-apply")
+	}
 
 	success, output := runOpenCLI("", args...)
 	if success {
@@ -424,10 +437,17 @@ func (p *Plans) handleEditPost(w http.ResponseWriter, r *http.Request, planID st
 		}
 		dropOpenpanelFeaturesCache()
 		auth.AddFlash(w, r, p.Sessions, output, "success")
-	} else {
-		auth.AddFlash(w, r, p.Sessions, output, "error")
+		http.Redirect(w, r, r.URL.Path, http.StatusSeeOther)
+		return
 	}
-	http.Redirect(w, r, r.URL.Path, http.StatusSeeOther)
+	plan, err := paneldb.GetPlanByID(p.MySQL, planID)
+	if err != nil {
+		auth.AddFlash(w, r, p.Sessions, output, "error")
+		http.Redirect(w, r, r.URL.Path, http.StatusSeeOther)
+		return
+	}
+	w.WriteHeader(http.StatusUnprocessableEntity)
+	p.renderEdit(w, r, planID, plan, planValuesFromForm(r), []auth.Flash{{Category: "error", Message: output}})
 }
 
 // planApplyLogRe is the only name opencli plan-edit gives its log, /tmp holds plenty of other root files

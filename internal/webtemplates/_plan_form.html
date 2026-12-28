@@ -1,0 +1,269 @@
+{{/* the fields of /plans/new and /plans/{id} */}}
+{{define "plan_fields"}}
+            <section aria-labelledby="sec-plan" class="grid grid-cols-1 gap-x-14 gap-y-6 md:grid-cols-3">
+                <div>
+                    <h2 id="sec-plan" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Plan</h2>
+                    <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">The name admins pick when creating a user. The description shows on the user's Server Information page.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-6 md:col-span-2">
+                {{if .CopyFrom}}
+                <div class="col-span-full ">
+                    {{template "macro_tooltip" (dict "ID" "copy_from" "Label" "Copy from an existing plan" "Description" "Fills in the limits and the feature set, change any of them after." "Required" false)}}
+                    <div class="relative w-full mt-2">
+                        <select class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full" id="copy_from">
+                            <option value="">Choose a plan</option>
+                            {{range .CopyPlans}}<option value="{{index . "id"}}">{{index . "name"}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
+                {{end}}
+                <div class="col-span-full sm:col-span-3">
+                    {{template "macro_tooltip" (dict "ID" "name" "Label" "Name" "Description" "Letters, numbers, spaces, dots, dashes and underscores." "Required" true)}}
+                    <div class="relative w-full mt-2">
+                        <input type="text" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm" id="name" name="name" required pattern="[a-zA-Z0-9_. \-]+" title="Letters, numbers, spaces, dots, dashes and underscores" value="{{index .Values "name"}}" autofocus />
+                    </div>
+                </div>
+                <div class="col-span-full sm:col-span-3">
+                    {{template "macro_tooltip" (dict "ID" "description" "Label" "Description" "Description" "Plan description is visible to users on Server Information page." "Required" false)}}
+                    <div class="relative w-full mt-2">
+                        <input type="text" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm" id="description" name="description" value="{{index .Values "description"}}" />
+                    </div>
+                </div>
+                <div class="col-span-full sm:col-span-3">
+                    {{template "macro_tooltip" (dict "ID" "feature_set" "Label" "Feature set" "Description" "Feature set determines which features users on this plan have access to." "Required" true)}}
+                    <div class="relative w-full mt-2">
+                        {{$set := index .Values "feature_set"}}
+                        <select class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full" id="feature_set" name="feature_set">
+                            {{range .FeatureSets}}
+                                <option value="{{.}}" {{if eq . $set}}selected{{end}}>{{.}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-500"><a data-feature-link href="/features/" target="_blank" rel="noopener" class="text-blue-500 hover:underline hover:underline-offset-4">See what it includes</a></p>
+                </div>
+                </div>
+            </section>
+            <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800" role="separator"></div>
+            <section aria-labelledby="sec-resources" class="grid grid-cols-1 gap-x-14 gap-y-6 md:grid-cols-3">
+                <div>
+                    <h2 id="sec-resources" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Resources</h2>
+                    <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Hard limits for the user's containers, shared by all of their running services.{{if not (or .PlanID .IsReseller)}} To limit each service separately, edit the <a href="/settings/defaults" class="text-blue-500 hover:underline hover:underline-offset-4">user defaults</a>.{{end}}</p>
+                    <p class="mt-2 text-sm/6 text-gray-500 dark:text-gray-500">Click ∞ in a field for no limit.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-6 md:col-span-2">
+                {{template "plan_limit" (dict "Form" . "ID" "disk_limit" "Label" "Disk" "Description" "Disk space for user services, files and logs." "Unit" "GB" "Step" "1" "Cap" .DiskGB)}}
+                {{template "plan_limit" (dict "Form" . "ID" "inodes_limit" "Label" "Inodes" "Description" "Total number of files to allow for user on this plan." "Unit" "" "Step" "1" "Cap" "")}}
+                {{template "plan_limit" (dict "Form" . "ID" "cpu" "Label" "CPU" "Description" "Limit the total CPU used by all running services combined for a user." "Unit" "cores" "Step" "any" "Cap" .CPUCores)}}
+                {{template "plan_limit" (dict "Form" . "ID" "ram" "Label" "Memory" "Description" "Limit the total memory used by all running services combined for a user." "Unit" "GB" "Step" "any" "Cap" .RAMGB)}}
+                {{template "plan_limit" (dict "Form" . "ID" "bandwidth" "Label" "Port speed" "Description" "Port speed (or bandwidth) is the total speed a user can use on this plan." "Unit" "Mbit/s" "Step" "1" "Cap" "")}}
+                </div>
+            </section>
+            <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800" role="separator"></div>
+            <section aria-labelledby="sec-limits" class="grid grid-cols-1 gap-x-14 gap-y-6 md:grid-cols-3">
+                <div>
+                    <h2 id="sec-limits" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Websites &amp; databases</h2>
+                    <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">How many of each the user can create.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-6 md:col-span-2">
+                {{template "plan_limit" (dict "Form" . "ID" "domains_limit" "Label" "Domains" "Description" "Total number of domains: primary, addons, aliases. Subdomains are excluded." "Unit" "" "Step" "1" "Cap" "")}}
+                {{template "plan_limit" (dict "Form" . "ID" "websites_limit" "Label" "Websites" "Description" "Total number of websites a user can install and manage on this plan, including WordPress, NodeJS, Python and Website Builder sites." "Unit" "" "Step" "1" "Cap" "")}}
+                {{template "plan_limit" (dict "Form" . "ID" "db_limit" "Label" "Databases" "Description" "Total number of MySQL and PostgreSQL databases a user can have on this plan. The limits for PostgreSQL and MySQL are separate." "Unit" "" "Step" "1" "Cap" "")}}
+                </div>
+            </section>
+            <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800" role="separator"></div>
+            <section aria-labelledby="sec-email" class="grid grid-cols-1 gap-x-14 gap-y-6 md:grid-cols-3">
+                <div>
+                    <h2 id="sec-email" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Email &amp; FTP</h2>
+                    <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">How many accounts the user can create, and how much they can send.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-6 md:col-span-2">
+                {{template "plan_limit" (dict "Form" . "ID" "email_limit" "Label" "Email accounts" "Description" "Total number of email accounts that user can create and manage on this plan." "Unit" "" "Step" "1" "Cap" "")}}
+                {{template "plan_limit" (dict "Form" . "ID" "max_email_quota" "Label" "Mailbox quota" "Description" "Max mailbox size for email accounts that user can set on this plan." "Unit" "" "Step" "1" "Cap" "")}}
+                {{template "plan_limit" (dict "Form" . "ID" "max_hourly_email" "Label" "Max hourly emails" "Description" "The maximum number of emails that all addresses under this account can send within one hour." "Unit" "" "Step" "1" "Cap" "")}}
+                {{template "plan_limit" (dict "Form" . "ID" "ftp_limit" "Label" "FTP accounts" "Description" "Total number of FTP accounts that user can create and manage on this plan." "Unit" "" "Step" "1" "Cap" "")}}
+                </div>
+            </section>
+            {{if .HasEnterprise}}
+            <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800" role="separator"></div>
+            <section aria-labelledby="sec-upsell" class="grid grid-cols-1 gap-x-14 gap-y-6 md:grid-cols-3">
+                <div>
+                    <h2 id="sec-upsell" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Upsell <span class="font-normal text-gray-500 dark:text-gray-500">(optional)</span></h2>
+                    <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">What users on this plan are offered when they hit a limit.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-6 md:col-span-2">
+                <div class="col-span-full sm:col-span-3">
+                    {{template "macro_tooltip" (dict "ID" "upsell_plan_id" "Label" "Upsell plan" "Description" "When users on this plan hit a limit, offer an upgrade to this higher-tier plan." "Required" false)}}
+                    <div class="relative w-full mt-2">
+                        {{$upsell := index .Values "upsell_plan_id"}}
+                        <select class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full" id="upsell_plan_id" name="upsell_plan_id">
+                            <option value="">None</option>
+                            {{range .OtherPlans}}
+                                <option value="{{index . "id"}}" {{if eq (print (index . "id")) $upsell}}selected{{end}}>{{index . "name"}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
+                <div class="col-span-full sm:col-span-3">
+                    {{template "macro_tooltip" (dict "ID" "upsell_url" "Label" "Upgrade URL" "Description" "Checkout/order URL for the upsell plan (e.g. a WHMCS package link). Shown to users as the \"Upgrade\" button when they hit a limit." "Required" false)}}
+                    <div class="relative w-full mt-2">
+                        <input type="url" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm" id="upsell_url" name="upsell_url" placeholder="https://" value="{{index .Values "upsell_url"}}" />
+                    </div>
+                </div>
+                </div>
+            </section>
+            {{end}}
+{{end}}
+
+{{/* one limit: the number, its unit and the ∞ button, 0 is no limit */}}
+{{define "plan_limit"}}
+{{$quota := eq .ID "max_email_quota"}}
+<div class="col-span-full sm:col-span-3" data-limit-box>
+    {{template "macro_tooltip" (dict "ID" .ID "Label" .Label "Description" .Description "Required" true)}}
+    <div class="mt-2 flex gap-2">
+        <div class="relative w-full">
+            <input {{if $quota}}type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]+)?[kKmMgGtT]?" title="A number, like 10"{{else}}type="number" min="0" step="{{.Step}}"{{end}} data-limit data-label="{{.Label}}" data-saved="{{index .Form.Saved .ID}}"{{if .Cap}} data-cap="{{.Cap}}"{{end}} class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm" style="padding-right: {{if .Unit}}5.5rem{{else}}2.75rem{{end}}" id="{{.ID}}" name="{{.ID}}" required value="{{index .Form.Values .ID}}" />
+            <span data-no-limit aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-0 hidden items-center px-2.5 text-sm text-gray-500 dark:text-gray-500">Unlimited</span>
+            <span class="absolute inset-y-0 right-0 flex items-center gap-1 pr-1">
+                {{if .Unit}}<span class="pointer-events-none text-sm text-gray-500 dark:text-gray-500">{{.Unit}}</span>{{end}}
+                <button type="button" data-unlimited aria-pressed="false" aria-label="No limit for {{.Label}}" title="No limit" class="flex size-7 items-center justify-center rounded-md text-base text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">∞</button>
+            </span>
+        </div>
+        {{if $quota}}{{$unit := index .Form.Values "max_email_quota_unit"}}
+        <select aria-label="Mailbox quota unit" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-20 shrink-0" id="max_email_quota_unit" name="max_email_quota_unit">
+            {{if eq $unit "B"}}<option value="B" selected>B</option>{{end}}
+            <option value="k" {{if eq $unit "k"}}selected{{end}}>KB</option>
+            <option value="M" {{if eq $unit "M"}}selected{{end}}>MB</option>
+            <option value="G" {{if eq $unit "G"}}selected{{end}}>GB</option>
+            <option value="T" {{if eq $unit "T"}}selected{{end}}>TB</option>
+        </select>{{end}}
+    </div>
+    {{if .Cap}}<p data-cap-hint class="mt-1 text-xs text-gray-500 dark:text-gray-500">This server has {{.Cap}} {{.Unit}}</p>{{end}}
+</div>
+{{end}}
+
+{{define "plan_form_script"}}
+<script>
+(function () {
+    const form = document.querySelector('[data-plan-form]');
+    const limits = Array.from(form.querySelectorAll('[data-limit]'));
+    const quota = form.elements.max_email_quota, quotaUnit = form.elements.max_email_quota_unit;
+    const none = i => i.value.trim() !== '' && Number(i.value) === 0;
+
+    function paint(i) {
+        const box = i.closest('[data-limit-box]'), off = none(i), cover = off && document.activeElement !== i;
+        const label = box.querySelector('[data-no-limit]'), btn = box.querySelector('[data-unlimited]');
+        label.classList.toggle('hidden', !cover);
+        label.classList.toggle('flex', cover);
+        i.style.transition = 'none';
+        i.style.color = cover ? 'transparent' : '';
+        btn.setAttribute('aria-pressed', String(off));
+        btn.classList.toggle('bg-blue-50', off);
+        btn.classList.toggle('text-blue-600', off);
+        const hint = box.querySelector('[data-cap-hint]');
+        if (hint) {
+            const over = Number(i.value) > Number(i.dataset.cap);
+            hint.dataset.text = hint.dataset.text || hint.textContent;
+            hint.textContent = over ? hint.dataset.text.replace('This server has', 'More than this server has,') : hint.dataset.text;
+            hint.classList.toggle('text-gray-500', !over);
+            hint.classList.toggle('dark:text-gray-500', !over);
+            hint.classList.toggle('text-yellow-600', over);
+            hint.classList.toggle('dark:text-yellow-500', over);
+        }
+    }
+
+    limits.forEach(function (i) {
+        ['input', 'focus', 'blur'].forEach(e => i.addEventListener(e, () => paint(i)));
+        i.closest('[data-limit-box]').querySelector('[data-unlimited]').addEventListener('click', function () {
+            if (none(i)) {
+                i.value = i.dataset.last || (Number(i.dataset.saved) ? i.dataset.saved : '');
+                i.focus();
+            } else {
+                i.dataset.last = i.value;
+                i.value = '0';
+            }
+            i.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        paint(i);
+    });
+
+    // 10G typed or pasted as a whole goes to the number and the unit
+    quota.addEventListener('change', function () {
+        const m = quota.value.trim().match(/^([0-9.]+)\s*([kmgt])b?$/i);
+        if (!m) return;
+        quota.value = m[1];
+        quotaUnit.value = m[2].toLowerCase() === 'k' ? 'k' : m[2].toUpperCase();
+        paint(quota);
+    });
+
+    const set = form.elements.feature_set, link = form.querySelector('[data-feature-link]');
+    const follow = () => { link.href = '/features/' + encodeURIComponent(set.value); };
+    set.addEventListener('change', follow);
+    follow();
+{{if .CopyFrom}}
+    const plans = {{.CopyFrom}};
+    document.getElementById('copy_from').addEventListener('change', function () {
+        const values = plans[this.value] || {};
+        Object.keys(values).forEach(function (k) {
+            const el = form.elements[k];
+            if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === values[k])) return;
+            el.value = values[k];
+        });
+        limits.forEach(paint);
+        follow();
+    });
+{{end}}
+{{if .UserCount}}
+    const count = {{.UserCount}}, usernames = {{.Usernames}} || [], planName = {{index .Saved "name"}};
+    // in a new tab, the form still has unsaved changes
+    const userLink = function (href, text) {
+        const a = document.createElement('a');
+        a.href = href;
+        a.textContent = text;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.className = 'font-medium text-gray-900 underline underline-offset-4 dark:text-gray-50';
+        return a;
+    };
+    const whoIsOnIt = function () {
+        const p = document.createElement('p');
+        p.className = 'mt-2 text-sm break-words text-gray-500 dark:text-gray-500';
+        if (!usernames.length) {
+            p.append(userLink('/users?plan=' + encodeURIComponent(planName), 'See all ' + count + ' users'));
+            return p;
+        }
+        p.append(count === 1 ? 'User: ' : 'Users: ');
+        usernames.forEach((name, n) => p.append(n ? ', ' : '', userLink('/users/' + encodeURIComponent(name), name)));
+        return p;
+    };
+    // only these are set on the account itself, the rest is read from the plan
+    const applied = ['disk_limit', 'inodes_limit', 'cpu', 'ram', 'bandwidth', 'max_hourly_email'];
+    let answered = false;
+    form.addEventListener('submit', function (e) {
+        if (answered) { answered = false; return; }
+        form.elements.apply_existing.value = '1';
+        const changed = applied.map(n => form.elements[n]).filter(i => Number(i.value) !== Number(i.dataset.saved))
+            .map(i => i.dataset.label === 'CPU' ? 'CPU' : i.dataset.label.toLowerCase());
+        if (!changed.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const names = changed.length > 1 ? changed.slice(0, -1).join(', ') + ' and ' + changed[changed.length - 1] : changed[0];
+        window.opConfirm((count === 1 ? '1 user is' : count + ' users are') + ' already on this plan. Apply the new ' + names + ' to existing users too, or only to new ones? All other changes apply to everyone.', {
+            title: 'Apply new limits to existing users?',
+            ok: 'Apply to existing users',
+            alt: 'Only new users',
+            extra: whoIsOnIt()
+        }).then(function (choice) {
+            if (!choice) return;
+            form.elements.apply_existing.value = choice === 'alt' ? '0' : '1';
+            answered = true;
+            form.requestSubmit();
+        });
+    });
+{{end}}
+{{if .Unsaved}}
+    document.addEventListener('DOMContentLoaded', () => form.dispatchEvent(new Event('op-unsaved', { bubbles: true })));
+{{end}}
+})();
+</script>
+{{end}}

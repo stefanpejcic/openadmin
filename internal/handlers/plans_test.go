@@ -231,6 +231,12 @@ func TestPlansEditFormRendersHTML(t *testing.T) {
 	mock.ExpectQuery(`SELECT \* FROM plans WHERE id = \?`).
 		WithArgs("7").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name", "disk_limit", "ram"}).AddRow(7, "Business", "50 GB", "2g"))
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM users WHERE plan_id = \?`).
+		WithArgs("7").
+		WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(3))
+	mock.ExpectQuery(`SELECT username FROM users WHERE plan_id = \?`).
+		WithArgs("7", 10).
+		WillReturnRows(sqlmock.NewRows([]string{"username"}).AddRow("bob").AddRow("SUSPENDED_20261201101010_eve").AddRow("zed"))
 
 	plans := &Plans{MySQL: mysqlDB}
 	srv, client := newPlansTestServer(t, plans, "admin")
@@ -245,7 +251,7 @@ func TestPlansEditFormRendersHTML(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
 	}
 	got := string(body)
-	for _, want := range []string{"Business", `value='50'`, `value='2'`} {
+	for _, want := range []string{"Business", `value="50"`, `value="2"`, `3 users</a>`, `Only new users`, `["bob","eve","zed"]`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected page to contain %q, got %s", want, truncate(got))
 		}
@@ -253,7 +259,7 @@ func TestPlansEditFormRendersHTML(t *testing.T) {
 }
 
 func TestPlansCreateAndDeleteFallBackGracefullyWithoutOpenCLI(t *testing.T) {
-	// no opencli in tests, create and delete must flash an error and redirect, not crash
+	// no opencli in tests, create and delete must show an error, not crash
 	mysqlDB, _, err := sqlmock.New()
 	if err != nil {
 		t.Fatal(err)
@@ -267,10 +273,11 @@ func TestPlansCreateAndDeleteFallBackGracefullyWithoutOpenCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Request.URL.Path != "/plans" {
-		t.Fatalf("expected redirect back to /plans, ended at %q", resp.Request.URL.Path)
-	}
+	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(body), `value="NewPlan"`) {
+		t.Fatalf("a failed create should show the form with what was typed, got %d", resp.StatusCode)
+	}
 
 	resp, err = client.PostForm(srv.URL+"/plan/delete/NewPlan", url.Values{})
 	if err != nil {
@@ -441,5 +448,15 @@ func TestSortRowMaps(t *testing.T) {
 	sortRowMaps(rows, "id", true)
 	if rows[0]["id"] != int64(3) || rows[2]["id"] != int64(1) {
 		t.Fatalf("expected descending id sort, got %v, %v, %v", rows[0]["id"], rows[1]["id"], rows[2]["id"])
+	}
+}
+
+func TestQuotaFromForm(t *testing.T) {
+	for _, c := range [][3]string{{"10", "G", "10G"}, {"250", "M", "250M"}, {"100", "k", "100k"}, {"0", "G", "0"}, {"", "G", "0"}, {"77G", "M", "77G"}, {"5m", "G", "5M"}, {"1.5", "T", "1.5T"}, {"10", "", "10"}, {"abc", "G", "abc"}} {
+		r := httptest.NewRequest("POST", "/", strings.NewReader(url.Values{"max_email_quota": {c[0]}, "max_email_quota_unit": {c[1]}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if got := quotaFromForm(r); got != c[2] {
+			t.Errorf("%q %q: got %q, want %q", c[0], c[1], got, c[2])
+		}
 	}
 }

@@ -242,6 +242,54 @@ func TestPlansAdminCanEditAnyPlan(t *testing.T) {
 	}
 }
 
+func TestPlansEditAppliesToExistingUsersUnlessToldNotTo(t *testing.T) {
+	for value, noApply := range map[string]bool{"": false, "1": false, "0": true} {
+		calls := fakeOpenCLI(t)
+		mysqlDB, _, err := sqlmock.New()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer mysqlDB.Close()
+
+		srv, client := newPlansTestServer(t, &Plans{MySQL: mysqlDB}, "admin")
+		resp, err := client.PostForm(srv.URL+"/plans/7", url.Values{"name": {"x"}, "cpu": {"1"}, "apply_existing": {value}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		got := callsWith(calls(), "plan-edit id=7")
+		if len(got) != 1 || strings.Contains(got[0], "--no-apply") != noApply {
+			t.Fatalf("apply_existing=%q: got %v", value, got)
+		}
+	}
+}
+
+func TestPlansResellerCopiesOnlyOwnPlans(t *testing.T) {
+	resellerAllowedPlans(t, "caller", 5, 7)
+	raw := []byte(`{"allowed_plans": [5, 7], "own_plans": [5]}`)
+	if err := os.WriteFile(filepath.Join(paneldb.ResellerConfigDir, "caller.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mysqlDB, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mysqlDB.Close()
+	mock.ExpectQuery(`SELECT \* FROM plans WHERE plans\.id IN`).WithArgs(5, 7).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "name", "cpu"}).AddRow(int64(5), "mine", "3").AddRow(int64(7), "from-admin", "9"))
+
+	srv, client := newPlansTestServer(t, &Plans{MySQL: mysqlDB}, "reseller")
+	resp, err := client.Get(srv.URL + "/plans/new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if got := string(body); !strings.Contains(got, `<option value="5">mine`) || strings.Contains(got, "from-admin") || strings.Contains(got, `"cpu":"9"`) {
+		t.Fatal("a reseller should only get their own plans to copy from")
+	}
+}
+
 // --- JSON API ---
 
 func TestAPIPlansListScopedForReseller(t *testing.T) {
