@@ -493,7 +493,8 @@ func (m *Manager) finishProxiedPage(resp *http.Response, r *http.Request, n Node
 func (m *Manager) renderDown(w http.ResponseWriter, n Node, cause error) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusBadGateway)
+	// Cloudflare swaps a 502 for its own page, that one has no server menu to leave with
+	w.WriteHeader(http.StatusServiceUnavailable)
 	reason := "unknown error"
 	if cause != nil && !errors.Is(cause, context.Canceled) {
 		reason = cause.Error()
