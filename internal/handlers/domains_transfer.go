@@ -22,7 +22,7 @@ import (
 // everything here is a front for opencli domains-transfer, it decides what moves and puts it back when something fails
 
 var (
-	// opencli keeps what a finished transfer left at the old account here, and <domain>.json.running while the websites are paused
+	// opencli keeps what a finished transfer left at the old account here, and <domain>.json.running until it is done
 	DomainTransferStateDir = "/etc/openpanel/openpanel/domain-transfers"
 	// <domain>.out is the output of the last run started here
 	DomainTransferLogDir = "/var/log/openpanel/admin/domain-transfers"
@@ -68,6 +68,7 @@ var domainTransferNew = struct {
 }{creating: map[string]string{}, failed: map[string]string{}}
 
 type domainTransferState struct {
+	Phase     string            `json:"phase"` // copy, pause (the websites are down) or finish
 	From      string            `json:"from"`
 	To        string            `json:"to"`
 	Date      string            `json:"date"`
@@ -95,8 +96,14 @@ func domainTransferStatus(domain string) map[string]any {
 	running := domainTransferRunning(domain)
 	log, _ := os.ReadFile(filepath.Join(DomainTransferLogDir, domain+".out"))
 	res := map[string]any{"running": running || creating != "", "creating": creating, "error": failed, "log": emailAnsiRe.ReplaceAllString(string(log), "")}
-	// killed while visitors were waiting, only --undo gets the websites back
-	res["interrupted"] = !running && readDomainTransferState(domain+".json.running") != nil
+	// sentinel sorts these out too, this is for who doesn't want to wait
+	res["interrupted"] = ""
+	if s := readDomainTransferState(domain + ".json.running"); s != nil && !running && creating == "" {
+		res["interrupted"] = "pause"
+		if s.Phase == "copy" || s.Phase == "finish" {
+			res["interrupted"] = s.Phase
+		}
+	}
 	if s := readDomainTransferState(domain + ".json"); s != nil {
 		dbs := make([]string, 0, len(s.Databases))
 		for name := range s.Databases {
@@ -302,6 +309,11 @@ func (d *Domains) HandleTransferDeleteSource(w http.ResponseWriter, r *http.Requ
 // HandleTransferUndo handles POST /domains/transfer/{domain_name}/undo
 func (d *Domains) HandleTransferUndo(w http.ResponseWriter, r *http.Request) {
 	d.finishTransfer(w, r, "--undo", ".json.running")
+}
+
+// HandleTransferFinish handles POST /domains/transfer/{domain_name}/finish
+func (d *Domains) HandleTransferFinish(w http.ResponseWriter, r *http.Request) {
+	d.finishTransfer(w, r, "--finish", ".json.running")
 }
 
 func (d *Domains) finishTransfer(w http.ResponseWriter, r *http.Request, flag, state string, more ...string) {

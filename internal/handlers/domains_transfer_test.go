@@ -55,6 +55,7 @@ func newTransferFixture(t *testing.T) *transferFixture {
 	f.mux.HandleFunc("POST /domains/transfer/{domain_name}", f.d.HandleTransfer)
 	f.mux.HandleFunc("POST /domains/transfer/{domain_name}/delete-source", f.d.HandleTransferDeleteSource)
 	f.mux.HandleFunc("POST /domains/transfer/{domain_name}/undo", f.d.HandleTransferUndo)
+	f.mux.HandleFunc("POST /domains/transfer/{domain_name}/finish", f.d.HandleTransferFinish)
 
 	check, start, add, running, state, logs := domainTransferCheckRun, domainTransferStart, domainTransferAddUser, domainTransferRunning, DomainTransferStateDir, DomainTransferLogDir
 	t.Cleanup(func() {
@@ -166,7 +167,7 @@ func TestTransferToNewUser(t *testing.T) {
 
 func TestTransferUndoAndDeleteSource(t *testing.T) {
 	f := newTransferFixture(t)
-	for _, a := range []string{"undo", "delete-source"} {
+	for _, a := range []string{"undo", "finish", "delete-source"} {
 		if code, _ := f.do("POST", "/domains/transfer/example.com/"+a, nil); code != 404 {
 			t.Errorf("%s with nothing left: %d", a, code)
 		}
@@ -174,15 +175,20 @@ func TestTransferUndoAndDeleteSource(t *testing.T) {
 	state := `{"from":"bob","to":"ana","dirs":["/var/www/html/example.com"],"databases":{"wp":"u"}}`
 	os.WriteFile(DomainTransferStateDir+"/example.com.json", []byte(state), 0o600)
 	os.WriteFile(DomainTransferStateDir+"/example.com.json.running", []byte(state), 0o600)
-	f.waitStatus(t, `"interrupted":true`)
+	f.waitStatus(t, `"interrupted":"pause"`)
+	for _, phase := range []string{"copy", "finish"} {
+		os.WriteFile(DomainTransferStateDir+"/example.com.json.running", []byte(`{"phase":"`+phase+`","from":"bob","to":"ana"}`), 0o600)
+		f.waitStatus(t, `"interrupted":"`+phase+`"`)
+	}
 	f.waitStatus(t, `"databases":["wp"]`)
 	f.do("POST", "/domains/transfer/example.com/undo", nil)
+	f.do("POST", "/domains/transfer/example.com/finish", nil)
 	f.do("POST", "/domains/transfer/example.com/delete-source", nil)
-	if f.runs() != "example.com --undo|example.com --delete-source -y" {
+	if f.runs() != "example.com --undo|example.com --finish|example.com --delete-source -y" {
 		t.Errorf("%q", f.runs())
 	}
 	f.running = true
-	f.waitStatus(t, `"interrupted":false`)
+	f.waitStatus(t, `"interrupted":""`)
 }
 
 func TestIsDomainTransfer(t *testing.T) {

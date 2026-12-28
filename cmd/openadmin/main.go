@@ -966,6 +966,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /domains/transfer/{domain_name}", auth.RequireAdmin(sessions, authOpts, domains.HandleTransfer))
 	mux.HandleFunc("POST /domains/transfer/{domain_name}/delete-source", auth.RequireAdmin(sessions, authOpts, domains.HandleTransferDeleteSource))
 	mux.HandleFunc("POST /domains/transfer/{domain_name}/undo", auth.RequireAdmin(sessions, authOpts, domains.HandleTransferUndo))
+	mux.HandleFunc("POST /domains/transfer/{domain_name}/finish", auth.RequireAdmin(sessions, authOpts, domains.HandleTransferFinish))
 	mux.HandleFunc("GET /domains/log", auth.RequireAdmin(sessions, authOpts, accessLogs.ServeAccessLog))
 	mux.HandleFunc("GET /domains/log/", auth.RequireAdmin(sessions, authOpts, accessLogs.ServeAccessLog))
 	mux.HandleFunc("GET /domains/log/{domain_name}", auth.RequireAdmin(sessions, authOpts, accessLogs.ServeAccessLog))
