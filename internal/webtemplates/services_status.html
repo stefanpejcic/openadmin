@@ -470,11 +470,8 @@ document.addEventListener('DOMContentLoaded', function () {
             Promise.all(forms.map(restartAndWait)).then(function (results) {
                 var failed = results.filter(function (r) { return !r.success; });
                 if (failed.length) {
-                    showToast(failed.map(function (r) { return r.message; }).join('
-'), 'error', false, false,
-                        failed.map(function (r) { return r.details; }).filter(Boolean).join('
-
-'));
+                    showToast(failed.map(function (r) { return r.message; }).join('\n'), 'error', false, false,
+                        failed.map(function (r) { return r.details; }).filter(Boolean).join('\n\n'));
                     btn.disabled = false;
                     btn.textContent = 'Restart on all ' + forms.length + ' servers';
                     return;
