@@ -460,3 +460,27 @@ func TestQuotaFromForm(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanFormShowsNetworkCardSpeedOnlyWhenKnown(t *testing.T) {
+	dir := t.TempDir()
+	oldRoute, oldNet := procNetRoute, sysClassNet
+	procNetRoute, sysClassNet = filepath.Join(dir, "route"), dir
+	t.Cleanup(func() { procNetRoute, sysClassNet = oldRoute, oldNet })
+	os.WriteFile(procNetRoute, []byte("Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n"+
+		"eth1\t0000000A\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\neth0\t00000000\t0100000A\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "eth0"), 0o755)
+
+	for speed, shown := range map[string]bool{"1000\n": true, "-1\n": false, "": false} {
+		os.WriteFile(filepath.Join(dir, "eth0", "speed"), []byte(speed), 0o644)
+		srv, client := newPlansTestServer(t, &Plans{}, "admin")
+		resp, err := client.Get(srv.URL + "/plans/new")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if got := strings.Contains(string(body), "Network card: 1000 Mbit/s") && strings.Contains(string(body), `data-cap="1000"`); got != shown || strings.Contains(string(body), "Network card:") != shown {
+			t.Errorf("speed %q: shown %v, want %v", speed, got, shown)
+		}
+	}
+}

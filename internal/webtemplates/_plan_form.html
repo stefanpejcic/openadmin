@@ -56,7 +56,7 @@
                 {{template "plan_limit" (dict "Form" . "ID" "inodes_limit" "Label" "Inodes" "Description" "Total number of files to allow for user on this plan." "Unit" "" "Step" "1" "Cap" "")}}
                 {{template "plan_limit" (dict "Form" . "ID" "cpu" "Label" "CPU" "Description" "Limit the total CPU used by all running services combined for a user." "Unit" "cores" "Step" "any" "Cap" .CPUCores)}}
                 {{template "plan_limit" (dict "Form" . "ID" "ram" "Label" "Memory" "Description" "Limit the total memory used by all running services combined for a user." "Unit" "GB" "Step" "any" "Cap" .RAMGB)}}
-                {{template "plan_limit" (dict "Form" . "ID" "bandwidth" "Label" "Port speed" "Description" "Port speed (or bandwidth) is the total speed a user can use on this plan." "Unit" "Mbit/s" "Step" "1" "Cap" "")}}
+                {{template "plan_limit" (dict "Form" . "ID" "bandwidth" "Label" "Port speed" "Description" "Port speed (or bandwidth) is the total speed a user can use on this plan." "Unit" "Mbit/s" "Step" "1" "Cap" .NICMbit)}}
                 </div>
             </section>
             <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800" role="separator"></div>
@@ -138,7 +138,7 @@
             <option value="T" {{if eq $unit "T"}}selected{{end}}>TB</option>
         </select>{{end}}
     </div>
-    {{if .Cap}}<p data-cap-hint class="mt-1 text-xs text-gray-500 dark:text-gray-500">This server has {{.Cap}} {{.Unit}}</p>{{end}}
+    {{if .Cap}}{{$nic := eq .ID "bandwidth"}}<p data-cap-hint data-over="{{if $nic}}More than the network card has{{else}}More than this server has{{end}}, {{.Cap}} {{.Unit}}" class="mt-1 text-xs text-gray-500 dark:text-gray-500">{{if $nic}}Network card:{{else}}This server has{{end}} {{.Cap}} {{.Unit}}</p>{{end}}
 </div>
 {{end}}
 
@@ -164,7 +164,7 @@
         if (hint) {
             const over = Number(i.value) > Number(i.dataset.cap);
             hint.dataset.text = hint.dataset.text || hint.textContent;
-            hint.textContent = over ? hint.dataset.text.replace('This server has', 'More than this server has,') : hint.dataset.text;
+            hint.textContent = over ? hint.dataset.over : hint.dataset.text;
             hint.classList.toggle('text-gray-500', !over);
             hint.classList.toggle('dark:text-gray-500', !over);
             hint.classList.toggle('text-yellow-600', over);

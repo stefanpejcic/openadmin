@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -31,9 +34,9 @@ type planFormData struct {
 	OtherPlans    []paneldb.RowMap
 	HasEnterprise bool
 	// what this server has, empty for resellers
-	CPUCores, RAMGB, DiskGB string
-	CSRFToken               string
-	Flashes                 []auth.Flash
+	CPUCores, RAMGB, DiskGB, NICMbit string
+	CSRFToken                        string
+	Flashes                          []auth.Flash
 }
 
 // maxPlanUsersListed is how many names the apply question shows, over that it links to the Users page
@@ -103,6 +106,31 @@ func planValuesFromForm(r *http.Request) map[string]string {
 	return values
 }
 
+// vars so tests can point them at a fixture
+var (
+	procNetRoute = "/proc/net/route"
+	sysClassNet  = "/sys/class/net"
+)
+
+// nicSpeedMbit is the link speed of the card with the default route, empty when the kernel doesn't know it like on most VPSes
+func nicSpeedMbit() string {
+	raw, err := os.ReadFile(procNetRoute)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 8 || f[1] != "00000000" || f[7] != "00000000" {
+			continue
+		}
+		if n, ok := readInt64File(filepath.Join(sysClassNet, f[0], "speed")); ok && n > 0 {
+			return strconv.FormatInt(n, 10)
+		}
+		return ""
+	}
+	return ""
+}
+
 // planForm is what both pages need, the caller adds the rest
 func (p *Plans) planForm(r *http.Request, title, planID string, values map[string]string) planFormData {
 	user := auth.CurrentUser(r)
@@ -121,6 +149,7 @@ func (p *Plans) planForm(r *http.Request, title, planID string, values map[strin
 		if total := readMemInfo()["MemTotal"]; total > 0 {
 			data.RAMGB = fmt.Sprint(math.Ceil(float64(total) / (1 << 30)))
 		}
+		data.NICMbit = nicSpeedMbit()
 		var st syscall.Statfs_t
 		if syscall.Statfs(containerHomeBase, &st) == nil {
 			data.DiskGB = fmt.Sprint(st.Blocks * uint64(st.Bsize) >> 30)
