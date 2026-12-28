@@ -124,7 +124,8 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('domainTransfer', () => ({
         domain, status: first, plan: null, kind: '', user: '', busy: false, error: '',
         fresh: { username: '', email: '', password: '', plan: '' },
-        init() { if (first.running) this.poll(); },
+        init() { this.showEnd(); if (first.running) this.poll(); },
+        showEnd() { this.$nextTick(() => { this.$refs.log.scrollTop = this.$refs.log.scrollHeight; }); },
         interrupted: {
             copy: { text: 'The websites work as before, but unfinished copies are left at the other user.', button: 'Delete the copies' },
             pause: { text: 'The websites are down until everything is put back to how it was before the transfer. It\'s also done automatically within a few minutes.', button: 'Put everything back' },
@@ -176,7 +177,7 @@ document.addEventListener('alpine:init', () => {
                 // the list of users is for the old owner
                 if (!s.running && s.owner !== first.owner) return location.reload();
                 this.status = s;
-                this.$nextTick(() => { this.$refs.log.scrollTop = this.$refs.log.scrollHeight; });
+                this.showEnd();
                 if (!s.running) return;
             }
             setTimeout(() => this.poll(), 2000);
