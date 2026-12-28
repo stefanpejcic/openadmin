@@ -22,7 +22,7 @@ type transferFixture struct {
 }
 
 func (f *transferFixture) do(method, path string, form url.Values) (int, string) {
-	var body *strings.Reader = strings.NewReader(form.Encode())
+	body := strings.NewReader(form.Encode())
 	r := httptest.NewRequest(method, path, body)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := httptest.NewRecorder()

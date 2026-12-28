@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"os"
 	"os/exec"
@@ -134,7 +133,7 @@ func (d *Domains) ServeTransfer(w http.ResponseWriter, r *http.Request) {
 			writeJSONMessage(w, http.StatusNotFound, "No such domain.")
 			return
 		}
-		auth.AddFlash(w, r, d.Sessions, "No such domain.", "error")
+		_ = auth.AddFlash(w, r, d.Sessions, "No such domain.", "error")
 		http.Redirect(w, r, "/domains", http.StatusSeeOther)
 		return
 	}
@@ -153,7 +152,7 @@ func (d *Domains) ServeTransfer(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Strings(names)
 	plans, _ := paneldb.GetAllPlans(d.MySQL, nil)
-	webtemplates.Render(w, "domains_transfer.html", mergeChrome(map[string]interface{}{
+	_ = webtemplates.Render(w, "domains_transfer.html", mergeChrome(map[string]interface{}{
 		"DomainName": domain,
 		"Owner":      owner,
 		"Users":      names,
@@ -165,18 +164,18 @@ func (d *Domains) ServeTransfer(w http.ResponseWriter, r *http.Request) {
 }
 
 // transferTarget is the domains-transfer argument for who gets the domain, an existing user or a plan for a new one
-func (d *Domains) transferTarget(username, plan string) (string, error) {
+func (d *Domains) transferTarget(username, plan string) (target, problem string) {
 	if username != "" {
 		var n int
 		if err := d.MySQL.QueryRow("SELECT COUNT(*) FROM users WHERE username = ?", username).Scan(&n); err != nil || n == 0 || strings.HasPrefix(username, "-") {
-			return "", errors.New("No such user.")
+			return "", "No such user."
 		}
-		return username, nil
+		return username, ""
 	}
 	if plan == "" || badOpencliValue(plan) {
-		return "", errors.New("Pick a user, or a plan for the new one.")
+		return "", "Pick a user, or a plan for the new one."
 	}
-	return "--new-plan=" + plan, nil
+	return "--new-plan=" + plan, ""
 }
 
 // ServeTransferCheck handles GET /domains/transfer/{domain_name}/check, everything that would move and what stops it
@@ -186,9 +185,9 @@ func (d *Domains) ServeTransferCheck(w http.ResponseWriter, r *http.Request) {
 		writeJSONMessage(w, http.StatusNotFound, "No such domain.")
 		return
 	}
-	target, err := d.transferTarget(r.URL.Query().Get("username"), r.URL.Query().Get("plan"))
-	if err != nil {
-		writeJSONMessage(w, http.StatusBadRequest, err.Error())
+	target, problem := d.transferTarget(r.URL.Query().Get("username"), r.URL.Query().Get("plan"))
+	if problem != "" {
+		writeJSONMessage(w, http.StatusBadRequest, problem)
 		return
 	}
 	// exit code 1 is also a list with something that stops the transfer
@@ -202,7 +201,7 @@ func (d *Domains) ServeTransferCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.Write(out)
+	_, _ = w.Write(out)
 }
 
 // startDomainTransfer runs it in the background, the lock is only against two clicks, opencli has its own
@@ -244,7 +243,7 @@ func (d *Domains) HandleTransfer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		newUser = append([]string{username, password, email, plan}, d.sameServices(owner)...)
-	} else if _, err := d.transferTarget(username, ""); err != nil || username == owner {
+	} else if _, problem := d.transferTarget(username, ""); problem != "" || username == owner {
 		fail(http.StatusBadRequest, "Pick another user.")
 		return
 	}
@@ -265,7 +264,7 @@ func (d *Domains) HandleTransfer(w http.ResponseWriter, r *http.Request) {
 		writeJSONMessage(w, http.StatusOK, "Transfer started.")
 		return
 	}
-	os.Remove(filepath.Join(DomainTransferLogDir, domain+".out"))
+	_ = os.Remove(filepath.Join(DomainTransferLogDir, domain+".out"))
 	domainTransferNew.creating[domain] = username
 	addUser := domainTransferAddUser
 	go func() {
