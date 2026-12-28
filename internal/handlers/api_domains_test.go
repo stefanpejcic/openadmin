@@ -217,3 +217,46 @@ type sqlmockErrType string
 func (e sqlmockErrType) Error() string { return string(e) }
 
 func sqlmockErr(msg string) error { return sqlmockErrType(msg) }
+
+func TestAddOnionDomain(t *testing.T) {
+	for out, want := range map[string]string{"Domain abc.onion added successfully": "abc.onion", "": ".onion", "Domain": ".onion"} {
+		if got := addedDomain(out); got != want {
+			t.Errorf("%q: %s", out, got)
+		}
+	}
+	var got string
+	orig := apiRunCapture
+	apiRunCapture = func(args ...string) (string, string, int) { got = strings.Join(args, " "); return "", "", 0 }
+	t.Cleanup(func() { apiRunCapture = orig })
+	a := &APIDomains{}
+	for body, want := range map[string]string{
+		`{"username":"ana","domain":".onion"}`:                                       "opencli domains-add .onion ana",
+		`{"username":"ana","domain":".onion","docroot":"/var/www/html/example.com"}`: "opencli domains-add .onion ana --docroot /var/www/html/example.com",
+		`{"username":"ana","domain":"example.com"}`:                                  "opencli domains-add example.com ana --docroot /var/www/html/example.com",
+	} {
+		a.HandleAddDomain(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/domains/new", strings.NewReader(body)))
+		if got != want {
+			t.Errorf("%s: %q", body, got)
+		}
+	}
+}
+
+// .onion domains have no Caddy file, which means suspended for every other domain
+func TestOnionDomainIsNotSuspended(t *testing.T) {
+	orig := CaddyDomainsConfDir
+	CaddyDomainsConfDir = t.TempDir()
+	t.Cleanup(func() { CaddyDomainsConfDir = orig })
+	for domain, want := range map[string]string{"abc.onion": "active", "example.com": "suspended"} {
+		if got := readDomainConf(domain).Status; got != want {
+			t.Errorf("%s: %s", domain, got)
+		}
+	}
+	for _, action := range []string{"suspend", "waf", "hsts"} {
+		if call, res := domainsBulkRoute(action, "On", "abc.onion"); call != nil || res.Message == "" {
+			t.Errorf("%s is sent for a .onion domain", action)
+		}
+	}
+	if call, _ := domainsBulkRoute("delete", "", "abc.onion"); call == nil {
+		t.Error("a .onion domain can't be deleted in bulk")
+	}
+}

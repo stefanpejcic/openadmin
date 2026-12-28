@@ -51,6 +51,7 @@
                                     <input type="text" name="domain" id="domain" placeholder="example.net" required
                 x-model="domain" @input="syncDocroot(); errors.domain = ''" :aria-invalid="errors.domain ? 'true' : 'false'" aria-describedby="domain-error" autofocus class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm">
                                     <p id="domain-error" x-show="errors.domain" x-cloak x-text="errors.domain" role="alert" class="mt-1.5 text-xs text-red-600 dark:text-red-500"></p>
+                                    <p x-show="domain.trim() === '.onion'" x-cloak class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">A new Tor address and its keys are made for the user.</p>
                                 </div>
                             </div>
 
@@ -265,7 +266,7 @@ function userSearch() {
         syncDocroot() {
             if (!this.docrootEdited || this.docroot === DOCROOT_PREFIX) {
                 this.docrootEdited = false;
-                this.docroot = DOCROOT_PREFIX + this.domain.trim();
+                this.docroot = DOCROOT_PREFIX + (this.domain.trim() === '.onion' ? '' : this.domain.trim());
             }
         },
 
@@ -310,14 +311,15 @@ function userSearch() {
 
         validateDomain(domain) {
             const domainRegex = /^[^.\s]+(\.[^.\s]+)+$/;
-            return domainRegex.test(domain);
+            return domain.trim() === '.onion' || domainRegex.test(domain);
         },
 
         submitForm(event) {
             this.errors = { domain: '', username: '', docroot: '' };
             if (!this.validateDomain(this.domain)) this.errors.domain = 'Enter a valid domain, e.g. example.com.';
             if (!this.validUser || this.validUser !== this.query) this.errors.username = 'Pick a user from the list.';
-            if (document.getElementById('docroot') && !this.validateDocroot(this.docroot)) this.errors.docroot = "Docroot must start with " + DOCROOT_PREFIX + " and can't contain '..'.";
+            const ownDocroot = this.domain.trim() !== '.onion' || this.docroot !== DOCROOT_PREFIX;
+            if (document.getElementById('docroot') && ownDocroot && !this.validateDocroot(this.docroot)) this.errors.docroot = "Docroot must start with " + DOCROOT_PREFIX + " and can't contain '..'.";
             const first = ['domain', 'username', 'docroot'].find(k => this.errors[k]);
             if (first) {
                 showToast(this.errors[first], 'error');
@@ -576,7 +578,7 @@ function userSearch() {
 
                         <td x-show="columns.id" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">{{index . "domain_id"}}</td>
 
-                        <td x-show="columns.domain" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left"><a href="http://{{$domainURL}}" class="domain_name_in_table font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50" title="Open https://{{$domainURL}}" target="_blank"><span class="punycode">{{$domainURL}}</span></a>{{if or (isSuspended $username) (eq $status "suspended")}}<span class="sr-only">, suspended</span>{{end}}{{if index . "cloudflare"}} <span title="Restricted to Cloudflare IPs only" class="inline-flex align-middle"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#F38020" aria-label="Cloudflare" class="size-4"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span>{{end}}</td>
+                        <td x-show="columns.domain" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left"><a href="http://{{$domainURL}}" class="domain_name_in_table font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50" title="Open {{if hasSuffix $domainURL ".onion"}}http{{else}}https{{end}}://{{$domainURL}}" target="_blank"><span class="punycode">{{$domainURL}}</span></a>{{if or (isSuspended $username) (eq $status "suspended")}}<span class="sr-only">, suspended</span>{{end}}{{if index . "cloudflare"}} <span title="Restricted to Cloudflare IPs only" class="inline-flex align-middle"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#F38020" aria-label="Cloudflare" class="size-4"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span>{{end}}</td>
 
                         <td x-show="columns.docroot" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">{{index . "docroot"}}</td>
 
@@ -767,15 +769,15 @@ function userSearch() {
 
            <td x-show="columns.waf" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">
                 <form method="POST" action="/domains/waf/toggle" class="flex items-center gap-2">
-{{$on := eq (index . "waf") "on"}}{{$off := eq $status "suspended"}}
+{{$on := eq (index . "waf") "on"}}{{$off := eq $status "suspended"}}{{$tor := hasSuffix $domainURL ".onion"}}
                     <input type="hidden" name="csrf_token" value="{{$root.CSRFToken}}">
                     <input type="hidden" name="domain_name" value="{{$domainURL}}">
                     <input type="hidden" name="modsec_action" value="{{if $on}}Off{{else}}On{{end}}">
 
                     <button
                         type="submit"
-                        {{if $off}}disabled{{end}}
-                        title="{{if $off}}Action is disabled for suspended domain{{else if $on}}Click to disable WAF for this domain{{else}}Click to enable WAF for this domain{{end}}"
+                        {{if or $off $tor}}disabled{{end}}
+                        title="{{if $off}}Action is disabled for suspended domain{{else if $tor}}Not available for .onion domains.{{else if $on}}Click to disable WAF for this domain{{else}}Click to enable WAF for this domain{{end}}"
                         role="switch" aria-checked="{{if $on}}true{{else}}false{{end}}" aria-label="WAF for {{$domainURL}}"
                         class="{{if $on}}bg-blue-500 dark:bg-blue-500{{else}}bg-gray-200 dark:bg-gray-950{{end}} relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 shadow-inner ring-1 ring-inset transition-all ring-black/5 dark:ring-gray-800 disabled:cursor-not-allowed disabled:opacity-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
 
@@ -821,17 +823,17 @@ function userSearch() {
 <div id="domain-menu" role="menu" style="position:fixed;z-index:50" class="hidden min-w-40 text-left z-50 rounded-md border border-gray-200 bg-white p-1 text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">
     <ul role="none">
     {{if hasModule .EnabledModules "dns"}}
-    <li class="flex" role="none"><a data-href="/domains/dns/{domain}" target="_blank" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Edit DNS zone</a></li>
+    <li data-caddy class="flex" role="none"><a data-href="/domains/dns/{domain}" target="_blank" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Edit DNS zone</a></li>
     {{end}}
     {{if not .IsReseller}}
-    <li class="flex" role="none" data-show="not-suspended"><a data-href="/domains/ssl/{domain}" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Manage SSL</a></li>
+    <li data-caddy class="flex" role="none" data-show="not-suspended"><a data-href="/domains/ssl/{domain}" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Manage SSL</a></li>
     <li class="flex" role="none"><a data-href="/domains/vhost/{owner}/{domain}" target="_blank" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Edit virtual host</a></li>
     <li class="flex" role="none"><a data-href="/domains/config/{owner}" target="_blank" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Edit <span data-text="webserver"></span> config</a></li>
-    <li class="flex" role="none"><a data-href="/domains/caddy/{domain}" target="_blank" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Edit Caddyfile</a></li>
-    <li class="flex" role="none"><a data-href="/domains/log/{domain}" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">View access log</a></li>
-    <li class="flex" role="none" data-show="active"><a data-href="/domains/transfer/{domain}" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Transfer to another user</a></li>
+    <li data-caddy class="flex" role="none"><a data-href="/domains/caddy/{domain}" target="_blank" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Edit Caddyfile</a></li>
+    <li data-caddy class="flex" role="none"><a data-href="/domains/log/{domain}" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">View access log</a></li>
+    <li data-caddy class="flex" role="none" data-show="active"><a data-href="/domains/transfer/{domain}" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Transfer to another user</a></li>
     {{end}}
-    <li class="flex" role="none" data-show="not-suspended">
+    <li data-caddy class="flex" role="none" data-show="not-suspended">
         <form method="POST" action="/domains/cloudflare/toggle" class="domain-menu-cloudflare flex items-center gap-2 w-full">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
             <input type="hidden" name="domain_name" value="">
@@ -846,7 +848,7 @@ function userSearch() {
             <button type="submit" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Unsuspend domain</button>
         </form>
     </li>
-    <li class="flex" role="none" data-show="active"><button type="button" data-action="suspend" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Suspend domain</button></li>
+    <li data-caddy class="flex" role="none" data-show="active"><button type="button" data-action="suspend" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Suspend domain</button></li>
     <li role="separator"><div class="-mx-1 my-1 h-px bg-gray-200 dark:bg-gray-800"></div></li>
     <li class="flex" role="none"><button type="button" data-action="delete" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-red-600 dark:text-red-500 w-full">Delete domain</button></li>
     </ul>
@@ -1082,6 +1084,9 @@ function domainRowMatches(row, query) {
         menu.querySelectorAll('input[name="domain_name"]').forEach(i => { i.value = domain; });
         cloudflare.querySelector('input[name="cloudflare_action"]').value = cf ? 'disable' : 'enable';
         if (!cf && {{serviceOff "cloudflare_ranges"}}) cloudflare.closest('li').classList.add('hidden');
+        // .onion domains have no Caddy file, DNS zone or SSL
+        const tor = domain.endsWith('.onion');
+        menu.querySelectorAll('[data-caddy]').forEach(li => { if (tor || !li.dataset.show) li.classList.toggle('hidden', tor); });
         cloudflare.querySelector('button').textContent = cf ? 'Unrestrict from Cloudflare' : 'Restrict to Cloudflare';
         cloudflare.dataset.confirm = cf ? '' : `Only Cloudflare IPs will be able to reach ${domain}, make sure the domain is proxied through Cloudflare or visitors will get a 403. Continue?`;
 

@@ -66,7 +66,7 @@ func (a *APIDomains) HandleAddDomain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.Docroot == "" {
+	if body.Docroot == "" && body.Domain != newOnionDomain {
 		body.Docroot = "/var/www/html/" + body.Domain
 	}
 
@@ -78,12 +78,16 @@ func (a *APIDomains) HandleAddDomain(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusForbidden, "Forbidden: you do not own this account")
 		return
 	}
-	if errMsg := validateDocroot(body.Docroot); errMsg != "" {
-		writeJSONError(w, http.StatusBadRequest, errMsg)
-		return
+	args := []string{"opencli", "domains-add", body.Domain, body.Username}
+	if body.Docroot != "" {
+		if errMsg := validateDocroot(body.Docroot); errMsg != "" {
+			writeJSONError(w, http.StatusBadRequest, errMsg)
+			return
+		}
+		args = append(args, "--docroot", body.Docroot)
 	}
 
-	stdout, stderr, returncode := apiRunCapture("opencli", "domains-add", body.Domain, body.Username, "--docroot", body.Docroot)
+	stdout, stderr, returncode := apiRunCapture(args...)
 	writeAPIRunResult(w, stdout, stderr, returncode)
 }
 

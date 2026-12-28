@@ -38,7 +38,12 @@ type domainConf struct {
 func readDomainConf(domainURL string) domainConf {
 	content, err := os.ReadFile(CaddyDomainsConfDir + "/" + domainURL + ".conf")
 	if err != nil {
-		return domainConf{SSL: "none", Status: "suspended", WAF: "none", HSTS: "off", RateLimit: "off"}
+		status := "suspended"
+		if isOnionDomain(domainURL) {
+			// Tor goes straight to the account's webserver, these have no Caddy file
+			status = "active"
+		}
+		return domainConf{SSL: "none", Status: status, WAF: "none", HSTS: "off", RateLimit: "off"}
 	}
 	s := string(content)
 	c := domainConf{RateLimit: parseRateLimitMode(s), Suspension: parseDomainSuspension(s)}
@@ -311,7 +316,12 @@ func (d *Domains) HandleAdd(w http.ResponseWriter, r *http.Request) {
 
 	args := []string{"opencli", "domains-add", domain, username}
 	// custom docroot is an Enterprise feature, Community always gets /var/www/html/<domain>
-	if docroot := strings.TrimSpace(r.FormValue("docroot")); docroot != "" && licenseType() == "Enterprise" {
+	docroot := strings.TrimSpace(r.FormValue("docroot"))
+	if domain == newOnionDomain && docroot == docrootPrefix {
+		// the folder gets the name of the address, nobody knows it before it's made
+		docroot = ""
+	}
+	if docroot != "" && licenseType() == "Enterprise" {
 		if errMsg := validateDocroot(docroot); errMsg != "" {
 			activity.Fail(r.Context())
 			auth.AddFlash(w, r, d.Sessions, errMsg, "error")
@@ -323,6 +333,9 @@ func (d *Domains) HandleAdd(w http.ResponseWriter, r *http.Request) {
 
 	success, output := runOpenCLI("", args...)
 	if success {
+		if domain == newOnionDomain {
+			domain = addedDomain(output)
+		}
 		auth.AddFlash(w, r, d.Sessions, "Domain \""+domain+"\" added for user \""+username+"\".", "info")
 	} else {
 		activity.Fail(r.Context())
@@ -332,6 +345,19 @@ func (d *Domains) HandleAdd(w http.ResponseWriter, r *http.Request) {
 }
 
 const docrootPrefix = "/var/www/html/"
+
+// opencli makes a new Tor address when this is the domain
+const newOnionDomain = ".onion"
+
+func isOnionDomain(domain string) bool { return strings.HasSuffix(domain, ".onion") }
+
+// addedDomain is the domain in "Domain X added successfully"
+func addedDomain(output string) string {
+	if f := strings.Fields(output); len(f) > 1 && f[0] == "Domain" {
+		return f[1]
+	}
+	return newOnionDomain
+}
 
 var docrootRe = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
 
@@ -358,7 +384,7 @@ var dnsAllowedActions = map[string]bool{
 // hstsBlocker says why HSTS can't be turned on yet, once a browser has it cached a broken certificate blocks the whole site
 func hstsBlocker(domain, sslType string, cert domainSSLHealth) string {
 	switch {
-	case strings.HasSuffix(domain, ".onion"):
+	case isOnionDomain(domain):
 		return "Not available for .onion domains."
 	case sslType != "automatic" && sslType != "custom":
 		return "HSTS needs SSL on the domain first."

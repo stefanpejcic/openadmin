@@ -288,6 +288,9 @@ func domainsBulkRoute(action, value, domain string) (*BulkCall, BulkResult) {
 		form.Set("domain_name", domain)
 		return BulkDo(BulkCall{Method: http.MethodPost, Path: "/domains/" + feature + "/toggle", Form: form})
 	}
+	if isOnionDomain(domain) && (action == "hsts" || action == "waf" || action == "suspend") {
+		return BulkSkip("Not available for .onion domains.")
+	}
 	switch action {
 	case "php":
 		if !bulkPHPVersionRE.MatchString(value) {
