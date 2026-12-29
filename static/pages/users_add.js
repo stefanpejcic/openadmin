@@ -233,7 +233,7 @@ document.getElementById('subtitle').textContent = `Error creating user: '${usern
             if (response.message && response.message.includes("consider purchasing the Enterprise version")) {
                 const updatedMessage = response.message.replace(
                     "consider purchasing the Enterprise version",
-                    '<a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-blue-500 hover:underline hover:underline-offset-4">consider purchasing the Enterprise version<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-3.5 shrink-0"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>'
+                    '<a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license&billingcycle=annually&skipconfig=1" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-blue-500 hover:underline hover:underline-offset-4">consider purchasing the Enterprise version<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-3.5 shrink-0"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>'
                 );
                 statusMessageDiv.innerHTML = updatedMessage;
                 createUserForm.classList.remove("hidden");

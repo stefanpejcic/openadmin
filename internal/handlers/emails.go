@@ -715,6 +715,7 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 
 	renderGzip(w, r, "emails_settings.html", mergeChrome(map[string]interface{}{
 		"MailserverStatus":     mailserverStatus,
+		"Intro":                showMailIntro(r, mailserverStatus),
 		"Installing":           emailsInstallRunning(),
 		"EmailsModuleEnabled":  hasModule(modulesEnabledList(ModulesConfigFilePath), "emails"),
 		"WebmailStatus":        webmailStatus,
@@ -926,6 +927,7 @@ func (e *Emails) ServeEmailsAccounts(w http.ResponseWriter, r *http.Request) {
 		}
 		renderGzip(w, r, "emails_accounts.html", mergeChrome(map[string]interface{}{
 			"MailserverStatus": mailserverStatus,
+			"Intro":            showMailIntro(r, mailserverStatus),
 			"CanAddEmail":      mailserverStatus != "not_installed",
 			"EmailDomains":     domains,
 			"Installing":       emailsInstallRunning(),
@@ -956,6 +958,7 @@ func (e *Emails) ServeEmailsAccounts(w http.ResponseWriter, r *http.Request) {
 	orphans := e.emailOrphanRows(r, owners)
 	data := map[string]interface{}{
 		"MailserverStatus": mailserverStatus,
+		"Intro":            showMailIntro(r, mailserverStatus),
 		"CanAddEmail":      true,
 		"EmailDomains":     e.emailDomainOptions(r),
 		"FromFile":         fromFile,
@@ -1093,6 +1096,7 @@ func (e *Emails) ServeEmailsQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	data := map[string]interface{}{
 		"MailserverStatus": mailserverStatus,
+		"Intro":            showMailIntro(r, mailserverStatus),
 		"Installing":       emailsInstallRunning(),
 		"SortExtra":        keep,
 		"PrevURL":          map[bool]string{true: pageURL(page - 1)}[page > 1],
@@ -1208,6 +1212,7 @@ func (e *Emails) ServeEmailsReports(w http.ResponseWriter, r *http.Request) {
 		renderGzip(w, r, "emails_mailserver_not_installed_with_header.html", mergeChrome(map[string]interface{}{
 			"Flashes":    flashes,
 			"Installing": emailsInstallRunning(),
+			"Intro":      showMailIntro(r, status),
 		}, r, "Email reports"))
 	case "stopped":
 		renderGzip(w, r, "emails_mailserver_stopped_with_header.html", mergeChrome(map[string]interface{}{

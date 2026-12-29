@@ -32,7 +32,7 @@
 
 <div class="px-4 py-6 sm:px-6 lg:px-8">
     <div class="max-w-2xl">
-        <form method="POST" action="/administrators">
+        <form data-warn-unsaved method="POST" action="/administrators">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 {{if eq .Action "rename"}}
             <input type="hidden" name="action" value="rename_user">
@@ -80,6 +80,7 @@ function generateRandomStrongPassword(length) {
 document.getElementById("generatePassword").addEventListener("click", function() {
     const generatedPassword = generateRandomStrongPassword(16);
     document.getElementById("new_password").value = generatedPassword;
+    document.getElementById("new_password").dispatchEvent(new CustomEvent('op-unsaved', { bubbles: true }));
     const passwordField = document.getElementById("new_password");
     if (passwordField.type === "password") {
         passwordField.type = "text";

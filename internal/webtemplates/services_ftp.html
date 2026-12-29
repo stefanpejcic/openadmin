@@ -12,13 +12,14 @@
         {{template "chrome_flashes" .}}
 
 <div x-data="{ searchQuery: new URLSearchParams(window.location.search).get('q') || '', filters: { active: false, suspended: false } }">
-    <div class="op-page-header px-4 pt-4 sm:px-6 lg:px-8 sm:pt-6 lg:pt-8">
+    <div data-intro-line class="op-page-header px-4 pt-4 sm:px-6 lg:px-8 sm:pt-6 lg:pt-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">FTP</h1>
+                    {{if .Intro}}<p data-intro-on class="text-sm text-gray-500 dark:text-gray-500">FTP service is not installed.</p>{{end}}
                 </div>
-                <div id="tour-ftp-status" class="flex flex-none items-center gap-2">
+                <div data-intro-off id="tour-ftp-status" class="flex flex-none items-center gap-2">
                     <span class="text-sm text-gray-500 dark:text-gray-500">FTP service</span>
                     {{if or (eq .FTPServerStatus "active") (eq .FTPServerStatus "running")}}<span class="inline-flex items-center gap-1.5 text-sm text-gray-900 dark:text-gray-50"><span class="size-2 rounded-full bg-emerald-500" aria-hidden="true"></span>Running</span>
                     {{else}}<span class="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-500"><span class="size-2 rounded-full bg-gray-400 dark:bg-gray-600" aria-hidden="true"></span>{{.FTPServerStatus}}</span>{{end}}
@@ -26,10 +27,12 @@
         </div>
     </header>
     </div>
+{{template "intro_ftp" .}}
+
 
 
 	{{if not .IsReseller}}
-	<nav aria-label="Tabs" data-orientation="horizontal" dir="ltr">
+	<nav data-intro-off aria-label="Tabs" data-orientation="horizontal" dir="ltr">
 		<div style="position: relative;">
 			<ul data-orientation="horizontal" class="flex items-center justify-start overflow-x-auto whitespace-nowrap border-b border-gray-200 dark:border-gray-800 pt-3 gap-x-4 px-4 sm:px-6 lg:px-8" dir="ltr">
 			<li class="flex">
@@ -125,7 +128,7 @@
 {{else}}
       <tr>
           <td colspan="7" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
-              <p>The FTP server is running but there are no FTP accounts yet.</p> <a href="/services/ftp/refresh" id="refresh_data" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 mt-3">Refresh data</a>
+              <p>The FTP server is running but there are no FTP accounts yet. <a href="/users" class="text-blue-500 hover:underline hover:underline-offset-4">Go to users</a></p> <a href="/services/ftp/refresh" id="refresh_data" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 mt-3">Refresh data</a>
           </td>
       </tr>
 
@@ -174,21 +177,7 @@
     </div>
 
 {{else if eq .FTPServerStatus "not_installed"}}
-<!-- status not_installed -->
-
-<div class="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
-    <div>
-        <div>
-          <span class="mx-auto flex size-10 items-center justify-center rounded-md bg-white shadow-xs ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800"><svg class="remixicon size-5 text-gray-400 dark:text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4H21C21.5523 4 22 4.44772 22 5V19C22 19.5523 21.5523 20 21 20H3C2.44772 20 2 19.5523 2 19V5C2 4.44772 2.44772 4 3 4ZM4 6V18H20V6H4ZM6 8H8V10H6V8ZM6 12H8V14H6V12ZM10 8H18V10H10V8ZM10 12H18V14H10V12Z"/></svg></span>
-          <h3 class="mt-4 text-sm font-semibold text-gray-900 dark:text-gray-50">FTP server is not installed</h3>
-          <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">FTP isn't installed yet. Install it from the terminal with this command:</p>
-              <div class="mt-4">
-            <pre class="overflow-x-auto rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-left font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200">cd /root && docker --context default compose up -d openadmin_ftp</pre>
-              </div>
-          </div>
-    </div>
-</div>
-
+{{template "installer" (dict "ID" "ftp-install" "Name" "the FTP server" "Text" "Users create FTP accounts for their websites, each with access to one folder only." "Action" "/services/ftp/install" "Status" "/services/ftp/install/status" "Open" "/services/ftp" "OpenLabel" "Open FTP" "Installing" .Installing "CSRFToken" .CSRFToken "IsReseller" .IsReseller)}}
 
 {{else if eq .FTPServerStatus "stopped"}}
 <!-- status is stopped -->

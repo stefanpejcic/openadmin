@@ -114,6 +114,7 @@
             if (!res.ok) throw new Error('Failed to fetch default configuration from Github');
             const text = await res.text();
             this.$refs.textarea.value = text;
+            this.$refs.textarea.dispatchEvent(new Event('input', { bubbles: true }));
           } catch (e) {
             showToast(e.message, 'error');
           } finally {

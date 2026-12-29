@@ -32,6 +32,10 @@ func emailsInstallRunning() bool {
 
 func mailserverInstalled() bool { return checkMailserverStatus() != "not_installed" }
 
+func showMailIntro(r *http.Request, status string) bool {
+	return showIntro(r, "email", status == "not_installed" && !emailsInstallRunning(), status != "not_installed")
+}
+
 // ServeEmailsInstall handles POST /emails/install, same flow as the ImunifyAV installer
 func (e *Emails) ServeEmailsInstall(w http.ResponseWriter, r *http.Request) {
 	if emailsInstallRunning() {

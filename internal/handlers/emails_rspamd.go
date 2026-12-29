@@ -181,6 +181,7 @@ func (e *Emails) ServeRspamd(w http.ResponseWriter, r *http.Request) {
 	}
 	renderGzip(w, r, "emails_rspamd.html", mergeChrome(map[string]interface{}{
 		"State":     state,
+		"Intro":     showIntro(r, "rspamd", state == "off", state == "on" || state == "starting" || state == "stopped" || state == "no_accounts"),
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, e.Sessions),
 	}, r, "Rspamd"))

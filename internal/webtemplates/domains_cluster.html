@@ -12,12 +12,12 @@
         {{template "chrome_flashes" .}}
 
 <div x-data="{ searchQuery: '' }">
-    <div x-data="{ showSection: false }" class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+    <div x-data="{ showSection: false }" @add-dns-server.window="showSection = true" class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
-                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">DNS cluster management</h1>
-                    <p class="text-sm text-gray-500 dark:text-gray-500">Manage DNS servers.</p>
+                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">DNS cluster<span data-intro-off> management</span></h1>
+                    {{if .Intro}}<p data-intro-on class="text-sm text-gray-500 dark:text-gray-500">Off. This server alone answers for your domains.</p>{{end}}<p data-intro-off class="text-sm text-gray-500 dark:text-gray-500">Manage DNS servers.</p>
                 </div>
                 <div class="flex flex-none items-center gap-2">
 
@@ -25,7 +25,7 @@
                     <button type="button" @click="showSection = !showSection" :aria-expanded="showSection.toString()" aria-controls="dns-form" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"/></svg>Add server</button>
                     {{end}}
 
-                    <form method="POST" action="/domains/dns-cluster">
+                    <form data-intro-off method="POST" action="/domains/dns-cluster">
                         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
                         <input type="hidden" name="action" value="{{if .Enabled}}disable{{else}}enable{{end}}">
                         <button id="tour-dns-cluster-toggle" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" type="submit">{{if .Enabled}}Disable{{else}}Enable{{end}} DNS Clustering</button>
@@ -113,9 +113,11 @@ document.getElementById('dns-form').addEventListener('submit', () => {
 
         </header>
     </div>
+{{template "intro_dns-cluster" .}}
+
 
 {{if .Enabled}}
-    <div x-data="{ searchQuery: '' }">
+    <div x-url="{ q: 'searchQuery' }" x-data="{ searchQuery: '' }">
         <div class="space-y-3">
             <div class="flex px-4 sm:px-6 lg:px-8 pt-3 flex-wrap items-center justify-between gap-2 sm:gap-x-6">
                 <div class="flex w-full flex-col gap-2 sm:w-fit sm:flex-row sm:items-center">
@@ -169,7 +171,7 @@ document.getElementById('dns-form').addEventListener('submit', () => {
 
                         </tr>
 {{else}}
-                        <tr><td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No servers in the cluster yet.</td></tr>
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No servers in the cluster yet.{{if .Enabled}} <button type="button" @click="$dispatch('add-dns-server')" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Add a server</button>{{end}}</td></tr>
 {{end}}
 
                     </tbody>
@@ -181,7 +183,7 @@ document.getElementById('dns-form').addEventListener('submit', () => {
     </div>
 {{else}}
 
-<div class="px-4 py-6 sm:px-6 lg:px-8">
+<div data-intro-off class="px-4 py-6 sm:px-6 lg:px-8">
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
 
                     <div class="col-span-full">

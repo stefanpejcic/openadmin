@@ -1500,12 +1500,18 @@ func (m *Manager) mergePageBody(page []byte, r *http.Request, activeID, activeNa
 			return merged
 		}
 	}
-	merged := mergeTables(page, activeName, kept, opts, func(id, href string) string {
+	openOn := func(id, href string) string {
 		if href == "" {
 			href = uri
 		}
 		return m.openLink(u.ID, id, href)
-	})
+	}
+	if r.URL.Path == "/notifications" {
+		if merged := mergeNotifications(page, activeName, kept, opts, openOn); merged != nil {
+			return merged
+		}
+	}
+	merged := mergeTables(page, activeName, kept, opts, openOn)
 	if merged == nil {
 		return m.pagePicker(page, r, activeID, activeName, u)
 	}

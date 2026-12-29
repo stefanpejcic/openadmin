@@ -412,3 +412,21 @@ func truncate(s string) string {
 	}
 	return s
 }
+
+// every load of the login page asks for a challenge, the attempts are for passwords
+func TestPasskeyBeginKeepsLoginAttempts(t *testing.T) {
+	login, _ := newTestLogin(t)
+	login.Limiter = auth.NewPerIPLimiter(1, 1)
+	for i := 0; i < 5; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/login/passkey/begin", nil)
+		req.Host = "panel.example.com"
+		w := httptest.NewRecorder()
+		login.HandlePasskeyBegin(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("begin %d: status %d", i, w.Code)
+		}
+	}
+	if !login.Limiter.Allow("192.0.2.1") {
+		t.Error("the passkey challenges used up the login attempts")
+	}
+}

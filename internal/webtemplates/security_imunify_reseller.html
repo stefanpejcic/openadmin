@@ -11,7 +11,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div x-data="{ q: '' }">
+<div x-url="{ q: 'q' }" x-data="{ q: '' }">
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">ImunifyAV</h1>
@@ -51,7 +51,7 @@
                     </td>
                 </tr>
                 {{else}}
-                <tr><td colspan="4" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">You don't have any users yet.</td></tr>
+                <tr><td colspan="4" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">You don't have any users yet. <a href="/user/new" class="text-blue-500 hover:underline hover:underline-offset-4">Create your first user</a></td></tr>
                 {{end}}
             </tbody>
         </table>

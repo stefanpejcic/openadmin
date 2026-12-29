@@ -11,11 +11,12 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div class="op-page-header px-4 pt-4 sm:px-6 lg:px-8 sm:pt-6 lg:pt-8">
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
     <header>
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="grow">
                 <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">SSH access</h1>
+                <p class="text-sm text-gray-500 dark:text-gray-500">Choose who can log in to this server over SSH, on which port and how.</p>
             </div>
             <div class="flex flex-none items-center gap-2">
                 <span class="text-sm text-gray-500 dark:text-gray-500">SSH service status:</span>
@@ -26,75 +27,16 @@
     </header>
 </div>
 
-<div
-    x-data="{
-        tab: window.location.hash.replace('#', '') || 'basic',
-
-        init() {
-            if (this.tab === 'advanced') {
-                fetchFullConfig();
-            }
-
-            this.$watch('tab', value => {
-                window.location.hash = value;
-
-                if (value === 'advanced') {
-                    fetchFullConfig();
-                }
-            });
-
-            window.addEventListener('hashchange', () => {
-                this.tab = window.location.hash.replace('#', '') || 'basic';
-            });
-        }
-    }">
-	<nav aria-label="Tabs" data-orientation="horizontal" dir="ltr">
-		<div class="relative">
-			<ul role="tablist" data-orientation="horizontal" class="flex items-center justify-start overflow-x-auto whitespace-nowrap border-b border-gray-200 dark:border-gray-800 pt-3 gap-x-4 px-4 sm:px-6 lg:px-8" dir="ltr">
-
-			<li class="flex">
-				<button type="button" role="tab" @click="tab = 'basic'" :aria-selected="(tab === 'basic').toString()" class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-gray-500 transition hover:border-gray-300 hover:text-gray-700 aria-selected:border-blue-500 aria-selected:text-blue-500 dark:hover:border-gray-400 dark:hover:text-gray-400 dark:aria-selected:border-blue-500 dark:aria-selected:text-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Basic</button>
-			</li>
-
-			{{if eq .PubkeyAuth "yes"}}
-				<li class="flex">
-					<button type="button" role="tab" @click="tab = 'keys'" :aria-selected="(tab === 'keys').toString()" class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-gray-500 transition hover:border-gray-300 hover:text-gray-700 aria-selected:border-blue-500 aria-selected:text-blue-500 dark:hover:border-gray-400 dark:hover:text-gray-400 dark:aria-selected:border-blue-500 dark:aria-selected:text-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Authorized keys</button>
-				</li>
-			{{end}}
-
-				<li class="flex">
-				<button type="button" role="tab" @click="tab = 'advanced'" :aria-selected="(tab === 'advanced').toString()" class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-gray-500 transition hover:border-gray-300 hover:text-gray-700 aria-selected:border-blue-500 aria-selected:text-blue-500 dark:hover:border-gray-400 dark:hover:text-gray-400 dark:aria-selected:border-blue-500 dark:aria-selected:text-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Advanced</button>
-				</li>
-			</ul>
-		</div>
-	</nav>
-
-	<script>
-			function fetchFullConfig() {
-				fetch('/server/ssh/config')
-					.then(response => response.json())
-					.then(data => {
-						document.getElementById('full_config').value = data.config;
-					});
-			}
-	</script>
-
-<div>
-    <div class="px-4 py-6 sm:px-6 lg:px-8">
-
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-
-<div  class="col-span-full">
-
-    <div>
-
-        <div x-show="tab === 'basic'" role="tabpanel" class="max-w-7xl">
-            <form method="POST" x-data="{ port: '', pass: '', pubkey: '', init() { this.port = this.$el.querySelector('#port').value; this.pass = this.$el.querySelector('#password_auth').value; this.pubkey = this.$el.querySelector('#pubkey_auth').value } }">
-
+<div class="px-4 py-6 sm:px-6 lg:px-8">
+{{template "section_menu"}}
+<div class="max-w-7xl">
+{{if .Conflict}}<div role="alert" class="mb-6 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><p class="font-medium">sshd_config was changed on the server while this page was open.</p><p class="mt-1">Nothing was saved, your version is still below. <a href="/server/ssh" class="font-medium underline underline-offset-4">Load the file from the server</a>, or save again to replace it with yours.</p></div>{{end}}
+{{if .ConfigError}}<div role="alert" class="mb-6 rounded-md bg-red-50 p-4 text-sm text-red-900 dark:bg-red-950/70 dark:text-red-500"><p class="font-medium">{{if .Refused}}The file was not saved, sshd refused it.{{else}}The file was not saved.{{end}} Your version is still below.</p><pre class="mt-1 whitespace-pre-wrap break-words font-mono text-xs">{{.ConfigError}}</pre></div>{{end}}
+<form id="ssh-form" data-warn-unsaved method="POST" action="/server/ssh"{{if or .Conflict .ConfigError}} data-edited{{end}} x-data="{ port: '', pass: '', pubkey: '', init() { this.port = this.$el.querySelector('#port').value; this.pass = this.$el.querySelector('#password_auth').value; this.pubkey = this.$el.querySelector('#pubkey_auth').value } }">
                 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
     <div>
-        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Port</h2>
+        <h2 id="ssh-port" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Port</h2>
         <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Port the SSH service listens on.</p>
     </div>
     <div class="lg:col-span-2">
@@ -110,7 +52,7 @@
 <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
     <div>
-        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Root login</h2>
+        <h2 id="root-login" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Root login</h2>
         <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Whether root can log in over SSH.</p>
     </div>
     <div class="lg:col-span-2">
@@ -118,7 +60,9 @@
                     <label for="permit_root_login" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Permit root login</label>
                     <select id="permit_root_login" name="permit_root_login" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full truncate mt-2">
                         <option {{if eq .PermitRootLogin "yes"}}selected{{end}} value="yes">yes</option>
+                        <option {{if eq .PermitRootLogin "prohibit-password"}}selected{{end}} value="prohibit-password">only with a key</option>
                         <option {{if eq .PermitRootLogin "no"}}selected{{end}} value="no">no</option>
+                        {{if eq .PermitRootLogin "forced-commands-only"}}<option selected value="forced-commands-only">forced-commands-only</option>{{end}}
                     </select>
                 </div>
 
@@ -127,7 +71,7 @@
 <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
     <div>
-        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Authentication</h2>
+        <h2 id="authentication" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Authentication</h2>
         <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">How users prove who they are. Keys are safer than passwords.</p>
     </div>
     <div class="lg:col-span-2">
@@ -154,41 +98,13 @@
 </div>
     </div>
 </div>
-<div class="mt-8 flex justify-end border-t border-gray-200 pt-6 dark:border-gray-800">
-                <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save</button>
-</div>
-            </form>
-        </div>
-
-        <div x-show="tab === 'advanced'" x-cloak role="tabpanel" class="max-w-7xl">
-
-            <form method="POST" action="/server/ssh/config">
-                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-
-                <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-    <div>
-        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">sshd_config</h2>
-        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Saving restarts SSH. Keep this session open until a new login works, a typo here can lock you out.</p>
-    </div>
-    <div class="lg:col-span-2">
-<div class="overflow-hidden rounded-md border border-gray-300 shadow-xs focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-200 dark:border-gray-800 dark:focus-within:border-blue-700 dark:focus-within:ring-blue-700/30">
-                    <div class="flex items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900"><label for="full_config" class="truncate font-mono text-xs text-gray-600 dark:text-gray-400">/etc/ssh/sshd_config</label></div>
-                    <textarea id="full_config" name="config" rows="30" class="block w-full resize-y bg-white p-3 font-mono text-xs leading-5 text-gray-900 outline-hidden whitespace-pre [tab-size:4] dark:bg-gray-950 dark:text-gray-100" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off"></textarea>
-                </div>
-
-    </div>
-</div>
-<div class="mt-8 flex justify-end border-t border-gray-200 pt-6 dark:border-gray-800">
-                <button class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500" type="submit">Save configuration</button>
-</div>
-            </form>
-        </div>
-
-        {{if eq .PubkeyAuth "yes"}}
-        <div x-show="tab === 'keys'" x-cloak role="tabpanel" class="max-w-7xl">
+<input type="hidden" name="config_version" value="{{.ConfigVersion}}">
+</form>
+<div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+{{if .KeysOn}}
 <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
     <div>
-        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Authorized keys</h2>
+        <h2 id="keys" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Authorized keys</h2>
         <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Public keys that can log in as root over SSH.</p>
     </div>
     <div class="lg:col-span-2">
@@ -208,7 +124,7 @@
                     </li>
                     {{end}}
                 {{else}}
-                    <li class="px-3 py-2.5 text-sm text-gray-500 dark:text-gray-500">No authorized keys in <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">/root/.ssh/authorized_keys</code>.</li>
+                    <li class="px-3 py-2.5 text-sm text-gray-500 dark:text-gray-500">No authorized keys in <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">/root/.ssh/authorized_keys</code>. <button type="button" onclick="document.getElementById('new_key').focus()" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Add your first key</button></li>
                 {{end}}
             </ul>
 
@@ -223,17 +139,89 @@
             </div>
     </div>
 </div>
-        </div>
-        {{end}}
-
+<div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+{{end}}
+<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div>
+        <h2 id="advanced" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Config file</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">The port, root login and authentication above are lines in this file, so a change there shows here and the other way around.</p>
+    </div>
+    <div class="lg:col-span-2">
+<div class="overflow-hidden rounded-md border border-gray-300 shadow-xs focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-200 dark:border-gray-800 dark:focus-within:border-blue-700 dark:focus-within:ring-blue-700/30">
+                    <div class="flex items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900"><label for="full_config" class="truncate font-mono text-xs text-gray-600 dark:text-gray-400">/etc/ssh/sshd_config</label></div>
+                    <textarea id="full_config" rows="30" class="block w-full resize-y bg-white p-3 font-mono text-xs leading-5 text-gray-900 outline-hidden whitespace-pre [tab-size:4] dark:bg-gray-950 dark:text-gray-100" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" form="ssh-form" aria-describedby="ssh_config_note">
+{{.Config}}</textarea>
+                </div>
+        <p id="ssh_config_note" class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">The file is checked before SSH restarts. If sshd refuses it, nothing is changed. Keep your current session open until a new login works.</p>
+        <p id="ssh_config_other" hidden class="mt-1.5 text-xs text-yellow-700 dark:text-yellow-500"></p>
     </div>
 </div>
-
-					</div>
-    </div>
-
+<div data-save-row="ssh-form" class="mt-8 flex justify-end border-t border-gray-200 pt-6 dark:border-gray-800">
+    <button type="submit" form="ssh-form" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save</button>
 </div>
 </div>
+</div>
+
+<script>
+// the fields and the lines of the file follow each other, there is one save for both
+(function () {
+    const form = document.getElementById('ssh-form'), file = document.getElementById('full_config'), other = document.getElementById('ssh_config_other');
+    const fields = { Port: 'port', PermitRootLogin: 'permit_root_login', PasswordAuthentication: 'password_auth', PubkeyAuthentication: 'pubkey_auth' };
+    // same as sshFindDirective on the server, lines in a Match block are only for some logins
+    function find(lines, name) {
+        const found = { active: -1, commented: -1, end: lines.length, value: '' };
+        for (let i = 0; i < lines.length; i++) {
+            if (/^\s*match(\s|$)/i.test(lines[i])) { found.end = i; break; }
+            const m = lines[i].match(/^\s*(#?)([A-Za-z]+)(?:\s*=\s*|\s+)"?([^\s"#]+)"?\s*(?:#.*)?$/);
+            if (!m || m[2].toLowerCase() !== name.toLowerCase()) continue;
+            if (!m[1]) { found.active = i; found.value = m[3] === 'without-password' ? 'prohibit-password' : m[3]; break; }
+            if (found.commented < 0) found.commented = i;
+        }
+        return found;
+    }
+    function setLine(name, value) {
+        const lines = file.value.split('\n'), at = find(lines, name), line = name + ' ' + value;
+        if (at.value === value) return;
+        if (at.active >= 0) lines[at.active] = line;
+        else if (at.commented >= 0) lines[at.commented] = line;
+        else lines.splice(at.end === lines.length && lines[at.end - 1] === '' ? at.end - 1 : at.end, 0, line);
+        const top = file.scrollTop;
+        file.value = lines.join('\n');
+        file.scrollTop = top;
+    }
+    // the whole file is sent only when it was edited by hand, otherwise just the fields, so nothing else in it can be replaced
+    function edited() { file.name = 'config'; form.action = '/server/ssh/config'; }
+    if ('edited' in form.dataset) edited();
+    function differences() {
+        const lines = file.value.split('\n'), rows = [];
+        for (const name in fields) {
+            const value = document.getElementById(fields[name]).value, inFile = find(lines, name).value;
+            if (inFile && inFile !== value) rows.push(name + ' is ' + inFile + ' here but SSH uses ' + value);
+        }
+        other.hidden = !rows.length;
+        other.textContent = rows.length ? rows.join(', ') + ', from another file in sshd_config.d. Saving writes the values of the fields above.' : '';
+    }
+    differences();
+    for (const name in fields) {
+        const el = document.getElementById(fields[name]);
+        el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+            if (el.value && el.checkValidity()) setLine(name, el.value);
+            differences();
+        });
+    }
+    file.addEventListener('input', () => {
+        edited();
+        const lines = file.value.split('\n');
+        for (const name in fields) {
+            const el = document.getElementById(fields[name]), value = find(lines, name).value;
+            if (!value || value === el.value || (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === value))) continue;
+            el.value = value;
+            // the hints under the fields listen to these
+            el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input'));
+        }
+    });
+})();
+</script>
 
     </main>
 

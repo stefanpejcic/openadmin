@@ -79,9 +79,12 @@ func neverProxied(path string) bool {
 	if strings.HasPrefix(path, "/login/token/") {
 		return false
 	}
-	// the dashboard layout is the admin's own, kept on the master so every server's dashboard looks the same
-	return path == "/login" || strings.HasPrefix(path, "/login/") || path == "/logout" || strings.HasPrefix(path, "/_cluster/") || path == "/dashboard/layout"
+	// the dashboard layout and small choices are the admin's own, kept on the master so every server's dashboard looks the same
+	return path == "/login" || strings.HasPrefix(path, "/login/") || path == "/logout" || strings.HasPrefix(path, "/_cluster/") || path == "/dashboard/layout" || path == "/ui/pref"
 }
+
+// the admin's choices are kept on the master, a page of another server gets them from here
+var uiPrefRe = regexp.MustCompile(`data-pref="([a-z_-]+):[a-z0-9]*"`)
 
 var savedLayoutRe = regexp.MustCompile(`var saved = [^\n]*;\n`)
 
@@ -472,6 +475,12 @@ func (m *Manager) finishProxiedPage(resp *http.Response, r *http.Request, n Node
 	if m.DashboardLayout != nil && (r.URL.Path == "/dashboard" || r.URL.Path == "/") {
 		layout := m.DashboardLayout(u.ID)
 		body = savedLayoutRe.ReplaceAllLiteral(body, []byte("var saved = "+layout+";\n"))
+	}
+	if m.UIPref != nil {
+		body = uiPrefRe.ReplaceAllFunc(body, func(match []byte) []byte {
+			key := uiPrefRe.FindSubmatch(match)[1]
+			return fmt.Appendf(nil, `data-pref="%s:%s"`, key, m.UIPref(u.ID, string(key)))
+		})
 	}
 	nodeID := n.ID
 	if i := bytes.Index(body, []byte("<head>")); i >= 0 {

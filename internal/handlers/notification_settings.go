@@ -39,7 +39,7 @@ var (
 var (
 	notifNumericKeys = []string{"load", "cpu", "ram", "du", "swap", "mail_bounce", "mail_defer"}
 	httpNumericKeys  = []string{"max_total_conn", "max_conn_per_ip"}
-	defaultToggles   = []string{"update", "attack", "ratelimit", "limit", "login", "ssh", "reboot", "dns", "mail", "rbl", "smtp_block", "mail_hold"}
+	defaultToggles   = []string{"update", "attack", "ratelimit", "limit", "login", "ssh", "reboot", "dns", "mail", "rbl", "smtp_block", "mail_hold", "smart"}
 	// emails waiting before sentinel warns, 0 turns the check off
 	mailQueueKey     = "mail_queue"
 	mailQueueDefault = "500"
@@ -138,6 +138,7 @@ var notifServerActionOrder = []struct{ Key, Label, Tooltip string }{
 	{"attack", "Unusual traffic or SYN flood", "Fires when suspicious traffic or DDoS attacks are detected."},
 	{"ratelimit", "Visitors blocked by rate limit", "Checked every 6 hours: fires when visitors to a domain got 429 Too Many Requests from the rate limits. Users who turned on this alert in OpenPanel > Account > Notifications also get an email for their own domains."},
 	{"limit", "Out of Memory (OOM) errors", "Check journal logs for system services and user processes killed by OOM in the last 24 hours."},
+	{"smart", "Disk problems (SMART)", "Only on dedicated servers, checked once an hour: fires when a disk reports that it's failing, has bad or unreadable sectors, is almost worn out, too hot, stops answering or disappears. When this is off, Server > Resource usage still shows the health of the disks."},
 	{"dns", "DNS issue detected", "Triggered when the panel domain or nameservers are misconfigured or not resolving to this server. Disable if using external nameservers or Cloudflare proxy."},
 	{"login", "OpenAdmin login from new IP", `Triggered when the OpenAdmin panel is accessed from an unrecognized IP address. IP can be whitelisted in "Login Whitelist" below.`},
 	{"ssh", "SSH login from new IP", `Triggered when root SSH access is detected from an unknown IP address. IP can be whitelisted in "Login Whitelist" below.`},

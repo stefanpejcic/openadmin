@@ -44,6 +44,8 @@ type Login struct {
 	DB       *admindb.DB
 	Sessions *auth.Manager
 	Limiter  *auth.PerIPLimiter
+	// the login page asks for a passkey challenge on every load, that must not eat the login attempts
+	PasskeyBegin *auth.PerIPLimiter
 
 	// set once at startup, every template needs these
 	PublicIP         string
@@ -63,6 +65,7 @@ func NewLogin(db *admindb.DB, sessions *auth.Manager, limiter *auth.PerIPLimiter
 		DB:             db,
 		Sessions:       sessions,
 		Limiter:        limiter,
+		PasskeyBegin:   auth.NewPerIPLimiter(60, 30),
 		BlockLimit:     blockLimit,
 		failedAttempts: map[string]int{},
 	}
@@ -77,6 +80,33 @@ type loginPageData struct {
 	Next             string
 	Flashes          []auth.Flash
 	OpenpanelURL     string
+	// filled in from the last login on this browser
+	LastUser string
+	Keep     bool
+	OtherURL string
+}
+
+// lastLoginCookie has the name and the "Keep me signed in" choice of the last login on this browser
+const lastLoginCookie = "OPENADMIN_LAST"
+
+func saveLastLogin(w http.ResponseWriter, r *http.Request, username string, keep bool) {
+	v := url.Values{"user": {username}}
+	if keep {
+		v.Set("keep", "1")
+	}
+	http.SetCookie(w, &http.Cookie{Name: lastLoginCookie, Value: v.Encode(), Path: "/login", MaxAge: 365 * 24 * 3600, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
+}
+
+func lastLogin(r *http.Request) (username string, keep bool) {
+	c, err := r.Cookie(lastLoginCookie)
+	if err != nil {
+		return "", false
+	}
+	v, err := url.ParseQuery(c.Value)
+	if err != nil {
+		return "", false
+	}
+	return v.Get("user"), v.Get("keep") == "1"
 }
 
 func (l *Login) renderLoginPage(w http.ResponseWriter, r *http.Request, status int) {
@@ -89,6 +119,20 @@ func (l *Login) renderLoginPage(w http.ResponseWriter, r *http.Request, status i
 		Next:             r.URL.Query().Get("next"),
 		Flashes:          auth.PopFlashes(w, r, l.Sessions),
 		OpenpanelURL:     panelinfo.URL(l.PublicIP),
+	}
+	data.LastUser, data.Keep = lastLogin(r)
+	if r.Method == http.MethodPost {
+		data.Keep = r.FormValue("keep") == "1"
+	}
+	other := url.Values{"other": {"1"}}
+	if data.Next != "" {
+		other.Set("next", data.Next)
+	}
+	data.OtherURL = "/login?" + other.Encode()
+	// "Not you?" forgets the name
+	if r.URL.Query().Has("other") {
+		data.LastUser, data.Keep = "", false
+		http.SetCookie(w, &http.Cookie{Name: lastLoginCookie, Path: "/login", MaxAge: -1, HttpOnly: true})
 	}
 	w.WriteHeader(status)
 	webtemplates.Render(w, "login.html", data)
@@ -130,22 +174,24 @@ func (l *Login) HandleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		sess, _ := l.Sessions.Get(r)
 		sess.Values["2fa_user_id"] = user.ID
 		sess.Values["2fa_next"] = next
+		sess.Values["2fa_keep"] = r.FormValue("keep") == "1"
 		_ = sess.Save(r, w)
 		http.Redirect(w, r, "/login/2fa", http.StatusSeeOther)
 		return
 	}
 
-	l.finalizeLogin(w, r, user, ip, next)
+	l.finalizeLogin(w, r, user, ip, next, r.FormValue("keep") == "1")
 }
 
-func (l *Login) finalizeLogin(w http.ResponseWriter, r *http.Request, user *admindb.User, ip, next string) {
+func (l *Login) finalizeLogin(w http.ResponseWriter, r *http.Request, user *admindb.User, ip, next string, keep bool) {
 	appendLogLine(LoginLogPath, fmt.Sprintf("%s %s %s", time.Now().Format("2006-01-02 15:04:05"), user.Username, ip))
 
-	if err := auth.LoginUser(w, r, l.Sessions, user, ip); err != nil {
+	if err := auth.LoginUserFor(w, r, l.Sessions, user, ip, keep); err != nil {
 		logError("Login session save failed for user %s (%s): %v", user.Username, ip, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	saveLastLogin(w, r, user.Username, keep)
 
 	l.mu.Lock()
 	delete(l.failedAttempts, ip)
@@ -209,6 +255,7 @@ func blockIPTemporarily(ip string, blockLimit int) {
 // --- 2FA ---
 
 type twoFAPageData struct {
+	LicenseType      string
 	Username         string
 	CSRFToken        string
 	Flashes          []auth.Flash
@@ -231,6 +278,7 @@ func (l *Login) ServeTwoFAPage(w http.ResponseWriter, r *http.Request) {
 		ForceDomainValue: l.ForceDomainValue,
 		ServerHostname:   l.ServerHostname,
 		PublicIP:         l.PublicIP,
+		LicenseType:      licenseType(),
 	})
 }
 
@@ -289,11 +337,13 @@ func (l *Login) HandleTwoFASubmit(w http.ResponseWriter, r *http.Request) {
 
 	sess, _ := l.Sessions.Get(r)
 	next, _ := sess.Values["2fa_next"].(string)
+	keep, _ := sess.Values["2fa_keep"].(bool)
 	delete(sess.Values, "2fa_user_id")
 	delete(sess.Values, "2fa_next")
+	delete(sess.Values, "2fa_keep")
 	_ = sess.Save(r, w)
 
-	l.finalizeLogin(w, r, user, ip, next)
+	l.finalizeLogin(w, r, user, ip, next, keep)
 }
 
 func (l *Login) pending2FAUser(r *http.Request) *admindb.User {
@@ -380,7 +430,7 @@ func isIPAddress(host string) bool {
 
 // HandlePasskeyBegin handles POST /login/passkey/begin.
 func (l *Login) HandlePasskeyBegin(w http.ResponseWriter, r *http.Request) {
-	if !l.Limiter.Allow(clientIP(r)) {
+	if !l.PasskeyBegin.Allow(clientIP(r)) {
 		http.Error(w, `{"error":"rate limited"}`, http.StatusTooManyRequests)
 		return
 	}
@@ -487,11 +537,13 @@ func (l *Login) HandlePasskeyComplete(w http.ResponseWriter, r *http.Request) {
 	next := r.URL.Query().Get("next")
 
 	appendLogLine(LoginLogPath, fmt.Sprintf("%s %s %s", time.Now().Format("2006-01-02 15:04:05"), user.Username, ip))
-	if err := auth.LoginUser(w, r, l.Sessions, user, ip); err != nil {
+	keep := r.URL.Query().Get("keep") == "1"
+	if err := auth.LoginUserFor(w, r, l.Sessions, user, ip, keep); err != nil {
 		logError("Passkey login session save failed for user %s (%s): %v", user.Username, ip, err)
 		writeJSONError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	saveLastLogin(w, r, user.Username, keep)
 	l.mu.Lock()
 	delete(l.failedAttempts, ip)
 	l.mu.Unlock()

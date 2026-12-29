@@ -33,6 +33,7 @@
             </div>
             <div class="lg:col-span-2">
 
+                <div data-refresh="passkeys">
                 {{if .Passkeys}}
                 <div class="space-y-3 max-w-lg">
                     {{range .Passkeys}}
@@ -55,8 +56,9 @@
                     {{end}}
                 </div>
                 {{else}}
-                <p class="text-sm text-gray-500 dark:text-gray-500">No passkeys registered yet.</p>
+                <p class="text-sm text-gray-500 dark:text-gray-500">No passkeys registered yet.{{if .WebauthnCapable}} <button type="button" onclick="document.getElementById('passkey-name').focus()" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Add your first passkey</button>{{end}}</p>
                 {{end}}
+                </div>
 
             </div>
         </div>
@@ -157,7 +159,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const result = await completeRes.json();
             if (!completeRes.ok || !result.success) throw new Error(result.error || 'Could not save passkey.');
 
-            window.location.reload();
+            await opRefresh();
+            document.getElementById('passkey-name').value = '';
+            setBusy(false);
         } catch (err) {
             errorEl.textContent = err.message || 'Passkey registration failed.';
             errorEl.classList.remove('hidden');

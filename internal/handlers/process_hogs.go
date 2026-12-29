@@ -80,3 +80,24 @@ func findProcessHogs(procs []processInfo, usersDir, subuidPath string) []process
 	}
 	return out
 }
+
+type hogGroup struct {
+	PanelUser string
+	Processes []processHog
+}
+
+// groupHogs puts system processes in one message and each user's in another, in the order they were found
+func groupHogs(hogs []processHog) []hogGroup {
+	var out []hogGroup
+	at := map[string]int{}
+	for _, h := range hogs {
+		i, ok := at[h.PanelUser]
+		if !ok {
+			i = len(out)
+			at[h.PanelUser] = i
+			out = append(out, hogGroup{PanelUser: h.PanelUser})
+		}
+		out[i].Processes = append(out[i].Processes, h)
+	}
+	return out
+}

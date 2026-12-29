@@ -41,8 +41,15 @@ func NewManager(secret string, useTLS bool) *Manager {
 	return &Manager{store: store}
 }
 
+// ShortLogin is how long a login lasts without "Keep me signed in", closing the browser ends it sooner
+const ShortLogin = 12 * time.Hour
+
 func (m *Manager) Get(r *http.Request) (*sessions.Session, error) {
-	return m.store.Get(r, SessionCookieName)
+	sess, err := m.store.Get(r, SessionCookieName)
+	if sess != nil && sess.Values["until"] != nil && sess.Options.MaxAge > 0 {
+		sess.Options.MaxAge = 0 // every later save would turn it into a 31-day cookie
+	}
+	return sess, err
 }
 
 type contextKey int
@@ -68,7 +75,7 @@ func WithUserLoader(mgr *Manager, db *admindb.DB) func(http.Handler) http.Handle
 						r = r.WithContext(context.WithValue(r.Context(), userContextKey, u))
 					} else if err == nil {
 						// a later save would give a refused cookie a new date
-						for _, k := range []string{"user_id", "login", "sid", "old"} {
+						for _, k := range []string{"user_id", "login", "sid", "old", "until"} {
 							delete(sess.Values, k)
 						}
 					}
@@ -110,7 +117,19 @@ func IsAuthenticated(r *http.Request) bool {
 
 // LoginUser saves the user id and login IP, Get's error is ignored on purpose since a stale or tampered cookie still gives a fresh session that Save overwrites
 func LoginUser(w http.ResponseWriter, r *http.Request, mgr *Manager, u *admindb.User, clientIP string) error {
+	return LoginUserFor(w, r, mgr, u, clientIP, true)
+}
+
+// LoginUserFor is LoginUser with the choice from the login page, keep is the full 31 days
+func LoginUserFor(w http.ResponseWriter, r *http.Request, mgr *Manager, u *admindb.User, clientIP string, keep bool) error {
 	sess, _ := mgr.Get(r)
+	if keep {
+		delete(sess.Values, "until")
+		sess.Options.MaxAge = mgr.store.Options.MaxAge
+	} else {
+		sess.Values["until"] = time.Now().Add(ShortLogin).Unix()
+		sess.Options.MaxAge = 0
+	}
 	sess.Values["user_id"] = u.ID
 	sess.Values["login"] = loginStamp(u)
 	sess.Values["sid"] = newSessionID()
@@ -125,8 +144,11 @@ func loginStamp(u *admindb.User) string {
 	return hex.EncodeToString(sum[:12])
 }
 
-// SameLogin tells if the session was made for this account with its current password
+// SameLogin tells if the session was made for this account with its current password and hasn't run out
 func SameLogin(sess *sessions.Session, u *admindb.User) bool {
+	if until, short := sessionInt64(sess.Values["until"]); short && time.Now().Unix() >= until {
+		return false
+	}
 	v, stamped := sess.Values["login"]
 	if !stamped && oldLoginOK(u) {
 		sess.Values["login"] = loginStamp(u)

@@ -90,10 +90,12 @@ func TestRemoveEnabledModule(t *testing.T) {
 	}
 }
 
-func postPluginForm(h http.HandlerFunc, folder string) {
+func postPluginForm(h http.HandlerFunc, folder string) string {
 	req := httptest.NewRequest("POST", "/", strings.NewReader("plugin="+folder))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	h(httptest.NewRecorder(), req)
+	rec := httptest.NewRecorder()
+	h(rec, req)
+	return rec.Header().Get("Location")
 }
 
 func TestInstallUpdateUninstallPlugin(t *testing.T) {
@@ -113,12 +115,16 @@ func TestInstallUpdateUninstallPlugin(t *testing.T) {
 	os.WriteFile(PanelPluginsListLocal, []byte(strings.ReplaceAll(testPluginsList, "https://example.com/fresh.tar.gz", srv.URL+"/fresh.tar.gz")), 0o644)
 
 	m := &Modules{Sessions: auth.NewManager("test-secret", false)}
-	postPluginForm(m.ServeInstallPlugin, "fresh")
+	if to := postPluginForm(m.ServeInstallPlugin, "fresh"); to != "/settings/modules?edition=plugin" {
+		t.Errorf("went to %s", to)
+	}
 	if p, ok := readPanelPlugin("fresh"); !ok || p.Version != "1.0.0" {
 		t.Fatalf("not installed: %+v", p)
 	}
 	// a built-in module name never lands on disk, even when the list has it
-	postPluginForm(m.ServeInstallPlugin, "dns")
+	if to := postPluginForm(m.ServeInstallPlugin, "dns"); to != "/settings/modules?type=plugin" {
+		t.Errorf("went to %s", to)
+	}
 	if _, err := os.Stat(filepath.Join(dir, "dns")); !os.IsNotExist(err) {
 		t.Fatal("dns plugin installed over the built-in module")
 	}
@@ -129,12 +135,21 @@ func TestInstallUpdateUninstallPlugin(t *testing.T) {
 	pluginsListFetched = time.Time{}
 	pluginsListMu.Unlock()
 	version = "1.2.0"
-	postPluginForm(m.ServeUpdatePlugin, "fresh")
+	if to := postPluginForm(m.ServeUpdatePlugin, "fresh"); to != "/settings/modules?edition=plugin" {
+		t.Errorf("went to %s", to)
+	}
 	if p, _ := readPanelPlugin("fresh"); p.Version != "1.2.0" {
 		t.Fatalf("not updated: %+v", p)
 	}
 
-	postPluginForm(m.ServeUninstallPlugin, "fresh")
+	addPanelPlugin(dir, "other", "Plugin Name: Other\n")
+	// only a failed install opens Add plugin again, the last plugin gone leaves the list of all modules
+	if to := postPluginForm(m.ServeUninstallPlugin, "fresh"); to != "/settings/modules?edition=plugin" {
+		t.Errorf("went to %s", to)
+	}
+	if to := postPluginForm(m.ServeUninstallPlugin, "other"); to != "/settings/modules" {
+		t.Errorf("went to %s", to)
+	}
 	if _, ok := readPanelPlugin("fresh"); ok {
 		t.Fatal("still installed")
 	}

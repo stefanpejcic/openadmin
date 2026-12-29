@@ -96,7 +96,7 @@ func isAccountsPath(c *Chrome, path string) bool {
 }
 
 func isServerPath(path string) bool {
-	return hasAnyPrefix(path, "/server/resource-usage", "/server/crons", "/terminal", "/server/processes", "/tasks")
+	return hasAnyPrefix(path, "/server/", "/terminal", "/tasks") && !strings.HasPrefix(path, "/server/cluster")
 }
 
 // modernAreas is the modern sidebar in display order, with the same role/license/module gating as the classic menu
@@ -236,23 +236,16 @@ var modernAreas = []navArea{
 		tabs: func(c *Chrome, path string) []NavLink {
 			return buildTabs(
 				tabSpec{true, "/server/resource-usage", "Resource usage", strings.HasPrefix(path, "/server/resource-usage")},
-				tabSpec{true, "/server/crons", "Scheduled actions", strings.HasPrefix(path, "/server/crons")},
-				tabSpec{!c.IsReseller, "/terminal", "Terminal", strings.HasPrefix(path, "/terminal")},
 				tabSpec{!c.IsReseller, "/server/processes", "Process manager", strings.HasPrefix(path, "/server/processes")},
-				tabSpec{!c.IsReseller, "/tasks", "Tasks", strings.HasPrefix(path, "/tasks")},
-			)
-		}},
-	{label: "System", icon: systemIcon, menuID: "system-menu", show: adminOnly,
-		match: func(c *Chrome, path string) bool { return strings.HasPrefix(path, "/server/") && !isServerPath(path) },
-		tabs: func(c *Chrome, path string) []NavLink {
-			return buildTabs(
-				tabSpec{true, "/server/timezone", "Server time", strings.HasPrefix(path, "/server/timezone")},
+				tabSpec{!c.IsReseller, "/server/swap", "Swap", strings.HasPrefix(path, "/server/swap")},
+				tabSpec{!c.IsReseller, "/terminal", "Terminal", strings.HasPrefix(path, "/terminal")},
+				tabSpec{!c.IsReseller, "/server/ssh", "SSH Access", strings.HasPrefix(path, "/server/ssh")},
 				tabSpec{c.IsAdmin, "/server/root-password", "Root password", strings.HasPrefix(path, "/server/root-password")},
-				tabSpec{true, "/server/ssh", "SSH Access", strings.HasPrefix(path, "/server/ssh")},
-				tabSpec{true, "/server/reboot", "Server reboot", strings.HasPrefix(path, "/server/reboot")},
-				tabSpec{true, "/server/swap", "Swap", strings.HasPrefix(path, "/server/swap")},
-				tabSpec{true, "/server/migrate", "Migrate", strings.HasPrefix(path, "/server/migrate")},
-				tabSpec{isEnterprise(c), "/server/cluster", "Multi-server", strings.HasPrefix(path, "/server/cluster")},
+				tabSpec{true, "/server/crons", "Scheduled actions", strings.HasPrefix(path, "/server/crons")},
+				tabSpec{!c.IsReseller, "/tasks", "Tasks", strings.HasPrefix(path, "/tasks")},
+				tabSpec{!c.IsReseller, "/server/timezone", "Server time", strings.HasPrefix(path, "/server/timezone")},
+				tabSpec{!c.IsReseller, "/server/reboot", "Server reboot", strings.HasPrefix(path, "/server/reboot")},
+				tabSpec{!c.IsReseller, "/server/migrate", "Migrate", strings.HasPrefix(path, "/server/migrate")},
 			)
 		}},
 
@@ -362,13 +355,13 @@ var helpDocs = map[string]string{
 	"/account":                       "admin/accounts/resellers",
 	"/terminal":                      "admin/advanced/terminal",
 	"/server/processes":              "admin/advanced/processes",
-	"/server/timezone":               "admin/system/timezone",
-	"/server/root-password":          "admin/system/root-password",
-	"/server/ssh":                    "admin/system/ssh",
-	"/server/reboot":                 "admin/system/reboot",
-	"/server/swap":                   "admin/system/swap",
-	"/server/migrate":                "admin/system/migrate",
-	"/server/cluster":                "admin/system/multi-server",
+	"/server/timezone":               "admin/advanced/timezone",
+	"/server/root-password":          "admin/advanced/root-password",
+	"/server/ssh":                    "admin/advanced/ssh",
+	"/server/reboot":                 "admin/advanced/reboot",
+	"/server/swap":                   "admin/advanced/swap",
+	"/server/migrate":                "admin/advanced/migrate",
+	"/server/cluster":                "admin/multi-server",
 	"/settings/general":              "admin/settings/general",
 	"/settings/open-panel":           "admin/settings/openpanel",
 	"/settings/defaults":             "admin/settings/defaults",
@@ -420,16 +413,17 @@ func HelpURL(tabs []NavLink, path string) string {
 	return ""
 }
 
-// DashboardTabs puts the dashboard, notifications, daily summary and license pages under one tab bar, nil on other pages
+// DashboardTabs puts the dashboard, notifications, daily summary, multi-server and license pages under one tab bar, nil on other pages
 func DashboardTabs(c *Chrome) []NavLink {
 	path := c.CurrentPath
-	if path != "/" && !hasAnyPrefix(path, "/dashboard", "/notifications", "/license", "/support/") {
+	if path != "/" && !hasAnyPrefix(path, "/dashboard", "/notifications", "/server/cluster", "/license", "/support/") {
 		return nil
 	}
 	tabs := buildTabs(
 		tabSpec{true, "/dashboard", "Dashboard", path == "/" || path == "/dashboard"},
 		tabSpec{true, "/notifications", "Notifications", strings.HasPrefix(path, "/notifications")},
 		tabSpec{c.SummaryTab, "/dashboard/summary", "Daily summary", strings.HasPrefix(path, "/dashboard/summary")},
+		tabSpec{!c.IsReseller && isEnterprise(c), "/server/cluster", "Multi-server", strings.HasPrefix(path, "/server/cluster")},
 		tabSpec{!c.IsReseller && isEnterprise(c), "/license", "License", hasAnyPrefix(path, "/license", "/support/")},
 		tabSpec{!c.IsReseller && !isEnterprise(c), "/license", "Upgrade", hasAnyPrefix(path, "/license", "/support/")},
 	)

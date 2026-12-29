@@ -1,7 +1,11 @@
 package handlers
 
 import (
+	"fmt"
+	"io"
 	"net/http/httptest"
+	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -59,5 +63,61 @@ func TestTrackWebTerminal(t *testing.T) {
 	other()
 	if got := openWebTerminals("host"); len(got) != 0 {
 		t.Fatalf("expected the session removed once closed, got %+v", got)
+	}
+}
+
+func TestTerminalPageSSHNotice(t *testing.T) {
+	cases := []struct {
+		name string
+		ips  []string
+		want string
+	}{
+		{"none", nil, ""},
+		{"one", []string{"203.0.113.5"}, "SSH session open from 203.0.113.5."},
+		{"two", []string{"203.0.113.5", "198.51.100.23"}, "2 SSH sessions open, from 198.51.100.23 and 203.0.113.5."},
+		{"same IP twice", []string{"203.0.113.5", "203.0.113.5"}, "2 SSH sessions open, from 203.0.113.5."},
+		{"three with a repeat", []string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.3"}, "4 SSH sessions open, from 203.0.113.1, 203.0.113.2 and 203.0.113.3."},
+		{"four", []string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4"}, "4 SSH sessions open, from 203.0.113.1, 203.0.113.2, 203.0.113.3 and 203.0.113.4."},
+		{"many", []string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4", "203.0.113.5", "203.0.113.6", "203.0.113.7", "203.0.113.7"}, "8 SSH sessions open, from 203.0.113.1, 203.0.113.2, 203.0.113.3 and 4 more."},
+	}
+	origRun, origTitle := sshSessionsRun, sshProcTitle
+	t.Cleanup(func() { sshSessionsRun, sshProcTitle = origRun, origTitle })
+	sshProcTitle = func(pid string) string {
+		if strings.HasPrefix(pid, "1") {
+			return "sshd-session: root [priv]"
+		}
+		return "sshd-session: root@pts/0"
+	}
+	var ss string
+	sshSessionsRun = func() string { return ss }
+	srv, client := newTerminalTestServer(t, &Terminal{}, "admin")
+	tag := regexp.MustCompile(`<[^>]*>`)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ss = ""
+			for i, ip := range c.ips {
+				ss += fmt.Sprintf("0 0 192.0.2.10:22 %s:%d users:((\"sshd-session\",pid=2%d,fd=7),(\"sshd-session\",pid=1%d,fd=7))\n", ip, 5000+i, i, i)
+			}
+			resp, err := client.Get(srv.URL + "/terminal")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			body, _ := io.ReadAll(resp.Body)
+			var got []string
+			for _, line := range strings.Split(string(body), "\n") {
+				if strings.Contains(line, "SSH session") {
+					got = append(got, strings.TrimSpace(tag.ReplaceAllString(line, "")))
+				}
+			}
+			if strings.Join(got, "|") != c.want {
+				t.Fatalf("notice = %q, want %q", got, c.want)
+			}
+			all := `title="` + strings.Join([]string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4", "203.0.113.5", "203.0.113.6", "203.0.113.7"}, ", ") + `"`
+			if hasAll := strings.Contains(string(body), all); hasAll != (c.name == "many") {
+				t.Fatalf("full IP list in the title = %v", hasAll)
+			}
+		})
 	}
 }

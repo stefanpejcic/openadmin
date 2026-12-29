@@ -1197,6 +1197,10 @@ func ramUsageSnapshot() map[string]interface{} {
 		ramPercent = math.Round(float64(used)/float64(total)*1000) / 10
 	}
 
+	// what the kernel gives back when a program asks for it, so used, cache and free add up to the total
+	free := min(mem["MemFree"], available)
+	cache := available - free
+
 	swapTotal := mem["SwapTotal"]
 	swapFree := mem["SwapFree"]
 	swapUsed := uint64(0)
@@ -1227,7 +1231,7 @@ func ramUsageSnapshot() map[string]interface{} {
 
 	return map[string]interface{}{
 		"ram_info": map[string]interface{}{
-			"total": total, "available": available, "used": used, "percent": ramPercent,
+			"total": total, "available": available, "used": used, "percent": ramPercent, "free": free, "cache": cache,
 		},
 		"swap_info": map[string]interface{}{
 			"total": swapTotal, "free": swapFree, "used": swapUsed, "percent": swapPercent,
@@ -1237,6 +1241,7 @@ func ramUsageSnapshot() map[string]interface{} {
 			"ram": map[string]interface{}{
 				"total": humanReadableGB(total), "available": humanReadableGB(available),
 				"used": humanReadableGB(used), "percent": fmt.Sprintf("%v%%", ramPercent),
+				"free": humanReadableGB(free), "cache": humanReadableGB(cache),
 			},
 			"swap": map[string]interface{}{
 				"total": humanReadableGB(swapTotal), "free": humanReadableGB(swapFree),
@@ -1460,6 +1465,9 @@ func (d *Dashboard) ServeResourceUsagePage(w http.ResponseWriter, r *http.Reques
 	}
 	webtemplates.Render(w, "system_resources.html", mergeChrome(map[string]interface{}{
 		"RecentJSON": template.JS(recent),
+		"DiskStyle":  uiPref(r, "disk_style"),
+		"IOStyle":    uiPref(r, "io_style"),
+		"Seconds":    make([]struct{}, 60),
 		"ServerTime": time.Now().Format("2006-01-02T15:04:05"),
 		"Flashes":    auth.PopFlashes(w, r, d.Sessions),
 	}, r, "Resource usage"))

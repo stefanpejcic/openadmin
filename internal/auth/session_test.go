@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"openadmin/internal/admindb"
 )
@@ -503,6 +504,66 @@ func TestLogoutEndsCopiedCookies(t *testing.T) {
 		}
 		if get(other, "/whoami") != "bob" {
 			t.Fatalf("%s: the other device was logged out too", login)
+		}
+	}
+}
+
+func TestShortLoginRunsOut(t *testing.T) {
+	db := withScratchAdminDB(t)
+	if err := db.CreateUser("ana", "hash", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	u, err := db.UserByUsername("ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := NewManager("test-secret", false)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) {
+		LoginUserFor(w, r, mgr, u, "203.0.113.1", r.URL.Query().Get("keep") == "1")
+	})
+	mux.HandleFunc("/flash", func(w http.ResponseWriter, r *http.Request) { AddFlash(w, r, mgr, "saved", "success") })
+	mux.HandleFunc("/age", func(w http.ResponseWriter, r *http.Request) {
+		sess, _ := mgr.Get(r)
+		if sess.Values["until"] != nil {
+			sess.Values["until"] = time.Now().Add(-time.Second).Unix()
+		}
+		sess.Save(r, w)
+	})
+	mux.HandleFunc("/whoami", func(w http.ResponseWriter, r *http.Request) {
+		if cu := CurrentUser(r); cu != nil {
+			io.WriteString(w, cu.Username)
+		}
+	})
+	srv := httptest.NewServer(WithUserLoader(mgr, db)(mux))
+	defer srv.Close()
+
+	for _, c := range []struct {
+		query, after string
+		age          int
+	}{{"", "", 0}, {"?keep=1", "ana", 31 * 24 * 3600}} {
+		client := newClient(t)
+		get := func(path string) (*http.Response, string) {
+			resp, err := client.Get(srv.URL + path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			body, _ := io.ReadAll(resp.Body)
+			return resp, string(body)
+		}
+		get("/login" + c.query)
+		if _, who := get("/whoami"); who != "ana" {
+			t.Fatalf("%q: not logged in", c.query)
+		}
+		// a page that saves the session must not make it longer
+		resp, _ := get("/flash")
+		if len(resp.Cookies()) == 0 || resp.Cookies()[0].MaxAge != c.age {
+			t.Errorf("%q: cookies after a save %v, want age %d", c.query, resp.Cookies(), c.age)
+		}
+		get("/age")
+		if _, who := get("/whoami"); who != c.after {
+			t.Errorf("%q: after 12 hours logged in as %q, want %q", c.query, who, c.after)
 		}
 	}
 }

@@ -58,7 +58,7 @@
                         </td>
                     </tr>
                     {{else}}
-                    <tr><td colspan="2" class="px-4 py-4 text-center text-gray-500">No accounts are allowed.</td></tr>
+                    <tr><td colspan="2" class="px-4 py-4 text-center text-gray-500">No accounts are allowed.{{if .Accounts}} <button type="button" onclick="document.getElementById('smtp-user').focus()" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Allow an account</button>{{end}}</td></tr>
                     {{end}}
                 </tbody>
             </table>

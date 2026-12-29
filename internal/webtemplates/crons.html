@@ -13,10 +13,10 @@
 
 {{/* the bar has its own form, so it goes after the page form, not inside it */}}
 {{if not .IsReseller}}{{template "bulk_open" (dict "Table" "#crons_table" "Endpoint" "/server/crons/bulk")}}{{end}}
-<form method="post">
+<form data-warn-unsaved method="post">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 
-<div x-data="cronJobs">
+<div x-url="{ q: 'searchQuery' }" x-data="cronJobs">
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

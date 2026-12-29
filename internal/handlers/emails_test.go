@@ -677,7 +677,7 @@ func TestServeEmailsAccountsRendersHTMLNotInstalled(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
 	}
-	for _, want := range []string{"Emails", "No emails yet.", "isn't installed", `action="/emails/install"`, "</html>"} {
+	for _, want := range []string{"Emails", "Mailserver isn't installed.", "isn't installed", `action="/emails/install"`, "</html>"} {
 		if !strings.Contains(string(body), want) {
 			t.Fatalf("expected body to contain %q, got %s", want, truncate(string(body)))
 		}

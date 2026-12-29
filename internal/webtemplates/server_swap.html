@@ -111,30 +111,35 @@ function swapResize() {
 </script>
 
 <div class="px-4 py-6 sm:px-6 lg:px-8">
+{{template "section_menu"}}
 <div class="max-w-7xl space-y-8">
 
     <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Current usage</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Swap usage as reported by <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">free -m</code>.</p>
+            <h2 id="swap-usage" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Current usage</h2>
+            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">How much RAM and swap is in use, one square is 1%.</p>
         </div>
         <div class="lg:col-span-2">
-            <div class="grid grid-cols-1 divide-y divide-gray-200 rounded-md border border-gray-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-gray-800 dark:border-gray-800">
-                <div class="p-4">
-                    <p class="text-xs text-gray-500 dark:text-gray-500">Total</p>
-                    <p class="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.Swap.TotalGB}}</p>
+            <style>
+                .sw{--l:#e5e5e5;--c:#e5e5e5;--u:#2b7fff;--m:#737373;--ink:#171717;background:#fafafa;border-radius:6px;padding:20px;font-size:13px}
+                .dark .sw{background:#171717;--l:#333;--c:#333;--m:#a3a3a3;--ink:#fafafa}
+                .sw-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+                .sw-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.sw-h b{font-weight:600}.sw-h span{font-size:12px;color:var(--m)}
+                .sw-g{display:grid;grid-template-columns:repeat(20,1fr);gap:3px}
+                .sw-g i{aspect-ratio:1;border-radius:2px;background:var(--c)}.sw-g i.on{background:var(--u)}.sw-g i.warn{background:#eab308}.sw-g i.bad{background:#ef4444}
+                .sw-say{margin-top:16px;padding-top:14px;border-top:1px solid var(--l);line-height:20px;color:var(--m)}.sw-say b{color:var(--ink);font-weight:600}
+                @media (max-width:40rem){.sw-map{grid-template-columns:1fr;gap:16px}}
+            </style>
+            <div class="sw" id="swap-map">
+                <div class="sw-map">
+                    <div><div class="sw-h"><b>RAM</b><span>{{.Swap.RAMText}} · {{.Swap.RAMUsedPercent}}%</span></div><div class="sw-g" aria-hidden="true">{{range .Swap.RAMSquares}}<i class="{{.}}"></i>{{end}}</div></div>
+                    <div><div class="sw-h"><b>Swap on disk</b><span>{{if .Swap.TotalMB}}{{.Swap.SwapText}} · {{.Swap.UsedPercent}}%{{else}}none{{end}}</span></div><div class="sw-g" aria-hidden="true">{{range .Swap.SwapSquares}}<i class="{{.}}"></i>{{end}}</div></div>
                 </div>
-                <div class="p-4">
-                    <p class="text-xs text-gray-500 dark:text-gray-500">Used</p>
-                    <p class="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.Swap.UsedGB}} ({{.Swap.UsedPercent}}%)</p>
-                    <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800" role="progressbar" aria-label="Swap used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Swap.UsedPercent}}">
-                        <div class="h-full rounded-full {{if ge .Swap.UsedPercent 90}}bg-red-500{{else if ge .Swap.UsedPercent 70}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.Swap.UsedPercent}}%"></div>
-                    </div>
-                </div>
-                <div class="p-4">
-                    <p class="text-xs text-gray-500 dark:text-gray-500">Free</p>
-                    <p class="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.Swap.FreeGB}}</p>
-                </div>
+                <p class="sw-say">{{if not .Swap.TotalMB}}<b>There is no swap.</b> When RAM fills up, the system has to kill a process, often the database. Add swap below.
+                {{else if ge .Swap.RAMUsedPercent 90}}<b>RAM is almost full.</b> The server keeps moving data to disk and back, which is much slower than RAM. See below what uses the most, or add RAM.
+                {{else if ge .Swap.UsedPercent 90}}<b>Swap is almost full.</b> RAM still has room, but there is little left for when it doesn't.
+                {{else if .Swap.UsedMB}}<b>Healthy.</b> Data that no process touched for a while waits on disk, so RAM stays free for the rest.
+                {{else}}<b>Healthy.</b> Everything fits in RAM, nothing waits on disk.{{end}}</p>
             </div>
             {{if gt .Swap.UsedPercent 90}}<div class="mt-3 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><p>Swap is {{.Swap.UsedPercent}}% used, so the server is short on memory and slows down while it swaps. Recommended: add RAM, find and lower what's using it on <a href="/server/processes" class="font-medium underline hover:no-underline">Processes</a>, or increase swap below.</p></div>{{end}}
 
@@ -161,7 +166,7 @@ function swapResize() {
                         </tr>
                         {{end}}
                         {{else}}
-                        <tr><td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No swap devices are currently active.</td></tr>
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No swap devices are currently active. <button type="button" onclick="document.getElementById('swap_size_gb').focus()" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Set up swap</button></td></tr>
                         {{end}}
                     </tbody>
                 </table>
@@ -174,7 +179,7 @@ function swapResize() {
 
     <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">What's in swap</h2>
+            <h2 id="swap-processes" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">What's in swap</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Processes with the most memory swapped out.</p>
         </div>
         <div class="lg:col-span-2">
@@ -208,7 +213,7 @@ function swapResize() {
 
     <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Change allocation</h2>
+            <h2 id="swap-size" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Change allocation</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Recreates the swap file at <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">{{.SwapFilePath}}</code> with the new size and re-enables it. {{if not .Swap.ManagedFileExists}}No managed swap file exists yet, this will create one.{{end}}</p>
         </div>
         <div class="lg:col-span-2" x-data="{ v: '{{.TotalGB}}' }">
@@ -229,7 +234,7 @@ function swapResize() {
 
     <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Drop Swap</h2>
+            <h2 id="swap-drop" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Drop Swap</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Moves swapped memory back into RAM, then turns swap on again. Needs enough free RAM.</p>
         </div>
         <div class="lg:col-span-2">

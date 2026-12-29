@@ -1,0 +1,178 @@
+// lists: table heads that stay in view, search and filters kept in the address
+
+// the head of a long table stays under the top bar while the page scrolls
+(function () {
+    const seen = new WeakMap();
+    const style = document.createElement('style');
+    style.textContent = `
+thead.op-head { position: sticky; top: var(--op-head-top, 0px); z-index: 5; }
+thead.op-head th { background-color: var(--color-white); }
+.dark thead.op-head th { background-color: var(--color-gray-950); }
+thead.op-head.is-stuck th { box-shadow: inset 0 -1px var(--color-gray-200); }
+.dark thead.op-head.is-stuck th { box-shadow: inset 0 -1px var(--color-gray-800); }`;
+    document.head.appendChild(style);
+
+    // the boxes around the table that can scroll sideways, null when one of them scrolls by itself
+    function boxes(table) {
+        const list = [];
+        for (let el = table.parentElement; el && el !== document.body; el = el.parentElement) {
+            const css = getComputedStyle(el);
+            if (/auto|scroll/.test(css.overflowX + css.overflowY)) {
+                if (css.maxHeight !== 'none') return null;
+                list.push(el);
+            } else if (/hidden/.test(css.overflowX + css.overflowY)) {
+                // clip cuts the same but doesn't hold the head back, a flex item needs its min-width said then
+                el.style.overflow = 'clip';
+                el.style.minWidth = '0';
+            }
+        }
+        return list;
+    }
+
+    function fit(table) {
+        const state = seen.get(table);
+        if (!table.offsetWidth) return;
+        if (state.boxes === undefined) {
+            state.boxes = boxes(table);
+            if (state.boxes) state.boxes.forEach(b => resized.observe(b));
+        }
+        if (!state.boxes) return;
+        const fits = state.boxes.every(b => table.offsetWidth <= b.clientWidth + 1);
+        state.boxes.forEach(b => { b.style.overflow = fits ? 'visible' : ''; });
+        table.tHead.classList.toggle('op-head', fits);
+        if (!fits) table.tHead.classList.remove('is-stuck');
+    }
+
+    let all = [], stuck = null, top = -1;
+    const resized = new ResizeObserver(() => all.forEach(fit));
+    const measured = new ResizeObserver(() => place());
+
+    const height = el => el && getComputedStyle(el).position === 'sticky' ? el.offsetHeight : 0;
+
+    // heads stick below the header and below a bar of the page that stays in view too
+    function place() {
+        const bar = document.querySelector('[data-page-bar]');
+        const now = height(document.getElementById('header')) + height(bar);
+        if (now === top) return;
+        top = now;
+        const root = document.documentElement.style;
+        root.setProperty('--page-bar', top + 'px');
+        // rows show through the pixel a collapsed border leaves above the head, so it goes a bit under the bar
+        root.setProperty('--op-head-top', top - 2 + 'px');
+        if (stuck) stuck.disconnect();
+        stuck = new IntersectionObserver(list => list.forEach(e => {
+            const at = e.boundingClientRect.top;
+            e.target.classList.toggle('is-stuck', e.target.classList.contains('op-head') && e.intersectionRatio < 1 && at <= top + 1);
+        }), { rootMargin: `-${top + 1}px 0px 0px 0px`, threshold: [0, 1] });
+        all.forEach(t => stuck.observe(t.tHead));
+    }
+
+    function scan() {
+        place();
+        all = all.filter(t => t.isConnected);
+        document.querySelectorAll('main table').forEach(table => {
+            if (seen.has(table) || !table.tHead || table.tHead.classList.contains('sticky') || table.closest('[role="dialog"], [role="alertdialog"], table table')) return;
+            seen.set(table, {});
+            all.push(table);
+            resized.observe(table);
+            stuck.observe(table.tHead);
+            fit(table);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        scan();
+        document.querySelectorAll('#header, [data-page-bar]').forEach(el => measured.observe(el));
+        addEventListener('resize', place);
+        const main = document.querySelector('main');
+        let later = null;
+        // rows and tabs can bring a table in later
+        if (main) new MutationObserver(list => {
+            if (later || !list.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches('table') || n.querySelector('table'))))) return;
+            later = requestAnimationFrame(() => { later = null; scan(); });
+        }).observe(main, { childList: true, subtree: true });
+    });
+})();
+
+// x-url="{ q: 'searchQuery' }" on an x-data element keeps those values in the address: 'path', { get, set }, null for a param another one replaces, false when sort links shouldn't take it
+(function () {
+    const keys = new Set();
+    let pending = null;
+
+    function flush() {
+        if (!pending) return;
+        const url = new URL(location.href);
+        pending.forEach((value, key) => { if (value === null) url.searchParams.delete(key); else url.searchParams.set(key, value); });
+        pending = null;
+        if (url.href !== location.href) history.replaceState(history.state, '', url);
+    }
+
+    function text(value) { return typeof value === 'boolean' ? (value ? '1' : '0') : Array.isArray(value) ? value.join(',') : String(value ?? ''); }
+
+    function parse(raw, was) {
+        if (typeof was === 'boolean') return raw === '1' ? true : raw === '0' ? false : undefined;
+        if (Array.isArray(was)) return raw ? raw.split(',') : [];
+        return raw;
+    }
+
+    // false when the select or the radios and checkboxes of this value don't have it
+    function known(el, path, raw) {
+        const inputs = [...el.querySelectorAll('select, input[type=radio], input[type=checkbox]')].filter(i => i.getAttribute('x-model') === path);
+        if (!inputs.length || inputs.some(i => i.querySelector('template'))) return true;
+        const values = inputs.flatMap(i => i.matches('select') ? [...i.options].map(o => o.value) : [i.value]);
+        return raw.split(',').every(v => values.includes(v));
+    }
+
+    document.addEventListener('alpine:init', () => {
+        Alpine.directive('url', (el, { expression }, { evaluate, effect }) => {
+            const map = evaluate('(' + expression + ')'), data = Alpine.$data(el), params = new URLSearchParams(location.search);
+            const replaced = Object.keys(map).filter(k => !map[k]), list = [];
+            const usedOld = replaced.some(k => params.has(k));
+            for (const [key, to] of Object.entries(map)) {
+                if (to !== false) keys.add(key);
+                if (!to) continue;
+                const parts = typeof to === 'string' ? to.split('.') : null, last = parts?.at(-1);
+                const owner = () => parts.slice(0, -1).reduce((o, p) => o[p], data);
+                const get = parts ? () => owner()[last] : to.get, set = parts ? v => { owner()[last] = v; } : to.set;
+                const was = get();
+                // the page itself may have read the address already, then this isn't the default
+                const item = { key, get, start: typeof was === 'string' && (usedOld || params.has(key)) && text(was) !== 'asc' ? '' : text(was) };
+                list.push(item);
+                if (!params.has(key)) continue;
+                const raw = params.get(key), value = parse(raw, was);
+                if (value === undefined) continue;
+                if (!parts) item.later = () => set(value);
+                else if (typeof was === 'boolean' || raw === '' || known(el, to, raw)) set(value);
+            }
+            // rows have to be there before a setter sorts them
+            Alpine.nextTick(() => {
+                list.forEach(i => i.later?.());
+                let loaded = null;
+                effect(() => {
+                    const now = list.map(i => text(i.get()));
+                    if (loaded === null) { loaded = now.join('\n'); return; }
+                    if (loaded === now.join('\n') && !pending && !list.touched) return;
+                    list.touched = true;
+                    if (!pending) { pending = new Map(); setTimeout(flush, 150); }
+                    list.forEach((i, n) => pending.set(i.key, now[n] === i.start ? null : now[n]));
+                    replaced.forEach(k => pending.set(k, null));
+                    // the page number belongs to the old search
+                    if (new URLSearchParams(location.search).has('page')) pending.set('page', null);
+                });
+            });
+        });
+    });
+
+    // sort links are written by the server, they take the filters of the moment along
+    function carry(e) {
+        flush();
+        const a = e.target.closest?.('main thead a[href]');
+        if (!a) return;
+        const url = new URL(a.href), now = new URLSearchParams(location.search);
+        if (url.origin !== location.origin || url.pathname !== location.pathname) return;
+        keys.forEach(k => { if (now.has(k)) url.searchParams.set(k, now.get(k)); else url.searchParams.delete(k); });
+        a.href = url;
+    }
+    ['pointerdown', 'click'].forEach(name => document.addEventListener(name, carry, true));
+    window.addEventListener('pagehide', flush);
+})();

@@ -306,6 +306,7 @@ function restoreComponentFor(id, githubFile) {
         const textarea = document.getElementById(id);
         if (textarea) {
           textarea.value = text;
+          textarea.dispatchEvent(new Event('input', { bubbles: true }));
           // refreshes the live preview
           textarea.dispatchEvent(new Event('input', { bubbles: true }));
         }

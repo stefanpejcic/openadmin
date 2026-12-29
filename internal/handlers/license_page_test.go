@@ -17,6 +17,8 @@ import (
 
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
+
+	"openadmin/internal/webtemplates"
 )
 
 func withStubLicenseRunOpenCLI(t *testing.T, fn func(args ...string) (string, string, error)) {
@@ -289,13 +291,16 @@ func TestServeLicenseWithoutKeyShowsUpgrade(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	got := string(body)
-	for _, want := range []string{"What Enterprise adds", "14.95€", "/ month per server", "Up to 3", "Webmail", "</html>"} {
+	for _, want := range []string{"What Enterprise adds", "149.50€", "/ year per server", "Mailboxes, filters", "billingcycle=annually", `id="lic-coupon"`, "</html>"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected page to contain %q, got %s", want, truncate(got))
 		}
 	}
 	if strings.Contains(got, "license_data") || strings.Contains(got, "btn-downgrade") {
 		t.Fatal("license info box shown without a key")
+	}
+	if strings.Contains(got, "Community limits on this server") {
+		t.Fatal("limits shown before one is reached")
 	}
 }
 
@@ -313,5 +318,30 @@ func TestCommunityUsage(t *testing.T) {
 	want := []communityLimit{{Name: "Accounts", Enterprise: "Unlimited", Used: 5, Limit: 3, Percent: 100}, {Name: "Domains", Enterprise: "Unlimited", Used: -1, Limit: 50}}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestLicenseLimitsOnlyWhenOneIsReached(t *testing.T) {
+	for used, want := range map[int]bool{2: false, 3: true, 5: true} {
+		limits := []communityLimit{{Name: "Accounts", Used: used, Limit: 3}, {Name: "Domains", Used: -1, Limit: 50}}
+		if anyLimitReached(limits) != want {
+			t.Errorf("%d of 3: want %v", used, want)
+		}
+		w := httptest.NewRecorder()
+		webtemplates.Render(w, "settings_license.html", mergeChrome(map[string]interface{}{"Key": "", "CSRFToken": "", "ServerIP": "", "Usage": limits, "LimitReached": want}, httptest.NewRequest("GET", "/license", nil), "License"))
+		if got := strings.Contains(w.Body.String(), "Community limits on this server"); got != want {
+			t.Errorf("%d of 3: block shown %v, want %v", used, got, want)
+		}
+	}
+}
+
+func TestEnterprisePriceYearAndShort(t *testing.T) {
+	for in, want := range map[string]string{"14.95€ / month": "149.50€", "20€ / month": "200.00€", "149€ / year": "", "": ""} {
+		if got := (EnterpriseFeatures{Price: in}).PriceYear(); got != want {
+			t.Errorf("PriceYear(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := (enterpriseSection{Title: "New", Features: []string{"a", "b", "c", "d"}}).Short(); got != "a, b, c" {
+		t.Errorf("unknown section: %q", got)
 	}
 }

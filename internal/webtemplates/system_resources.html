@@ -11,9 +11,9 @@
         {{template "chrome_topbar" .}}
 
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+    <link rel="stylesheet" href="{{asset "/static/pages/usage.css"}}">
         {{template "chrome_flashes" .}}
 
-<style>@media (min-width:1024px){#blocks-container h2[id]{scroll-margin-top:12rem!important}}</style>
 
 {{$section := "grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3"}}
 {{$h2 := "scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50"}}
@@ -39,7 +39,7 @@
     <div class="px-4 py-6 sm:px-6 lg:px-8">
     {{template "section_menu"}}
 <div>
-<div id="usage-tiles" class="lg:sticky top-16 z-[5] -mx-2 mb-6 grid grid-cols-2 gap-3 bg-white px-2 py-3 xl:grid-cols-4 dark:bg-gray-950">
+<div id="usage-tiles" data-page-bar class="lg:sticky top-16 -mx-2 mb-6 grid grid-cols-2 gap-3 bg-white px-2 py-3 xl:grid-cols-4 dark:bg-gray-950">
       <div data-tile="cpu" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
           <span class="relative inline-grid size-12 shrink-0 place-items-center">
               <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
@@ -111,13 +111,23 @@
 <div id="cpu" class="{{$section}}">
     <div>
         <h2 id="tour-tab-cpu" class="{{$h2}}">CPU usage</h2>
-        <p class="{{$p}}">Load per core, busier squares stand out more, and the total over time.</p>
+        <p class="{{$p}}">Load of every core and thread, and the total over time.</p>
     </div>
-    <div class="min-w-0 lg:col-span-2" id="cpu_per_core_usage">
-        <p class="mb-2 text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50">Total <span id="cpu_total">…</span></p>
-        <a {{if not .IsReseller}}href="/server/processes?sort=cpu"{{end}} class="main2 block">
-            <div class="container2 grid w-full gap-1" role="img" aria-label="Per-core CPU load"></div>
-        </a>
+    <div class="min-w-0 lg:col-span-2">
+        <p class="text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50"><a {{if not .IsReseller}}href="/server/processes?sort=cpu"{{end}}>CPU <span id="cpu_total">…</span></a></p>
+        <div class="sq" id="ck">
+            <div class="dk-b">
+                <div class="dk-pic"><div id="cpu_chips"></div><div class="ck-l" aria-hidden="true">Idle<i></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>Busy</div></div>
+                <div class="sq-k">
+                    <div id="cpu_model" hidden><span>Model</span><b></b></div>
+                    <div id="cpu_sockets" hidden><span>Processors</span><b></b></div>
+                    <div id="cpu_cores" hidden><span>Cores</span><b></b></div>
+                    <div id="cpu_threads"><span>Threads</span><b></b></div>
+                    <div id="cpu_speed" hidden><span>Speed</span><b></b></div>
+                    <div id="cpu_busy"><span>Busiest thread</span><b></b></div>
+                </div>
+            </div>
+        </div>
         <div class="relative h-52 mt-4"><canvas id="chart-cpu" role="img" aria-label="CPU usage"></canvas></div>
     </div>
 </div>
@@ -133,6 +143,21 @@
             <div class="flex flex-wrap items-center gap-2 ram-info"><span class="text-sm font-medium text-gray-900 dark:text-gray-50"><a {{if not .IsReseller}}href="/server/processes?sort=memory"{{end}}>Memory <span id="human-readable-info" class="tabular-nums"></span></a></span> {{if not .IsReseller}}<button type="button" class="{{$btn}}" id="clear-cache">Drop cache</button>{{end}}</div>
             <div class="flex flex-wrap items-center gap-2 ram-info"><span class="text-sm font-medium text-gray-900 dark:text-gray-50">Swap <span id="swap-human-readable-info" class="tabular-nums"></span></span> {{if not .IsReseller}}<button type="button" class="{{$btn}}" id="clear-swap">Clear swap</button>{{end}}</div>
         </div>
+        <div class="sq" id="rk">
+            <div class="dk-b">
+                <div class="dk-pic" id="ram_sticks"></div>
+                <div class="sq-k">
+                    <div><i class="rm-u"></i><span>Used</span><b id="ram_used"></b></div>
+                    <div title="Files kept in memory to spare the disk, freed when programs need it"><i class="rm-c"></i><span>Cache</span><b id="ram_cache"></b></div>
+                    <div><i class="rm-f"></i><span>Free</span><b id="ram_free"></b></div>
+                    <div><span>Total</span><b id="ram_total"></b></div>
+                    <div id="ram_modules" hidden><span>Modules</span><b></b></div>
+                    <div id="ram_type" hidden><span>Type</span><b></b></div>
+                    <div id="ram_speed" hidden><span>Speed</span><b></b></div>
+                    <div id="ram_slots" hidden><span>Slots</span><b></b></div>
+                </div>
+            </div>
+        </div>
         <div class="mb-2 flex items-center justify-end gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>RAM</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Swap</span></div>
         <div class="relative h-52"><canvas id="chart-ram" role="img" aria-label="Memory and swap"></canvas></div>
     </div>
@@ -143,16 +168,28 @@
     <div>
         <h2 id="tour-tab-disk" class="{{$h2}}">Disk usage</h2>
         <p class="{{$p}}">Space on the root filesystem.</p>
+        {{if not .IsReseller}}<p id="disk_measured" class="{{$p}}"></p><p id="disk_checked" class="{{$p}}"></p>{{end}}
     </div>
     <div class="min-w-0 lg:col-span-2">
-        <div>
-            <div class="grid grid-cols-1 gap-4">
-                <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Free space</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_free"></span></div>
-                <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Used space</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_used"></span></div>
-                <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Total space</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_total"></span></div>
-                <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Device</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_device"></span></div>
-                <div class="{{$row}}"><span class="text-gray-600 dark:text-gray-400">Filesystem type</span><span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="disk_fstype"></span></div>
+        <div class="sq" id="dk">
+            <div class="sq-h"><b>Disk</b><span class="relative" id="dsw" data-pref="disk_style:{{.DiskStyle}}"><button type="button" title="Disk style" aria-label="Disk style" aria-haspopup="true" aria-expanded="false" class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"></button><span class="absolute right-0 top-full z-20 mt-1 hidden w-28 flex-col gap-0.5 rounded-md bg-gray-100 p-0.5 shadow-lg dark:bg-gray-900"><button type="button" class="cursor-pointer whitespace-nowrap rounded px-2 py-1 text-xs font-medium tabular-nums text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-900 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 flex items-center gap-2 py-1.5 text-left" data-style="ssd"><svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="4.5" width="13" height="7" rx="1"/><path d="M5 7v2M8 7v2M11 7v2"/></svg>SSD</button><button type="button" class="cursor-pointer whitespace-nowrap rounded px-2 py-1 text-xs font-medium tabular-nums text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-900 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 flex items-center gap-2 py-1.5 text-left" data-style="hdd"><svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="1.5" width="11" height="13" rx="1.5"/><circle cx="8" cy="6.500" r="3"/><path d="M10.500 12 8 6.500"/></svg>HDD</button></span></span></div>
+            <div class="dk-b">
+                <div class="dk-pic">
+                    <div id="v-ssd">{{template "disk_ssd"}}</div>
+                    <template id="v-nvme">{{template "disk_nvme"}}</template>
+                    <div id="v-hdd" hidden>{{template "disk_hdd"}}</div>
+                </div>
+                <div class="sq-k">
+                    <div><span>Used space</span><b id="disk_used"></b></div>
+                    <div id="disk_folders"></div>
+                    <div data-p="free"><i style="background:var(--fr)"></i><span>Free space</span><b id="disk_free"></b></div>
+                    <div><span>Total space</span><b id="disk_total"></b></div>
+                    <div id="disk_count" hidden><span>Disks</span><b></b></div>
+                    <div><span>Device</span><b id="disk_device"></b></div>
+                    <div><span>Filesystem type</span><b id="disk_fstype"></b></div>
+                </div>
             </div>
+            {{if not .IsReseller}}<div id="disk_health" hidden></div>{{end}}
         </div>
     </div>
 </div>
@@ -160,10 +197,11 @@
 
 <div id="disk-io" class="{{$section}}">
     <div>
-        <h2 id="disk-io" class="{{$h2}}">Disk IO</h2>
+        <div class="iq-h"><h2 id="tour-tab-disk-io" class="{{$h2}}">Disk IO</h2><span class="relative" data-iosw data-pref="io_style:{{.IOStyle}}"><button type="button" title="IO style" aria-label="IO style" aria-haspopup="true" aria-expanded="false" class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"></button><span class="absolute left-0 top-full z-20 mt-1 hidden w-28 flex-col gap-0.5 rounded-md bg-gray-100 p-0.5 shadow-lg dark:bg-gray-900"><button type="button" class="cursor-pointer whitespace-nowrap rounded px-2 py-1 text-xs font-medium tabular-nums text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-900 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 flex items-center gap-2 py-1.5 text-left" data-style="squares"><svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 2.500h4v4h-4zM9.500 2.500h4v4h-4zM2.500 9.500h4v4h-4z"/><path d="M9.500 9.500h4v4h-4z" fill="currentColor"/></svg>Squares</button><button type="button" class="cursor-pointer whitespace-nowrap rounded px-2 py-1 text-xs font-medium tabular-nums text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-900 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 flex items-center gap-2 py-1.5 text-left" data-style="rings"><svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke-opacity=".35"/><path d="M8 2a6 6 0 0 1 6 6"/></svg>Rings</button></span></span></div>
         <p class="{{$p}}">Read and write throughput across all disks.</p>
     </div>
     <div class="min-w-0 lg:col-span-2">
+        <div class="iq"><div class="iq-a"><div class="iq-t" data-k="dr"><span class="iq-r"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10V2M8 6l4-4 4 4"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 18h.01M10 18h.01"/></svg></span><div><p><span>Read</span><b></b></p><small></small></div></div><div class="iq-t" data-k="dw"><span class="iq-r"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8M16 6l-4 4-4-4"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 18h.01M10 18h.01"/></svg></span><div><p><span>Write</span><b></b></p><small></small></div></div></div><div class="iq-b"><div data-k="dr"><p><span>Read</span><b></b></p><div class="iq-g">{{range $.Seconds}}<i></i>{{end}}</div></div><div data-k="dw"><p><span>Write</span><b></b></p><div class="iq-g">{{range $.Seconds}}<i></i>{{end}}</div></div></div></div>
         <div class="mb-2 flex items-center justify-end gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>Read</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Write</span></div>
         <div class="relative h-52 mb-4"><canvas id="chart-io" role="img" aria-label="Disk IO"></canvas></div>
         <div id="io-table-wrapper" class="overflow-x-auto">
@@ -189,10 +227,11 @@
 
 <div id="network" class="{{$section}}">
     <div>
-        <h2 id="tour-tab-network" class="{{$h2}}">Network IO</h2>
-        <p class="{{$p}}">Traffic sent and received across all interfaces.</p>
+        <div class="iq-h"><h2 id="tour-tab-network" class="{{$h2}}">Network IO</h2><span class="relative" data-iosw data-pref="io_style:{{.IOStyle}}"><button type="button" title="IO style" aria-label="IO style" aria-haspopup="true" aria-expanded="false" class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"></button><span class="absolute left-0 top-full z-20 mt-1 hidden w-28 flex-col gap-0.5 rounded-md bg-gray-100 p-0.5 shadow-lg dark:bg-gray-900"><button type="button" class="cursor-pointer whitespace-nowrap rounded px-2 py-1 text-xs font-medium tabular-nums text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-900 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 flex items-center gap-2 py-1.5 text-left" data-style="squares"><svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 2.500h4v4h-4zM9.500 2.500h4v4h-4zM2.500 9.500h4v4h-4z"/><path d="M9.500 9.500h4v4h-4z" fill="currentColor"/></svg>Squares</button><button type="button" class="cursor-pointer whitespace-nowrap rounded px-2 py-1 text-xs font-medium tabular-nums text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-900 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 flex items-center gap-2 py-1.5 text-left" data-style="rings"><svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke-opacity=".35"/><path d="M8 2a6 6 0 0 1 6 6"/></svg>Rings</button></span></span></div>
+        <p class="{{$p}}">Traffic sent and received by this server.</p>
     </div>
     <div class="min-w-0 lg:col-span-2">
+        <div class="iq"><div class="iq-a"><div class="iq-t" data-k="nr"><span class="iq-r"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><div><p><span>Received</span><b></b></p><small></small></div></div><div class="iq-t" data-k="nt"><span class="iq-r"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><div><p><span>Sent</span><b></b></p><small></small></div></div></div><div class="iq-b"><div data-k="nr"><p><span>Received</span><b></b></p><div class="iq-g">{{range $.Seconds}}<i></i>{{end}}</div></div><div data-k="nt"><p><span>Sent</span><b></b></p><div class="iq-g">{{range $.Seconds}}<i></i>{{end}}</div></div></div></div>
         <div class="mb-2 flex items-center justify-end gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>Received</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Sent</span></div>
         <div class="relative h-52 mb-4"><canvas id="chart-net" role="img" aria-label="Network IO"></canvas></div>
         <div id="network-table-wrapper" class="overflow-x-auto">
@@ -224,6 +263,7 @@
 <script src="{{asset "/static/vendor/chartjs/chart.umd.min.js"}}"></script>
 <script src="{{asset "/static/dist/js/charts.js"}}"></script>
 <script>window.recentUsage = {{.RecentJSON}}; window.serverTime = {{.ServerTime}};</script>
+<script src="{{asset "/static/pages/prefs.js"}}" defer="defer"></script>
 <script src="{{asset "/static/pages/usage.js"}}" defer="defer"></script>
 
     </main>

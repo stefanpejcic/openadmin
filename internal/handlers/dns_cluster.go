@@ -459,6 +459,7 @@ func (d *DNSCluster) ServeDNSCluster(w http.ResponseWriter, r *http.Request) {
 		"AllowTransfer":    extracted.AllowTransfer,
 		"AlsoNotify":       extracted.AlsoNotify,
 		"Enabled":          extracted.Enabled,
+		"Intro":            showIntro(r, "dns-cluster", err == nil && !extracted.Enabled, extracted.Enabled),
 		"RawContent":       extracted.RawContent,
 		"AllIPs":           dnsUniqueStrings(extracted.AllowTransfer, extracted.AlsoNotify),
 		"AllowTransferSet": dnsStringSet(extracted.AllowTransfer),

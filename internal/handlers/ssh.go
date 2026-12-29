@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -48,6 +50,12 @@ func isValidSSHAuthParam(param string) bool {
 	return param == "yes" || param == "no"
 }
 
+const sshRootLoginError = `Invalid value for permit_root_login. It must be "yes", "no" or "prohibit-password".`
+
+func isValidSSHRootLogin(param string) bool {
+	return isValidSSHAuthParam(param) || param == "prohibit-password" || param == "forced-commands-only"
+}
+
 // sshUnit picks the SSH service's unit name: Debian/Ubuntu call it ssh, EL distros sshd
 func sshUnit() string {
 	for _, unit := range []string{"ssh", "sshd"} {
@@ -69,8 +77,27 @@ var sshExecuteActionRun = func(action string) {
 	_ = exec.Command("systemctl", action, sshUnit()).Run()
 }
 
-var sshRestartServiceRun = func() {
-	sshExecuteActionRun("restart")
+var sshSystemctlRun = func(args ...string) error {
+	out, err := exec.Command("systemctl", args...).CombinedOutput()
+	if msg := strings.TrimSpace(string(out)); err != nil && msg != "" {
+		return errors.New(msg)
+	}
+	return err
+}
+
+// newer Ubuntu has ssh.socket holding the port, it takes a new one only after a daemon-reload and its own restart
+var sshRestartServiceRun = func() error {
+	// after 5 starts in 10 seconds systemd stops SSH for good, a few quick saves are enough for that
+	_ = sshSystemctlRun("reset-failed", sshUnit(), "ssh.socket")
+	if sshSystemctlRun("is-active", "--quiet", "ssh.socket") == nil {
+		if err := sshSystemctlRun("daemon-reload"); err != nil {
+			return err
+		}
+		if err := sshSystemctlRun("restart", "ssh.socket"); err != nil {
+			return err
+		}
+	}
+	return sshSystemctlRun("restart", sshUnit())
 }
 
 type sshSettings struct {
@@ -129,64 +156,94 @@ func sshReadConfig() (string, error) {
 	return string(raw), nil
 }
 
-// writes the whole sshd_config from the client and restarts sshd
-var sshUpdateConfigRun = func(newConfig string) error {
-	if err := safefile.Write(SSHDConfigPath, []byte(newConfig), 0644); err != nil {
-		return err
-	}
-	sshRestartServiceRun()
-	return nil
+type errSSHRefused struct{ reason error }
+
+func (e errSSHRefused) Error() string {
+	return "sshd refused the new config, nothing was changed: " + e.reason.Error()
 }
 
-// rewrites the 4 directives in place, only the ones sent, an API call with just port must not blank the others and lock SSH out
-var sshUpdateSettingsRun = func(newSettings sshSettings) error {
-	raw, err := sshReadConfig()
-	if err != nil {
+// sshApply saves the file and the settings together, so what the file says is also what sshd uses
+func sshApply(edited *string, want sshSettings) error {
+	b, err := os.ReadFile(SSHDConfigPath)
+	if err != nil && edited == nil {
 		return err
 	}
-	current := sshCurrentSettings(raw)
-	merged := sshSettings{
-		Port:            firstNonEmpty(newSettings.Port, current.Port),
-		PasswordAuth:    firstNonEmpty(newSettings.PasswordAuth, current.PasswordAuth),
-		PubkeyAuth:      firstNonEmpty(newSettings.PubkeyAuth, current.PubkeyAuth),
-		PermitRootLogin: firstNonEmpty(newSettings.PermitRootLogin, current.PermitRootLogin),
+	before := string(b)
+	old := strings.ReplaceAll(before, "\r\n", "\n")
+	text := old
+	if edited != nil {
+		text = strings.ReplaceAll(*edited, "\r\n", "\n")
 	}
-
-	var out strings.Builder
-	scanner := bufio.NewScanner(strings.NewReader(raw))
-	for scanner.Scan() {
-		line := scanner.Text()
-		stripped := strings.TrimSpace(line)
+	dropIn, dropInErr := os.ReadFile(SSHDDropInPath)
+	pinned := map[string]string{}
+	for _, d := range sshDirectives {
+		pinned[d.name] = sshDirective(string(dropIn), d.name)
+		inFile, value := sshDirective(text, d.name), *d.field(&want)
 		switch {
-		case strings.HasPrefix(stripped, "#Port") || strings.HasPrefix(stripped, "Port"):
-			out.WriteString("Port " + merged.Port + "\n")
-		case strings.HasPrefix(stripped, "#PasswordAuthentication") || strings.HasPrefix(stripped, "PasswordAuthentication"):
-			out.WriteString("PasswordAuthentication " + merged.PasswordAuth + "\n")
-		case strings.HasPrefix(stripped, "#PubkeyAuthentication") || strings.HasPrefix(stripped, "PubkeyAuthentication"):
-			out.WriteString("PubkeyAuthentication " + merged.PubkeyAuth + "\n")
-		case strings.HasPrefix(stripped, "#PermitRootLogin") || strings.HasPrefix(stripped, "PermitRootLogin"):
-			out.WriteString("PermitRootLogin " + merged.PermitRootLogin + "\n")
+		case inFile != sshDirective(old, d.name):
+			// changed by hand in the file, a removed line goes back to the default
+			pinned[d.name] = inFile
+		case value != "":
+			if inFile != value {
+				text = sshSetDirective(text, d.name, value)
+			}
+			pinned[d.name] = value
 		default:
-			out.WriteString(line + "\n")
+			continue
+		}
+		// sshd listens on every Port it finds, so a second one in the drop-in would keep the old port open
+		if d.name == "Port" {
+			pinned[d.name] = ""
 		}
 	}
-	dropIn, dropInExisted := os.ReadFile(SSHDDropInPath)
-	if err := safefile.Write(SSHDConfigPath, []byte(out.String()), 0644); err != nil {
+
+	if err := safefile.Write(SSHDConfigPath, []byte(text), 0644); err != nil {
 		return err
 	}
-	if sshUsesDropIns(raw) {
-		if err := safefile.Write(SSHDDropInPath, []byte(sshDropInContent(merged)), 0644); err != nil {
-			_ = safefile.Write(SSHDConfigPath, []byte(raw), 0644)
+	putBack := func() {
+		restoreFile(SSHDConfigPath, []byte(before), b != nil)
+		restoreFile(SSHDDropInPath, dropIn, dropInErr == nil)
+	}
+	if content := sshDropInContent(pinned); sshUsesDropIns(text) && (dropInErr == nil || strings.Count(content, "\n") > 1) {
+		if err := safefile.Write(SSHDDropInPath, []byte(content), 0644); err != nil {
+			putBack()
 			return err
 		}
 	}
 	if err := sshValidateRun(); err != nil {
-		_ = safefile.Write(SSHDConfigPath, []byte(raw), 0644)
-		restoreFile(SSHDDropInPath, dropIn, dropInExisted == nil)
-		return fmt.Errorf("sshd refused the new config, nothing was changed: %w", err)
+		putBack()
+		return errSSHRefused{err}
 	}
-	sshRestartServiceRun()
+	if err := sshRestartServiceRun(); err != nil {
+		putBack()
+		if back := sshRestartServiceRun(); back != nil {
+			return fmt.Errorf("SSH didn't start with the new settings (%v), and it didn't start with the old ones either: %w", err, back)
+		}
+		return fmt.Errorf("SSH didn't start with the new settings, the old ones are back: %w", err)
+	}
 	return nil
+}
+
+// writes the whole sshd_config from the client and restarts sshd
+var sshUpdateConfigRun = func(newConfig string) error {
+	return sshApply(&newConfig, sshSettings{})
+}
+
+// changes only the directives that were sent, an API call with just port must not blank the others and lock SSH out
+var sshUpdateSettingsRun = func(newSettings sshSettings) error {
+	return sshApply(nil, newSettings)
+}
+
+// sshConfigVersion tells if the file changed since the page was opened, the host is in it because a save can go to the other servers too
+func sshConfigVersion(config string) string {
+	host, _ := os.Hostname()
+	return fmt.Sprintf("%.8x-%x", sha256.Sum256([]byte(host)), sha256.Sum256([]byte(config)))
+}
+
+func sshConfigChanged(opened string) bool {
+	config, _ := sshReadConfig()
+	now := sshConfigVersion(config)
+	return opened != "" && opened != now && strings.SplitN(opened, "-", 2)[0] == strings.SplitN(now, "-", 2)[0]
 }
 
 type sshAuthorizedKey struct {
@@ -277,8 +334,8 @@ func (s *SSH) ServeSSH(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusBadRequest, `Invalid value for pubkey_auth. It must be "yes" or "no".`)
 			return
 		}
-		if permitRootLogin != "" && !isValidSSHAuthParam(permitRootLogin) {
-			writeJSONError(w, http.StatusBadRequest, `Invalid value for permit_root_login. It must be "yes", "no".`)
+		if permitRootLogin != "" && !isValidSSHRootLogin(permitRootLogin) {
+			writeJSONError(w, http.StatusBadRequest, sshRootLoginError)
 			return
 		}
 
@@ -329,11 +386,11 @@ func (s *SSH) ServeSSH(w http.ResponseWriter, r *http.Request) {
 			} else {
 				auth.AddFlash(w, r, s.Sessions, "SSH settings updated.", "success")
 			}
-			http.Redirect(w, r, "/server/ssh#basic", http.StatusSeeOther)
+			http.Redirect(w, r, "/server/ssh", http.StatusSeeOther)
 			return
 		}
 
-		http.Redirect(w, r, "/server/ssh#basic", http.StatusSeeOther)
+		http.Redirect(w, r, "/server/ssh", http.StatusSeeOther)
 		return
 	}
 
@@ -362,17 +419,31 @@ func (s *SSH) ServeSSH(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	webtemplates.Render(w, "server_ssh.html", mergeChrome(map[string]interface{}{
-		"Status":          status,
+	s.render(w, r, http.StatusOK, config, settings, nil)
+}
+
+// render shows the page, extra is what a refused save adds to it
+func (s *SSH) render(w http.ResponseWriter, r *http.Request, code int, config string, settings sshSettings, extra map[string]interface{}) {
+	onDisk, _ := sshReadConfig()
+	data := map[string]interface{}{
+		"Status":          sshStatusRun(),
 		"Config":          config,
-		"Keys":            keys,
+		"ConfigVersion":   sshConfigVersion(onDisk),
+		"Keys":            sshGetAuthorizedKeys(),
 		"Port":            settings.Port,
 		"PasswordAuth":    settings.PasswordAuth,
 		"PubkeyAuth":      settings.PubkeyAuth,
 		"PermitRootLogin": settings.PermitRootLogin,
+		"KeysOn":          sshCurrentSettings(onDisk).PubkeyAuth == "yes",
 		"CSRFToken":       csrf.Token(r),
 		"Flashes":         auth.PopFlashes(w, r, s.Sessions),
-	}, r, "SSH"))
+	}
+	for k, v := range extra {
+		data[k] = v
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(code)
+	webtemplates.Render(w, "server_ssh.html", mergeChrome(data, r, "SSH"))
 }
 
 // ServeSSHFullConfig handles GET/POST /server/ssh/config.
@@ -381,11 +452,41 @@ func (s *SSH) ServeSSHFullConfig(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		newConfig := r.PostFormValue("config")
 		if newConfig != "" {
-			if err := sshUpdateConfigRun(newConfig); err != nil {
-				auth.AddFlash(w, r, s.Sessions, "Failed to update SSH configuration: "+err.Error(), "error")
-			} else {
-				auth.AddFlash(w, r, s.Sessions, "SSH configuration updated and service restarted.", "success")
+			want := sshSettings{Port: r.PostFormValue("port"), PasswordAuth: r.PostFormValue("password_auth"), PubkeyAuth: r.PostFormValue("pubkey_auth"), PermitRootLogin: r.PostFormValue("permit_root_login")}
+			// a wrong value in a field is dropped, the file is checked by sshd itself
+			if !isValidSSHPort(want.Port) {
+				want.Port = ""
 			}
+			for v, ok := range map[*string]func(string) bool{&want.PasswordAuth: isValidSSHAuthParam, &want.PubkeyAuth: isValidSSHAuthParam, &want.PermitRootLogin: isValidSSHRootLogin} {
+				if !ok(*v) {
+					*v = ""
+				}
+			}
+			// what was typed stays on the page, only the notice is added
+			again := func(code int, extra map[string]interface{}) {
+				raw, _ := sshReadConfig()
+				shown := sshCurrentSettings(raw)
+				for _, d := range sshDirectives {
+					if v := *d.field(&want); v != "" {
+						*d.field(&shown) = v
+					}
+				}
+				s.render(w, r, code, newConfig, shown, extra)
+			}
+			if sshConfigChanged(r.PostFormValue("config_version")) {
+				again(http.StatusConflict, map[string]interface{}{"Conflict": true})
+				return
+			}
+			if err := sshApply(&newConfig, want); err != nil {
+				msg := err.Error()
+				refused, ok := err.(errSSHRefused)
+				if ok {
+					msg = refused.reason.Error()
+				}
+				again(http.StatusUnprocessableEntity, map[string]interface{}{"ConfigError": msg, "Refused": ok})
+				return
+			}
+			auth.AddFlash(w, r, s.Sessions, "SSH configuration updated and service restarted.", "success")
 		}
 		http.Redirect(w, r, "/server/ssh#advanced", http.StatusSeeOther)
 		return

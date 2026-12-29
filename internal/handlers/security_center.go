@@ -1009,7 +1009,7 @@ var secDocs = map[string]string{
 	"admin_access":    "/docs/articles/dev-experience/limit_access_to_openadmin/",
 	"admin_2fa":       "/docs/admin/security/2fa/",
 	"api_access":      "/docs/admin/settings/api/",
-	"ssh":             "/docs/admin/system/ssh/",
+	"ssh":             "/docs/admin/advanced/ssh/",
 	"firewall":        "/docs/admin/security/firewall/",
 	"blocklists":      "/docs/articles/security/csf-blocklists/",
 	"flood":           "/docs/articles/security/how-to-limit-connections-csf/",

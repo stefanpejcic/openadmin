@@ -1,4 +1,4 @@
-// swap is cleared the same way sentinel does it, swapoff -a and swapon -a
+// swap is cleared the same way sentinel does it, what is on is turned off and on again
 
 package handlers
 
@@ -55,8 +55,9 @@ type swapStatus struct {
 	AvailRAMMB    int64
 	DiskFreeMB    int64
 	// biggest size the form takes, what's managed now plus free disk minus a reserve
-	MaxMB int64
-	Top   []swapProc
+	MaxMB      int64
+	RAMTotalMB int64
+	Top        []swapProc
 }
 
 const (
@@ -70,6 +71,45 @@ func (s swapStatus) MaxGB() string {
 func (s swapStatus) AvailRAMGB() string { return mbToGB(s.AvailRAMMB) }
 func (s swapStatus) DiskFreeGB() string { return mbToGB(s.DiskFreeMB) }
 
+// RAMUsedMB is what the kernel couldn't give to a new process
+func (s swapStatus) RAMUsedMB() int64 { return max(s.RAMTotalMB-s.AvailRAMMB, 0) }
+
+func (s swapStatus) RAMUsedPercent() int {
+	if s.RAMTotalMB <= 0 {
+		return 0
+	}
+	return int(s.RAMUsedMB() * 100 / s.RAMTotalMB)
+}
+
+func usedOf(used, total int64) string {
+	gb := func(mb int64) string {
+		return strings.TrimSuffix(strconv.FormatFloat(float64(mb)/1024, 'f', 1, 64), ".0")
+	}
+	return gb(used) + " of " + gb(total) + " GB"
+}
+
+func (s swapStatus) RAMText() string  { return usedOf(s.RAMUsedMB(), s.RAMTotalMB) }
+func (s swapStatus) SwapText() string { return usedOf(s.UsedMB, s.TotalMB) }
+
+// swapSquares is the color of each of the 100 squares, one is 1%
+func swapSquares(percent int) [100]string {
+	color := "on"
+	switch {
+	case percent >= 90:
+		color = "bad"
+	case percent >= 75:
+		color = "warn"
+	}
+	var out [100]string
+	for i := 0; i < min(percent, 100); i++ {
+		out[i] = color
+	}
+	return out
+}
+
+func (s swapStatus) RAMSquares() [100]string  { return swapSquares(s.RAMUsedPercent()) }
+func (s swapStatus) SwapSquares() [100]string { return swapSquares(s.UsedPercent) }
+
 // CanDrop is false when the swapped out pages wouldn't fit in free RAM
 func (s swapStatus) CanDrop() bool { return s.UsedMB+swapRAMReserveMB <= s.AvailRAMMB }
 
@@ -82,6 +122,8 @@ var swapRoomRun = func() (ramMB, diskMB int64) {
 	}
 	return
 }
+
+var swapRAMTotalRun = func() int64 { return int64(readMemInfo()["MemTotal"] >> 20) }
 
 type swapProc struct {
 	PID       int
@@ -244,6 +286,7 @@ func getSwapStatus() swapStatus {
 		}
 	}
 	st.AvailRAMMB, st.DiskFreeMB = swapRoomRun()
+	st.RAMTotalMB = swapRAMTotalRun()
 	st.MaxMB = max(st.ManagedMB+st.DiskFreeMB-swapDiskReserveMB, st.ManagedMB)
 	return st
 }
@@ -311,10 +354,10 @@ var swapResizeRun = func(sizeMB int64) error {
 	if err := os.Chmod(SwapFilePath, 0600); err != nil {
 		return fmt.Errorf("failed to chmod swap file: %w", err)
 	}
-	if err := exec.Command("mkswap", SwapFilePath).Run(); err != nil {
+	if err := swapCmd("mkswap", SwapFilePath); err != nil {
 		return fmt.Errorf("mkswap failed: %w", err)
 	}
-	if err := exec.Command("swapon", SwapFilePath).Run(); err != nil {
+	if err := swapCmd("swapon", SwapFilePath); err != nil {
 		return fmt.Errorf("swapon failed: %w", err)
 	}
 
@@ -341,15 +384,74 @@ func ensureSwapFstabEntry() {
 	_ = safefile.Write("/etc/fstab", []byte(content+entry), 0644)
 }
 
-// swapoff -a then swapon -a like sentinel.sh, pulls swapped pages back into RAM, swapped in tests
+// swapCmd runs a swap command, an error has the reason the command printed
+func swapCmd(name string, args ...string) error {
+	out, err := exec.Command(name, args...).CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	if msg := strings.Join(strings.Fields(string(out)), " "); msg != "" {
+		return fmt.Errorf("%s", msg)
+	}
+	return fmt.Errorf("%s failed: %w", name, err)
+}
+
+// turns off what is on now and turns the same back on, swapon -a fails on a bad or double fstab line, swapped in tests
 var swapDropRun = func() error {
-	if err := exec.Command("swapoff", "-a").Run(); err != nil {
-		return fmt.Errorf("swapoff -a failed: %w", err)
+	devs := parseSwapDevices()
+	if len(devs) == 0 {
+		return fmt.Errorf("no swap is on, there is nothing to clear")
 	}
-	if err := exec.Command("swapon", "-a").Run(); err != nil {
-		return fmt.Errorf("swapon -a failed: %w", err)
+	// the kernel gives negative priorities by order, so the highest goes first
+	sort.SliceStable(devs, func(i, j int) bool {
+		a, _ := strconv.Atoi(devs[i].Priority)
+		b, _ := strconv.Atoi(devs[j].Priority)
+		return a > b
+	})
+	var problems []string
+	for _, d := range devs {
+		if err := swapCmd("swapoff", d.Name); err != nil {
+			problems = append(problems, err.Error())
+		}
 	}
-	return nil
+	isOn := func() map[string]bool {
+		on := map[string]bool{}
+		for _, d := range parseSwapDevices() {
+			on[d.Name] = true
+		}
+		return on
+	}
+	on, reasons := isOn(), map[string]string{}
+	for _, d := range devs {
+		if on[d.Name] {
+			continue
+		}
+		args := []string{d.Name}
+		if p, err := strconv.Atoi(d.Priority); err == nil && p >= 0 {
+			args = []string{"-p", d.Priority, d.Name}
+		}
+		if err := swapCmd("swapon", args...); err != nil {
+			reasons[d.Name] = err.Error()
+		}
+	}
+	on = isOn()
+	for _, d := range devs {
+		if !on[d.Name] {
+			reason := reasons[d.Name]
+			if reason == "" {
+				reason = "it didn't turn back on"
+			}
+			problems = append(problems, d.Name+" is off now: "+reason)
+		}
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	msg := strings.Join(problems, ". ")
+	if len(on) == 0 {
+		msg += ". The server has no swap now."
+	}
+	return fmt.Errorf("%s", msg)
 }
 
 // resize takes size_mb and creates or resizes the swap file, drop clears swap like sentinel.sh

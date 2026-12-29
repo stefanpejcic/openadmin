@@ -46,7 +46,7 @@
               Command line access to the server's "root" account.
             {{end}}
             {{range .WebSessions}}<span class="block text-xs text-yellow-700 dark:text-yellow-500">Web terminal already open by <b>{{.Admin}}</b> from {{.IP}} since {{.Since.Format "15:04"}}.</span>{{end}}
-            {{range .SSHPeers}}<span class="block text-xs text-yellow-700 dark:text-yellow-500">SSH session{{if gt .Count 1}}s ({{.Count}}){{end}} open from {{.IP}}.</span>{{end}}
+            {{with .SSHNotice}}<span class="block text-xs text-yellow-700 dark:text-yellow-500">{{.Text}}{{if .More}} and <span class="cursor-help underline decoration-dotted underline-offset-4" title="{{.All}}">{{.More}} more</span>{{end}}.</span>{{end}}
           </p>
         </div>
 

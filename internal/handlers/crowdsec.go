@@ -389,10 +389,12 @@ func (cs *CrowdSec) ServeCrowdSec(w http.ResponseWriter, r *http.Request) {
 	if !st.Installed {
 		_ = webtemplates.Render(w, "security_crowdsec_not_installed.html", mergeChrome(map[string]any{
 			"Installing": crowdsecInstallRunning(),
+			"Intro":      showIntro(r, "crowdsec", !crowdsecInstallRunning(), false),
 			"CSRFToken":  csrf.Token(r),
 		}, r, "CrowdSec (Not Installed)"))
 		return
 	}
+	showIntro(r, "crowdsec", false, true)
 	_ = webtemplates.Render(w, "security_crowdsec.html", mergeChrome(map[string]any{
 		"Status":    st,
 		"Bans":      bans,

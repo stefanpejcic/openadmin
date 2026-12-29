@@ -1,9 +1,15 @@
 package handlers
 
 import (
+	"html"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
+
+	"openadmin/internal/webtemplates"
 )
 
 func TestFindProcessHogs(t *testing.T) {
@@ -30,5 +36,30 @@ func TestFindProcessHogs(t *testing.T) {
 		if h.PanelUser != want[h.PID] {
 			t.Fatalf("PID %d PanelUser = %q, want %q", h.PID, h.PanelUser, want[h.PID])
 		}
+	}
+}
+
+func TestHogsShareOneMessage(t *testing.T) {
+	hog := func(pid int, name, user string) processHog {
+		return processHog{processInfo: processInfo{PID: pid, Name: name, CPUPercent: 97, MemoryPercent: 4.4}, PanelUser: user}
+	}
+	render := func(hogs ...processHog) string {
+		w := httptest.NewRecorder()
+		webtemplates.Render(w, "system_processes.html", mergeChrome(map[string]interface{}{"Hogs": groupHogs(hogs), "SortBy": "cpu"}, httptest.NewRequest("GET", "/server/processes", nil), "Process manager"))
+		text := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(w.Body.String(), "")
+		return html.UnescapeString(strings.Join(strings.Fields(text), " "))
+	}
+	out := render(hog(1, "crowdsec", ""), hog(5, "php-fpm", "amy"), hog(2, "clamd", ""), hog(6, "mysqld", "amy"), hog(7, "node", "bob"))
+	for _, want := range []string{
+		"2 system processes are using a lot of resources: crowdsec (PID 1) at 97% CPU and 4.4% RAM, clamd (PID 2) at 97% CPU and 4.4% RAM. Click a PID to trace",
+		"2 processes of OpenPanel user amy are using a lot of resources: php-fpm (PID 5) at 97% CPU and 4.4% RAM, mysqld (PID 6)",
+		"node (PID 7) is using 97% CPU and 4.4% RAM. It runs in the container of OpenPanel user bob, check their container limits",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if one := render(hog(1, "clamd", "")); !strings.Contains(one, "clamd (PID 1) is using 97% CPU and 4.4% RAM. It's a system process, trace it") {
+		t.Error("a single process keeps its own sentence")
 	}
 }

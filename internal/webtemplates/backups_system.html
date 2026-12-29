@@ -60,7 +60,8 @@ async function backupsAction(url, loadingMessage, confirmMessage) {
                 opStop(timer);
                 showToast(data.message, data.success ? 'success' : 'error');
                 if (data.success) {
-                    setTimeout(function () { window.location.reload(); }, 1500);
+                    // a restore changes settings all over the page
+                    if (url.includes('/restore/')) setTimeout(function () { window.location.reload(); }, 1500); else opRefresh();
                 }
             })
             .catch(function () {
@@ -91,7 +92,7 @@ async function backupsDelete(url, confirmMessage) {
         .then(function (data) {
             showToast(data.message, data.success ? 'success' : 'error');
             if (data.success) {
-                setTimeout(function () { window.location.reload(); }, 1200);
+                opRefresh();
             }
         })
         .catch(function () {
@@ -101,7 +102,7 @@ async function backupsDelete(url, confirmMessage) {
 </script>
 
 <div
-    x-data="{
+    x-url="{ q: 'searchBackups', runs: 'searchRuns' }" x-data="{
         tab: window.location.hash.replace('#', '') || 'backups',
         searchBackups: '',
         searchRuns: '',
@@ -168,7 +169,7 @@ async function backupsDelete(url, confirmMessage) {
                             <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-right text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                    <tbody data-refresh="archives" class="divide-y divide-gray-200 dark:divide-gray-800">
                         {{range .Archives}}
                         <tr x-show="searchBackups === '' || '{{.Name | jsStr}}'.toLowerCase().includes(searchBackups.toLowerCase()) || '{{.Size | jsStr}}'.toLowerCase().includes(searchBackups.toLowerCase()) || '{{.ModTime | jsStr}}'.toLowerCase().includes(searchBackups.toLowerCase())" class="sm:[&_td:last-child]:pr-6 sm:[&_td:first-child]:pl-6 hover:bg-gray-50 dark:hover:bg-gray-900/60">
 {{template "bulk_row_checkbox" (dict "Key" .Name "Label" .Name)}}
@@ -188,7 +189,7 @@ async function backupsDelete(url, confirmMessage) {
 {{template "bulk_bar" .}}
 </div>
                 {{else}}
-                <p class="p-4 text-sm text-gray-500 dark:text-gray-500">No backups found{{if .Destination}} in {{.Destination}}{{end}}.</p>
+                <p class="p-4 text-sm text-gray-500 dark:text-gray-500">No backups found{{if .Destination}} in {{.Destination}}. <button type="button" onclick="backupsAction('/backups/system/run', 'Running system backup', 'Run a new system configuration backup now?')" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Run your first backup</button>{{else}}.{{end}}</p>
                 {{end}}
             </div>
         </div>
@@ -220,7 +221,7 @@ async function backupsDelete(url, confirmMessage) {
                             <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Detail" "Key" "detail" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Hash" "runs")}}</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                    <tbody data-refresh="runs" class="divide-y divide-gray-200 dark:divide-gray-800">
                         {{range .Runs}}
                         <tr x-show="searchRuns === '' || '{{.Archive | jsStr}}'.toLowerCase().includes(searchRuns.toLowerCase()) || '{{.Action | jsStr}}'.toLowerCase().includes(searchRuns.toLowerCase()) || '{{.Status | jsStr}}'.toLowerCase().includes(searchRuns.toLowerCase()) || '{{.Timestamp | jsStr}}'.toLowerCase().includes(searchRuns.toLowerCase()) || '{{.Detail | jsStr}}'.toLowerCase().includes(searchRuns.toLowerCase())" class="sm:[&_td:last-child]:pr-6 sm:[&_td:first-child]:pl-6 hover:bg-gray-50 dark:hover:bg-gray-900/60">
                             <td class="p-4 text-sm py-2.5 text-gray-600 dark:text-gray-400">{{.Timestamp}}</td>
@@ -240,7 +241,7 @@ async function backupsDelete(url, confirmMessage) {
                     </tbody>
                 </table>
                 {{else}}
-                <p class="p-4 text-sm text-gray-500 dark:text-gray-500">No backup runs recorded yet.</p>
+                <p class="p-4 text-sm text-gray-500 dark:text-gray-500">No backup runs recorded yet.{{if .Destination}} <button type="button" onclick="backupsAction('/backups/system/run', 'Running system backup', 'Run a new system configuration backup now?')" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Run your first backup</button>{{end}}</p>
                 {{end}}
             </div>
         </div>
@@ -252,7 +253,7 @@ async function backupsDelete(url, confirmMessage) {
             <div class="mb-8 flex gap-3 rounded-md bg-blue-50 p-4 text-sm text-blue-900 dark:bg-blue-950/70 dark:text-blue-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 11V17H13V11H11ZM11 7V9H13V7H11Z"></path></svg>
                 <p>Backups aren't run automatically, so use "Run backup now" on the Backups tab, or schedule <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">opencli backup</code> to run on its own (e.g. weekly) as a <a href="/server/crons" class="font-medium underline underline-offset-4">system cron job</a>.</p>
             </div>
-            <form method="POST" action="/backups/system">
+            <form data-warn-unsaved method="POST" action="/backups/system">
                 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
                 <section aria-labelledby="sec-bk-storage" class="grid grid-cols-1 gap-x-14 gap-y-6 md:grid-cols-3">
                 <div>

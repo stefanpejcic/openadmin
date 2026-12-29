@@ -14,7 +14,7 @@
 <form method="post" data-warn-unsaved @modules-dirty="$dispatch('op-unsaved')">
 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 
-<div x-data="{
+<div x-url="{ q: 'searchQuery', edition: 'filterType', state: 'stateFilter', type: null }" x-data="{
     searchQuery: '',
     filterType: '',
     stateFilter: '',
@@ -38,7 +38,7 @@
         this.$watch('areaFilter', v => { this.applyFilters(); history.replaceState(null, '', v ? '#area-' + v : location.pathname + location.search) });
         // old #area-x links open that area as a filter
         if (location.hash.startsWith('#area-')) this.areaFilter = location.hash.slice(6);
-        // plugin install, update and uninstall come back with ?type=plugin
+        // ?type=plugin opens Add plugin, a failed install comes back to it
         const t = new URLSearchParams(location.search).get('type');
         if (t) { this.filterType = t; this.showPlugins = t === 'plugin'; }
         this.$nextTick(() => this.applyFilters());

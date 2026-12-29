@@ -29,6 +29,8 @@
         </form>{{end}}
     </div>
 </div>
+{{template "intro_rspamd" .}}
+
 
 {{if eq .State "on"}}
 <script>
@@ -70,7 +72,7 @@ function rspamdStarting() {
 }
 </script>
 {{else}}
-<div class="flex min-h-[50vh] flex-col items-center justify-center px-4 text-center">
+<div data-intro-off class="flex min-h-[50vh] flex-col items-center justify-center px-4 text-center">
     <span class="flex size-10 items-center justify-center rounded-md bg-white shadow-xs ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-5 text-gray-400 dark:text-gray-500" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM20 7.23792L12.0718 14.338L4 7.21594V19H20V7.23792ZM4.51146 5L12.0619 11.662L19.501 5H4.51146Z"/></svg></span>
     {{if eq .State "off"}}
     <h3 class="mt-4 text-sm font-semibold text-gray-900 dark:text-gray-50">Rspamd is off</h3>
@@ -78,7 +80,7 @@ function rspamdStarting() {
     <form method="post" action="/emails/rspamd" class="mt-4" x-data="{ busy: false }" @submit="busy = true">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <input type="hidden" name="action" value="enable">
-        <button type="submit" :disabled="busy" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Turn on Rspamd</button>
+        <button id="rspamd-enable" type="submit" :disabled="busy" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Turn on Rspamd</button>
     </form>
     {{else if eq .State "stopped"}}
     <h3 class="mt-4 text-sm font-semibold text-gray-900 dark:text-gray-50">The mail server is stopped</h3>

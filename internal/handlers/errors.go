@@ -47,10 +47,15 @@ func renderErrorPage(w http.ResponseWriter, r *http.Request, errorMessage string
 		return
 	}
 	w.WriteHeader(errorCode)
+	title := "Error"
+	if errorCode == http.StatusNotFound {
+		title = "Page not found"
+	}
 	webtemplates.Render(w, "system_error.html", mergeChrome(map[string]interface{}{
 		"ErrorMessage": errorMessage,
 		"ErrorCode":    errorCode,
-	}, r, "Error"))
+		"NotFound":     errorCode == http.StatusNotFound,
+	}, r, title))
 }
 
 // NotFoundHandler replaces Go's plain text 404, JSON for /api/ when the API is on and an HTML page for the rest

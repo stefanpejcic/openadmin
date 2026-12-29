@@ -131,7 +131,7 @@ async function backupsUserRunNow() {
             <p><strong>Disabled</strong> (default): each user manages their own backup from their own account when the backups module is enabled, so nothing runs centrally. Choosing Daily/Weekly/Monthly instead runs backups for <em>every</em> user on that schedule, via the "opencli docker-backup" <a href="/server/crons" class="font-medium underline underline-offset-4">system cron job</a>. See the docs for the difference between <a href="https://openpanel.com/docs/articles/backups/configuring-backups/" target="_blank" class="font-medium underline hover:no-underline">user-defined and admin-defined backups</a>.</p>
         </div>
         <div>
-            <form method="POST" action="/backups/user/settings">
+            <form data-warn-unsaved method="POST" action="/backups/user/settings">
                 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
                 <section aria-labelledby="sec-bk-schedule" class="grid grid-cols-1 gap-x-14 gap-y-6 md:grid-cols-3">
                 <div>
@@ -300,9 +300,9 @@ async function backupsUserRunNow() {
         {{if .ExclusionsError}}
         <p class="p-4 text-sm text-red-600 dark:text-red-500">Could not load accounts: {{.ExclusionsError}}</p>
         {{else if not .Exclusions}}
-        <p class="p-4 text-sm text-gray-500 dark:text-gray-500">No accounts found.</p>
+        <p class="p-4 text-sm text-gray-500 dark:text-gray-500">No accounts yet. <a href="/user/new" class="text-blue-500 hover:underline hover:underline-offset-4">Create your first user</a></p>
         {{else}}
-        <form method="POST" action="/backups/user/exclusions" class="space-y-4" x-data="{ q: '' }">
+        <form data-warn-unsaved method="POST" action="/backups/user/exclusions" class="space-y-4" x-url="{ q: 'q' }" x-data="{ q: '' }">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 
             <div class="flex items-center justify-between gap-2">
@@ -360,7 +360,7 @@ async function backupsUserRunNow() {
         {{if .RunsLog}}
         <pre class="w-full overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 font-mono text-xs leading-5 text-gray-700 dark:border-gray-800 dark:bg-gray-900/40 dark:text-gray-300 max-h-[70vh]">{{.RunsLog}}</pre>
         {{else}}
-        <p class="p-4 text-sm text-gray-500 dark:text-gray-500">No backup runs recorded yet.</p>
+        <p class="p-4 text-sm text-gray-500 dark:text-gray-500">No backup runs recorded yet.{{if eq .ScheduleChoice "disabled"}} <a href="#settings" @click="tab = 'settings'" class="text-blue-500 hover:underline hover:underline-offset-4">Set a schedule</a>{{end}}</p>
         {{end}}
     </div>
 
@@ -380,7 +380,7 @@ function restoreComponentFor(id, githubFile) {
         if (!res.ok) throw new Error('Failed to fetch default configuration from GitHub');
         const text = await res.text();
         const textarea = document.getElementById(id);
-        if (textarea) textarea.value = text;
+        if (textarea) { textarea.value = text; textarea.dispatchEvent(new Event('input', { bubbles: true })); }
       } catch (e) {
         showToast(e.message, 'error');
       } finally {

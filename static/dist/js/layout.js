@@ -313,6 +313,7 @@ document.addEventListener('alpine:init', () => {
         go.push({ combo, label: this.names[String(url).replace(/\/$/, '')] || url });
       }
       other.unshift({ combo: 'ctrl+k', label: 'Show keyboard shortcuts' });
+      if (!this.shortcuts.f) other.unshift({ combo: 'f', label: 'Search' });
       other.push({ combo: 'escape', label: 'Close this dialog' });
       return go.length ? [{ title: 'Go to', rows: go }, { title: 'Other', rows: other }] : [{ title: 'Other', rows: other }];
     },
@@ -325,10 +326,8 @@ document.addEventListener('alpine:init', () => {
     },
 
     handleKeydown(event) {
-      if (
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) ||
-        event.target.isContentEditable
-      ) return;
+      // a ticked checkbox keeps the focus but nobody types in it
+      if (event.target.matches?.('input:not([type=checkbox], [type=radio]), textarea, select') || event.target.isContentEditable) return;
 
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -340,6 +339,13 @@ document.addEventListener('alpine:init', () => {
       const combo = this.normalize(event);
       const target = this.shortcuts[combo];
 
+      if (!target && combo === 'f') {
+        // not under an open dialog
+        if ([...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"]')].some(d => d.getClientRects().length)) return;
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent('op-search'));
+        return;
+      }
       if (!target) return;
 
       event.preventDefault();
@@ -369,7 +375,7 @@ document.addEventListener('click',e=>{if(window.innerWidth<768&&document.documen
     // the bar steps aside while the form's own [data-save-row] is on screen
     const watch=new IntersectionObserver(all=>{rowSeen=all[all.length-1].isIntersecting;place();});
     const place=()=>{if(bar)bar.style.display=form&&!rowSeen?'':'none';};
-    const ignored=t=>t.closest('[data-filter]')||(t.getAttribute('x-model')||'').includes('searchQuery');
+    const ignored=t=>t.type==='search'||t.closest('[data-filter]')||(t.getAttribute('x-model')||'').includes('searchQuery');
     const show=f=>{
         form=f;
         if(!bar){
@@ -380,10 +386,11 @@ document.addEventListener('click',e=>{if(window.innerWidth<768&&document.documen
                 '<button type="button" data-act="discard" class="'+UNSAVED_BTN+'bg-transparent text-gray-900 hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-800/80">Discard</button>'+
                 '<button type="button" data-act="save" class="'+UNSAVED_BTN+'bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Save changes</button>';
             bar.querySelector('[data-act=discard]').onclick=()=>{form=null;location.reload();};
-            bar.querySelector('[data-act=save]').onclick=()=>{if(form)form.requestSubmit();};
+            // [data-save] is a save button that validates first
+            bar.querySelector('[data-act=save]').onclick=()=>{if(!form)return;const own=form.querySelector('[data-save]');if(own)own.click();else form.requestSubmit();};
             document.body.appendChild(bar);
         }
-        const own=f.querySelector('[data-save-row]');
+        const own=f.querySelector('[data-save-row]')||(f.id&&document.querySelector('[data-save-row="'+f.id+'"]'));
         if(own!==row){watch.disconnect();row=own;rowSeen=false;if(row)watch.observe(row);}
         place();
     };
@@ -466,6 +473,7 @@ window.opConfirm = function (message, opts) {
         wrap.className = 'fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4';
         wrap.setAttribute('role', danger ? 'alertdialog' : 'dialog');
         wrap.setAttribute('aria-modal', 'true');
+        wrap.setAttribute('data-op-confirm', '');
         wrap.setAttribute('aria-labelledby', 'op-confirm-title');
         wrap.setAttribute('aria-describedby', 'op-confirm-text');
         wrap.innerHTML =

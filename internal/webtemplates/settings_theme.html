@@ -34,7 +34,7 @@
         </div>
         {{end}}
         {{if .Groups}}
-        <form method="POST" id="theme-settings">
+        <form data-warn-unsaved method="POST" id="theme-settings">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
             {{range $i, $g := .Groups}}
             {{if $i}}<hr class="my-10 border-gray-200 dark:border-gray-800">{{end}}
@@ -54,10 +54,10 @@
                             </div>
                             {{with .Error}}<p id="ts-{{$k}}-error" class="mt-1.5 text-xs text-red-600 dark:text-red-400">{{.}}</p>{{end}}
                             {{if .Auto}}
-                            <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">{{with .Description}}{{.}} {{end}}<span x-show="v === ''">Automatic <span class="font-mono">{{.Auto}}</span>, readable on the {{.AgainstLab | lower}}. Worked out again when you save.</span><span x-show="v !== ''" x-cloak>Your colour is used as it is, <button type="button" @click="v = ''" class="text-blue-600 hover:underline dark:text-blue-500">make it automatic</button></span></p>
+                            <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">{{with .Description}}{{.}} {{end}}<span x-show="v === ''">Automatic <span class="font-mono">{{.Auto}}</span>, readable on the {{.AgainstLab | lower}}. Worked out again when you save.</span><span x-show="v !== ''" x-cloak>Your colour is used as it is, <button type="button" @click="v = ''; $dispatch('op-unsaved')" class="text-blue-600 hover:underline dark:text-blue-500">make it automatic</button></span></p>
                             {{with .Warning}}<p class="mt-1.5 text-xs text-amber-700 dark:text-amber-400">{{.}}</p>{{end}}
                             {{else}}
-                            <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">{{with .Description}}{{.}} {{end}}Default <span class="font-mono">{{.Default}}</span><template x-if="v.toLowerCase() !== d"><span>, <button type="button" @click="v = d" class="text-blue-600 hover:underline dark:text-blue-500">use default</button></span></template></p>
+                            <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">{{with .Description}}{{.}} {{end}}Default <span class="font-mono">{{.Default}}</span><template x-if="v.toLowerCase() !== d"><span>, <button type="button" @click="v = d; $dispatch('op-unsaved')" class="text-blue-600 hover:underline dark:text-blue-500">use default</button></span></template></p>
                             {{end}}
                         </div>
                         {{end}}

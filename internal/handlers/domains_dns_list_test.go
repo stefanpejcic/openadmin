@@ -3,7 +3,9 @@ package handlers
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"openadmin/internal/paneldb"
 )
@@ -44,5 +46,37 @@ func TestAddZoneSummaryCountsRecords(t *testing.T) {
 	addZoneSummary(bad, "../etc/passwd")
 	if bad["zone_exists"] != false {
 		t.Fatal("expected an invalid domain name to be ignored")
+	}
+}
+
+func TestSortDNSZoneRows(t *testing.T) {
+	now := time.Now()
+	rows := func() []paneldb.RowMap {
+		return []paneldb.RowMap{
+			{"domain_url": "b.com", "username": "zoe", "zone_exists": true, "zone_records": 9, "zone_modified": now.Add(-time.Hour)},
+			{"domain_url": "a.com", "username": "adam", "zone_exists": false},
+			{"domain_url": "c.com", "username": "mia", "zone_exists": true, "zone_records": 12, "zone_modified": now},
+			{"domain_url": "d.com", "username": "mia", "zone_exists": true},
+		}
+	}
+	for _, tc := range []struct{ col, dir, want string }{
+		{"domain", "asc", "a b c d"},
+		{"domain", "desc", "d c b a"},
+		{"owner", "asc", "a c d b"},
+		{"zone", "asc", "a b c d"},
+		{"records", "asc", "a d b c"},
+		{"records", "desc", "c b d a"},
+		{"changed", "desc", "c b a d"},
+		{"", "", "b a c d"},
+	} {
+		list := rows()
+		sortDNSZoneRows(list, tc.col, tc.dir)
+		var got []string
+		for _, r := range list {
+			got = append(got, strings.TrimSuffix(r["domain_url"].(string), ".com"))
+		}
+		if s := strings.Join(got, " "); s != tc.want {
+			t.Errorf("%s %s: got %s, want %s", tc.col, tc.dir, s, tc.want)
+		}
 	}
 }

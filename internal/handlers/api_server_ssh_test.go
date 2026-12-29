@@ -23,12 +23,16 @@ func withScratchAPISSHPaths(t *testing.T) {
 	SSHAuthorizedKeysPath = filepath.Join(dir, "authorized_keys")
 	t.Cleanup(func() { SSHAuthorizedKeysPath = origKeys })
 
+	origValidate := sshValidateRun
+	sshValidateRun = func() error { return nil }
+	t.Cleanup(func() { sshValidateRun = origValidate })
+
 	origStatus := sshStatusRun
 	sshStatusRun = func() string { return "active" }
 	t.Cleanup(func() { sshStatusRun = origStatus })
 
 	origRestart := sshRestartServiceRun
-	sshRestartServiceRun = func() {}
+	sshRestartServiceRun = func() error { return nil }
 	t.Cleanup(func() { sshRestartServiceRun = origRestart })
 
 	origAction := sshExecuteActionRun

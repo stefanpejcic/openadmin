@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -67,7 +68,8 @@ func (l *LicensePage) ServeLicense(w http.ResponseWriter, r *http.Request) {
 	}
 	if key == nil || key == "" {
 		up := enterpriseFeatures(r.Context())
-		data["Upgrade"], data["Usage"] = up, l.communityUsage(up)
+		usage := l.communityUsage(up)
+		data["Upgrade"], data["Usage"], data["LimitReached"] = up, usage, anyLimitReached(usage)
 	}
 	webtemplates.Render(w, "settings_license.html", mergeChrome(data, r, "License"))
 }
@@ -76,10 +78,8 @@ func (l *LicensePage) ServeLicense(w http.ResponseWriter, r *http.Request) {
 var enterpriseFeaturesURL = "https://raw.githubusercontent.com/stefanpejcic/OpenPanel/main/website/static/enterprise/features.json"
 
 type EnterpriseFeatures struct {
-	Price      string `json:"price"`
-	BuyURL     string `json:"buy_url"`
-	CompareURL string `json:"compare_url"`
-	Limits     []struct {
+	Price  string `json:"price"`
+	Limits []struct {
 		Name       string `json:"name"`
 		Community  string `json:"community"`
 		Enterprise string `json:"enterprise"`
@@ -100,15 +100,39 @@ func (s enterpriseSection) IconPath() string {
 	return licenseSectionIcons[""]
 }
 
-// PriceAmount and PricePeriod are the two parts of "14.95€ / month"
-func (f EnterpriseFeatures) PriceAmount() string {
-	amount, _, _ := strings.Cut(f.Price, "/")
-	return strings.TrimSpace(amount)
+// PriceYear is ten times the monthly "14.95€ / month", two months are free
+func (f EnterpriseFeatures) PriceYear() string {
+	amount, period, _ := strings.Cut(f.Price, "/")
+	n, err := strconv.ParseFloat(strings.Trim(amount, " €"), 64)
+	if err != nil || strings.TrimSpace(period) != "month" {
+		return ""
+	}
+	return strconv.FormatFloat(n*10, 'f', 2, 64) + "€"
 }
 
-func (f EnterpriseFeatures) PricePeriod() string {
-	_, period, _ := strings.Cut(f.Price, "/")
-	return strings.TrimSpace(period)
+// licenseSectionShort is what matters most in each section of features.json
+var licenseSectionShort = map[string]string{
+	"Websites":     "Node.js, Python, Ruby and Java apps, Git deployments",
+	"Files":        "FTP, malware scanner, trash",
+	"Databases":    "PostgreSQL, MongoDB, MariaDB and Percona",
+	"Web servers":  "LiteSpeed, Varnish, switching the web server",
+	"Accounts":     "Resellers, cPanel import, moving accounts between servers",
+	"Domains":      "WAF, custom SSL, DNS and multi-server clusters",
+	"Emails":       "Mailboxes, filters and forwarders, IMAP migration",
+	"Integrations": "REST API, MCP, AI Assistant",
+	"System":       "Own containers, web terminal, user backups",
+}
+
+// Short falls back to the first features for a section it doesn't know
+func (s enterpriseSection) Short() string {
+	if v := licenseSectionShort[s.Title]; v != "" {
+		return v
+	}
+	return strings.Join(s.Features[:min(3, len(s.Features))], ", ")
+}
+
+func anyLimitReached(limits []communityLimit) bool {
+	return slices.ContainsFunc(limits, func(l communityLimit) bool { return l.Used >= l.Limit })
 }
 
 // communityLimit is one limit of the Community edition, Used is -1 when it isn't known

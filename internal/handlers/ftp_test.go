@@ -29,6 +29,9 @@ func withScratchFTPPaths(t *testing.T) (usersFile, confFile string) {
 		FTPConfPath = origConf
 		FTPUsersDir = origDir
 	})
+	origRun := ftpPsRun
+	ftpPsRun = func() (string, error) { return "", nil }
+	t.Cleanup(func() { ftpPsRun = origRun })
 	return FTPUsersFilePath, FTPConfPath
 }
 

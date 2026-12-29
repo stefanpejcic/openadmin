@@ -42,7 +42,7 @@
             </dl>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-500">Level and app profiles are picked by the user in OpenPanel.</p>
         </div>
-        <form method="post" action="/security/waf/rules/{{.Target}}" class="lg:col-span-2 space-y-4">
+        <form data-warn-unsaved method="post" action="/security/waf/rules/{{.Target}}" class="lg:col-span-2 space-y-4">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
             <input type="hidden" name="action" value="save">
             <div>

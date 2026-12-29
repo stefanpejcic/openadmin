@@ -46,7 +46,12 @@ func (g *GeneralStatic) ServeFile(w http.ResponseWriter, r *http.Request) {
 		}
 		http.ServeFile(w, r, path)
 	default:
-		http.NotFound(w, r)
+		// a missing file like /robots.txt stays plain, an address without an extension was meant to be a page
+		if filepath.Ext(filename) != "" {
+			http.NotFound(w, r)
+			return
+		}
+		renderErrorPage(w, r, "Page not found", http.StatusNotFound)
 	}
 }
 

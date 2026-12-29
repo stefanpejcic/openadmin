@@ -12,7 +12,6 @@
         {{template "chrome_flashes" .}}
 
 <!-- START templates/server/resource_usage_history.html -->
-<style>@media (min-width:1024px){#view-line h2[id]{scroll-margin-top:12rem!important}}</style>
 
 <div class="min-h-screen">
 
@@ -77,7 +76,7 @@
       {{template "section_menu"}}
       <div class="section-body space-y-4">
 
-      <div class="lg:sticky top-16 z-[5] -mx-2 bg-white px-2 py-3 dark:bg-gray-950">
+      <div data-page-bar class="lg:sticky top-16 -mx-2 bg-white px-2 py-3 dark:bg-gray-950">
       <div id="usage-tiles" class="hidden grid-cols-2 gap-3 xl:grid-cols-4">
             <div data-tile="cpu" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
                 <span class="relative inline-grid size-12 shrink-0 place-items-center">
@@ -183,7 +182,7 @@
     <!-- ── GRID VIEW ── -->
     {{/* thousands of rows, only made when the table is open */}}
     {{if eq .View "grid"}}
-    <div id="view-grid" x-data="snapshotTable()" x-init="init()">
+    <div id="view-grid" x-url="{ q: 'searchQuery' }" x-data="snapshotTable()" x-init="init()">
       <div class="space-y-3">
 
         <!-- Toolbar: search + columns toggle -->

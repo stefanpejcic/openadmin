@@ -43,7 +43,7 @@
     </div>
 
     <div class="overflow-x-auto">
-      <table id="tour-first-service-limit" x-data="limitsSort()" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+      <table id="tour-first-service-limit" x-url="{ sort: { get: () => sortKey &amp;&amp; sortKey + '-' + sortDir, set: v => setSort(v) } }" x-data="limitsSort()" @limits-usage.window="if (sortKey) setSort(sortKey + '-' + sortDir)" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
         <thead>
           <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8">
             <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "client_sort_header" (dict "Key" "name" "Label" "Service")}}</th>
@@ -114,7 +114,7 @@
           <tr x-show="open" x-cloak>
             <td colspan="4" class="bg-gray-50 px-4 py-4 text-sm dark:bg-gray-900/40 sm:px-6 lg:px-8">
               {{if .Other}}
-              <form method="POST" action="/services/limits" class="max-w-3xl">
+              <form data-warn-unsaved method="POST" action="/services/limits" class="max-w-3xl">
                 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {{range .Other}}
@@ -161,6 +161,11 @@
 function limitsSort() {
   return {
     sortKey: '', sortDir: 'asc',
+    // cpu-desc from the address, sortBy turns the direction around when the key is the same
+    setSort(v) {
+      var m = /^(name|cpu|ram|pids)-(asc|desc)$/.exec(v);
+      if (m) { this.sortKey = m[1]; this.sortDir = m[2] === 'asc' ? 'desc' : 'asc'; this.sortBy(m[1]); }
+    },
     sortBy(k) {
       if (this.sortKey === k) this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
       else { this.sortKey = k; this.sortDir = k === 'name' ? 'asc' : 'desc'; }
@@ -243,6 +248,8 @@ document.addEventListener('DOMContentLoaded', function () {
         dot.className = 'size-2 shrink-0 rounded-full ' + (worst >= 90 ? 'bg-red-500' : worst >= 70 ? 'bg-orange-500' : 'bg-emerald-500');
         status.textContent = worst >= 90 ? 'close to its limit' : 'running';
       });
+      // a sort from the address had no numbers to go by until now
+      window.dispatchEvent(new CustomEvent('limits-usage'));
     })
     .catch(function () {
       rows.forEach(function (row) { row.querySelector('[data-status-text]').textContent = 'usage unavailable'; });

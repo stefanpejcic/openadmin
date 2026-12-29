@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en" class="h-full" style="color-scheme: ">
 {{template "chrome_head" .}}
+<link rel="stylesheet" href="{{asset "/static/pages/usage.css"}}">
 <body class="bg-white h-full antialiased dark:bg-gray-950">
 
 <div class="flex min-h-svh w-full">
@@ -70,6 +71,22 @@ document.addEventListener('click', function (e) {
     var open = sw.closest('.nt-toggle').classList.toggle('is-open');
     sw.setAttribute('aria-expanded', open ? 'true' : 'false');
 });
+// pictures of users stay in the browser for a week, each one is fetched only once
+(function () {
+    var WEEK = 6048e5, waiting = {};
+    function get(hash) {
+        try { var c = JSON.parse(localStorage.getItem('gravatar:' + hash)); if (c && Date.now() - c.t < WEEK) return Promise.resolve(c.d); } catch (e) {}
+        return waiting[hash] = waiting[hash] || fetch('https://www.gravatar.com/avatar/' + hash + '?s=150&d=identicon', { credentials: 'omit', referrerPolicy: 'no-referrer' })
+            .then(function (r) { if (!r.ok) throw r; return r.blob(); })
+            .then(function (b) { return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { ok(f.result); }; f.onerror = no; f.readAsDataURL(b); }); })
+            .then(function (d) { try { localStorage.setItem('gravatar:' + hash, JSON.stringify({ t: Date.now(), d: d })); } catch (e) {} return d; });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-gravatar]').forEach(function (img) {
+            get(img.dataset.gravatar).then(function (d) { if (/^data:image\//.test(d)) { img.setAttribute('href', d); img.classList.add('on'); } }).catch(function () {});
+        });
+    });
+})();
 // open menus upward when there's no room below
 document.addEventListener('toggle', function (e) {
     var d = e.target;
@@ -88,8 +105,8 @@ document.addEventListener('keydown', function (e) {
 });
 // resting the mouse on an unread row fills the line under it, then acknowledges it, only leaving the row cancels, clicks and copying in it don't
 (function () {
-    var WAIT = 3000, timer = null, row = null, x = 0, y = 0;
-    function stop() { clearTimeout(timer); if (row) mark(row, false); timer = row = null; }
+    var WAIT = 3000, timer = null, row = null, clicked = null, x = 0, y = 0;
+    function stop() { clearTimeout(timer); if (row) mark(row, false); timer = row = clicked = null; }
     // the row in the list and the opened notification next to it count as one
     function over(el) { var e = el && el.closest ? el.closest('tr[data-n], article[data-n]') : null; return e ? e.dataset.n : null; }
     function post(form) {
@@ -116,6 +133,8 @@ document.addEventListener('keydown', function (e) {
     if (matchMedia('(hover: hover)').matches) {
         // mousemove and not mouseover, so a row that only scrolled under the mouse doesn't count
         document.addEventListener('mousemove', function (e) {
+            // browsers send this after a scroll too, without the mouse moving
+            if (e.clientX === x && e.clientY === y) return;
             x = e.clientX; y = e.clientY;
             var n = over(e.target);
             if (n === row) return;
@@ -126,7 +145,9 @@ document.addEventListener('keydown', function (e) {
         });
         document.addEventListener('mouseleave', stop);
         document.addEventListener('visibilitychange', stop);
-        document.addEventListener('scroll', function () { if (row && over(document.elementFromPoint(x, y)) !== row) stop(); }, true);
+        // a click scrolls the page to the notification, that moves the row away and not the mouse
+        document.addEventListener('click', function (e) { if (row && over(e.target) === row) clicked = row; }, true);
+        document.addEventListener('scroll', function () { if (row && row !== clicked && over(document.elementFromPoint(x, y)) !== row) stop(); }, true);
         // delete, snooze and the rest of the menu do their own thing
         document.addEventListener('submit', stop, true);
     }
@@ -330,6 +351,7 @@ document.addEventListener('keydown', function (e) {
 							<td class="py-2.5 pr-4 pl-2 text-sm">
 								<div class="flex items-baseline gap-3">
 									<button type="button" class="nt-title min-w-0 flex-1 cursor-pointer truncate rounded text-left outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if .Unread}}font-semibold text-gray-900 dark:text-gray-50{{else}}text-gray-600 dark:text-gray-400{{end}}" title="{{.DisplayTitle}}">{{.DisplayTitle}}</button>
+									{{/* the cluster merge swaps these two marks for the server */}}<i data-server-dot hidden></i>
 									<time datetime="{{.Time}}" title="{{.Time}}" class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.ShortWhen}}</time>
 								</div>
 								<p class="mt-0.5 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500"><span class="size-1.5 shrink-0 rounded-full {{if .ResolvedAt}}bg-emerald-500{{else if eq .Severity "critical"}}bg-red-500{{else if eq .Severity "warning"}}bg-yellow-500{{else}}bg-blue-500{{end}}" title="{{if .ResolvedAt}}Resolved{{else}}{{titleWords .Severity}}{{end}}"></span><span class="truncate">{{if .ResolvedAt}}Resolved · {{end}}{{.View.Brief}}</span></p>
@@ -346,12 +368,13 @@ document.addEventListener('keydown', function (e) {
 
 			<div class="nt-panes min-w-0 flex-1 divide-y divide-gray-200 dark:divide-gray-800">
 {{range .Notifications}}
-				<article data-n="{{.Index}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" class="scroll-mt-16 p-4 sm:px-6 lg:px-8 lg:py-6">
+				<article data-n="{{.Index}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" style="scroll-margin-top:-1.5rem" class="p-4 sm:px-6 lg:px-8 {{if .View.Small}}nt-small{{else}}lg:py-6{{end}}">
 					<div class="flex items-start gap-4">
-						{{template "notif_tile" .View}}
+						{{if .View.OneLine}}{{template "notif_art" .View.Art}}{{else}}{{template "notif_tile" .View}}{{end}}
 						<div class="min-w-0 flex-1">
-							<h2 class="break-words text-base font-semibold text-gray-900 dark:text-gray-50">{{.DisplayTitle}}</h2>
+							<h2 class="break-words text-base font-semibold text-gray-900 dark:text-gray-50">{{.DisplayTitle}}{{if .View.OneLine}}{{if and .View.Value (not (contains .DisplayTitle .View.Value))}} <span class="nt-who">{{if .View.ValueHref}}<a href="{{.View.ValueHref}}">{{.View.Value}}</a>{{else}}{{.View.Value}}{{end}}{{with .View.Label}} {{.}}{{end}}</span>{{end}}{{with .View.Note}} <span class="nt-who text-sm">{{.}}</span>{{end}}{{end}}</h2>
 							<div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                        <i data-server-tag hidden></i>
                                         {{if eq .Severity "critical"}}
                                         <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Critical</span>
                                         {{else if eq .Severity "warning"}}
@@ -410,9 +433,9 @@ document.addEventListener('keydown', function (e) {
                                 </details>
                                 </div>
 					</div>
-					<div class="mt-4 text-sm text-gray-600 sm:pl-14 dark:text-gray-400">
+					{{if not .View.OneLine}}<div class="mt-4 text-sm text-gray-600 sm:pl-14 dark:text-gray-400">
 						{{template "notif_view" .View}}
-					</div>
+					</div>{{end}}
 				</article>
 {{end}}
         {{if gt .TotalPages 1}}
@@ -439,7 +462,7 @@ document.addEventListener('keydown', function (e) {
 </html>
 
 {{define "notif_item"}}<div class="py-1.5 text-xs tabular-nums">
-            <p class="flex items-baseline justify-between gap-4"><span class="min-w-0 break-all font-medium text-gray-900 dark:text-gray-50">{{if .Href}}<a href="{{.Href}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>{{with .Text}}<span class="text-right">{{.}}</span>{{end}}</p>
+            <p class="flex items-baseline justify-between gap-4"><span class="nt-name font-medium text-gray-900 dark:text-gray-50">{{if .Href}}<a href="{{.Href}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>{{with .Text}}<span class="text-right">{{.}}</span>{{end}}</p>
             {{with .Links}}<p class="mt-1 flex flex-wrap gap-x-3">{{range .}}<a href="{{.Href}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Text}}</a>{{end}}</p>{{end}}
         </div>{{end}}
 
@@ -450,7 +473,7 @@ document.addEventListener('keydown', function (e) {
 </span>{{else}}<span class="inline-grid size-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-600 dark:bg-gray-900 dark:text-gray-400" aria-hidden="true"><svg class="remixicon size-[1.125rem]" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span>{{end}}{{end}}
 
 {{define "notif_view"}}
-<div class="nt-toggle min-w-0 max-w-2xl">
+{{with .Art}}<div class="nd-row">{{template "notif_art" .}}{{end}}<div class="nt-toggle min-w-0 max-w-2xl{{if .Art}} flex-1{{end}}">
     {{if .Value}}<p class="break-words text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{if .ValueHref}}<a href="{{.ValueHref}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Value}}</a>{{else}}{{.Value}}{{end}}{{with .Label}} <span class="text-sm font-normal text-gray-600 dark:text-gray-400">{{.}}</span>{{end}}</p>
     {{with .Note}}<p class="mt-1 break-words text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.}}</p>{{end}}{{end}}
     {{if .Text}}<div{{if .Value}} class="mt-2"{{end}}>{{template "notif_text" .Text}}</div>{{end}}
@@ -474,7 +497,7 @@ document.addEventListener('keydown', function (e) {
         </div>{{end}}
         {{with .Pre}}<pre class="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md border border-gray-200 bg-gray-50 p-3 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200">{{.}}</pre>{{end}}
     </div>{{end}}
-</div>
+</div>{{if .Art}}</div>{{end}}
 {{end}}
 
 {{define "notif_text"}}{{if gt (len .) 320}}<p class="nt-full break-words"><span class="nt-full-short">{{jinjaTruncate . 280}}</span><span class="nt-full-text">{{.}}</span> <button type="button" aria-expanded="false" class="nt-full-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-full-more">Show full</span><span class="nt-full-less">Show less</span></button></p>{{else}}<p class="break-words">{{.}}</p>{{end}}{{end}}

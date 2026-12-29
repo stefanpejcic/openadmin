@@ -2,6 +2,27 @@ document.addEventListener("DOMContentLoaded", function () {
     // the info box is only there once a key is saved
     if (document.querySelector('#license_data')) verifyLicense();
 
+    // same coupon as on openpanel.com/pricing, cut once
+    const coupon = document.querySelector('#lic-coupon');
+    if (coupon) setTimeout(function () {
+        coupon.classList.replace('lic-off', 'lic-on');
+        [[54, -34, 140, 5, "#3ecf72"], [82, -12, -90, 4, "#ededed"], [70, 26, 200, 6, "#2fa35b"], [30, -46, 60, 4, "#8be0aa"], [104, 8, 160, 5, "#3ecf72"], [22, 38, -120, 4, "#ededed"], [120, -26, 90, 6, "#2fa35b"], [48, 52, 240, 5, "#3ecf72"]].forEach(function (b) {
+            const bit = document.createElement('span');
+            bit.className = 'lic-bit';
+            bit.style.cssText = `width:${b[3]}px;height:${b[3]}px;background:${b[4]};--tx:${b[0]}px;--ty:${b[1]}px;--r:${b[2]}deg`;
+            coupon.append(bit);
+        });
+    }, 900);
+
+    // "I have a key" goes straight to typing it
+    document.addEventListener('click', function (event) {
+        if (!event.target.closest('a[href="#key"]')) return;
+        event.preventDefault();
+        const field = document.querySelector('#license-key');
+        field.focus({ preventScroll: true });
+        field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+
     document.querySelector('#license-form').addEventListener('submit', function (event) {
         event.preventDefault();
         var key = document.querySelector('#license-key').value;

@@ -67,17 +67,16 @@ var (
 )
 
 func checkFTPServerStatus() string {
-	info, err := os.Stat(FTPUsersFilePath)
-	if err != nil || info.Size() == 0 {
+	out, err := ftpPsRun()
+	if err == nil && strings.Contains(out, "openadmin_ftp") {
+		return "running"
+	}
+	// right after the install it runs without accounts, not running and without any means it isn't installed
+	if info, statErr := os.Stat(FTPUsersFilePath); statErr != nil || info.Size() == 0 {
 		return "not_installed"
 	}
-
-	out, err := ftpPsRun()
 	if err != nil {
 		return "unknown"
-	}
-	if strings.Contains(out, "openadmin_ftp") {
-		return "running"
 	}
 	return "stopped"
 }
@@ -280,6 +279,8 @@ func (f *FTP) ServeAccounts(w http.ResponseWriter, r *http.Request) {
 		}
 		webtemplates.Render(w, "services_ftp.html", mergeChrome(map[string]interface{}{
 			"FTPServerStatus": status,
+			"Installing":      ftpInstallRunning(),
+			"Intro":           showIntro(r, "ftp", status == "not_installed" && !ftpInstallRunning(), status == "stopped"),
 			"Accounts":        []ftpAccount{},
 			"CSRFToken":       csrf.Token(r),
 			"Flashes":         auth.PopFlashes(w, r, f.Sessions),
@@ -296,6 +297,7 @@ func (f *FTP) ServeAccounts(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"ftpserver_status": status, "ftp_accounts": accounts})
 		return
 	}
+	showIntro(r, "ftp", false, true)
 	webtemplates.Render(w, "services_ftp.html", mergeChrome(map[string]interface{}{
 		"FTPServerStatus": status,
 		"Accounts":        accounts,

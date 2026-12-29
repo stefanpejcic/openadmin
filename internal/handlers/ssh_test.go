@@ -45,6 +45,10 @@ func newSSHTestServer(t *testing.T, s *SSH) (*httptest.Server, *http.Client) {
 	sshExecuteActionRun = func(string) {}
 	t.Cleanup(func() { sshExecuteActionRun = origExecuteAction })
 
+	origRestart := sshRestartServiceRun
+	sshRestartServiceRun = func() error { return nil }
+	t.Cleanup(func() { sshRestartServiceRun = origRestart })
+
 	db, err := admindb.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +154,7 @@ func TestServeSSHRendersHTML(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
 	}
 	got := string(body)
-	for _, want := range []string{"SSH Access", `name="port"`, "function fetchFullConfig", "</html>", `href="/security/firewall"`, "turn off password authentication now that public key authentication is on", "Key logins can't be brute-forced"} {
+	for _, want := range []string{"SSH Access", `name="port"`, `id="full_config"`, "X11Forwarding no", `form="ssh-form"`, "</html>", `href="/security/firewall"`, "turn off password authentication now that public key authentication is on", "Key logins can't be brute-forced"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected page to contain %q (page may have been truncated by a template execution error), got %s", want, truncate(got))
 		}

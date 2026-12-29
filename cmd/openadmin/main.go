@@ -360,7 +360,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	plans := &handlers.Plans{MySQL: d.MySQL, Sessions: sessions, LicenseChecker: d.LicenseChecker}
 	twofa := &handlers.TwoFA{DB: d.AdminDB, Sessions: sessions}
 	passkeys := &handlers.Passkeys{DB: d.AdminDB, Sessions: sessions}
-	notifications := &handlers.Notifications{Sessions: sessions}
+	notifications := &handlers.Notifications{Sessions: sessions, MySQL: d.MySQL}
 	notificationSettings := &handlers.NotificationSettings{Sessions: sessions, MySQL: d.MySQL}
 	serverUtils := &handlers.ServerUtils{Sessions: sessions}
 	cronjobs := &handlers.Cronjobs{Sessions: sessions}
@@ -743,6 +743,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /{$}", auth.RequireLogin(sessions, authOpts, dash.ServeDashboard))
 	mux.HandleFunc("GET /dashboard", auth.RequireLogin(sessions, authOpts, dash.ServeDashboard))
 	mux.HandleFunc("POST /dashboard/layout", auth.RequireLogin(sessions, authOpts, dash.HandleLayout))
+	handlers.UIPrefDB = d.AdminDB
+	mux.HandleFunc("POST /ui/pref", auth.RequireLogin(sessions, authOpts, handlers.HandleUIPref))
 	mux.HandleFunc("GET /dashboard/summary", auth.RequireLogin(sessions, authOpts, dash.ServeSummary))
 	handlers.ChromeSummaryAttention = dash.SummaryNeedsAttention
 	// TODO: upgrade nag, not used yet, see UpgradeNotice in dashboard.go
@@ -837,6 +839,10 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /json/user_activity_status", auth.RequireLogin(sessions, authOpts, dash.ServeUserActivityStatus))
 	mux.HandleFunc("GET /json/combined_activity", auth.RequireLogin(sessions, authOpts, dash.ServeCombinedActivity))
 	mux.HandleFunc("GET /server/resource-usage", auth.RequireLogin(sessions, authOpts, dash.ServeResourceUsagePage))
+	mux.HandleFunc("GET /server/resource-usage/folders", auth.RequireAdmin(sessions, authOpts, dash.ServeDiskFolders))
+	mux.HandleFunc("GET /server/resource-usage/disks", auth.RequireAdmin(sessions, authOpts, dash.ServeDisks))
+	mux.HandleFunc("GET /server/resource-usage/memory", auth.RequireAdmin(sessions, authOpts, dash.ServeMemoryModules))
+	mux.HandleFunc("GET /server/resource-usage/cpu", auth.RequireAdmin(sessions, authOpts, dash.ServeCPUDetails))
 	mux.HandleFunc("GET /server/resource-usage/history", auth.RequireLogin(sessions, authOpts, dash.ServeResourceUsageHistory))
 	mux.HandleFunc("GET /server/resource-usage/history/data", auth.RequireLogin(sessions, authOpts, dash.ServeResourceUsageHistoryData))
 
@@ -1016,6 +1022,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /services/ftp/refresh", auth.RequireLogin(sessions, authOpts, ftp.ServeRefresh))
 	mux.HandleFunc("GET /services/ftp", auth.RequireLogin(sessions, authOpts, ftp.ServeAccounts))
 	mux.HandleFunc("POST /services/ftp", auth.RequireLogin(sessions, authOpts, ftp.ServeAccounts))
+	mux.HandleFunc("POST /services/ftp/install", auth.RequireAdmin(sessions, authOpts, ftp.ServeInstall))
+	mux.HandleFunc("GET /services/ftp/install/status", auth.RequireAdmin(sessions, authOpts, ftp.ServeInstallStatus))
 	mux.HandleFunc("POST /services/ftp/quota", auth.RequireLogin(sessions, authOpts, ftp.ServeQuota))
 	mux.HandleFunc("GET /services/ftp/settings", auth.RequireAdmin(sessions, authOpts, ftp.ServeSettings))
 	mux.HandleFunc("POST /services/ftp/settings", auth.RequireAdmin(sessions, authOpts, ftp.ServeSettings))
@@ -1278,6 +1286,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	licensed := func() bool { return d.LicenseChecker != nil && d.LicenseChecker.Valid() }
 	clusterManager := &cluster.Manager{
 		Sessions: sessions, DB: d.AdminDB, MySQL: d.MySQL, Licensed: licensed, AdminPort: d.AdminPortValue,
+		UIPref:          handlers.UIPref,
 		DashboardLayout: func(userID int64) string { return handlers.DashboardLayoutJSON(d.AdminDB, userID) },
 		PublicIP:        d.PublicIP, Hostname: d.ServerHostname, Version: d.PanelVersion, ValidateSessionIP: d.ValidateSessionIP,
 		Notifications: handlers.ClusterNotifications, LatestSource: handlers.ClusterLatestVersion,

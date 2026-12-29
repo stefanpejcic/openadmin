@@ -67,7 +67,7 @@ var otherServiceFacts = map[string]serviceFacts{
 	"rbl":       {Sends: "the IP of this server, over DNS", To: "Spamhaus, SpamCop, Barracuda and others", For: "a daily check if mail from this server is blocked", IfOff: "no check"},
 	"pagespeed": {Sends: "domains of websites, every night", To: "www.googleapis.com", For: "speed scores of websites", IfOff: "no scores"},
 	"pwned":     {Sends: "the first 5 characters of the hash of a new password", To: "api.pwnedpasswords.com", For: "refusing leaked passwords", IfOff: "leaked passwords are accepted"},
-	"gravatar":  {Sends: "a hash of the email address of users", To: "www.gravatar.com", For: "profile pictures", IfOff: "the first letter of the username"},
+	"gravatar":  {Sends: "a hash of the email address of users", To: "www.gravatar.com", For: "profile pictures in OpenPanel and on the Notifications page", IfOff: "the first letter of the username"},
 	"usage":     {Sends: "one anonymous report a week: totals of users, domains and websites, versions, module use", To: "api.openpanel.com", For: "deciding what we improve in OpenPanel", IfOff: "nothing is lost, you still see the numbers"},
 }
 

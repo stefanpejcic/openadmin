@@ -86,6 +86,7 @@ func (m *Migrate) ServeMigrate(w http.ResponseWriter, r *http.Request) {
 
 	webtemplates.Render(w, "server_migrate.html", mergeChrome(map[string]interface{}{
 		"MigrateStarted": migrateStarted,
+		"Intro":          showIntro(r, "migrate", !migrateStarted, migrateStarted),
 		"CSRFToken":      csrf.Token(r),
 		"Flashes":        auth.PopFlashes(w, r, m.Sessions),
 	}, r, "Server migration"))

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"crypto/md5"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -127,6 +128,7 @@ func currentNotificationSnooze(title string) (time.Time, bool) {
 // Notifications holds /notifications, the settings form is in notification_settings.go
 type Notifications struct {
 	Sessions *auth.Manager
+	MySQL    *sql.DB
 }
 
 type notificationsPageData struct {
@@ -291,6 +293,8 @@ func notificationPageLink(n Notification) (text, href string) {
 		return "Swap settings", "/server/swap"
 	case t == "High CPU Usage!", t == "High Memory Usage!", t == "High System Load!":
 		return "View processes", "/server/processes"
+	case n.Details != nil && n.Details.Kind == "smart":
+		return "Disk health", "/server/resource-usage#disk"
 	case t == "Running out of Disk Space!", strings.HasPrefix(t, "OOM Alert"):
 		return "Resource usage", "/server/resource-usage"
 	case strings.HasPrefix(t, "High traffic from"), t == "Possible SYN flood", t == "High total connections":
@@ -354,6 +358,8 @@ func notificationSettingKey(n Notification) string {
 		return "update"
 	case n.Category == "dns":
 		return "dns"
+	case n.Details != nil && n.Details.Kind == "smart":
+		return "smart"
 	case t == "Large mail queue!":
 		return "mail_queue"
 	case strings.HasPrefix(t, "Websites tried to send mail on port 25"):
@@ -613,6 +619,7 @@ func (n *Notifications) ServeView(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, newNotificationRow(e, i+1))
 		}
 	}
+	addAvatars(n.MySQL, rows)
 	sort.Strings(categories)
 
 	pausedUntil, isPaused := currentNotificationsPause()

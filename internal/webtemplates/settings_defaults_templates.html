@@ -13,7 +13,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<form method="POST">
+<form data-warn-unsaved method="POST">
 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 
 <div x-data="{ searchQuery: '' }">
@@ -27,7 +27,7 @@
                 <div class="flex flex-none items-center gap-2">
                   <a href="/settings/defaults" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Basic</a>
                   <div x-data="validateAndSaveComponent()" x-init="init()" class="flex flex-col sm:flex-row gap-2">
-                    <button
+                    <button data-save
                       type="button"
                       @click="validated ? $el.form.submit() : validate()"
                       :disabled="loading"
@@ -160,7 +160,7 @@ function restoreComponentFor(id, githubFile) {
         if (!res.ok) throw new Error('Failed to fetch default configuration from GitHub');
         const text = await res.text();
         const textarea = document.getElementById(id);
-        if (textarea) textarea.value = text;
+        if (textarea) { textarea.value = text; textarea.dispatchEvent(new Event('input', { bubbles: true })); }
       } catch (e) {
         showToast(e.message, 'error');
       } finally {

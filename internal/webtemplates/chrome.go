@@ -37,7 +37,7 @@ type Chrome struct {
 	PageTabs    []NavLink // modern tab bar above the page content
 	AreaLabel   string    // modern breadcrumb's first crumb, the active sidebar area
 	AreaHref    string
-	HelpURL     string        // page on openpanel.com/docs behind the Documentation link
+	HelpURL     string        // page on openpanel.com/docs behind Documentation in the user menu
 	BulkActions []BulkAction  // buttons for _bulk.html, set by pages that have bulk selection
 	TabExtra    template.HTML // a page's own control at the right of the tab bar, e.g. the summary's day picker
 }

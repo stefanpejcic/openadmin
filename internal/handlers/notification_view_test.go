@@ -1,6 +1,12 @@
 package handlers
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"openadmin/internal/config"
+)
 
 func TestNotifView(t *testing.T) {
 	view := func(n Notification) notifView { return newNotifView(n, notificationSettingKey(n)) }
@@ -40,5 +46,55 @@ func TestNotifView(t *testing.T) {
 	}
 	if v = view(Notification{Title: "Empty"}); v.Value != "" || v.Text != "" {
 		t.Errorf("empty: %+v", v)
+	}
+}
+
+func TestNotifArt(t *testing.T) {
+	art := func(n Notification) (notifView, *notifArt) {
+		v := newNotifView(n, notificationSettingKey(n))
+		return v, v.Art
+	}
+	for _, c := range []struct {
+		n                  Notification
+		kind, state, badge string
+	}{
+		{Notification{Source: "sentinel", Severity: "critical", Category: "service", Title: "Caddy not active — websites down!"}, "rack", "bad", "x"},
+		{Notification{Source: "sentinel", Severity: "critical", Category: "service", Title: "Caddy not active — websites down!", ResolvedAt: "2026-01-01 10:00:00"}, "rack", "", "ok"},
+		{Notification{Source: "user_delete", Severity: "info", Category: "action", Title: "User account deleted", Message: "User account 'bob' has been deleted."}, "user", "note", "minus"},
+		{Notification{Source: "user_status", Severity: "info", Category: "action", Title: "User account unsuspended", Message: "User account 'bob' has been unsuspended."}, "user", "", "ok"},
+		{Notification{Source: "docker_backup", Severity: "critical", Category: "action", Title: "Backup failed", Message: "Backup of account 'bob' failed."}, "box", "bad", "alert"},
+		{Notification{Source: "whatever", Severity: "info", Title: "Something new"}, "rack", "note", "edit"},
+	} {
+		v, a := art(c.n)
+		if a == nil || a.Type != c.kind || a.State != c.state || a.Badge != c.badge {
+			t.Errorf("%s: %+v", c.n.Title, a)
+		}
+		if a != nil && a.Small != v.OneLine() {
+			t.Errorf("%s: small %v", c.n.Title, a.Small)
+		}
+	}
+
+	// 90% and more is red in the circle and in the drawing
+	v, a := art(Notification{Source: "sentinel", Severity: "warning", Category: "resources", Title: "High Memory Usage!", Message: "RAM usage is 91% (8133MB of 8937MB, threshold 85%).", Details: &NotificationDetails{Kind: "ram", Percent: 91}})
+	if a == nil || a.Type != "ram" || a.State != "bad" || v.Color != "stroke-red-500" || len(a.Squares) != 48 || a.Squares[43].Class == "" || a.Squares[44].Class != "" {
+		t.Errorf("ram: %+v %+v", v, a)
+	}
+}
+
+func TestNotifAvatars(t *testing.T) {
+	old := config.OpenpanelConfigPath
+	config.OpenpanelConfigPath = filepath.Join(t.TempDir(), "openpanel.config")
+	t.Cleanup(func() { config.OpenpanelConfigPath = old })
+	avatar := func(kind string) string {
+		os.WriteFile(config.OpenpanelConfigPath, []byte("[USERS]\navatar_type="+kind+"\n"), 0o644)
+		rows := []notificationRow{newNotificationRow(Notification{Source: "user_create", Severity: "info", Category: "action", Title: "User account 'bob' created", Message: "Account 'bob' created; email: User@Example.com; plan: Basic"}, 1)}
+		addAvatars(nil, rows)
+		return rows[0].View.Art.Avatar
+	}
+	if got := avatar("gravatar"); got != "b58996c504c5638798eb6b511e6f49af" {
+		t.Errorf("gravatar: %q", got)
+	}
+	if got := avatar("letter"); got != "" {
+		t.Errorf("nothing may be sent when Gravatar is off: %q", got)
 	}
 }

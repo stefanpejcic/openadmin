@@ -1,6 +1,7 @@
 package webtemplates
 
 import (
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -29,7 +30,7 @@ func TestBuildModernNavAdmin(t *testing.T) {
 	c := &Chrome{CurrentPath: "/domains/dns", IsAdmin: true, LicenseType: "Enterprise", EnabledModules: []string{"dns"}}
 	items, tabs := BuildModernNav(c)
 
-	if got := labels(items); got != "Accounts,Hosting plans,Domains,Websites,Databases,Emails,Backups,Services,Security,Server,System,Settings,License & Support" {
+	if got := labels(items); got != "Accounts,Hosting plans,Domains,Websites,Databases,Emails,Backups,Services,Security,Server,Settings,License & Support" {
 		t.Errorf("unexpected sidebar: %s", got)
 	}
 	for _, i := range items {
@@ -98,7 +99,7 @@ func TestBuildModernNavServerAndSystem(t *testing.T) {
 		"/server/resource-usage": "Server",
 		"/terminal":              "Server",
 		"/tasks":                 "Server",
-		"/server/timezone":       "System",
+		"/server/timezone":       "Server",
 		"/user/import":           "Backups",
 		"/users/alice":           "Accounts",
 		"/settings/updates/log":  "Settings",
@@ -124,16 +125,25 @@ func TestBuildModernNavSingleTabKeepsBarForDocs(t *testing.T) {
 	}
 }
 
-func TestBuildModernNavSystemStartsWithServerTime(t *testing.T) {
-	items, tabs := BuildModernNav(&Chrome{CurrentPath: "/server/ssh", IsAdmin: true})
-	got, _ := tabLabels(tabs)
-	if !strings.HasPrefix(got, "Server time,Root password") {
-		t.Errorf("expected Server time as the first System tab, got %s", got)
+func TestBuildModernNavServerHasTheSystemPages(t *testing.T) {
+	items, tabs := BuildModernNav(&Chrome{CurrentPath: "/server/ssh", IsAdmin: true, LicenseType: "Enterprise"})
+	got, active := tabLabels(tabs)
+	if got != "Resource usage,Process manager,Swap,Terminal,SSH Access,Root password,Scheduled actions,Tasks,Server time,Server reboot,Migrate" || active != "SSH Access" {
+		t.Errorf("unexpected Server tabs: %s (active %s)", got, active)
 	}
-	for _, i := range items {
-		if i.Label == "System" && i.Href != "/server/timezone" {
-			t.Errorf("expected the System link to open Server time, got %s", i.Href)
-		}
+	if strings.Contains(labels(items), "System") {
+		t.Errorf("System should be gone from the sidebar: %s", labels(items))
+	}
+}
+
+func TestMultiServerTabIsNextToLicense(t *testing.T) {
+	c := &Chrome{CurrentPath: "/server/cluster", IsAdmin: true, LicenseType: "Enterprise"}
+	if got, active := tabLabels(DashboardTabs(c)); got != "Dashboard,Notifications,Multi-server,License" || active != "Multi-server" {
+		t.Errorf("unexpected tabs: %s (active %s)", got, active)
+	}
+	c.LicenseType = "Community"
+	if got, _ := tabLabels(DashboardTabs(c)); strings.Contains(got, "Multi-server") {
+		t.Errorf("Multi-server needs Enterprise: %s", got)
 	}
 }
 
@@ -178,6 +188,17 @@ func TestAccessLogsTabIsAdminOnly(t *testing.T) {
 		}
 		if !reseller && active != 1 {
 			t.Errorf("expected one active tab, got %d", active)
+		}
+	}
+}
+
+func TestDocumentationIsOnlyInTheUserMenu(t *testing.T) {
+	for help, want := range map[string]string{"https://openpanel.com/docs/admin/license/": "https://openpanel.com/docs/admin/license/", "": "https://openpanel.com/docs/admin/"} {
+		w := httptest.NewRecorder()
+		_ = Render(w, "settings_license.html", map[string]interface{}{"Title": "License", "CurrentPath": "/license", "HelpURL": help, "Key": ""})
+		body := w.Body.String()
+		if n := strings.Count(body, "Documentation\n"); n != 1 || !strings.Contains(body, `href="`+want) {
+			t.Errorf("HelpURL %q: %d Documentation links, want one to %s", help, n, want)
 		}
 	}
 }

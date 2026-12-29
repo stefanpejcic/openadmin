@@ -32,7 +32,7 @@
             <p class="min-w-0">{{.Error}}</p>
         </div>
         {{end}}
-        <form method="POST" x-data="{ q: '', matches: null,
+        <form data-warn-unsaved method="POST" x-data="{ q: '', matches: null,
             filter() {
                 const sel = this.$refs.tz, q = this.q.trim().toLowerCase().replace(/\s+/g, '_');
                 let n = 0, first = null;

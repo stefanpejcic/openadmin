@@ -26,6 +26,17 @@
 
 <div id="license-alerts" aria-live="polite"></div>
 
+{{if not .Key}}<link rel="stylesheet" href="{{asset "/static/pages/intro.css"}}">
+<div data-intro id="enterprise-upgrade" class="rounded-lg dark" style="position:relative">{{with .Upgrade}}{{if .PriceYear}}<span class="lic-c"><span class="lic-coupon lic-off" id="lic-coupon"><span class="lic-stub"><svg class="lic-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg><span class="lic-msg">2 months free</span></span><span class="lic-body" aria-hidden="true">-17% yearly</span></span></span>{{end}}{{end}}<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px 48px"><div style="flex:1 1 320px;min-width:0"><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Upgrade to Enterprise</h2><p class="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-500">Unlimited accounts, domains and websites, with emails, resellers, the API and more. Need more room? Add servers and manage them all from one panel.</p><p class="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-500">Your accounts and settings stay as they are.</p><p style="margin-top:16px"><a style="font-size:14px" href="https://openpanel.com/enterprise/" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-medium text-gray-900 dark:text-gray-50"><span style="border-bottom:1px solid #a3a3a3">Compare editions</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-3.5 shrink-0"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"></path></svg></a></p></div><div style="max-width:100%">{{with .Upgrade}}{{if .PriceYear}}<p style="margin-bottom:12px;color:#fafafa"><span style="font-size:24px;line-height:32px;font-weight:600">{{.PriceYear}}</span> <span style="font-size:14px;color:#a3a3a3">/ year per server</span></p>{{end}}{{end}}<div style="display:flex;flex-wrap:wrap;gap:12px"><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license&amp;billingcycle=annually&amp;skipconfig=1" target="_blank" rel="noopener" class="rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-black bg-black text-white hover:bg-gray-800 dark:border-gray-50 dark:bg-gray-50 dark:text-gray-900">Buy a license</a><a href="#key" class="rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900">Enter a key</a></div></div></div>{{if .LimitReached}}<div id="lic-limits" class="lic-part"><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Community limits on this server</h2><div style="display:flex;flex-wrap:wrap;gap:20px 48px;margin-top:16px">{{range .Usage}}{{if ge .Used 0}}<div class="lic-l {{if ge .Percent 90}}lic-r{{else if ge .Percent 70}}lic-y{{end}}"><p><span>{{.Name}}</span><b>{{.Used}} of {{.Limit}}</b></p><div><i style="width:{{.Percent}}%"></i></div></div>{{end}}{{end}}</div></div>{{end}}
+{{with .Upgrade}}{{if .Sections}}<div class="lic-part"><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">What Enterprise adds</h2>
+            <div class="mt-4 grid grid-cols-1 gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+                {{range .Sections}}<div class="flex items-start gap-3">
+                    <span class="inline-grid size-9 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-900 dark:bg-gray-950 dark:text-gray-50" aria-hidden="true"><svg class="remixicon size-4.5" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span>
+                    <div class="min-w-0"><h3 class="text-sm font-medium text-gray-900 dark:text-gray-50">{{.Title}}</h3><p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">{{.Short}}</p></div>
+                </div>{{end}}
+            </div></div>{{end}}{{end}}
+</div>
+{{end}}
 <div class="px-4 sm:px-6 lg:px-8">
 <div class="max-w-7xl divide-y divide-gray-200 dark:divide-gray-800">
 {{if .Key}}
@@ -89,38 +100,10 @@
             </div>
         </section>
 {{else}}
-        <section id="enterprise-upgrade" class="py-6">
-            <div class="grid overflow-hidden rounded-md border border-gray-200 dark:border-gray-800 {{if .Usage}}lg:grid-cols-2{{end}}">
-                <div class="p-6 lg:p-8">
-                    <h2 class="text-xl font-semibold text-gray-900 dark:text-gray-50">Upgrade to Enterprise</h2>
-                    <p class="mt-2 max-w-lg text-sm/6 text-gray-600 dark:text-gray-400">OpenPanel Enterprise adds email, resellers, clustering, the API and more to this server, for as many accounts and websites as it can run. Your accounts and settings stay as they are.</p>
-                    {{with .Upgrade}}{{if .PriceAmount}}<p class="mt-5 text-gray-900 dark:text-gray-50"><span class="text-3xl font-semibold tabular-nums">{{.PriceAmount}}</span>{{with .PricePeriod}} <span class="text-sm text-gray-500 dark:text-gray-500">/ {{.}} per server</span>{{end}}</p>{{end}}{{end}}
-                    <div class="mt-5 flex flex-wrap gap-2">
-                        <a href="{{with .Upgrade}}{{or .BuyURL "https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license"}}{{else}}https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license{{end}}" target="_blank" rel="noopener" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-50 dark:text-gray-900 dark:hover:bg-gray-200 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Get Enterprise<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
-                        <a href="{{with .Upgrade}}{{or .CompareURL "https://openpanel.com/enterprise/"}}{{else}}https://openpanel.com/enterprise/{{end}}" target="_blank" rel="noopener" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Compare editions<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
-                    </div>
-                </div>
-                {{if .Usage}}<dl class="flex flex-col divide-y divide-gray-200 border-t border-gray-200 bg-gray-50 dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900/40 lg:border-l lg:border-t-0">
-                    {{range .Usage}}<div class="flex flex-1 items-center gap-4 px-6 py-4 lg:px-8">
-                        <svg viewBox="0 0 36 36" class="size-11 shrink-0 -rotate-90" aria-hidden="true"><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"/><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.Percent}} 100" class="{{if ge .Percent 90}}stroke-red-500{{else if ge .Percent 70}}stroke-yellow-500{{else}}stroke-gray-900 dark:stroke-gray-50{{end}}"/></svg>
-                        <div class="min-w-0 flex-1"><dt class="text-sm font-medium text-gray-900 dark:text-gray-50">{{.Name}}</dt><dd class="mt-0.5 text-sm tabular-nums text-gray-600 dark:text-gray-400">{{if lt .Used 0}}Up to {{.Limit}}{{else}}{{.Used}} of {{.Limit}} used{{end}}</dd></div>
-                        <div class="text-right text-sm"><p class="text-gray-500 dark:text-gray-500">Enterprise</p><p class="mt-0.5 font-medium text-gray-900 dark:text-gray-50">{{.Enterprise}}</p></div>
-                    </div>{{end}}
-                </dl>{{end}}
-            </div>
-            {{with .Upgrade}}{{if .Sections}}
-            <h2 class="mt-8 text-sm font-semibold text-gray-900 dark:text-gray-50">What Enterprise adds</h2>
-            <div class="mt-4 grid grid-cols-1 gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-                {{range .Sections}}<div class="flex items-start gap-3">
-                    <span class="inline-grid size-9 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-50" aria-hidden="true"><svg class="remixicon size-4.5" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span>
-                    <div class="min-w-0"><h3 class="text-sm font-medium text-gray-900 dark:text-gray-50">{{.Title}}</h3><p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">{{join .Features ", "}}</p></div>
-                </div>{{end}}
-            </div>{{end}}{{end}}
-        </section>
         <section id="key" class="grid scroll-mt-16 grid-cols-1 gap-x-14 gap-y-6 py-6 lg:grid-cols-3">
             <div>
                 <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Already have a key?</h2>
-                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">You find it in your <a href="https://my.openpanel.com/clientarea.php?action=products" target="_blank" rel="noopener" class="text-blue-500 hover:underline hover:underline-offset-4">my.openpanel.com</a> account. See <a href="https://openpanel.com/docs/articles/license/upgrade_to_openpanel_enterprise_and-activate_license/" target="_blank" rel="noopener" class="text-blue-500 hover:underline hover:underline-offset-4">how to activate it</a>.</p>
+                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">You find it in your <a href="https://my.openpanel.com/clientarea.php?action=products" target="_blank" rel="noopener" class="text-blue-500 hover:underline hover:underline-offset-4">my.openpanel.com</a> account.</p>
             </div>
             <div class="min-w-0 lg:col-span-2">
                 <form id="license-form" method="POST">

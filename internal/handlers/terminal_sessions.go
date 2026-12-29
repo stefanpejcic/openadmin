@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -144,6 +145,48 @@ func openSSHPeers(ssOutput string) []sshPeer {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].IP < out[j].IP })
 	return out
+}
+
+// sshNotice is the one line about open SSH sessions, More and All are only set when the IPs are cut short
+type sshNotice struct {
+	Text string
+	More int
+	All  string
+}
+
+// more IPs than sshNoticeMaxIPs and only the first sshNoticeShortIPs are shown, so it never says "and 1 more"
+const (
+	sshNoticeMaxIPs   = 4
+	sshNoticeShortIPs = 3
+)
+
+// newSSHNotice returns nil when nobody is logged in over SSH
+func newSSHNotice(peers []sshPeer) *sshNotice {
+	if len(peers) == 0 {
+		return nil
+	}
+	total := 0
+	ips := make([]string, 0, len(peers))
+	for _, p := range peers {
+		total += p.Count
+		ips = append(ips, p.IP)
+	}
+	if total == 1 {
+		return &sshNotice{Text: "SSH session open from " + ips[0]}
+	}
+	text := strconv.Itoa(total) + " SSH sessions open, from "
+	if len(ips) > sshNoticeMaxIPs {
+		return &sshNotice{
+			Text: text + strings.Join(ips[:sshNoticeShortIPs], ", "),
+			More: len(ips) - sshNoticeShortIPs,
+			All:  strings.Join(ips, ", "),
+		}
+	}
+	last := len(ips) - 1
+	if last > 0 {
+		text += strings.Join(ips[:last], ", ") + " and "
+	}
+	return &sshNotice{Text: text + ips[last]}
 }
 
 // sshLoggedIn wants the [priv] monitor plus its session process, logins still in progress and port forwards only have one of them

@@ -17,7 +17,7 @@
         <p class="text-sm text-gray-500 dark:text-gray-500">The DNS module is off, so DNS records of domains aren't checked. Turn on DNS in <a href="/settings/modules" class="text-blue-500 hover:underline hover:underline-offset-4">Modules</a> to use this page.</p>
     </div>
 {{else}}
-<div x-data="deliverabilityPage" x-init="load(false)">
+<div x-url="{ q: 'searchQuery', server: 'serverFilter', sort: 'sort', dir: 'dir' }" x-data="deliverabilityPage" x-init="load(false)">
     <!-- the PTR is one per server, looks like a message from the backend, the check itself lives on the security center -->
     <template x-for="p in ptr" :key="p.server || 'local'">
         <div role="alert" class="border-b px-4 py-3 text-sm sm:px-6 lg:px-8" :class="p.label === 'At risk' ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/70 dark:text-red-400' : 'border-yellow-200 bg-yellow-50 text-yellow-900 dark:border-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-400'">
@@ -34,7 +34,7 @@
                     <p class="text-sm text-gray-500 dark:text-gray-500" aria-live="polite">
                         <span x-show="loading">Checking DKIM, SPF and DMARC records of every domain…</span>
                         <span x-show="!loading && error" x-text="error"></span>
-                        <span x-show="!loading && !error && rows.length === 0">No domains yet.</span>
+                        <span x-show="!loading && !error && rows.length === 0">No domains yet. <a href="/domains#add" class="text-blue-500 hover:underline hover:underline-offset-4">Add your first domain</a></span>
                         <span x-show="!loading && !error && rows.length > 0"><b x-text="badCount"></b> of <b x-text="rows.length"></b> <span x-text="rows.length === 1 ? 'domain needs' : 'domains need'"></span> DNS changes for email.</span>
                     </p>
                 </div>

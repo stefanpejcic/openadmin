@@ -110,6 +110,38 @@ func addZoneSummary(row paneldb.RowMap, domain string) {
 	}
 }
 
+var dnsZoneSortKeys = map[string]bool{"domain": true, "owner": true, "zone": true, "records": true, "changed": true}
+
+// sortDNSZoneRows leaves the order alone without a column, zone, records and changed need addZoneSummary first
+func sortDNSZoneRows(rows []paneldb.RowMap, col, direction string) {
+	str := func(row paneldb.RowMap, key string) string {
+		s, _ := row[key].(string)
+		return strings.ToLower(stripSuspendedPrefix(s))
+	}
+	// a domain with no zone file goes below one with 0 records
+	records := func(row paneldb.RowMap) int {
+		if row["zone_exists"] != true {
+			return -1
+		}
+		n, _ := row["zone_records"].(int)
+		return n
+	}
+	changed := func(row paneldb.RowMap) time.Time {
+		t, _ := row["zone_modified"].(time.Time)
+		return t
+	}
+	less := map[string]func(a, b paneldb.RowMap) bool{
+		"domain":  func(a, b paneldb.RowMap) bool { return str(a, "domain_url") < str(b, "domain_url") },
+		"owner":   func(a, b paneldb.RowMap) bool { return str(a, "username") < str(b, "username") },
+		"zone":    func(a, b paneldb.RowMap) bool { return boolLess(a["zone_exists"] == true, b["zone_exists"] == true) },
+		"records": func(a, b paneldb.RowMap) bool { return records(a) < records(b) },
+		"changed": func(a, b paneldb.RowMap) bool { return changed(a).Before(changed(b)) },
+	}[col]
+	if less != nil {
+		sortBy(rows, direction, less)
+	}
+}
+
 // latestBackupFile is the last match by name, the newest since names end in YYYYMMDDHHMMSS
 func latestBackupFile(pattern string) (string, bool) {
 	matches, err := filepath.Glob(pattern)
@@ -145,18 +177,31 @@ func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request)
 			u, _ := row["domain_url"].(string)
 			return scope.AllowsDomain(u)
 		})
+		sortCol, sortDirection := readSort(r, dnsZoneSortKeys)
+		byFile := sortCol == "zone" || sortCol == "records" || sortCol == "changed"
+		addSummaries := func(rows []paneldb.RowMap) {
+			for _, row := range rows {
+				u, _ := row["domain_url"].(string)
+				addZoneSummary(row, u)
+			}
+		}
+		if byFile {
+			addSummaries(domains)
+		}
+		sortDNSZoneRows(domains, sortCol, sortDirection)
 		domains, pager := pageRows(r, domains, func(row paneldb.RowMap) string { return rowText(row, "domain_url", "username") }, nil)
-		for _, row := range domains {
-			u, _ := row["domain_url"].(string)
-			addZoneSummary(row, u)
+		if !byFile {
+			addSummaries(domains)
 		}
 		webtemplates.Render(w, "domains_dns_zone_editor.html", mergeChrome(map[string]interface{}{
-			"Domains":     domains,
-			"Pager":       pager,
-			"MySQLIsDown": mysqlIsDown,
-			"DomainName":  "",
-			"CSRFToken":   csrf.Token(r),
-			"Flashes":     auth.PopFlashes(w, r, h.Sessions),
+			"Domains":       domains,
+			"Pager":         pager,
+			"SortCol":       sortCol,
+			"SortDirection": sortDirection,
+			"MySQLIsDown":   mysqlIsDown,
+			"DomainName":    "",
+			"CSRFToken":     csrf.Token(r),
+			"Flashes":       auth.PopFlashes(w, r, h.Sessions),
 		}, r, "DNS zone editor"))
 		return
 	}

@@ -11,7 +11,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div x-data="{ showSection: window.location.hash === '#add', ...domainsTable() }" x-init="init()" x-cloak>
+<div x-url="{ q: 'searchQuery', ssl: 'sslFilter', owner: null }" x-data="{ showSection: window.location.hash === '#add', ...domainsTable() }" x-init="init()" x-cloak>
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -608,7 +608,7 @@ function userSearch() {
                 {{else}}<span class="text-gray-400 dark:text-gray-600" title="Not counted yet">—</span>{{end}}
             </td>
 
-            <td x-show="columns.php" class="group relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left" data-php-domain="{{$domainURL}}" data-php-owner="{{$username}}" data-php-version="{{index . "php_version"}}">
+            <td x-show="columns.php" class="group relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left" data-refresh="php {{$username}} {{$domainURL}}" data-php-domain="{{$domainURL}}" data-php-owner="{{$username}}" data-php-version="{{index . "php_version"}}">
 {{$phpVer := index . "php_version"}}
 {{$phpData := index $root.PHPVersions $phpVer}}
             <div class="php-view flex items-center gap-1.5">
@@ -1023,7 +1023,7 @@ function domainRowMatches(row, query) {
                 .then(data => {
                     if (data.version) {
                         showToast(`PHP version for ${domainURL} updated to ${data.version}`, 'success');
-                        window.location.reload();
+                        return opRefresh(cell.dataset.refresh);
                     } else {
                         showToast(data.error || 'Failed to update PHP version', 'error');
                     }

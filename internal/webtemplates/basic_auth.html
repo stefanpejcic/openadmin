@@ -11,7 +11,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<form method="post" action="">
+<form data-warn-unsaved method="post" action="">
   <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 <div x-data="{ searchQuery: '' }">
     <div x-data="{ showSection: false }" class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
@@ -111,6 +111,7 @@ function showPassword(show) {
 
 document.getElementById("generatePassword").addEventListener("click", function() {
     document.getElementById("basic_auth_password").value = generateRandomStrongPassword(16);
+    document.getElementById("basic_auth_password").dispatchEvent(new CustomEvent('op-unsaved', { bubbles: true }));
     showPassword(true);
 });
 

@@ -30,7 +30,7 @@
 
     {{if not .IsReseller}}
     <div id="ratelimit-default" x-show="showDefault" x-cloak class="mt-8 w-full max-w-2xl">
-        <form method="POST" action="/domains/ratelimit">
+        <form data-warn-unsaved method="POST" action="/domains/ratelimit">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
             <input type="hidden" name="action" value="default">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
@@ -59,7 +59,7 @@
 </div>
 {{end}}
 
-<div x-data="{ q: '{{jsq .Query}}', user: '' }" class="space-y-3">
+<div x-url="{ q: 'q', user: 'user', domain: false }" x-data="{ q: '{{jsq .Query}}', user: '' }" class="space-y-3">
     <div class="flex px-4 pt-4 sm:px-6 lg:px-8 flex-wrap items-center justify-between gap-2 sm:gap-x-6">
         <div class="flex w-full flex-col gap-2 sm:w-fit sm:flex-row sm:items-center">
             <div class="relative w-full sm:max-w-[250px] sm:[&amp;>input]:h-[30px]">
@@ -124,7 +124,7 @@
                     </td>
                 </tr>
                 {{else}}
-                <tr><td colspan="11" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No domains found.</td></tr>
+                <tr><td colspan="11" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No domains yet. <a href="/domains#add" class="text-blue-500 hover:underline hover:underline-offset-4">Add your first domain</a></td></tr>
                 {{end}}
             </tbody>
         </table>

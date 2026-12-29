@@ -39,6 +39,18 @@ type NotificationDetails struct {
 	Action     string             `json:"action,omitempty"`
 	System     []string           `json:"system,omitempty"`
 	Users      []NotificationUser `json:"users,omitempty"`
+
+	// a disk that reported a problem
+	Disk       string `json:"disk,omitempty"`
+	Model      string `json:"model,omitempty"`
+	Serial     string `json:"serial,omitempty"`
+	Type       string `json:"type,omitempty"`
+	Size       int64  `json:"size,omitempty"`
+	Temp       int64  `json:"temp,omitempty"`
+	Hours      int64  `json:"hours,omitempty"`
+	BadSectors int64  `json:"bad_sectors,omitempty"`
+	Unreadable int64  `json:"unreadable,omitempty"`
+	Wear       *int64 `json:"wear,omitempty"`
 }
 
 type NotificationUser struct {

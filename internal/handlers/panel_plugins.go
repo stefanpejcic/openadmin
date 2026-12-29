@@ -207,11 +207,23 @@ func withPluginFeatures(all []map[string]interface{}) []map[string]interface{} {
 	return all
 }
 
-const modulesPluginsAnchor = "/settings/modules?type=plugin"
+const (
+	modulesPluginStore = "/settings/modules?type=plugin" // opens Add plugin too
+	modulesPluginRows  = "/settings/modules?edition=plugin"
+)
+
+// installedPluginsURL shows the plugins that are left, or all modules when there are none
+func installedPluginsURL() string {
+	if len(listPanelPlugins()) == 0 {
+		return "/settings/modules"
+	}
+	return modulesPluginRows
+}
 
 // ServeInstallPlugin handles POST /settings/modules/plugins/install, downloads a listed plugin into PanelPluginsDir
 func (m *Modules) ServeInstallPlugin(w http.ResponseWriter, r *http.Request) {
-	defer http.Redirect(w, r, modulesPluginsAnchor, http.StatusSeeOther)
+	to := modulesPluginStore
+	defer func() { http.Redirect(w, r, to, http.StatusSeeOther) }()
 	folder := r.PostFormValue("plugin")
 	var plugin *RemoteTheme
 	for _, t := range loadPluginsList(r.Context()) {
@@ -235,13 +247,14 @@ func (m *Modules) ServeInstallPlugin(w http.ResponseWriter, r *http.Request) {
 			_ = auth.AddFlash(w, r, m.Sessions, fmt.Sprintf("Error installing plugin %s: %v", plugin.Name, err), "error")
 			return
 		}
+		to = modulesPluginRows
 		_ = auth.AddFlash(w, r, m.Sessions, fmt.Sprintf("Plugin %s installed, turn it on and save to use it.", plugin.Name), "success")
 	}
 }
 
 // ServeUpdatePlugin handles POST /settings/modules/plugins/update, swaps the folder for the version plugins.yml lists
 func (m *Modules) ServeUpdatePlugin(w http.ResponseWriter, r *http.Request) {
-	defer http.Redirect(w, r, modulesPluginsAnchor, http.StatusSeeOther)
+	defer func() { http.Redirect(w, r, installedPluginsURL(), http.StatusSeeOther) }()
 	folder := r.PostFormValue("plugin")
 	installed, ok := readPanelPlugin(folder)
 	if !ok {
@@ -270,7 +283,7 @@ func (m *Modules) ServeUpdatePlugin(w http.ResponseWriter, r *http.Request) {
 
 // ServeUninstallPlugin handles POST /settings/modules/plugins/uninstall, deletes the folder and takes it out of enabled_modules
 func (m *Modules) ServeUninstallPlugin(w http.ResponseWriter, r *http.Request) {
-	defer http.Redirect(w, r, modulesPluginsAnchor, http.StatusSeeOther)
+	defer func() { http.Redirect(w, r, installedPluginsURL(), http.StatusSeeOther) }()
 	folder := r.PostFormValue("plugin")
 	p, ok := readPanelPlugin(folder)
 	if !ok {

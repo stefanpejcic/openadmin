@@ -37,8 +37,8 @@ func (s *APIServerSSH) ServeSSH(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusBadRequest, `Invalid value for pubkey_auth. It must be "yes" or "no".`)
 			return
 		}
-		if body.PermitRootLogin != "" && !isValidSSHAuthParam(body.PermitRootLogin) {
-			writeJSONError(w, http.StatusBadRequest, `Invalid value for permit_root_login. It must be "yes" or "no".`)
+		if body.PermitRootLogin != "" && !isValidSSHRootLogin(body.PermitRootLogin) {
+			writeJSONError(w, http.StatusBadRequest, sshRootLoginError)
 			return
 		}
 

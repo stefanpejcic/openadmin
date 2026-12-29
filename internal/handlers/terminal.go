@@ -101,7 +101,7 @@ func (t *Terminal) ServeHostTerminalPage(w http.ResponseWriter, r *http.Request)
 		"InitialCommand":  terminalInitialCommand(r),
 		"AutoRun":         sameOriginNavigation(r),
 		"WebSessions":     openWebTerminals("host"),
-		"SSHPeers":        openSSHPeers(sshSessionsRun()),
+		"SSHNotice":       newSSHNotice(openSSHPeers(sshSessionsRun())),
 	}, r, "Web Terminal"))
 }
 

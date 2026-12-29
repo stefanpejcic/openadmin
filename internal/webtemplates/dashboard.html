@@ -92,7 +92,7 @@
     {{else}}
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Users</dt>
-        <dd class="flex items-center gap-2"><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license" target="_blank" title="Managing more than 3 users is available on OpenPanel Enterprise edition." rel="noopener" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.UserCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 3</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license&billingcycle=annually&skipconfig=1" target="_blank" title="Managing more than 3 users is available on OpenPanel Enterprise edition." rel="noopener" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.UserCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 3</span></p></a></dd>
     </div>
     {{end}}
     {{if eq .LicenseType "Enterprise"}}
@@ -103,7 +103,7 @@
     {{else}}
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Domains</dt>
-        <dd class="flex items-center gap-2"><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license" target="_blank" title="Managing more than 50 domains is available on OpenPanel Enterprise edition." rel="noopener" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.DomainCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 50</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license&billingcycle=annually&skipconfig=1" target="_blank" title="Managing more than 50 domains is available on OpenPanel Enterprise edition." rel="noopener" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.DomainCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 50</span></p></a></dd>
     </div>
     {{end}}
     <div>
@@ -122,7 +122,7 @@
     {{else}}
     <div>
         <dt class="text-sm text-gray-500 dark:text-gray-500">Emails</dt>
-        <dd class="flex items-center gap-2"><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license" target="_blank" title="Managing email accounts is available on OpenPanel Enterprise edition." rel="noopener" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.MailCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 0</span></p></a></dd>
+        <dd class="flex items-center gap-2"><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license&billingcycle=annually&skipconfig=1" target="_blank" title="Managing email accounts is available on OpenPanel Enterprise edition." rel="noopener" class="rounded-md transition hover:opacity-75 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.MailCount}}<span class="font-medium text-gray-400 dark:text-gray-600">/ 0</span></p></a></dd>
     </div>
     {{end}}
 </dl>
@@ -187,6 +187,21 @@
 {{end}}
 
 
+<style>
+    /* placeholders while a card loads, the script of the card drops data-sk when its answer is here or failed */
+    .sk{display:block;border-radius:.25rem;background:var(--color-gray-200)}
+    .dark .sk{background:var(--color-gray-800)}
+    [data-sk] .sk-hide,:not([data-sk])>.sk-box{display:none}
+    [data-sk] .sk-value:empty::before,[data-sk] [data-usage-value]::before{content:"";display:inline-block;width:var(--sk-w,6rem);height:.75rem;vertical-align:middle;border-radius:.25rem;background:var(--color-gray-200)}
+    .dark [data-sk] .sk-value:empty::before,.dark [data-sk] [data-usage-value]::before{background:var(--color-gray-800)}
+    [data-sk] .sk-chart{border-radius:.375rem;background:var(--color-gray-100)}
+    .dark [data-sk] .sk-chart{background:var(--color-gray-900)}
+    .sk-line{width:55%}.sk-row:nth-child(even) .sk-line{width:40%}.sk-row:nth-child(3n) .sk-line{width:70%}
+    @media (prefers-reduced-motion:no-preference){
+        .sk,[data-sk] .sk-value:empty::before,[data-sk] [data-usage-value]::before,[data-sk] .sk-chart{animation:sk 2s ease-in-out infinite}
+        @keyframes sk{50%{opacity:.5}}
+    }
+</style>
 <dl id="dashboard-widgets" {{if not .IsReseller}}data-loading {{end}}class="{{if .IsReseller}}-mx-6 -mb-4{{else}}-mx-6 -my-4{{end}} grid grid-cols-1 gap-px sm:grid-cols-1 md:grid-flow-row-dense md:grid-cols-2 lg:grid-cols-6">
 
 
@@ -204,15 +219,15 @@
             {{if .UsageStale}}<div class="mb-3">{{template "usage_stale_note" (dict "Note" .UsageStale "Cron" "opencli sentinel")}}</div>{{end}}
 
         <div class="flex flex-1 flex-col">
-            <div id="dashboard-resource-chart-wrap" class="@container flex flex-1 flex-col">
+            <div id="dashboard-resource-chart-wrap" data-sk style="--sk-w:2.5rem" class="@container flex flex-1 flex-col">
                 <div id="dashboard-resource-servers" class="mb-3 hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400"></div>
                 <div id="dashboard-resource-both" class="hidden flex-1 flex-col">
                     <div class="flex items-center gap-3 text-xs tabular-nums text-gray-500 dark:text-gray-500">
-                        <span class="flex items-center gap-1"><span data-both-key class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>CPU <span data-both-value="cpu" class="font-medium text-gray-900 dark:text-gray-50"></span></span>
-                        <span class="flex items-center gap-1"><span data-both-key class="w-3 border-t-2 border-gray-400"></span>RAM <span data-both-value="ram" class="font-medium text-gray-900 dark:text-gray-50"></span></span>
+                        <span class="flex items-center gap-1"><span data-both-key class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>CPU <span data-both-value="cpu" class="sk-value font-medium text-gray-900 dark:text-gray-50"></span></span>
+                        <span class="flex items-center gap-1"><span data-both-key class="w-3 border-t-2 border-gray-400"></span>RAM <span data-both-value="ram" class="sk-value font-medium text-gray-900 dark:text-gray-50"></span></span>
                         <span data-both-note class="ml-auto"></span>
                     </div>
-                    <div class="relative mt-3 max-h-80 min-h-40 flex-1"><canvas role="img" aria-label="CPU and RAM usage over the last 24 hours"></canvas></div>
+                    <div class="sk-chart relative mt-3 max-h-80 min-h-40 flex-1"><canvas role="img" aria-label="CPU and RAM usage over the last 24 hours"></canvas></div>
                 </div>
                 <div id="dashboard-resource-panels" class="flex flex-1 flex-col gap-5 @md:flex-row @md:gap-8">
                 <div class="flex min-w-0 flex-1 flex-col" data-usage-panel="cpu">
@@ -229,8 +244,8 @@
                             <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
                         </span>
                     </div>
-                    <div class="relative mt-3 max-h-80 min-h-20 flex-1"><canvas role="img" aria-label="CPU usage over the last 24 hours"></canvas></div>
-                    <div class="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-gray-500"><span data-usage-from></span><span data-usage-to></span></div>
+                    <div class="sk-chart relative mt-3 max-h-80 min-h-20 flex-1"><canvas role="img" aria-label="CPU usage over the last 24 hours"></canvas></div>
+                    <div class="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-gray-500"><span data-usage-from>&nbsp;</span><span data-usage-to></span></div>
                 </div>
                 <div class="flex min-w-0 flex-1 flex-col" data-usage-panel="ram">
                     <div class="flex items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
@@ -246,8 +261,8 @@
                             <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
                         </span>
                     </div>
-                    <div class="relative mt-3 max-h-80 min-h-20 flex-1"><canvas role="img" aria-label="RAM usage over the last 24 hours"></canvas></div>
-                    <div class="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-gray-500"><span data-usage-from></span><span data-usage-to></span></div>
+                    <div class="sk-chart relative mt-3 max-h-80 min-h-20 flex-1"><canvas role="img" aria-label="RAM usage over the last 24 hours"></canvas></div>
+                    <div class="mt-2 flex justify-between text-xs tabular-nums text-gray-500 dark:text-gray-500"><span data-usage-from>&nbsp;</span><span data-usage-to></span></div>
                 </div>
                 </div>
             </div>
@@ -260,9 +275,19 @@
 <script src="{{asset "/static/dist/js/charts.js"}}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    var wrap = document.getElementById('dashboard-resource-chart-wrap');
+    function shape(style) {
+        var one = style === 'lines';
+        [['dashboard-resource-both', one], ['dashboard-resource-panels', !one]].forEach(function (p) {
+            document.getElementById(p[0]).classList.toggle('hidden', !p[1]);
+            document.getElementById(p[0]).classList.toggle('flex', p[1]);
+        });
+    }
+    shape(window.opUsageStyle ? opUsageStyle.current() : 'area');
     fetch('/server/resource-usage/history/data?minutes=1440&cluster=all')
         .then(function (res) { return res.json(); })
         .then(function (data) {
+            wrap.removeAttribute('data-sk');
             var snapshots = (data && data.snapshots) || [];
             var perServer = (data && data.per_server) || [];
             if (!snapshots.length) {
@@ -405,10 +430,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 panels.forEach(function (p) { p.chart.destroy(); });
                 panels = [];
                 var one = style === 'lines';
-                document.getElementById('dashboard-resource-both').classList.toggle('hidden', !one);
-                document.getElementById('dashboard-resource-both').classList.toggle('flex', one);
-                document.getElementById('dashboard-resource-panels').classList.toggle('hidden', one);
-                document.getElementById('dashboard-resource-panels').classList.toggle('flex', !one);
+                shape(style);
                 panels = one ? together() : split(style);
                 if (solo) { soloServers(); }
             }
@@ -447,6 +469,10 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .catch(function (err) {
             console.error('Error loading resource usage widget:', err);
+            wrap.classList.add('hidden');
+            var empty = document.getElementById('dashboard-resource-empty');
+            empty.textContent = 'Resource usage is not available right now.';
+            empty.classList.remove('hidden');
         });
 });
 </script>
@@ -475,7 +501,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </ul>
             <script src="{{asset "/static/dist/js/traffic-graph.js"}}"></script>
             {{else}}
-            <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-500">Nothing to show yet.</p>
+            <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-500">{{if .DomainCount}}Nothing to show yet.{{else}}No domains yet. <a href="/domains#add" class="text-blue-500 hover:underline hover:underline-offset-4">Add your first domain</a>{{end}}</p>
             {{end}}
         </div>
 
@@ -496,9 +522,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <p class="mt-1">Check on the <a href="/tasks" class="font-medium underline underline-offset-4">Tasks</a> page that it isn't stuck, a hung task can block the next run of its cron.</p>
             </div>
         </div>
-        <div class="max-h-52 overflow-y-auto">
+        <div id="dashboard-tasks" data-sk class="max-h-52 overflow-y-auto">
+            <div class="sk-box" aria-hidden="true">
+                {{range 2}}<div class="sk-row flex items-center justify-between gap-3" style="height:34px"><span class="sk sk-line" style="height:.75rem"></span><span class="sk" style="width:3rem;height:.75rem"></span></div>{{end}}
+            </div>
             <ul id="dashboard-tasks-list" class="hidden divide-y divide-gray-200 dark:divide-gray-800 text-sm"></ul>
-            <p id="dashboard-tasks-empty" class="text-sm text-gray-500 dark:text-gray-500 text-center py-6">No background tasks are currently running.</p>
+            <p id="dashboard-tasks-empty" class="sk-hide text-sm text-gray-500 dark:text-gray-500 text-center py-6">No background tasks are currently running.</p>
         </div>
     </div>
 </div>
@@ -519,9 +548,15 @@ document.addEventListener('DOMContentLoaded', function () {
                     <p class="mt-1"><span id="cluster-health-warning-text"></span> Check them on <a href="/server/cluster" class="font-medium underline underline-offset-4">Multi-server</a>.</p>
                 </div>
             </div>
-            <div class="mt-2 flex max-h-52 flex-col overflow-y-auto">
+            <div id="cluster-health" data-sk class="mt-2 flex max-h-52 flex-col overflow-y-auto">
+                <div class="sk-box" style="min-height:68px" aria-hidden="true"><div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2 rounded-md bg-gray-50 p-3 dark:bg-gray-900" style="height:{{if gt .ClusterCount 1}}72{{else}}68{{end}}px"><span class="sk" style="width:9rem;height:.75rem"></span><span class="sk" style="width:5rem;height:.75rem"></span></div>
+                    {{if gt .ClusterCount 1}}<div class="flex items-center justify-between gap-2 rounded-md bg-gray-50 p-3 dark:bg-gray-900" style="height:{{if gt .ClusterCount 1}}72{{else}}68{{end}}px"><span class="sk" style="width:9rem;height:.75rem"></span><span class="sk" style="width:5rem;height:.75rem"></span></div>{{end}}
+                    {{if gt .ClusterCount 2}}<div class="flex items-center justify-between gap-2 rounded-md bg-gray-50 p-3 dark:bg-gray-900" style="height:{{if gt .ClusterCount 1}}72{{else}}68{{end}}px"><span class="sk" style="width:9rem;height:.75rem"></span><span class="sk" style="width:5rem;height:.75rem"></span></div>{{end}}
+                    {{if gt .ClusterCount 3}}<div class="flex items-center justify-between gap-2 rounded-md bg-gray-50 p-3 dark:bg-gray-900" style="height:{{if gt .ClusterCount 1}}72{{else}}68{{end}}px"><span class="sk" style="width:9rem;height:.75rem"></span><span class="sk" style="width:5rem;height:.75rem"></span></div>{{end}}
+                </div></div>
                 <ul id="cluster-health-list" class="hidden space-y-2 text-sm"></ul>
-                <p id="cluster-health-empty" class="text-sm text-gray-500 dark:text-gray-500 text-center py-6">Loading…</p>
+                <p id="cluster-health-empty" class="sk-hide text-sm text-gray-500 dark:text-gray-500 text-center py-6">Loading…</p>
             </div>
         </div>
 <script>
@@ -577,7 +612,9 @@ document.addEventListener('DOMContentLoaded', function () {
             : bad.length + ' servers have problems';
         document.getElementById('cluster-health-warning-text').textContent = bad.map(function (p) { return p.name + ': ' + p.problem + '.'; }).join(' ');
     }
+    function loaded() { document.getElementById('cluster-health').removeAttribute('data-sk'); }
     function showEmpty(text) {
+        loaded();
         list.classList.add('hidden');
         empty.classList.remove('hidden');
         empty.textContent = text;
@@ -619,11 +656,13 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (d.role !== 'master' || !d.servers) {
                 sub.textContent = 'This server is standalone.';
-                showEmpty('No other servers yet. Add one from Manage.');
+                showEmpty('No other servers yet. ');
+                empty.insertAdjacentHTML('beforeend', '<a href="/server/cluster#add" class="text-blue-500 hover:underline hover:underline-offset-4">Add a server</a>');
                 return;
             }
             var bad = d.servers.filter(function (s) { return !s.paused && (!s.online || (s.down && s.down.length)); }).length;
             sub.textContent = d.servers.length + ' servers, ' + (bad ? bad + ' with problems' : 'all healthy') + (d.unsynced ? ', ' + d.unsynced + ' unsynced setting(s)' : '') + '.';
+            loaded();
             list.innerHTML = d.servers.map(row).join('');
             empty.classList.add('hidden');
             list.classList.remove('hidden');
@@ -648,11 +687,13 @@ document.addEventListener('DOMContentLoaded', function () {
         return (t.seconds || 0) >= 20 * 3600 && !/\b(malware-realtime run|opencli (broker|fs-agent))\b/.test(t.command);
     }
 
+    function loaded() { document.getElementById('dashboard-tasks').removeAttribute('data-sk'); }
     function refreshTasks() {
         if (document.hidden) return;
         fetch('/tasks?output=json&cluster=all')
             .then(function (res) { return res.json(); })
             .then(function (data) {
+                loaded();
                 var tasks = ((data || []).filter(function (t) { return t.status === 'running'; }));
                 var list = document.getElementById('dashboard-tasks-list');
                 var empty = document.getElementById('dashboard-tasks-empty');
@@ -678,7 +719,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     '</a></li>';
                 }).join('');
             })
-            .catch(function (err) { console.error('Error loading tasks widget:', err); });
+            .catch(function (err) { loaded(); console.error('Error loading tasks widget:', err); });
     }
 
     refreshTasks();
@@ -696,8 +737,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 <div class="-ml-1 mr-2 flex flex-1 flex-col gap-2 overflow-y-auto pl-1 pr-3 [scrollbar-gutter:stable]" style="height:60vh">
                     <div id="activity-table">
-                        <div class="mt-2">
-                            <p id="shouldbehidden" class="py-6 text-center text-sm text-gray-500 dark:text-gray-500">User activity will appear here.</p>
+                        <div id="activity-box" data-sk class="mt-2">
+                            <div class="sk-box" aria-hidden="true">
+                                {{range 7}}<div class="sk-row flex items-center gap-3 border-b border-gray-200 py-2.5 dark:border-gray-800"><span class="sk size-8 shrink-0" style="border-radius:9999px"></span><span class="min-w-0 flex-1"><span class="sk" style="width:6rem;height:.75rem"></span><span class="sk sk-line" style="max-width:100%;height:.625rem;margin-top:.5rem"></span></span><span class="sk shrink-0" style="width:4.5rem;height:.625rem"></span></div>{{end}}
+                            </div>
+                            <p id="shouldbehidden" class="sk-hide py-6 text-center text-sm text-gray-500 dark:text-gray-500">User activity will appear here.</p>
                             <ul role="list" id="activity-list" class="divide-y divide-gray-200 dark:divide-gray-800"></ul>
                         </div>
                     </div>
@@ -710,7 +754,9 @@ document.addEventListener('DOMContentLoaded', function () {
     <div id="custom_message" class="">
             <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Latest news</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">Tutorials, news and patches.</p></div></div>
 
-        <div class="overflow-y-auto pr-3 [scrollbar-gutter:stable] mt-2 divide-y divide-gray-200 dark:divide-gray-800" id="news-content" style="height:60vh"></div>
+        <div class="overflow-y-auto pr-3 [scrollbar-gutter:stable] mt-2 divide-y divide-gray-200 dark:divide-gray-800" id="news-content" style="height:60vh">
+            {{range 7}}<div class="sk-row flex items-center gap-3 py-2.5" aria-hidden="true"><span class="sk shrink-0" style="width:3.75rem;height:1.5rem"></span><span class="min-w-0 flex-1"><span class="sk sk-line" style="height:.75rem"></span></span></div>{{end}}
+        </div>
     </div>
 </div>
 
@@ -833,15 +879,15 @@ const renderNewsItems = (items) => {
 
 
 
-    <div id="tour-system-info" data-widget="info" data-os-move="{{if .OSMoveHint}}1{{end}}" class="">
-                    <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">System information</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">Your server's configuration.</p><select id="system-info-server" aria-label="Show system information for" class="mt-2 hidden w-full max-w-60 rounded-md border border-gray-300 bg-white px-2 py-1.5 font-medium text-gray-600 sm:text-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 outline-hidden"></select></div></div>
+    <div id="tour-system-info" data-widget="info" data-os-move="{{if .OSMoveHint}}1{{end}}" data-sk class="">
+                    <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">System information</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">Your server's configuration.</p><select id="system-info-server" aria-label="Show system information for" {{if gt .ClusterCount 1}}style="visibility:hidden;min-height:30px" {{end}}class="mt-2 {{if le .ClusterCount 1}}hidden {{end}}w-full max-w-60 rounded-md border border-gray-300 bg-white px-2 py-1.5 font-medium text-gray-600 sm:text-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 outline-hidden"></select></div></div>
 
 
                     <div id="system-os-eol" class="hidden mt-2 flex gap-3 rounded-md p-4 text-sm" role="status"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
                         <div class="min-w-0">
                             <p class="font-medium" id="system-os-eol-title"></p>
                             <p class="mt-1"><span id="system-os-eol-text"></span>
-                                <span id="system-os-eol-move" class="hidden">OpenPanel isn't tied to one OS, so you can move everything to a new server with a current one, see the <a href="https://openpanel.com/docs/admin/system/migrate/" target="_blank" rel="noopener" class="font-medium underline underline-offset-4">migration guide</a> and <a href="/server/migrate" class="font-medium underline underline-offset-4">Server migration</a>.</span>
+                                <span id="system-os-eol-move" class="hidden">OpenPanel isn't tied to one OS, so you can move everything to a new server with a current one, see the <a href="https://openpanel.com/docs/admin/advanced/migrate/" target="_blank" rel="noopener" class="font-medium underline underline-offset-4">migration guide</a> and <a href="/server/migrate" class="font-medium underline underline-offset-4">Server migration</a>.</span>
                                 <span id="system-os-eol-plan" class="hidden">Plan a move to a supported OS version.</span>
                             </p>
                         </div>
@@ -861,7 +907,7 @@ const renderNewsItems = (items) => {
                     <div class="mt-2 divide-y divide-gray-200 text-sm dark:divide-gray-800">
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Hostname</span>
-                            <span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="system-hostname"></span>
+                            <span class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50" id="system-hostname"></span>
                         </div>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">IPv4 address</span>
@@ -869,7 +915,7 @@ const renderNewsItems = (items) => {
                         </div>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">OS</span>
-                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os" href="/security/center#os" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-os" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
+                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os" href="/security/center#os" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-os" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
                         </div>
                         <a href="/settings/updates" title="Click to manage Update Preferences" class="block">
                             <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
@@ -880,30 +926,30 @@ const renderNewsItems = (items) => {
                         <a href="/server/timezone" title="Manage server time settings" class="block">
                             <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
                                 <span class="text-gray-600 dark:text-gray-400">Server time</span>
-                                <span id="server-time" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
+                                <span id="server-time" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                             </div>
                         </a>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Kernel</span>
-                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-kernel" href="/security/center#kernel" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-kernel" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
+                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-kernel" href="/security/center#kernel" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-kernel" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
                         </div>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">CPU</span>
-                            <span id="system-cpu" class="truncate font-medium text-gray-900 dark:text-gray-50"></span>
+                            <span style="--sk-w:9rem" id="system-cpu" class="sk-value truncate font-medium text-gray-900 dark:text-gray-50"></span>
                         </div>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Uptime</span>
-                            <span id="system-uptime" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
+                            <span id="system-uptime" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                         </div>
                         <a href="/server/processes?sort=pid" title="Click to open Process manager" class="block">
                             <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
                                 <span class="text-gray-600 dark:text-gray-400">Running processes</span>
-                                <span id="system-processes" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
+                                <span style="--sk-w:2.5rem" id="system-processes" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                             </div>
                         </a>
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Package updates</span>
-                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os_updates" href="/security/center#os_updates" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-packages" class="font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
+                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os_updates" href="/security/center#os_updates" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span style="--sk-w:2.5rem" id="system-packages" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
                         </div>
                     </div>
 
@@ -1324,6 +1370,11 @@ const renderNewsItems = (items) => {
 
 <script src="/static/pages/dashboard.js" defer="defer"></script>
 <script>
+    // static/pages/dashboard.js fills the activity card
+    $(document).on('ajaxComplete', function (e, xhr, opts) {
+        if (opts.url.indexOf('/json/combined_activity') === 0) document.getElementById('activity-box').removeAttribute('data-sk');
+    });
+
     // the server shown on the page looks up when its own OS stops getting updates
     function checkOSEol(osName, base, local) {
         var box = document.getElementById('system-os-eol');
@@ -1412,7 +1463,9 @@ const renderNewsItems = (items) => {
         })
         .catch(error => {
             console.error('Error fetching system info:', error);
-        });
+            document.querySelectorAll('#tour-system-info .sk-value:empty').forEach(el => { el.textContent = 'Not available'; });
+        })
+        .finally(() => document.getElementById('tour-system-info').removeAttribute('data-sk'));
     }
 
     document.addEventListener('DOMContentLoaded', function() {
@@ -1420,7 +1473,8 @@ const renderNewsItems = (items) => {
     // a master picks whose details these are, numbers like uptime or the kernel don't add up
     fetch('/server/cluster/health', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
         const sel = document.getElementById('system-info-server');
-        if (!sel || !d || d.role !== 'master' || !d.servers) return;
+        if (!sel) return;
+        if (!d || d.role !== 'master' || !d.servers) { sel.classList.add('hidden'); return; }
         d.servers.forEach(s => {
             const o = document.createElement('option');
             o.value = s.master ? '' : s.id;
@@ -1430,12 +1484,13 @@ const renderNewsItems = (items) => {
             sel.appendChild(o);
         });
         sel.classList.remove('hidden');
+        sel.style.visibility = '';
         sel.addEventListener('change', () => {
             loadSystemInfo(sel.value);
             const ip = document.getElementById('system-ipv4');
             if (ip) ip.textContent = sel.selectedOptions[0].dataset.address;
         });
-    }).catch(() => {});
+    }).catch(() => { document.getElementById('system-info-server')?.classList.add('hidden'); });
 });
 
 function formatUptime(seconds) {

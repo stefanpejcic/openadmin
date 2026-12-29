@@ -11,7 +11,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div x-data="databasesPage">
+<div x-url="{ q: 'searchQuery' }" x-data="databasesPage">
 {{/* bootstrap icons the user panel uses for these actions, defined once */}}
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
     <symbol id="db-import" viewBox="0 0 24 24"><path d="M13 10H18L12 16L6 10H11V3H13V10ZM4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19Z"/></symbol>
@@ -24,7 +24,7 @@
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Databases</h1>
-                    <p class="text-sm text-gray-500 dark:text-gray-500">
+                    <p data-refresh="databases-total" class="text-sm text-gray-500 dark:text-gray-500">
                         {{if .Databases}}
                             <b>{{len .Databases}}</b> {{if gt (len .Databases) 1}}databases{{else}}database{{end}} across <b data-cluster-sum="db-users">{{.UserCount}}</b> {{if gt .UserCount 1}}users{{else}}user{{end}}, <b data-cluster-bytes="db-size:{{.TotalBytes}}">{{.TotalSize}}</b> in total.
                         {{else if .MySQLIsDown}}
@@ -77,7 +77,7 @@
                             {{if eq .Engine "mysql"}}<th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-right"><span class="sr-only">Actions</span></th>{{end}}
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                    <tbody data-refresh="databases" class="divide-y divide-gray-200 dark:divide-gray-800">
                         {{range .Databases}}
                         <tr x-show="searchQuery === '' || $el.textContent.toLowerCase().includes(searchQuery.toLowerCase())" class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
                             <td class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 text-left select-text">{{template "suspended_bar" .Owner}}{{.Name}}</td>
@@ -95,7 +95,7 @@
                                     <button type="button" aria-label="More actions for {{.Name}}" aria-haspopup="menu" :aria-expanded="open.toString()" @click="open = !open; up = false; open && $nextTick(() => { const r = $el.getBoundingClientRect(), h = $refs.menu.offsetHeight; up = r.bottom + 4 + h > window.innerHeight && r.top - 4 - h > 0 })" class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 10C3.9 10 3 10.9 3 12C3 13.1 3.9 14 5 14C6.1 14 7 13.1 7 12C7 10.9 6.1 10 5 10ZM19 10C17.9 10 17 10.9 17 12C17 13.1 17.9 14 19 14C20.1 14 21 13.1 21 12C21 10.9 20.1 10 19 10ZM12 10C10.9 10 10 10.9 10 12C10 13.1 10.9 14 12 14C13.1 14 14 13.1 14 12C14 10.9 13.1 10 12 10Z"/></svg></button>
                                     <div x-show="open" x-ref="menu" x-cloak role="menu" :class="up ? 'bottom-full mb-1' : 'top-full mt-1'" class="absolute right-0 z-50 w-48 rounded-md border border-gray-200 bg-white p-1 text-left text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">
                                         {{if not $.IsReseller}}<a role="menuitem" href="/terminal/{{.Owner}}/{{.Type}}?cmd={{.TerminalCommand}}" target="_blank" title="Open {{.Name}} in the {{.TypeLabel}} client of {{stripSuspendedPrefix .Owner}}" @click="open = false" class="flex w-full cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 text-gray-900 dark:text-gray-50"><svg class="size-4 shrink-0 text-gray-500 dark:text-gray-400" fill="currentColor" aria-hidden="true"><use href="#db-terminal"/></svg>Terminal</a>{{end}}
-                                        <form method="POST" action="/databases/export" @submit="open = false">
+                                        <form method="POST" action="/databases/export" data-stays @submit="open = false">
                                             <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                                             <input type="hidden" name="owner" value="{{.Owner}}">
                                             <input type="hidden" name="database" value="{{.Name}}">
@@ -110,7 +110,7 @@
                         </tr>
                         {{else}}
                         <tr>
-                            <td colspan="{{if eq .Engine "mysql"}}6{{else}}4{{end}}" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">{{if .MySQLIsDown}}Unable to read users from the database.{{else}}No databases found.{{end}}</td>
+                            <td colspan="{{if eq .Engine "mysql"}}6{{else}}4{{end}}" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">{{if .MySQLIsDown}}Unable to read users from the database.{{else}}No databases found. <a href="/users" class="text-blue-500 hover:underline hover:underline-offset-4">Go to users</a>{{end}}</td>
                         </tr>
                         {{end}}
                     </tbody>
@@ -170,7 +170,7 @@ document.addEventListener('alpine:init', () => {
             xhr.onload = () => {
                 let res = {};
                 try { res = JSON.parse(xhr.responseText); } catch (e) {}
-                if (xhr.status === 200 && res.success) { window.location.reload(); return; }
+                if (xhr.status === 200 && res.success) { this.imp = { ...this.imp, open: false, busy: false }; opRefresh(); return; }
                 this.imp.busy = false;
                 this.imp.error = res.error || ('Import failed with status ' + xhr.status + '.');
             };

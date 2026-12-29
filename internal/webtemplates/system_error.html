@@ -11,51 +11,17 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div class="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
-    <span class="flex size-10 items-center justify-center rounded-md bg-white shadow-xs ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0 text-red-500"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg></span>
-    <h1 id="error-link-container" class="mt-4 text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">
-      {{if .ErrorCode}}
-        <span id="error-code" data-code="{{.ErrorCode}}">{{.ErrorCode}}</span>
-      {{else}}
-        Error
-      {{end}}
-    </h1>
-    <p class="mt-1 max-w-md text-sm text-gray-500 dark:text-gray-500">{{.ErrorMessage}}</p>
+<div id="error-page" class="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
+    <h1 id="error-code" class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.ErrorCode}}</h1>
+    <p class="mt-1 max-w-md text-sm text-gray-500 dark:text-gray-500" style="overflow-wrap:anywhere">{{.ErrorMessage}}</p>
+    <div class="mt-6 flex flex-wrap justify-center gap-3">
+        {{if .NotFound}}<a href="/dashboard" class="relative inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-black bg-black text-white hover:bg-gray-800 dark:border-gray-50 dark:bg-gray-50 dark:text-gray-900">Open dashboard</a>
+        <button type="button" id="error-back" hidden onclick="history.back()" class="relative inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900">Go back</button>
+        <script>document.getElementById('error-back').hidden = history.length < 2;</script>
+        {{else}}<button type="button" onclick="location.reload()" class="relative inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-black bg-black text-white hover:bg-gray-800 dark:border-gray-50 dark:bg-gray-50 dark:text-gray-900">Try again</button>
+        {{if not .IsReseller}}<a href="/services/logs" class="relative inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900">View logs</a>{{end}}{{end}}
+    </div>
 </div>
-
-
-<script>
-  (function() {
-    const errorCodeElement = document.getElementById('error-code');
-    if (!errorCodeElement) return; // no error code to process
-
-    const errorCode = errorCodeElement.getAttribute('data-code');
-
-    const links = [
-      { url: `https://http.dog/${errorCode}`, label: 'dog 🐶' },
-      { url: `https://http.cat/${errorCode}`, label: 'cat 😺' },
-      { url: `https://httpgoats.com/${errorCode}`, label: 'goat 🐐' },
-      { url: `https://www.agiliq.com/notebook/http-status-memes/?code=/${errorCode}`, label: 'meme 🤡' }
-    ];
-
-    // pick a random link
-    const randomIndex = Math.floor(Math.random() * links.length);
-    const selected = links[randomIndex];
-
-    // create an <a> element
-    const linkElement = document.createElement('a');
-    linkElement.href = selected.url;
-    linkElement.target = '_blank';
-    linkElement.rel = 'noopener noreferrer';
-    linkElement.className = 'hover:underline hover:underline-offset-4';
-    linkElement.textContent = `${errorCode}`;
-    linkElement.title = `Click to view a ${selected.label}`;
-
-    // replace the span with the link
-    errorCodeElement.innerHTML = ''; // clear
-    errorCodeElement.appendChild(linkElement);
-  })();
-</script>
 
     </main>
 

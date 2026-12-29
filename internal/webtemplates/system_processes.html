@@ -11,7 +11,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div x-data="{ searchQuery: '', init() {
+<div x-url="{ q: 'searchQuery', owner: null }" x-data="{ searchQuery: '', init() {
       const params = new URLSearchParams(window.location.search);
       const owner = params.get('owner');
       if (owner) this.searchQuery = owner;
@@ -59,9 +59,11 @@
                 {{template "bulk_open" (dict "Table" "#processes_table" "Endpoint" "/server/processes/bulk")}}
 {{if .Hogs}}
 <div class="mx-4 my-3 sm:mx-6 lg:mx-8 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><div class="space-y-1">
-{{range .Hogs}}<p><b>{{.Name}}</b> (PID {{.PID}}) is using {{printf "%.0f" .CPUPercent}}% CPU and {{printf "%.1f" .MemoryPercent}}% RAM.
-{{if .PanelUser}}It runs in the container of OpenPanel user <a href="/users/{{.PanelUser}}" class="font-medium underline underline-offset-4">{{.PanelUser}}</a>, check their container limits for a misconfiguration or their sites for unusual traffic.
-{{else}}It's a system process, <a href="/server/processes/{{.PID}}/strace" class="font-medium underline underline-offset-4">trace it</a> to see what it's doing or restart its service.{{end}}</p>{{end}}
+{{range .Hogs}}{{$many := gt (len .Processes) 1}}{{$user := .PanelUser}}<p>{{if $many}}{{len .Processes}} {{if $user}}processes of OpenPanel user <a href="/users/{{$user}}" class="font-medium underline underline-offset-4">{{$user}}</a>{{else}}system processes{{end}} are using a lot of resources: {{end}}
+{{- range $i, $p := .Processes}}{{if $i}}, {{end}}<b>{{.Name}}</b> (PID {{if and $many (not $user)}}<a href="/server/processes/{{.PID}}/strace" title="Trace {{.Name}}" class="font-medium underline underline-offset-4">{{.PID}}</a>{{else}}{{.PID}}{{end}}) {{if $many}}at{{else}}is using{{end}} {{printf "%.0f" .CPUPercent}}% CPU and {{printf "%.1f" .MemoryPercent}}% RAM{{end}}.
+{{if $user}}{{if $many}}They run in this user's containers, check the{{else}}It runs in the container of OpenPanel user <a href="/users/{{$user}}" class="font-medium underline underline-offset-4">{{$user}}</a>, check their{{end}} container limits for a misconfiguration or their sites for unusual traffic.
+{{else if $many}}Click a PID to trace what it's doing, or restart its service.
+{{else}}It's a system process, <a href="/server/processes/{{(index .Processes 0).PID}}/strace" class="font-medium underline underline-offset-4">trace it</a> to see what it's doing or restart its service.{{end}}</p>{{end}}
 </div></div>
 {{end}}
                 <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="processes_table">
@@ -128,8 +130,8 @@
                                 </div>
                             </td>
 
-                            <td class="relative px-4 py-2.5 text-xs whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 break-words">
-                            {{.Command}}
+                            <td class="relative w-full px-4 py-2.5 text-xs whitespace-nowrap text-gray-600 dark:text-gray-400">
+                            {{/* one long command would push the whole table off the screen */}}<div class="truncate cursor-pointer" style="contain:inline-size;min-width:8rem" title="Click to show the whole command" onclick="if (!String(getSelection())) ['truncate', 'whitespace-normal', 'break-all'].forEach(c => this.classList.toggle(c))">{{.Command}}</div>
                             </td>                        </tr>
 {{end}}
 {{else}}

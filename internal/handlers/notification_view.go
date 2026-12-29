@@ -26,6 +26,9 @@ type notifView struct {
 	Commands          []string
 	PreLabel, Pre     string
 	Actions, Settings []notifLink
+	Art               *notifArt // drawing next to an alert
+	Small             bool      // an action someone did, only a short row
+	User, Email       string    // whose account it is about, the email only when the message has it
 }
 
 type notifItem struct {
@@ -50,6 +53,11 @@ func (v notifView) Brief() string {
 		s += " · " + v.Note
 	}
 	return s
+}
+
+// OneLine is an action that fits in its title, who it was about and a note
+func (v notifView) OneLine() bool {
+	return v.Small && v.Email == "" && !v.Ring && v.Text == "" && len(v.Stats)+len(v.Items)+len(v.Commands)+len(v.Actions)+len(v.Settings) == 0 && v.Pre == ""
 }
 
 // FirstItems and MoreItems keep long lists short until they are opened
@@ -156,6 +164,7 @@ func newNotifView(n Notification, key string) notifView {
 	}
 	v.Text = strings.TrimSpace(v.Text)
 	v.addLinks(n, key, full)
+	v.setArt(n)
 	switch {
 	case len(v.Commands) > 0 && v.Pre != "":
 		v.PreLabel += " and commands"
@@ -236,6 +245,12 @@ func (v *notifView) fill(n Notification, msg string) {
 				v.PreLabel, v.Pre = "partitions", n.Details.Partitions
 			}
 		}
+
+	case kind == "smart":
+		v.Icon = "disk"
+		v.Value, v.Label = n.Details.Disk, strings.TrimSpace(strings.TrimPrefix(t, "Disk "+n.Details.Disk))
+		v.diskHealth(n.Details)
+		v.Art = newNotifDisk(n.Details, t, n.Severity)
 
 	case kind == "load" || t == "High load from an account at its CPU limit":
 		v.Icon = "load"
@@ -691,6 +706,39 @@ func (v *notifView) fillService(t, msg string) {
 	}
 }
 
+// diskHealth lists what the disk said when the alert was sent, the serial tells which one to pull out of the server
+func (v *notifView) diskHealth(d *NotificationDetails) {
+	add := func(name, text string) {
+		if text != "" {
+			v.Items = append(v.Items, notifItem{Name: name, Text: text})
+		}
+	}
+	add("Model", d.Model)
+	add("Serial", d.Serial)
+	if d.Size > 0 {
+		size := strconv.FormatInt((d.Size+5e8)/1e9, 10) + " GB"
+		if d.Size >= 1e12 {
+			size = strconv.FormatFloat(float64(d.Size/1e11)/10, 'f', -1, 64) + " TB"
+		}
+		kind := d.Type
+		if strings.HasPrefix(d.Disk, "nvme") {
+			kind = "NVMe"
+		}
+		add("Size", strings.TrimSpace(size+" "+kind))
+	}
+	if d.Temp > 0 {
+		add("Temperature", strconv.FormatInt(d.Temp, 10)+" °C")
+	}
+	if d.Hours > 0 {
+		add("Powered on", strconv.FormatInt(d.Hours/24, 10)+" days")
+	}
+	if d.Wear != nil {
+		add("Life used", strconv.FormatInt(*d.Wear, 10)+"%")
+	}
+	add("Bad sectors", strconv.FormatInt(d.BadSectors, 10))
+	add("Unreadable sectors", strconv.FormatInt(d.Unreadable, 10))
+}
+
 // fillAction is for what admins, users and opencli did, the message has the names in quotes
 func (v *notifView) fillAction(n Notification, msg string) {
 	t, q := strings.TrimSpace(n.Title), quotedValues(msg)
@@ -767,6 +815,7 @@ func (v *notifView) fillAction(n Notification, msg string) {
 	case a == "user_transfer":
 		v.Icon = "user"
 		if m := regexp.MustCompile(`^Account (\S+) was transferred from (\S+) in (.+?)\. (.*)$`).FindStringSubmatch(msg); m != nil {
+			v.User = m[1]
 			v.Value, v.ValueHref, v.Note, v.Text = m[1], userLink(m[1]), "From "+m[2]+" in "+m[3], m[4]
 		}
 
@@ -776,12 +825,17 @@ func (v *notifView) fillAction(n Notification, msg string) {
 			return
 		}
 		rest := oneOrMany(afterFirstSentence(msg))
+		v.User = at(0)
 		v.Value, v.ValueHref, v.Text = at(0), userLink(at(0)), ""
 		switch a {
 		case "user_rename":
+			v.User = at(1)
 			v.Value, v.ValueHref, v.Note = at(1), userLink(at(1)), "Was "+at(0)
 		case "user_email", "user_ip":
 			v.Note = "Now " + at(1)
+			if a == "user_email" {
+				v.Email = at(1)
+			}
 		case "user_delete":
 			v.ValueHref = ""
 		case "user_password":
@@ -796,6 +850,7 @@ func (v *notifView) fillAction(n Notification, msg string) {
 				if _, mail, ok := strings.Cut(msg, "email: "); ok {
 					mail, _, _ = strings.Cut(mail, ";")
 					v.Note += " · " + mail
+					v.Email = strings.TrimSpace(mail)
 				}
 			}
 		}

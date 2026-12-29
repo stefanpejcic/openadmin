@@ -99,7 +99,9 @@ type Manager struct {
 	MySQL    *sql.DB
 	Licensed func() bool
 	// DashboardLayout is the admin's saved dashboard layout as json, "null" when there's none
-	DashboardLayout   func(userID int64) string
+	DashboardLayout func(userID int64) string
+	// UIPref is one of the admin's small saved choices, like a closed section
+	UIPref            func(userID int64, key string) string
 	AdminPort         string
 	PublicIP          string
 	Hostname          string

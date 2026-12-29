@@ -20,6 +20,8 @@
     <!-- THEME: light, dark or split (dark sidebar, light content), no saved pick follows the system -->
     <script>(function(){var t=localStorage.getItem('color-theme'),c=document.documentElement.classList;if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){c.add('dark');c.remove('theme-split');}else{c.remove('dark');c.toggle('theme-split',t==='split');}})();</script>
 
+    <script src="{{asset "/static/dist/js/login-move.js"}}" data-page="panel" data-ms="500" data-menu="var(--color-gray-50)"></script>
+
     <!-- opPoll is setInterval for status polls: skipped while the tab is hidden, run right away when it's back, every 5s after the first 10 -->
     <script>window.opPoll=function(fn,ms){var n=0,stopped=false,t;function tick(){if(stopped)return;if(!document.hidden){n++;fn();}t=setTimeout(tick,n>10?Math.max(ms,5000):ms);}function vis(){if(!stopped&&!document.hidden){clearTimeout(t);tick();}}document.addEventListener('visibilitychange',vis);t=setTimeout(tick,ms);return{stop:function(){stopped=true;clearTimeout(t);document.removeEventListener('visibilitychange',vis);}};};window.opStop=function(p){if(p&&p.stop)p.stop();};</script>
 
@@ -33,6 +35,8 @@
     <style>#sidebar{display:none;width:16rem}#header,#no_margin_for_iframe{margin-left:0;transition:margin .15s cubic-bezier(0.16,1,0.3,1)}.sidebar-open #sidebar{display:block}.sidebar-open #header,.sidebar-open #no_margin_for_iframe{margin-left:16rem}@media (max-width:767px){.sidebar-open #header,.sidebar-open #no_margin_for_iframe{margin-left:0}.sidebar-open body::after{content:'';position:fixed;inset:0;z-index:40;background:rgb(3 7 18/.4)}} html.sidebar-open button[onclick="toggleSidebar()"] {cursor: w-resize;} html:not(.sidebar-open) button[onclick="toggleSidebar()"] {cursor: e-resize;}</style>
     <!-- results of the search take the place of the menu -->
     <style>.sidebar-open #sidebar-search-box[data-results]~*{display:none}#filteredDropdown li>div>div{gap:.5rem}#filteredDropdown a:first-child,#filteredDropdown a>span{min-width:0;overflow-wrap:anywhere}#filteredDropdown :is(svg,a+a){flex-shrink:0}</style>
+    <!-- a jump to a section stops below what stays on top: the header and a data-page-bar, lists.js puts their real height in page-bar -->
+    <style>html{scroll-padding-top:calc(var(--page-bar,4rem) + 1.5rem)}main [class*=scroll-mt-]{scroll-margin-top:0}[data-page-bar]{z-index:6}@media(min-width:1024px){html:has([data-page-bar]){--page-bar:10rem}}</style>
     <!-- the menu on the left inside a page: sections of long pages, Modules, Security center and a user -->
     <style>
     :root{--side-nav:16rem}
@@ -57,7 +61,13 @@
     </style>
     <!-- closed sidebar on desktop shrinks to an icon rail, groups open as a flyout on hover -->
     <style>
+    /* busy.js: the spinner takes the place of the icon, a button with a spinner of its own keeps that one */
+    [data-op-busy]{cursor:progress;opacity:.7}
+    [data-op-busy]:has([data-op-spin])>svg:not(.animate-spin){display:none}
+    [data-op-busy]:has(.animate-spin:not([data-op-spin],[style*="display: none"])) [data-op-spin]{display:none}
     #rail-search{display:none}
+    #searchInput:focus~#search-key,#searchInput:not(:placeholder-shown)~#search-key{display:none}
+    @media (hover:none){#search-key{display:none}}
     @media (min-width:768px){
     html:not(.sidebar-open) #sidebar{display:block;width:4rem}
     /* the row at the bottom of the page starts under the sidebar */
@@ -102,9 +112,12 @@
     </style>
 
     <script>(function(){let a=0;function u(){document.body.style.cursor=a>0?"progress":"default"}const f=window.fetch;window.fetch=async function(...args){a++;u();try{return await f.apply(this,args)}finally{a--;u()}};const X=window.XMLHttpRequest;function C(){const x=new X();x.addEventListener("loadstart",()=>{a++;u()});x.addEventListener("loadend",()=>{a--;u()});return x}window.XMLHttpRequest=C})();</script>
+    <script src="{{asset "/static/dist/js/busy.js"}}"></script>
     <link rel="stylesheet" href="{{asset "/static/dist/output.css"}}">
     {{if .CustomCSSEnabled}}<link rel="stylesheet" href="/custom.css">{{end}}
     <script defer src="{{asset "/static/dist/js/layout.js"}}"></script>
+    <script defer src="{{asset "/static/dist/js/lists.js"}}"></script>
+    <script defer src="{{asset "/static/dist/js/refresh.js"}}"></script>
     <script defer src="/static/dist/js/alpine-focus.min.js"></script>
     <script defer src="/static/dist/js/alpinejs3xx.min.js"></script>
 </head>
@@ -132,7 +145,7 @@
                         <div id="sidebar-search-box" data-rail-group data-sidebar="group" class="relative flex w-full min-w-0 flex-col p-2">
                             <button type="button" id="rail-search" aria-label="Search" class="size-10 items-center justify-center rounded-md text-gray-900 transition hover:bg-gray-200/50 dark:text-gray-400 hover:dark:bg-gray-900 hover:dark:text-gray-50 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="shrink-0" aria-hidden="true"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"/></svg></button>
                             <div data-rail-panel data-sidebar="group-content" class="w-full text-sm">
-                                <form x-data="searchDropdown()" x-init="init()" x-effect="$root.closest('#sidebar-search-box').toggleAttribute('data-results', searched)" @click.away="closeDropdown()" @keydown.escape="clearSearch()" @submit.prevent="$el.querySelector('#filteredDropdown a')?.click()" action="./" method="get" autocomplete="off" novalidate="">
+                                <form x-data="searchDropdown()" x-init="init()" x-effect="$root.closest('#sidebar-search-box').toggleAttribute('data-results', searched)" @click.away="closeDropdown()" @keydown.escape="clearSearch(); $event.target.blur()" @submit.prevent="$el.querySelector('#filteredDropdown a')?.click()" action="./" method="get" autocomplete="off" novalidate="">
                                   <div class="relative w-full [&>input]:sm:py-1.5">
                                     <input type="search" x-model="query" @input.debounce.300ms="opSearching($el, handleInput())" id="searchInput" aria-label="Search pages, users and websites" class="relative block w-full appearance-none rounded-md border px-2.5 py-2 shadow-xs outline-none transition sm:text-sm border-gray-300 dark:border-gray-800 text-gray-900 dark:text-gray-50 placeholder-gray-400 dark:placeholder-gray-500 bg-white dark:bg-gray-950 focus:ring-2 focus:ring-blue-200 focus:dark:ring-blue-700/30 focus:border-blue-500 focus:dark:border-blue-700 pl-8" placeholder="Search…">
                                     <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600">
@@ -140,6 +153,7 @@
                                         <path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"/>
                                       </svg>
                                     </div>
+                                    <kbd id="search-key" aria-hidden="true" class="pointer-events-none absolute right-2 inline-flex h-5 min-w-5 items-center justify-center rounded border border-gray-200 bg-gray-50 px-1 font-mono text-[11px] font-medium text-gray-600 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400" style="top:50%;transform:translateY(-50%)">F</kbd>
                                   </div>
                                   <ul x-cloak x-show="dropdownOpen" role="listbox" aria-label="Search results" class="mt-2 space-y-1 text-sm text-gray-900 dark:text-gray-50" id="filteredDropdown">
                                       <template x-for="item in filteredItems" :key="item.id">
@@ -151,14 +165,14 @@
                                   </ul>
                                   <p x-cloak x-show="searched && !dropdownOpen" role="status" class="px-2 pt-4 text-sm text-gray-500 dark:text-gray-500">No results</p>
                                 </form>
-                                <script>function searchDropdown(){return{esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});},query:'',searched:false,dropdownOpen:false,filteredItems:[],isReseller:false,botControl:false,emails:false,PERSON_FILL:'<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M4 22C4 17.5817 7.58172 14 12 14C16.4183 14 20 17.5817 20 22H4ZM12 13C8.685 13 6 10.315 6 7C6 3.685 8.685 1 12 1C15.315 1 18 3.685 18 7C18 10.315 15.315 13 12 13Z"/></svg>',PERSON_FILL_X:'<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M14 14.252V22H4C4 17.5817 7.58172 14 12 14C12.6906 14 13.3608 14.0875 14 14.252ZM12 13C8.685 13 6 10.315 6 7C6 3.685 8.685 1 12 1C15.315 1 18 3.685 18 7C18 10.315 15.315 13 12 13ZM19 16.5858L21.1213 14.4645L22.5355 15.8787L20.4142 18L22.5355 20.1213L21.1213 21.5355L19 19.4142L16.8787 21.5355L15.4645 20.1213L17.5858 18L15.4645 15.8787L16.8787 14.4645L19 16.5858Z"/></svg>',async fetchJSON(url){try{const r=await fetch(url),d=await r.json();return Array.isArray(d)?d:[]}catch{return[]}},async handleInput(){const q=this.query.trim(),seq=this.seq=(this.seq||0)+1,s=q.toLowerCase(),items=[];if(!q){this.searched=this.dropdownOpen=false;return}const pagesReq=this.isReseller?[{name:'My account',link:'/account',description:'Change your password',keywords:['password','profile','account']}].concat(this.botControl?[{name:'AI & Bot Control',link:'/security/bot-control',area:'Security',description:'Allow, rate-limit, or block AI crawlers on the domains of your users.',keywords:['AI bots','crawlers','GPTBot','ClaudeBot','scrapers','bot control']}]:[]):await this.fetchJSON('/search/pages'),usersReq=q?await this.fetchJSON('/search/users/'+encodeURIComponent(q)):[],websitesReq=this.isReseller||!q?[]:await this.fetchJSON('/search/websites/'+encodeURIComponent(q)),emailsReq=this.emails&&q?await this.fetchJSON('/search/emails/'+encodeURIComponent(q)):[];if(seq!==this.seq)return;pagesReq.forEach(item=>{const n=item?.name??'',l=item?.link??'#',d=item?.description??'',a=item?.area??'',k=(item?.keywords??[]).join(' ');if([n,a,k].join(' ').toLowerCase().includes(s))items.push({id:`page-${l}`,html:`<a class="block w-full rounded outline-hidden" href="${this.esc(l)}" title="${this.esc(d)}">${a?this.esc(a)+' › ':''}${this.esc(n)}<span class="mt-0.5 block truncate text-xs text-gray-500">${this.esc(d)}</span></a>`})});usersReq.forEach(n=>{if(!n)return;let srv='';const lm=n.match(/^(.*) \(([^()]+)\)$/);if(lm&&window.clusterGo){n=lm[1];srv=lm[2]};const sus=n.toLowerCase().includes('suspended'),icon=sus?this.PERSON_FILL_X:this.PERSON_FILL;if(n.toLowerCase().startsWith('suspended_')){const dn=n.split('_').pop();items.push({id:`user-${n}`,html:`<a class="flex text-red-600 dark:text-red-500" href="/users/${this.esc(n)}">${icon} &nbsp;<span class="text-sm">${this.esc(dn)}</span></a>`})}else if(n.toLowerCase().includes(s)){const sjs=String(srv).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;');const go=srv?` onclick="event.preventDefault();window.clusterGo('${sjs}',this.getAttribute('href'))"`:'';items.push({id:`user-${n}-${srv}`,html:`<div class="flex justify-between items-center w-full"><a class="flex" href="/users/${this.esc(n)}"${go}>${icon} &nbsp;<span class="text-sm">${this.esc(n)}${srv?`<span class="block text-xs text-gray-500">${this.esc(srv)}</span>`:''}</span></a><a href="/login/token/${this.esc(n)}"${go} title="Login as ${this.esc(n)} into OpenPanel" target="_blank" class="relative inline-flex items-center justify-center border p-1 text-center text-sm font-medium transition-all duration-100 ease-in-out cursor-pointer sm:w-fit sm:mt-0 rounded-md border-gray-300 bg-white text-gray-900 hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 shadow-xs outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg version="1.0" xmlns="http://www.w3.org/2000/svg" width="16" height="18" viewBox="0 0 213 215" preserveAspectRatio="xMidYMid meet" class="align-middle"><g transform="translate(0,215) scale(0.1,-0.1)" fill="currentColor" stroke="none"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"/></g></svg></a></div>`})}});websitesReq.forEach(row=>{const n=Array.isArray(row)?row[0]:'',wsrv=Array.isArray(row)&&row[1]&&window.clusterGo?row[1]:'';if(n&&n.toLowerCase().includes(s))items.push({id:`website-${n}`,html:`<div class="flex justify-between items-center w-full"><a class="flex dropdown-item" href="/domains?q=${encodeURIComponent(n)}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM9.71002 19.6674C8.74743 17.6259 8.15732 15.3742 8.02731 13H4.06189C4.458 16.1765 6.71639 18.7747 9.71002 19.6674ZM10.0307 13C10.1811 15.4388 10.8778 17.7297 12 19.752C13.1222 17.7297 13.8189 15.4388 13.9693 13H10.0307ZM19.9381 13H15.9727C15.8427 15.3742 15.2526 17.6259 14.29 19.6674C17.2836 18.7747 19.542 16.1765 19.9381 13ZM4.06189 11H8.02731C8.15732 8.62577 8.74743 6.37407 9.71002 4.33256C6.71639 5.22533 4.458 7.8235 4.06189 11ZM10.0307 11H13.9693C13.8189 8.56122 13.1222 6.27025 12 4.24799C10.8778 6.27025 10.1811 8.56122 10.0307 11ZM14.29 4.33256C15.2526 6.37407 15.8427 8.62577 15.9727 11H19.9381C19.542 7.8235 17.2836 5.22533 14.29 4.33256Z"/></svg> &nbsp;<span>${this.esc(n)}${wsrv?`<span class="block text-xs text-gray-500">${this.esc(wsrv)}</span>`:''}</span></a><a href="/websites?q=${encodeURIComponent(n)}" title="Show ${this.esc(n)} on the Websites page" class="text-xs text-gray-500 hover:text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-500 dark:hover:text-gray-50">Websites</a></div>`})});emailsReq.forEach(row=>{const e=Array.isArray(row)?row[0]:'',own=Array.isArray(row)?row[1]||'':'',esrv=Array.isArray(row)&&row[2]&&window.clusterGo?row[2]:'';if(!e||!e.toLowerCase().includes(s))return;const ejs=String(esrv).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;');const ego=esrv?` onclick="event.preventDefault();window.clusterGo('${ejs}',this.getAttribute('href'))"`:'';const sub=[own,esrv].filter(Boolean).map(v=>this.esc(v)).join(' · ');items.push({id:`email-${e}-${esrv}`,html:`<div class="flex justify-between items-center w-full"><a class="flex items-center" href="/emails/accounts?q=${encodeURIComponent(e)}"${ego}><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM20 7.23792L12.0718 14.338L4 7.21594V19H20V7.23792ZM4.51146 5L12.0619 11.662L19.501 5H4.51146Z"/></svg> &nbsp;<span class="text-sm">${this.esc(e)}${sub?`<span class="block text-xs text-gray-500">${sub}</span>`:''}</span></a><a href="/emails/webmail/${encodeURIComponent(e)}"${ego} title="Open webmail as ${this.esc(e)}" target="_blank" class="relative inline-flex items-center justify-center border p-1 text-center text-sm font-medium transition-all duration-100 ease-in-out cursor-pointer sm:w-fit sm:mt-0 rounded-md border-gray-300 bg-white text-gray-900 hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 shadow-xs outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="align-middle" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3V5H5V19H19V14H21V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V4C3 3.44772 3.44772 3 4 3H10ZM17.5858 5H13V3H21V11H19V6.41421L12 13.4142L10.5858 12L17.5858 5Z"/></svg></a></div>`})});const heads={page:'Pages',user:'Users',website:'Websites',email:'Emails'},grouped=[];let last='';items.forEach(it=>{const k=it.id.split('-')[0];if(k!==last&&heads[k]){grouped.push({id:'head-'+k,heading:heads[k]});last=k}grouped.push(it)});this.filteredItems=grouped;this.dropdownOpen=items.length>0;this.searched=true},clearSearch(){this.query='';this.handleInput()},closeDropdown(){if(!document.documentElement.classList.contains('sidebar-open'))this.searched=this.dropdownOpen=false},init(){if(window.matchMedia('(min-width: 768px) and (pointer: fine)').matches)this.$nextTick(()=>{if(!document.activeElement?.closest('main'))this.$el.querySelector('#searchInput')?.focus()});this.isReseller={{if .IsReseller}}true{{else}}false{{end}};this.botControl={{if hasModule .EnabledModules "bot_control"}}true{{else}}false{{end}};this.emails={{if eq .LicenseType "Enterprise"}}true{{else}}false{{end}}}}}</script>
+                                <script>function searchDropdown(){return{esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});},query:'',searched:false,dropdownOpen:false,filteredItems:[],isReseller:false,botControl:false,emails:false,PERSON_FILL:'<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M4 22C4 17.5817 7.58172 14 12 14C16.4183 14 20 17.5817 20 22H4ZM12 13C8.685 13 6 10.315 6 7C6 3.685 8.685 1 12 1C15.315 1 18 3.685 18 7C18 10.315 15.315 13 12 13Z"/></svg>',PERSON_FILL_X:'<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M14 14.252V22H4C4 17.5817 7.58172 14 12 14C12.6906 14 13.3608 14.0875 14 14.252ZM12 13C8.685 13 6 10.315 6 7C6 3.685 8.685 1 12 1C15.315 1 18 3.685 18 7C18 10.315 15.315 13 12 13ZM19 16.5858L21.1213 14.4645L22.5355 15.8787L20.4142 18L22.5355 20.1213L21.1213 21.5355L19 19.4142L16.8787 21.5355L15.4645 20.1213L17.5858 18L15.4645 15.8787L16.8787 14.4645L19 16.5858Z"/></svg>',async fetchJSON(url){try{const r=await fetch(url),d=await r.json();return Array.isArray(d)?d:[]}catch{return[]}},async handleInput(){const q=this.query.trim(),seq=this.seq=(this.seq||0)+1,s=q.toLowerCase(),items=[];if(!q){this.searched=this.dropdownOpen=false;return}const pagesReq=this.isReseller?[{name:'My account',link:'/account',description:'Change your password',keywords:['password','profile','account']}].concat(this.botControl?[{name:'AI & Bot Control',link:'/security/bot-control',area:'Security',description:'Allow, rate-limit, or block AI crawlers on the domains of your users.',keywords:['AI bots','crawlers','GPTBot','ClaudeBot','scrapers','bot control']}]:[]):await this.fetchJSON('/search/pages'),usersReq=q?await this.fetchJSON('/search/users/'+encodeURIComponent(q)):[],websitesReq=this.isReseller||!q?[]:await this.fetchJSON('/search/websites/'+encodeURIComponent(q)),emailsReq=this.emails&&q?await this.fetchJSON('/search/emails/'+encodeURIComponent(q)):[];if(seq!==this.seq)return;pagesReq.forEach(item=>{const n=item?.name??'',l=item?.link??'#',d=item?.description??'',a=item?.area??'',k=(item?.keywords??[]).join(' ');if([n,a,k].join(' ').toLowerCase().includes(s))items.push({id:`page-${l}`,html:`<a class="block w-full rounded outline-hidden" href="${this.esc(l)}" title="${this.esc(d)}">${a?this.esc(a)+' › ':''}${this.esc(n)}<span class="mt-0.5 block truncate text-xs text-gray-500">${this.esc(d)}</span></a>`})});usersReq.forEach(n=>{if(!n)return;let srv='';const lm=n.match(/^(.*) \(([^()]+)\)$/);if(lm&&window.clusterGo){n=lm[1];srv=lm[2]};const sus=n.toLowerCase().includes('suspended'),icon=sus?this.PERSON_FILL_X:this.PERSON_FILL;if(n.toLowerCase().startsWith('suspended_')){const dn=n.split('_').pop();items.push({id:`user-${n}`,html:`<a class="flex text-red-600 dark:text-red-500" href="/users/${this.esc(n)}">${icon} &nbsp;<span class="text-sm">${this.esc(dn)}</span></a>`})}else if(n.toLowerCase().includes(s)){const sjs=String(srv).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;');const go=srv?` onclick="event.preventDefault();window.clusterGo('${sjs}',this.getAttribute('href'))"`:'';items.push({id:`user-${n}-${srv}`,html:`<div class="flex justify-between items-center w-full"><a class="flex" href="/users/${this.esc(n)}"${go}>${icon} &nbsp;<span class="text-sm">${this.esc(n)}${srv?`<span class="block text-xs text-gray-500">${this.esc(srv)}</span>`:''}</span></a><a href="/login/token/${this.esc(n)}"${go} title="Login as ${this.esc(n)} into OpenPanel" target="_blank" class="relative inline-flex items-center justify-center border p-1 text-center text-sm font-medium transition-all duration-100 ease-in-out cursor-pointer sm:w-fit sm:mt-0 rounded-md border-gray-300 bg-white text-gray-900 hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 shadow-xs outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg version="1.0" xmlns="http://www.w3.org/2000/svg" width="16" height="18" viewBox="0 0 213 215" preserveAspectRatio="xMidYMid meet" class="align-middle"><g transform="translate(0,215) scale(0.1,-0.1)" fill="currentColor" stroke="none"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"/></g></svg></a></div>`})}});websitesReq.forEach(row=>{const n=Array.isArray(row)?row[0]:'',wsrv=Array.isArray(row)&&row[1]&&window.clusterGo?row[1]:'';if(n&&n.toLowerCase().includes(s))items.push({id:`website-${n}`,html:`<div class="flex justify-between items-center w-full"><a class="flex dropdown-item" href="/domains?q=${encodeURIComponent(n)}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM9.71002 19.6674C8.74743 17.6259 8.15732 15.3742 8.02731 13H4.06189C4.458 16.1765 6.71639 18.7747 9.71002 19.6674ZM10.0307 13C10.1811 15.4388 10.8778 17.7297 12 19.752C13.1222 17.7297 13.8189 15.4388 13.9693 13H10.0307ZM19.9381 13H15.9727C15.8427 15.3742 15.2526 17.6259 14.29 19.6674C17.2836 18.7747 19.542 16.1765 19.9381 13ZM4.06189 11H8.02731C8.15732 8.62577 8.74743 6.37407 9.71002 4.33256C6.71639 5.22533 4.458 7.8235 4.06189 11ZM10.0307 11H13.9693C13.8189 8.56122 13.1222 6.27025 12 4.24799C10.8778 6.27025 10.1811 8.56122 10.0307 11ZM14.29 4.33256C15.2526 6.37407 15.8427 8.62577 15.9727 11H19.9381C19.542 7.8235 17.2836 5.22533 14.29 4.33256Z"/></svg> &nbsp;<span>${this.esc(n)}${wsrv?`<span class="block text-xs text-gray-500">${this.esc(wsrv)}</span>`:''}</span></a><a href="/websites?q=${encodeURIComponent(n)}" title="Show ${this.esc(n)} on the Websites page" class="text-xs text-gray-500 hover:text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-500 dark:hover:text-gray-50">Websites</a></div>`})});emailsReq.forEach(row=>{const e=Array.isArray(row)?row[0]:'',own=Array.isArray(row)?row[1]||'':'',esrv=Array.isArray(row)&&row[2]&&window.clusterGo?row[2]:'';if(!e||!e.toLowerCase().includes(s))return;const ejs=String(esrv).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;');const ego=esrv?` onclick="event.preventDefault();window.clusterGo('${ejs}',this.getAttribute('href'))"`:'';const sub=[own,esrv].filter(Boolean).map(v=>this.esc(v)).join(' · ');items.push({id:`email-${e}-${esrv}`,html:`<div class="flex justify-between items-center w-full"><a class="flex items-center" href="/emails/accounts?q=${encodeURIComponent(e)}"${ego}><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM20 7.23792L12.0718 14.338L4 7.21594V19H20V7.23792ZM4.51146 5L12.0619 11.662L19.501 5H4.51146Z"/></svg> &nbsp;<span class="text-sm">${this.esc(e)}${sub?`<span class="block text-xs text-gray-500">${sub}</span>`:''}</span></a><a href="/emails/webmail/${encodeURIComponent(e)}"${ego} title="Open webmail as ${this.esc(e)}" target="_blank" class="relative inline-flex items-center justify-center border p-1 text-center text-sm font-medium transition-all duration-100 ease-in-out cursor-pointer sm:w-fit sm:mt-0 rounded-md border-gray-300 bg-white text-gray-900 hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 shadow-xs outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" class="align-middle" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3V5H5V19H19V14H21V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V4C3 3.44772 3.44772 3 4 3H10ZM17.5858 5H13V3H21V11H19V6.41421L12 13.4142L10.5858 12L17.5858 5Z"/></svg></a></div>`})});const heads={page:'Pages',user:'Users',website:'Websites',email:'Emails'},grouped=[];let last='';items.forEach(it=>{const k=it.id.split('-')[0];if(k!==last&&heads[k]){grouped.push({id:'head-'+k,heading:heads[k]});last=k}grouped.push(it)});this.filteredItems=grouped;this.dropdownOpen=items.length>0;this.searched=true},clearSearch(){this.query='';this.handleInput()},closeDropdown(){if(!document.documentElement.classList.contains('sidebar-open'))this.searched=this.dropdownOpen=false},init(){this.isReseller={{if .IsReseller}}true{{else}}false{{end}};this.botControl={{if hasModule .EnabledModules "bot_control"}}true{{else}}false{{end}};this.emails={{if eq .LicenseType "Enterprise"}}true{{else}}false{{end}}}}}</script>
                         </div>
                     </div>
 
                     <div id="top-menu" data-sidebar="group" class="relative flex w-full min-w-0 flex-col p-2 pt-0">
                         <div data-sidebar="group-content" class="w-full text-sm">
                             <ul data-sidebar="menu" class="flex w-full min-w-0 flex-col gap-1 space-y-1">
-                                <li><a data-active="{{if or (hasPrefix .CurrentPath "/dashboard") (eq .CurrentPath "/")}}true{{else}}false{{end}}" class="flex items-center justify-between rounded-md p-2 text-base transition hover:bg-gray-200/50 sm:text-sm hover:dark:bg-gray-900 text-gray-900 dark:text-gray-400 hover:dark:text-gray-50 data-[active=true]:text-blue-600 data-[active=true]:dark:text-blue-500 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/dashboard"><span class="flex items-center gap-x-2.5"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" class="remixicon size-[18px] shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M21 20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V9.48907C3 9.18048 3.14247 8.88917 3.38606 8.69972L11.3861 2.47749C11.7472 2.19663 12.2528 2.19663 12.6139 2.47749L20.6139 8.69972C20.8575 8.88917 21 9.18048 21 9.48907V20ZM19 19V9.97815L12 4.53371L5 9.97815V19H19Z"/></svg>Dashboard</span></a></li>
+                                <li><a data-active="{{if or (hasPrefix .CurrentPath "/dashboard") (eq .CurrentPath "/") (hasPrefix .CurrentPath "/server/cluster")}}true{{else}}false{{end}}" class="flex items-center justify-between rounded-md p-2 text-base transition hover:bg-gray-200/50 sm:text-sm hover:dark:bg-gray-900 text-gray-900 dark:text-gray-400 hover:dark:text-gray-50 data-[active=true]:text-blue-600 data-[active=true]:dark:text-blue-500 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/dashboard"><span class="flex items-center gap-x-2.5"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" class="remixicon size-[18px] shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M21 20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V9.48907C3 9.18048 3.14247 8.88917 3.38606 8.69972L11.3861 2.47749C11.7472 2.19663 12.2528 2.19663 12.6139 2.47749L20.6139 8.69972C20.8575 8.88917 21 9.18048 21 9.48907V20ZM19 19V9.97815L12 4.53371L5 9.97815V19H19Z"/></svg>Dashboard</span></a></li>
                                 {{if not .IsReseller}}
                                 <li><a id="tour-notifications-link" data-active="{{if hasPrefix .CurrentPath "/notifications"}}true{{else}}false{{end}}" class="flex items-center justify-between rounded-md p-2 text-base transition hover:bg-gray-200/50 sm:text-sm hover:dark:bg-gray-900 text-gray-900 dark:text-gray-400 hover:dark:text-gray-50 data-[active=true]:text-blue-600 data-[active=true]:dark:text-blue-500 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/notifications"><span class="flex items-center gap-x-2.5"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M13.3414 4C13.1203 4.62556 13 5.29873 13 6H5V20H19V12C19.7013 12 20.3744 11.8797 21 11.6586V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V5C3 4.44772 3.44772 4 4 4H13.3414ZM19 8C20.1046 8 21 7.10457 21 6C21 4.89543 20.1046 4 19 4C17.8954 4 17 4.89543 17 6C17 7.10457 17.8954 8 19 8ZM19 10C16.7909 10 15 8.20914 15 6C15 3.79086 16.7909 2 19 2C21.2091 2 23 3.79086 23 6C23 8.20914 21.2091 10 19 10Z"/></svg>Notifications</span>{{if .UnreadNotifications}}<span data-nav-badge class="inline-flex size-5 items-center justify-center rounded bg-blue-100 text-sm font-medium text-blue-600 sm:text-xs dark:bg-blue-500/10 dark:text-blue-500">{{if gt .UnreadNotifications 30}}20+{{else}}{{.UnreadNotifications}}{{end}}</span>{{end}}</a></li>
                                 <li id="tour-recent-menu" x-data="{ open: true, active: false }" class="relative"><button @click="open = !open" class="flex w-full items-center justify-between gap-x-2.5 rounded-md p-2 text-base text-gray-900 transition hover:bg-gray-200/50 sm:text-sm dark:text-gray-400 hover:dark:bg-gray-900 hover:dark:text-gray-50 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500 cursor-pointer"><div class="flex items-center gap-2.5"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M5.82843 6.99955L8.36396 9.53509L6.94975 10.9493L2 5.99955L6.94975 1.0498L8.36396 2.46402L5.82843 4.99955H13C17.4183 4.99955 21 8.58127 21 12.9996C21 17.4178 17.4183 20.9996 13 20.9996H4V18.9996H13C16.3137 18.9996 19 16.3133 19 12.9996C19 9.68584 16.3137 6.99955 13 6.99955H5.82843Z"/></svg> Recent</div><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon rotate-0 size-5 shrink-0 transform text-gray-400 transition-transform duration-150 ease-in-out dark:text-gray-600 rotate-180" :class="{ 'rotate-180': open }"><path d="M12 16L6 10H18L12 16Z"></path></svg></button><ul x-show="open || active" x-transition:enter="transition-opacity duration-150 ease-accordion" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity duration-100 ease-accordion" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="relative space-y-1 border-l border-transparent"><div id="recent-list" data-empty="No recent pages" class="relative z-40 overflow-hidden min-w-48 text-gray-900 will-change-[transform,opacity]"></div></ul></li>
@@ -740,53 +754,10 @@
             </a>
         </li>
 
-        <!-- Crons -->
-        <li>
-            <a data-active="{{if hasPrefix .CurrentPath "/server/crons"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/crons">
-                Scheduled actions
-            </a>
-        </li>
-
-        <!-- Web and Docker Terminal -->
-        <li>
-            <a data-active="{{if hasPrefix .CurrentPath "/terminal"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/terminal">
-                Terminal
-            </a>
-        </li>
-
         <!-- Processes -->
         <li>
             <a data-active="{{if hasPrefix .CurrentPath "/server/processes"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/processes">
                 Process manager
-            </a>
-        </li>
-
-
-        {{if .IsAdmin}}
-        <!-- Change root password Link -->
-        <li>
-            <a data-active="{{if hasPrefix .CurrentPath "/server/root-password"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/root-password">
-                Change root password
-            </a>
-        </li>
-        {{end}}
-
-        <!-- SSH Access Link -->
-        <li>
-            <a data-active="{{if hasPrefix .CurrentPath "/server/ssh"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/ssh">
-                SSH Access
-            </a>
-        </li>
-
-        <!-- Reboot -->
-        <li>
-            <a data-active="{{if hasPrefix .CurrentPath "/server/reboot"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/reboot">Server reboot</a>
-        </li>
-
-        <!-- Server time -->
-        <li>
-            <a data-active="{{if hasPrefix .CurrentPath "/server/timezone"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/timezone">
-                Server time
             </a>
         </li>
 
@@ -797,22 +768,57 @@
                 Swap
             </a>
         </li>
+        {{end}}
 
+        <!-- Web and Docker Terminal -->
+        <li>
+            <a data-active="{{if hasPrefix .CurrentPath "/terminal"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/terminal">
+                Terminal
+            </a>
+        </li>
+
+        <!-- SSH Access Link -->
+        <li>
+            <a data-active="{{if hasPrefix .CurrentPath "/server/ssh"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/ssh">
+                SSH Access
+            </a>
+        </li>
+
+        {{if .IsAdmin}}
+        <!-- Change root password Link -->
+        <li>
+            <a data-active="{{if hasPrefix .CurrentPath "/server/root-password"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/root-password">
+                Change root password
+            </a>
+        </li>
+        {{end}}
+
+        <!-- Crons -->
+        <li>
+            <a data-active="{{if hasPrefix .CurrentPath "/server/crons"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/crons">
+                Scheduled actions
+            </a>
+        </li>
+
+        <!-- Server time -->
+        <li>
+            <a data-active="{{if hasPrefix .CurrentPath "/server/timezone"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/timezone">
+                Server time
+            </a>
+        </li>
+
+        <!-- Reboot -->
+        <li>
+            <a data-active="{{if hasPrefix .CurrentPath "/server/reboot"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/reboot">Server reboot</a>
+        </li>
+
+        {{if not .IsReseller}}
         <!-- Migrate -->
         <li>
             <a data-active="{{if hasPrefix .CurrentPath "/server/migrate"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/migrate">
                 Migrate
             </a>
         </li>
-        {{if eq .LicenseType "Enterprise"}}
-        <!-- Multi-server -->
-        <li>
-            <a data-active="{{if hasPrefix .CurrentPath "/server/cluster"}}true{{else}}false{{end}}" class="relative flex gap-2 rounded-md py-1.5 pl-9 pr-3 text-base transition sm:text-sm text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 data-[active=true]:rounded-md data-[active=true]:bg-white data-[active=true]:text-blue-600 data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-gray-200 data-[active=true]:dark:bg-gray-900 data-[active=true]:dark:text-blue-500 data-[active=true]:dark:ring-gray-800 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500" href="/server/cluster">
-                Multi-server
-            </a>
-        </li>
-        {{end}}
-
         {{end}}
 
     </ul>
@@ -923,33 +929,10 @@
                     class="group/DropdownMenuItem relative flex cursor-pointer select-none items-center rounded-md py-1.5 pl-2 pr-1 outline-none transition-colors data-[state=checked]:font-semibold sm:text-sm text-gray-900 dark:text-gray-50 data-[disabled]:pointer-events-none data-[disabled]:text-gray-400 data-[disabled]:hover:bg-none dark:data-[disabled]:text-gray-600 focus-visible:bg-gray-100 focus-visible:dark:bg-gray-900 hover:bg-gray-100 hover:dark:bg-gray-900"
                     tabindex="-1"
                     data-orientation="vertical"
-                    href="https://openpanel.com/docs/admin/intro/"
+                    href="{{or .HelpURL "https://openpanel.com/docs/admin/intro/"}}"
                     target="_blank"
                 >
                     Documentation
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                       
-                       
-                       
-                       
-                       
-                       
-                        class="remixicon mb-1 ml-1 size-3 shrink-0 text-gray-500"
-                        aria-hidden="true"
-                     viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg>
-                </a>
-                <a
-                    role="menuitem"
-                    class="group/DropdownMenuItem relative flex cursor-pointer select-none items-center rounded-md py-1.5 pl-2 pr-1 outline-none transition-colors data-[state=checked]:font-semibold sm:text-sm text-gray-900 dark:text-gray-50 data-[disabled]:pointer-events-none data-[disabled]:text-gray-400 data-[disabled]:hover:bg-none dark:data-[disabled]:text-gray-600 focus-visible:bg-gray-100 focus-visible:dark:bg-gray-900 hover:bg-gray-100 hover:dark:bg-gray-900"
-                    href="https://github.com/stefanpejcic/OpenPanel/discussions"
-                    target="_blank"
-                    tabindex="-1"
-                    data-orientation="vertical"
-                >
-                    GitHub Discussions
                     <svg
                         xmlns="http://www.w3.org/2000/svg"
                         width="24"
@@ -1060,6 +1043,14 @@
             timer = setTimeout(() => { if (!current?.querySelector('input')?.value) close(); }, 250);
         });
         side.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+        // the F key, layout.js sends it
+        window.addEventListener('op-search', () => {
+            const box = document.getElementById('sidebar-search-box'), input = document.getElementById('searchInput');
+            if (rail()) open(box);
+            else if (!document.documentElement.classList.contains('sidebar-open')) toggleSidebar();
+            input.focus();
+            input.select();
+        });
         // touch has no hover, a tap on the group icon toggles its flyout
         side.addEventListener('click', (e) => {
             if (!rail()) return;
@@ -1207,21 +1198,20 @@
                 {{end}}
             </div>
 
-            <div class="shrink-0 space-x-2">
+            <div class="flex shrink-0 items-center gap-2">
                 {{template "chrome_restart_needed" .}}
+                <button type="button" id="op-messages-btn" data-user="{{.CurrentUser}}" aria-label="Recent messages" title="Recent messages" aria-expanded="false" aria-controls="op-messages" class="relative flex size-9 items-center justify-center rounded-md text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-50 outline outline-0 outline-blue-500 focus-visible:outline-2">
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v4h4M4.5 9a8.5 8.5 0 1 1-1 4M12 8v4.5l3 2"/></svg>
+                    <span data-unseen hidden class="absolute rounded-full bg-red-500" style="top:6px;right:6px;width:8px;height:8px"><span class="sr-only">New errors</span></span>
+                </button>
                 {{template "chrome_sse_tab" .}}
             </div>
         </header>
 
             <!-- toasts -->
-            <style>
-                /* center toasts below the sm breakpoint, desktop keeps bottom-right */
-                @media (max-width: 639.98px) {
-                    #toast-container { left: 50%; transform: translateX(-50%); width: calc(100% - 2rem); }
-                    #toast-container > * { width: 100%; }
-                }
-            </style>
-            <div id="toast-container" class="fixed bottom-4 z-50 flex flex-col gap-3 sm:bottom-6 sm:right-6 sm:w-96"></div>
+            {{/* showtoasts.min.js styles both */}}
+            <div id="toast-container"></div>
+            <div id="op-messages" role="region" aria-label="Recent messages" hidden></div>
             <!-- END toasts -->
 {{end}}
 
@@ -1355,7 +1345,7 @@
 
 {{template "chrome_shortcuts" .}}
 
-<div id="page-links" class="relative mt-4 mb-2 flex items-center justify-end gap-x-4 bottom-0 right-0 ">{{if .HelpURL}}<a href="{{.HelpURL}}" target="_blank" rel="noopener" class="flex items-center gap-x-1 rounded-sm text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 max-sm:mr-4"><svg class="remixicon size-4 shrink-0 text-inherit" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 15H13V17H11V15ZM13 13.3551V14H11V12.5C11 11.9477 11.4477 11.5 12 11.5C12.8284 11.5 13.5 10.8284 13.5 10C13.5 9.17157 12.8284 8.5 12 8.5C11.2723 8.5 10.6656 9.01823 10.5288 9.70577L8.56731 9.31346C8.88637 7.70919 10.302 6.5 12 6.5C13.933 6.5 15.5 8.067 15.5 10C15.5 11.5855 14.4457 12.9248 13 13.3551Z"/></svg>Documentation</a>{{end}}<a id="tour-report-bug-link" class="group hidden items-center sm:flex space-x-0.5 text-xs text-gray-500 hover:text-gray-700" href="https://github.com/stefanpejcic/OpenPanel/issues/new?template=1_Bug_report.yaml&affected-versions={{.PanelVersion}}&os=Ubuntu&title=Bug%20in%20OpenAdmin%20UI" target="_blank" rel="noopener noreferrer"><span class="text-inherit">Found a bug? Let us know</span><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-4 text-inherit"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"></path></svg></a></div>
+<div id="page-links" class="relative mt-4 mb-2 flex items-center justify-end gap-x-4 bottom-0 right-0 "><a id="tour-report-bug-link" class="group hidden items-center sm:flex space-x-0.5 text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300" href="https://github.com/stefanpejcic/OpenPanel/issues/new?template=1_Bug_report.yaml&affected-versions={{.PanelVersion}}&os=Ubuntu&title=Bug%20in%20OpenAdmin%20UI" target="_blank" rel="noopener noreferrer"><span class="text-inherit">Found a bug? Let us know</span><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-4 text-inherit"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"></path></svg></a></div>
 {{end}}
 
 {{define "traffic_graph"}}{{/* requests per hour, traffic-graph.js shows the numbers */}}
@@ -1404,7 +1394,7 @@
 
 {{define "chrome_scripts_bottom"}}
     <!-- Toasts JS -->
-    <script defer src="/static/pages/showtoasts.min.js?ver=1.2.0"></script>
+    <script defer src="{{asset "/static/pages/showtoasts.min.js"}}"></script>
 
     <!-- #555 -->
     <script defer src="/static/dist/js/human_readable_date.js?ver=1.1.2"></script>

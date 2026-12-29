@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -169,5 +170,21 @@ func TestServeFileRejectsUnlistedFile(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("expected 404 for a non-allowlisted filename, got %d", resp.StatusCode)
+	}
+}
+
+func TestServeFileUnknownPageGetsTheErrorPage(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{filename}", (&GeneralStatic{}).ServeFile)
+	get := func(path string) string {
+		rec := httptest.NewRecorder()
+		loggedIn(mux).ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("%s got %d", path, rec.Code)
+		}
+		return rec.Body.String()
+	}
+	if !strings.Contains(get("/domans"), `id="error-page"`) || strings.Contains(get("/nope.txt"), "</html>") {
+		t.Fatal("a page address gets the error page, a file stays plain")
 	}
 }
