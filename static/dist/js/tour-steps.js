@@ -13,11 +13,18 @@ window.TOUR_HOOKS = {
     }
 };
 
+// not in the menu without an Enterprise license
+window.TOUR_ENTERPRISE_PATHS = ['/resellers', '/user/import', '/domains/dns-cluster', '/services/ftp'];
+
+// the only pages of the tour a reseller can open
+window.TOUR_RESELLER_PATHS = ['/dashboard', '/plans', '/features', '/users', '/user/new', '/user/import', '/domains', '/domains/dns', '/services/ftp', '/security/2fa', '/security/passkeys', '/server/resource-usage', '/settings/locales'];
+
+// element can list several targets, the first one that shows on the page is used
 window.TOUR_STEPS = [
     {
         path: '/dashboard',
         element: '#tour-resource-usage',
-        title: 'Resource Usage',
+        title: 'Resource usage',
         description: 'Updated periodically. Hover over it to see details like CPU cores or partition names. Click it to jump to Process Manager, sorted by that resource so you can see exactly what’s using it.',
         side: 'bottom',
         align: 'end'
@@ -25,8 +32,8 @@ window.TOUR_STEPS = [
     {
         path: '/dashboard',
         element: '#tour-quick-summary',
-        title: 'Quick Summary',
-        description: 'A live summary of your current Servers, Containers, Accounts, Domains, Packages and more, added up over all servers on a multi-server master.',
+        title: 'Quick summary',
+        description: 'How many servers, containers, users, domains, websites and packages you have, added up over all servers on a multi-server master.',
         side: 'bottom',
         align: 'start'
     },
@@ -34,7 +41,15 @@ window.TOUR_STEPS = [
         path: '/dashboard',
         element: '#page-tabs',
         title: 'Dashboard tabs',
-        description: 'Notifications, the Daily Summary of all accounts and your License are tabs next to the Dashboard. An orange exclamation mark on Daily Summary means something needs attention.',
+        description: 'Notifications, the daily summary of all accounts and your license are tabs next to the dashboard. An orange mark on Daily summary means something needs attention.',
+        side: 'bottom',
+        align: 'start'
+    },
+    {
+        path: '/dashboard',
+        element: '#page-tabs a[href="/server/cluster"]',
+        title: 'Multi-server',
+        description: 'Add your other servers here and manage all of them from this panel.',
         side: 'bottom',
         align: 'start'
     },
@@ -42,7 +57,7 @@ window.TOUR_STEPS = [
         path: '/dashboard',
         element: '#tour-usage-graphs',
         title: 'Widgets',
-        description: 'Hover over a widget to drag it to another place or make it 1/3, 2/3 or full width, and use the arrow to collapse it. Your layout is saved on your account. On a multi-server master, each server gets its own line in Resource Usage, click a server name to show only that one.',
+        description: 'Hover over a widget to drag it to another place or change its size, and use the arrow to collapse it. Your layout is saved on your account. On a multi-server master, each server gets its own line in Resource usage, click a server name to show only that one.',
         side: 'bottom',
         align: 'start'
     },
@@ -65,7 +80,7 @@ window.TOUR_STEPS = [
     {
         path: '/dashboard',
         element: '#tour-user-activity',
-        title: 'User Activity',
+        title: 'User activity',
         description: 'The combined activity log for all users. OpenPanel records 260+ actions across the panel for full transparency.',
         side: 'top',
         align: 'start'
@@ -73,15 +88,15 @@ window.TOUR_STEPS = [
     {
         path: '/dashboard',
         element: '#tour-latest-news',
-        title: 'Latest News',
-        description: 'Articles from the OpenPanel blog — mostly new major features, or tips and tricks.',
+        title: 'Latest news',
+        description: 'Articles from the OpenPanel blog, mostly new features, tips and tricks.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/dashboard',
         element: '#tour-system-info',
-        title: 'System Information',
+        title: 'System information',
         description: 'General info about your server: uptime, hostname, OS and more.',
         side: 'top',
         align: 'start'
@@ -90,7 +105,7 @@ window.TOUR_STEPS = [
         path: '/dashboard',
         element: '#searchInput',
         title: 'Search',
-        description: 'Quickly find any feature, or search for a user. Click a username to view their profile, or the OpenPanel icon next to it to impersonate them.',
+        description: 'Quickly find any page, user or website. Click a username to view their profile, or the OpenPanel icon next to it to log in as them.',
         side: 'right',
         align: 'start'
     },
@@ -98,7 +113,7 @@ window.TOUR_STEPS = [
         path: '/dashboard',
         element: '#tour-notifications-link',
         title: 'Notifications',
-        description: 'Shows a tooltip when system alerts are available. Notifications are customizable from Settings → Notifications.',
+        description: 'Shows how many alerts you haven’t read. Choose what you get notified about in Settings → Notifications.',
         side: 'right',
         align: 'start'
     },
@@ -112,59 +127,68 @@ window.TOUR_STEPS = [
     },
     {
         path: '/dashboard',
-        element: '#tour-main-menu',
-        title: 'Main Menu',
-        description: 'Accounts, Hosting Plans, Domains, Settings and the rest of OpenPanel’s features live here. With the Modern menu style, each area’s pages are tabs at the top of the page.',
+        element: '#tour-main-menu, #sidebar_toggle_button',
+        title: 'Main menu',
+        description: 'Accounts, hosting plans, domains, settings and the rest of OpenPanel’s features live here. With the Modern menu style, each area’s pages are tabs at the top of the page.',
+        side: 'right',
+        align: 'start'
+    },
+    {
+        path: '/dashboard',
+        element: '#server-menu',
+        title: 'Server',
+        description: 'Everything about the server itself: resource usage, processes, swap, SSH access, root password, server time, reboot and migration.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/dashboard',
         element: '#popup-menu',
-        title: 'Profile Menu',
-        description: 'Click your profile at the bottom of the sidebar to see the OpenPanel version, switch Dark theme, or sign out.',
+        title: 'Profile menu',
+        description: 'Click your profile at the bottom of the sidebar to see the OpenPanel version, change the theme, open the documentation of the page you’re on, or sign out.',
         side: 'right',
         align: 'start',
+        opener: '#user-btn-info',
         beforeShow: 'openProfileMenu',
         beforeHide: 'closeProfileMenu'
     },
     {
         path: '/dashboard',
         element: '#tour-report-bug-link',
-        title: 'Found a Bug?',
-        description: 'Help us improve by reporting any bugs directly on GitHub to our developers.',
+        title: 'Found a bug?',
+        description: 'Help us improve by reporting bugs to our developers on GitHub.',
         side: 'top',
         align: 'end'
     },
     {
         path: '/license',
         element: '#license-key',
-        title: 'License Key',
-        description: 'Add your OpenPanel Enterprise license key to unlock additional features: DNS clustering, MariaDB, unlimited user accounts, FTP, Emails and more.',
+        title: 'License key',
+        description: 'Add your OpenPanel Enterprise key to unlock more features: unlimited accounts, emails, FTP, resellers, multi-server and more.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/license',
         element: '#save_license_btn',
-        title: 'Save Key',
-        description: 'Add the license key, then restart the admin panel to upgrade.',
+        title: 'Save key',
+        description: 'Click Save key, then Restart OpenAdmin in the message that shows up.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/license',
         element: '#tour-generate-report-btn',
-        title: 'Generate Report',
-        description: 'When you need support, click Generate Report.',
+        title: 'Generate report',
+        description: 'When you ask for help, generate a report about this server and add it to your question.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/settings/general',
         element: '#page-tabs',
-        title: 'Page Tabs',
-        description: 'With the Modern menu style, related pages are tabs up here - General, OpenPanel, User Defaults, Modules and more. Every area of the menu works the same way.',
+        title: 'Page tabs',
+        description: 'With the Modern menu style, related pages are tabs up here: General, OpenPanel, User defaults, Modules and more. Every area of the menu works the same way.',
         side: 'bottom',
         align: 'start'
     },
@@ -187,23 +211,23 @@ window.TOUR_STEPS = [
     {
         path: '/settings/general',
         element: '#devmode',
-        title: 'Debugging (Dev Mode)',
-        description: 'Dev Mode logs detailed info for both the user and admin panels. This should stay off in production and only be used when debugging something.',
+        title: 'Debugging (dev mode)',
+        description: 'Dev mode logs detailed info for both the user and admin panels. Keep it off in production and only use it when debugging something.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/open-panel',
         element: '#brand',
-        title: 'Brand / Logo',
-        description: 'Configure branding by setting a custom logo - link to an image from your website.',
+        title: 'Branding',
+        description: 'Set the name, logo and favicon users see. Upload an image or use a link to one.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/open-panel',
         element: '#tour-menu-style',
-        title: 'Menu Style',
+        title: 'Menu style',
         description: 'Choose the default menu for OpenPanel users - Classic, with expandable groups, or Modern, with one link per area and its pages as tabs. It also switches the OpenAdmin menu right after saving.',
         side: 'bottom',
         align: 'start'
@@ -211,7 +235,7 @@ window.TOUR_STEPS = [
     {
         path: '/settings/open-panel',
         element: '#nameservers',
-        title: 'Nameservers',
+        title: 'Domains & DNS',
         description: 'Configure nameservers if you’ll be using DNS on this server. If not - for example if you’re using Cloudflare NS - you can skip this.',
         side: 'right',
         align: 'start'
@@ -219,8 +243,8 @@ window.TOUR_STEPS = [
     {
         path: '/settings/open-panel',
         element: '#tour-save-openpanel-btn',
-        title: 'Save Changes',
-        description: 'Click Save Changes when done.',
+        title: 'Save changes',
+        description: 'Click Save changes when done.',
         side: 'bottom',
         align: 'end'
     },
@@ -228,31 +252,15 @@ window.TOUR_STEPS = [
         path: '/notifications',
         element: '#tour-notifications-table',
         title: 'Notifications',
-        description: 'View your notifications - these include both system alerts and alerts on selected user/admin panel actions.',
+        description: 'System alerts and selected user and admin actions. Click one in the list to see its details, where you can acknowledge, snooze or delete it.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/notifications',
-        element: '#tour-notification-details',
-        title: 'Details',
-        description: 'If extra info is available for a notification, it shows up in the Details column.',
-        side: 'bottom',
-        align: 'start'
-    },
-    {
-        path: '/notifications',
-        element: '#tour-notification-actions',
-        title: 'Actions',
-        description: 'Click the check icon to dismiss a notification (marks it as read, so it can re-trigger if the issue reoccurs), or the trash icon to delete it.',
-        side: 'left',
-        align: 'start'
-    },
-    {
-        path: '/notifications',
         element: '#tour-bulk-actions',
-        title: 'Bulk Actions',
-        description: 'Click Acknowledge All or Delete All to perform the action on every notification at once.',
+        title: 'Bulk actions',
+        description: 'Click Acknowledge all or Delete all to do it for every notification at once.',
         side: 'bottom',
         align: 'end'
     },
@@ -267,8 +275,8 @@ window.TOUR_STEPS = [
     {
         path: '/notifications',
         element: '#tour-edit-settings-link',
-        title: 'Edit Settings',
-        description: 'Click Edit Settings to customize your notification preferences.',
+        title: 'Edit settings',
+        description: 'Click Edit settings to choose what you get notified about.',
         side: 'bottom',
         align: 'end'
     },
@@ -276,14 +284,14 @@ window.TOUR_STEPS = [
         path: '/settings/notifications',
         element: '#email',
         title: 'Email',
-        description: 'Set your contact info - email or webhook - to receive alerts.',
+        description: 'Notifications and daily usage reports are sent to these addresses.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/notifications',
         element: '#webhook_url',
-        title: 'Webhook',
+        title: 'Webhooks',
         description: 'Alerts can also be sent to a webhook URL instead of (or in addition to) email.',
         side: 'right',
         align: 'start'
@@ -299,7 +307,7 @@ window.TOUR_STEPS = [
     {
         path: '/settings/notifications',
         element: '#thresholds',
-        title: 'Resource Usage',
+        title: 'Resource usage',
         description: 'Receive a notification when resource usage exceeds a threshold.',
         side: 'right',
         align: 'start'
@@ -307,7 +315,7 @@ window.TOUR_STEPS = [
     {
         path: '/settings/notifications',
         element: '#server-actions',
-        title: 'Server Actions',
+        title: 'Server actions',
         description: 'Receive a notification when a certain action is detected on the server.',
         side: 'right',
         align: 'start'
@@ -315,15 +323,15 @@ window.TOUR_STEPS = [
     {
         path: '/settings/notifications',
         element: '#website-traffic',
-        title: 'Website Traffic',
-        description: 'Detects unusual traffic indicating DDoS attacks.',
+        title: 'Website traffic',
+        description: 'Detects unusual traffic that can mean a DDoS attack.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/notifications',
         element: '#user-actions',
-        title: 'User Actions',
+        title: 'User actions',
         description: 'Get notified whenever an action occurs in the admin or user panels.',
         side: 'right',
         align: 'start'
@@ -332,23 +340,23 @@ window.TOUR_STEPS = [
         path: '/settings/notifications',
         element: '#smtp',
         title: 'SMTP',
-        description: 'All notifications default to no-reply@openpanel.org. Set up your own SMTP server here to send email notifications to administrators and OpenPanel user accounts instead.',
+        description: 'Set the SMTP server that sends email notifications to administrators and OpenPanel users.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/notifications',
         element: '#tour-save-changes-btn',
-        title: 'Save Changes',
-        description: 'Click Save Changes in the top right whenever you want to save.',
+        title: 'Save changes',
+        description: 'Click Save changes in the top right whenever you want to save.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/plans',
         element: '#exiting_users',
-        title: 'Plans',
-        description: 'View existing plans. Plans set what resources are available to users on that plan, and what feature set is used for them.',
+        title: 'User packages',
+        description: 'Packages set what resources and which features users get.',
         side: 'top',
         align: 'start'
     },
@@ -356,23 +364,23 @@ window.TOUR_STEPS = [
         path: '/plans',
         element: '#tour-plans-edit',
         title: 'Edit',
-        description: 'Click Edit to edit an existing plan.',
+        description: 'Click Edit to change a package.',
         side: 'left',
         align: 'start'
     },
     {
         path: '/plans',
         element: '#tour-create-plan-btn',
-        title: 'Create New',
-        description: 'Click Create New to add a new plan.',
+        title: 'Create new',
+        description: 'Click Create new to add a new package.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/features',
         element: '#manage',
-        title: 'Feature Sets',
-        description: 'Manage feature sets. Feature sets dictate which features in the user panel are available to users on each hosting plan. Select an existing one here to edit it, or create a new one above.',
+        title: 'Feature sets',
+        description: 'Feature sets decide which features in the user panel are available to users on each package. Select an existing one here to edit it, or create a new one above.',
         side: 'right',
         align: 'start'
     },
@@ -387,8 +395,8 @@ window.TOUR_STEPS = [
     {
         path: '/features/default',
         element: '#tour-bulk-features',
-        title: 'Bulk Actions',
-        description: 'Use Enable All or Disable All to toggle every feature at once.',
+        title: 'Bulk actions',
+        description: 'Use Enable all or Disable all to turn on or off every feature at once.',
         side: 'bottom',
         align: 'end'
     },
@@ -403,8 +411,8 @@ window.TOUR_STEPS = [
     {
         path: '/features/default',
         element: '#tour-save-features-btn',
-        title: 'Save Changes',
-        description: 'Make sure to click Save Changes when done. The user panel needs to be restarted to show the new features to users on that plan.',
+        title: 'Save',
+        description: 'Click Save when done. The user panel needs to be restarted to show the new features to users.',
         side: 'bottom',
         align: 'end'
     },
@@ -412,31 +420,31 @@ window.TOUR_STEPS = [
         path: '/settings/modules',
         element: '#tour-modules-grid',
         title: 'Modules',
-        description: 'Enable modules (options) for the user panel - for example, enable Emails to give users access to mail, or Varnish to let them control Varnish caching. Toggle each one on or off individually.',
+        description: 'Modules are features of the user panel. For example, enable Emails to give users mailboxes, or Varnish to let them control caching.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/settings/modules',
         element: '#tour-bulk-modules',
-        title: 'Bulk Actions',
-        description: 'Use Enable All or Disable All to toggle every module at once.',
+        title: 'Bulk actions',
+        description: 'Use Enable all or Disable all to turn on or off every module at once.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/settings/modules',
         element: '#tour-modules-filters',
-        title: 'Search & Sort',
-        description: 'Search for a module, or sort based on its tag: Enterprise, Beta, Community and so on.',
+        title: 'Filters',
+        description: 'Show only enabled or disabled modules, or only Community, Enterprise or plugins.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/settings/modules',
         element: '#tour-save-modules-btn',
-        title: 'Save Changes',
-        description: 'Make sure to click Save Changes when done. The user panel needs to be restarted to start modules.',
+        title: 'Save changes',
+        description: 'Click Save changes when done. The user panel needs to be restarted to start modules.',
         side: 'bottom',
         align: 'end'
     },
@@ -444,39 +452,39 @@ window.TOUR_STEPS = [
         path: '/settings/defaults',
         element: '#webserver',
         title: 'Webserver',
-        description: 'Define the default webserver to be used for new user accounts. This can be overwritten on account creation.',
+        description: 'The default webserver for new user accounts. You can choose another one when creating an account.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/defaults',
-        element: '#mysql',
+        element: '#MYSQL_TYPE',
         title: 'Database',
-        description: 'Define the default MySQL type to be used for new user accounts. This can be overwritten on account creation.',
+        description: 'The default database server for new user accounts: MySQL, MariaDB or Percona. You can choose another one when creating an account.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/defaults',
         element: '#varnish',
-        title: 'Varnish',
-        description: 'Turn Varnish on or off by default for new user accounts. This can be overwritten on account creation.',
+        title: 'Varnish cache',
+        description: 'Turn Varnish on or off by default for new user accounts.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/defaults',
         element: '#default-php',
-        title: 'Default PHP',
-        description: 'Define the default PHP version to be used for new user accounts.',
+        title: 'Default PHP version',
+        description: 'The default PHP version for new domains.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/defaults',
         element: '#autostart-services',
-        title: 'Autostart Services',
-        description: 'Select which services to autostart for the user when you create them. Only start those the user will actually need - OpenPanel UI pages already autostart services when needed, for example MySQL when its page is accessed, or cron when a new one is added.',
+        title: 'Autostart services',
+        description: 'Services that start when an account is created. Only choose what users will need, OpenPanel starts the others when they’re used, for example MySQL when its page is opened.',
         side: 'right',
         align: 'start'
     },
@@ -491,15 +499,15 @@ window.TOUR_STEPS = [
     {
         path: '/settings/defaults',
         element: '#tour-save-defaults-btn',
-        title: 'Change a limit',
-        description: 'Click the pencil next to Allocated to change it. CPU and memory apply right away, 0 removes the limit after a restart.',
+        title: 'Save',
+        description: 'Click Save when done.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/users',
         element: '#exiting_users',
-        title: 'User Accounts',
+        title: 'User accounts',
         description: 'View current OpenPanel accounts. You can search, and sort by status or by column.',
         side: 'top',
         align: 'start'
@@ -507,23 +515,23 @@ window.TOUR_STEPS = [
     {
         path: '/users',
         element: '#dropdownToggleButton',
-        title: 'Show Columns',
-        description: 'Show Columns lets you view all possible options.',
+        title: 'Show columns',
+        description: 'Click Show columns to choose what the table shows.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/users',
         element: '#tour-create-user-btn',
-        title: 'Create New',
-        description: 'Click Create New to create a new account.',
+        title: 'Create new',
+        description: 'Click Create new to create a new account.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/user/new',
         element: '#admin_username',
-        title: 'Account Details',
+        title: 'Account details',
         description: 'Set a username, email and password for the new account.',
         side: 'right',
         align: 'start'
@@ -531,8 +539,8 @@ window.TOUR_STEPS = [
     {
         path: '/user/new',
         element: '#tour-user-plan',
-        title: 'Plan',
-        description: 'Choose a plan.',
+        title: 'Package',
+        description: 'Choose a package. It sets the disk, CPU, memory and other limits.',
         side: 'top',
         align: 'start'
     },
@@ -540,31 +548,31 @@ window.TOUR_STEPS = [
         path: '/user/new',
         element: '#tour-user-advanced',
         title: 'Advanced',
-        description: 'Optionally click Advanced to overwrite the webserver, MySQL type and Varnish. On Enterprise, you can also set a reseller for this user.',
+        description: 'Optionally click Advanced to choose the webserver, database type and Varnish. On Enterprise, you can also set a reseller for this user.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/user/new',
         element: '#CreateUserButton',
-        title: 'Create User',
-        description: 'Click Create User and wait for it to finish.',
+        title: 'Create user',
+        description: 'Click Create user and wait for it to finish.',
         side: 'top',
         align: 'end'
     },
     {
         path: '/resellers',
-        element: '#exiting_users',
+        element: '#exiting_users, [data-intro]',
         title: 'Resellers',
-        description: 'Table shows all reseller users, their usage, and options to manage them.',
+        description: 'Resellers create and manage their own customers, within the limits you set. Once enabled, they are listed here with their usage.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/resellers',
         element: '#tour-create-reseller-btn',
-        title: 'Create New',
-        description: 'Click Create New to create a new reseller.',
+        title: 'Create new',
+        description: 'Click it to create a new reseller.',
         side: 'bottom',
         align: 'end'
     },
@@ -572,47 +580,39 @@ window.TOUR_STEPS = [
         path: '/administrators',
         element: '#exiting_users',
         title: 'Administrators',
-        description: 'Shows admin users and resellers. On Enterprise, you can create multiple accounts - useful to share access with support teams and to create resellers.',
+        description: 'Everyone who manages this server in OpenAdmin. On Enterprise, you can create more accounts, for example for your support team.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/user/import',
-        element: '#path',
-        title: 'Backup File',
-        description: 'wget a backup file of a cPanel or CyberPanel full account into the /home directory, then select the file here.',
-        side: 'bottom',
-        align: 'start'
-    },
-    {
-        path: '/user/import',
         element: '#tour-import-type',
-        title: 'Backup Type',
-        description: 'Select the type - cPanel or CyberPanel.',
+        title: 'Backup type',
+        description: 'Select the panel the backup was made with: OpenPanel, cPanel, CyberPanel or DirectAdmin. All except OpenPanel also need a package for the new account.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/user/import',
-        element: '#tour-import-plan',
-        title: 'Plan',
-        description: 'Set a plan for the imported account.',
-        side: 'right',
+        element: '#path',
+        title: 'Backup file',
+        description: 'Select a backup that’s already on this server, or upload one.',
+        side: 'bottom',
         align: 'start'
     },
     {
         path: '/user/import',
         element: '#ImportUserButton',
         title: 'Import',
-        description: 'Click Import to start.',
+        description: 'Click Import from backup to start.',
         side: 'top',
         align: 'end'
     },
     {
         path: '/user/import',
         element: '#tour-import-view-logs',
-        title: 'View Logs',
-        description: 'Click View Logs to view past or running import processes.',
+        title: 'View logs',
+        description: 'Click View logs to see past and running imports.',
         side: 'bottom',
         align: 'end'
     },
@@ -620,7 +620,7 @@ window.TOUR_STEPS = [
         path: '/domains',
         element: '#domains',
         title: 'Domains',
-        description: 'View domains in the table - their status, PHP version, SSL, WAF and owner.',
+        description: 'All domains with their requests, PHP version, webserver, SSL, WAF and owner.',
         side: 'top',
         align: 'start'
     },
@@ -628,7 +628,7 @@ window.TOUR_STEPS = [
         path: '/domains',
         element: '#tour-domains-actions',
         title: 'Actions',
-        description: 'Edit DNS, suspend/unsuspend, manage SSL, edit the vhost/Caddyfile, or delete a domain.',
+        description: 'Edit DNS, suspend or unsuspend, manage SSL, edit the vhost or Caddyfile, or delete a domain.',
         side: 'left',
         align: 'start'
     },
@@ -643,47 +643,47 @@ window.TOUR_STEPS = [
     {
         path: '/domains',
         element: '#dropdownToggleButton',
-        title: 'Show Columns',
-        description: 'Show Columns also reveals all available info, like HSTS status and Domain ID.',
+        title: 'Show columns',
+        description: 'Click Show columns to choose what the table shows, like HSTS status and domain ID.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/domains/dns',
-        element: '#toAddActive',
-        title: 'DNS Zone Editor',
-        description: 'Select a domain, then edit its DNS records in the text area and save.',
-        side: 'top',
+        element: '#tour-dns-zones',
+        title: 'DNS zone editor',
+        description: 'Domains are listed here. Open one to see and edit its DNS records.',
+        side: 'bottom',
         align: 'start'
     },
     {
         path: '/domains/dns-cluster',
-        element: '#tour-dns-cluster-toggle',
-        title: 'DNS Cluster',
-        description: 'Enable clustering, then add other slave BIND9 servers to be used as slave DNS. Follow the docs on how to set up slave servers.',
+        element: '#tour-dns-cluster-toggle, [data-intro]',
+        title: 'DNS cluster',
+        description: 'Copies the DNS records to other BIND9 servers, so domains keep resolving when this server is down. Enable clustering, then add the servers.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/domains/zone-templates',
         element: '#ipv4',
-        title: 'Zone Templates',
-        description: 'Edit the default DNS templates (IPv4 and IPv6) used for new user domains.',
+        title: 'Zone templates',
+        description: 'Edit the default DNS zones, IPv4 and IPv6, used for new domains.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/domains/file-templates',
         element: '#default-page',
-        title: 'Default Page',
-        description: 'Edit the default page shown for domains the user added that don’t have any website files yet.',
+        title: 'Default page',
+        description: 'The page shown on domains that don’t have any website files yet.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/domains/file-templates',
         element: '#suspended-website',
-        title: 'Suspended Website',
+        title: 'Suspended website',
         description: 'Shown on a website when the user suspends that domain.',
         side: 'right',
         align: 'start'
@@ -691,72 +691,72 @@ window.TOUR_STEPS = [
     {
         path: '/domains/file-templates',
         element: '#suspended-user',
-        title: 'Suspended User',
+        title: 'Suspended user',
         description: 'Shown on all domains belonging to a user when that user is suspended.',
         side: 'right',
         align: 'start'
     },
     {
-        path: '/domains/file-templates',
+        path: '/domains/vhost-templates',
         element: '#apache',
-        title: 'VHost Templates',
-        description: 'VHost templates for Apache, Nginx, OpenLiteSpeed and more, used for new user domains.',
+        title: 'VirtualHost Templates',
+        description: 'Templates for Apache, Nginx, OpenResty and more, used for new domains.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/php',
         element: '#options',
-        title: 'Available Options',
-        description: 'Configure which options are available to users from the PHP Options page.',
+        title: 'Available options',
+        description: 'Choose which options users can edit on the PHP Options page.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/php',
         element: '#files',
-        title: 'Default PHP.INI Files',
-        description: 'Edit the default php.ini files used for each PHP version.',
+        title: 'Default php.ini files',
+        description: 'Edit the php.ini files used for new user accounts.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/php',
         element: '#tour-first-ini-toggle',
-        title: 'Edit a Version',
-        description: 'Click on the name to open that version’s section and reveal a text area with its raw php.ini content.',
+        title: 'Edit a version',
+        description: 'Click a version to open its php.ini.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/settings/php',
         element: '#tour-first-ini-buttons',
-        title: 'Restore Default / Save',
-        description: 'Use Restore Default to reset this php.ini to its default content, or Save to apply your changes.',
+        title: 'Restore default or save',
+        description: 'Restore default brings back the original php.ini, Save applies your changes.',
         side: 'left',
         align: 'start'
     },
     {
         path: '/services',
         element: '#exiting_users',
-        title: 'Services',
-        description: 'View system services in the table - status, version and port. If monitoring is enabled, the service will be auto-restarted on failure. Use the Start/Stop/Restart actions to control each one.',
+        title: 'Service status',
+        description: 'All system services and their status. A monitored service is restarted automatically when it fails. Use the actions to start, stop or restart one.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/services',
         element: '#tour-edit-services-btn',
-        title: 'Edit Services',
-        description: 'Click Edit Services to edit which services are monitored - for example to add your new service.',
+        title: 'Edit services',
+        description: 'Click Edit services to add your own service to this list.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/services/ftp',
-        element: '#tour-ftp-status',
+        element: '#tour-ftp-status, [data-intro]',
         title: 'FTP',
-        description: 'Install the FTP service if needed, then view your FTP accounts here once it’s running.',
+        description: 'Install the FTP service if needed. Once it’s running, FTP accounts are listed here.',
         side: 'bottom',
         align: 'end'
     },
@@ -771,9 +771,9 @@ window.TOUR_STEPS = [
     {
         path: '/services/limits',
         element: '#tour-first-service-limit',
-        title: 'Service Limits',
+        title: 'Service limits',
         description: 'Every system service with what it uses right now against its CPU and memory limit. Click a service to see and change its other settings, like the version or timezone.',
-        side: 'right',
+        side: 'top',
         align: 'start'
     },
     {
@@ -787,8 +787,8 @@ window.TOUR_STEPS = [
     {
         path: '/services/logs',
         element: '#log-select',
-        title: 'Select a Log',
-        description: 'Select the log name in the top right.',
+        title: 'Select a log',
+        description: 'Select the log file you want to see.',
         side: 'bottom',
         align: 'start'
     },
@@ -803,8 +803,8 @@ window.TOUR_STEPS = [
     {
         path: '/services/logs',
         element: '#log-content',
-        title: 'Log Content',
-        description: 'Once the log opens, its content is shown here.',
+        title: 'Log content',
+        description: 'The content of the selected log is shown here.',
         side: 'top',
         align: 'start'
     },
@@ -818,64 +818,56 @@ window.TOUR_STEPS = [
     },
     {
         path: '/security/firewall',
-        element: '#myiframe',
-        title: 'Sentinel Firewall',
-        description: 'Sentinel Firewall - a fork of ConfigServer & Firewall - is available here, with options to open ports, whitelist IPs and more.',
+        element: '#myiframe, #csf-not-installed, [data-intro]',
+        title: 'Firewall',
+        description: 'Open ports, allow or block IPs and more with Sentinel Firewall, a fork of ConfigServer Firewall (CSF). It shows here once it’s installed.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/security/waf',
-        element: '#enable',
-        title: 'Web Firewall (Coraza)',
-        description: 'Enable/disable Coraza WAF on the server and for all existing domains.',
+        element: '#enable, [data-intro]',
+        title: 'Web firewall (Coraza)',
+        description: 'Blocks common attacks like SQL injection and XSS before they reach websites. Turn it on or off for the server and all domains.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/security/waf',
-        element: '#sets',
-        title: 'Rule Sets',
-        description: 'View OWASP CoreRuleSet sets and manage them. Manage opens the Rules page.',
+        element: '#crs',
+        title: 'OWASP Core Rule Set',
+        description: 'Update the rules here. Manage rules opens the page where you can turn off single sets.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/security/waf/rules',
         element: '#waf_sets',
-        title: 'Web Firewall Rules',
-        description: 'Lists rule sets and the rules within them, shows their status, and lets you view a set’s rules or disable it.',
+        title: 'Web firewall rules',
+        description: 'Rule sets and their status. View the rules of a set or disable it.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/security/imunify',
-        element: '#myiframe',
+        element: '#myiframe, #tour-imunify-install, [data-intro]',
         title: 'ImunifyAV',
-        description: 'If ImunifyAV is installed, it shows here. View scan results and initiate malware scans for user files.',
-        side: 'top',
-        align: 'start'
-    },
-    {
-        path: '/security/imunify',
-        element: '#tour-imunify-install',
-        title: 'ImunifyAV',
-        description: 'If ImunifyAV isn’t installed, you get the option to install it here. It supports AMD CPUs only.',
+        description: 'Scans the files of all websites for malware. Install it here if it isn’t yet, then start scans and view their results.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/security/basic_auth',
         element: '#enable',
-        title: 'Basic Authentication',
-        description: 'Enable basic access authentication as an additional security measure for OpenAdmin.',
+        title: 'Basic authentication',
+        description: 'Asks for one more username and password before the OpenAdmin login page.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/security/basic_auth',
         element: '#logins',
-        title: 'Logins',
+        title: 'Login',
         description: 'Set a username and password.',
         side: 'right',
         align: 'start'
@@ -883,39 +875,31 @@ window.TOUR_STEPS = [
     {
         path: '/security/basic_auth',
         element: '#tour-save-basic-auth-btn',
-        title: 'Save',
-        description: 'Click Save to enable it. On the next login to the admin panel, these credentials will be required before the login page is even shown.',
+        title: 'Save settings',
+        description: 'Click Save settings to apply it.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/security/2fa',
         element: '#tour-2fa',
-        title: 'Two-Factor Authentication',
-        description: 'Protect your OpenAdmin account with an additional one-time code from an authenticator app. This sets 2FA per account and requires it on the next login for that account.',
+        title: 'Two-Factor authentication',
+        description: 'Protect your OpenAdmin account with a one-time code from an authenticator app. It’s set per account and asked for on the next login.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/security/passkeys',
-        element: '#add-passkey-btn',
+        element: '#add-passkey-btn, #tour-passkeys-needs-domain',
         title: 'Passkeys',
-        description: 'Sign in to OpenAdmin without a password using a fingerprint, face scan, device PIN, or security key. Add a passkey here - it requires a custom domain to be set to work.',
-        side: 'right',
-        align: 'start'
-    },
-    {
-        path: '/security/passkeys',
-        element: '#tour-passkeys-needs-domain',
-        title: 'Passkeys',
-        description: 'Sign in to OpenAdmin without a password using a fingerprint, face scan, device PIN, or security key. It requires a custom domain to be set to work.',
+        description: 'Sign in to OpenAdmin without a password, with a fingerprint, face scan, device PIN or security key. It needs a custom domain.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/security/blacklist-useragents',
         element: '#enable',
-        title: 'Blocked User Agents',
+        title: 'Blocked user agents',
         description: 'Blacklist known malicious bots from accessing the user panel. Enable it here.',
         side: 'right',
         align: 'start'
@@ -923,7 +907,7 @@ window.TOUR_STEPS = [
     {
         path: '/security/blacklist-useragents',
         element: '#blacklist_useragents_list',
-        title: 'User Agents',
+        title: 'User agents',
         description: 'Set the user agents to block.',
         side: 'right',
         align: 'start'
@@ -931,8 +915,8 @@ window.TOUR_STEPS = [
     {
         path: '/security/blacklist-useragents',
         element: '#tour-save-blacklist-ua-btn',
-        title: 'Save',
-        description: 'Click Save. A restart of the user panel is needed to apply.',
+        title: 'Save settings',
+        description: 'Click Save settings. The user panel needs to be restarted to apply it.',
         side: 'bottom',
         align: 'end'
     },
@@ -941,47 +925,80 @@ window.TOUR_STEPS = [
         superAdmin: true,
         element: '#tour-disable-admin-confirm',
         title: 'Disable OpenAdmin',
-        description: 'As an advanced security measure, you can disable access to the OpenAdmin interface. Once disabled, you can’t access it from the browser and need to manually enable it on the terminal with `opencli admin on`.',
+        description: 'For extra security you can turn off OpenAdmin completely. To use it again, run `opencli admin on` in the terminal.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/server/resource-usage',
         element: '#tour-tab-load',
-        title: 'Load',
+        title: 'Load average',
         description: 'Server load average over the last minutes.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/server/resource-usage',
-        element: '#tour-tab-ram',
-        title: 'RAM',
-        description: 'RAM and swap usage, with the option to drop cache and clear swap.',
+        element: '#tour-tab-cpu',
+        title: 'CPU usage',
+        description: 'Load of every core and thread.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/server/resource-usage',
-        element: '#tour-tab-cpu',
-        title: 'CPU',
-        description: 'CPU usage per core.',
+        element: '#tour-tab-ram',
+        title: 'Memory & swap',
+        description: 'RAM and swap in use. You can drop the cache and clear swap here.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/server/resource-usage',
         element: '#tour-tab-disk',
-        title: 'Disk',
-        description: 'Disk usage of the root filesystem.',
+        title: 'Disk usage',
+        description: 'Space on the root filesystem and what uses it.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/server/resource-usage',
         element: '#tour-tab-network',
-        title: 'Network',
-        description: 'Network IO across all interfaces.',
+        title: 'Network IO',
+        description: 'Traffic of all network interfaces.',
+        side: 'bottom',
+        align: 'start'
+    },
+    {
+        path: '/server/processes',
+        element: '#processes_table',
+        title: 'Process manager',
+        description: 'All running processes. Sort the table, trace or kill a process, and see full commands.',
+        side: 'top',
+        align: 'start'
+    },
+    {
+        path: '/terminal',
+        element: '#shell',
+        title: 'Terminal',
+        description: 'A terminal on the server as root. Choose sh or bash here, then type your commands.',
+        side: 'bottom',
+        align: 'end'
+    },
+    {
+        path: '/server/ssh',
+        element: '#port',
+        title: 'SSH access',
+        description: 'Set the port, root login, password and key authentication, and your SSH keys. The config file is at the bottom of the same page.',
+        side: 'right',
+        align: 'start'
+    },
+    {
+        path: '/server/root-password',
+        superAdmin: true,
+        element: '#password',
+        title: 'Root password',
+        description: 'Change the password of the root user for SSH and the server console.',
         side: 'bottom',
         align: 'start'
     },
@@ -989,7 +1006,7 @@ window.TOUR_STEPS = [
         path: '/server/crons',
         element: '#tour-crons-schedule',
         title: 'Schedule',
-        description: 'System crons needed for OpenPanel to function. Edit the schedule for each one to tweak how often it runs.',
+        description: 'System jobs OpenPanel needs to work. Edit the schedule to change how often one runs.',
         side: 'bottom',
         align: 'start'
     },
@@ -997,80 +1014,47 @@ window.TOUR_STEPS = [
         path: '/server/crons',
         element: '#tour-crons-logging',
         title: 'Logging',
-        description: 'Turn logging on/off per job to view it in the log later, once it has run.',
-        side: 'bottom',
-        align: 'start'
-    },
-    {
-        path: '/terminal',
-        element: '#shell',
-        title: 'Terminal',
-        description: 'Available only to SuperAdmin. Opens a terminal into the server. Choose sh/bash in the top right, then type commands - it’s interactive.',
-        side: 'bottom',
-        align: 'end'
-    },
-    {
-        path: '/server/processes',
-        element: '#processes_table',
-        title: 'Process Manager',
-        description: 'View current system processes, sort the table, trace or kill a process, and view full commands.',
-        side: 'top',
-        align: 'start'
-    },
-    {
-        path: '/server/root-password',
-        superAdmin: true,
-        element: '#password',
-        title: 'Root Password',
-        description: 'Change the SSH password for the root user. Insert the new password in the field and click the button.',
-        side: 'bottom',
-        align: 'start'
-    },
-    {
-        path: '/server/ssh',
-        element: '#port',
-        title: 'SSH Access',
-        description: 'Edit the sshd config for the server. Set the port, password/key auth, and use Advanced to edit the file directly.',
-        side: 'right',
-        align: 'start'
-    },
-    {
-        path: '/server/reboot',
-        element: '#reboot_type',
-        title: 'Server Reboot',
-        description: 'Initiate a server reboot. Select the type and click the button to confirm.',
+        description: 'Turn logging on or off for each job, View logs shows what they wrote.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/server/timezone',
         element: '#timezone',
-        title: 'Timezone',
-        description: 'Set the timezone used on the server. Useful to keep system logs in the same zone as yours, and new users inherit it.',
+        title: 'Server time',
+        description: 'Set the timezone of the server and the user panel.',
+        side: 'bottom',
+        align: 'start'
+    },
+    {
+        path: '/server/reboot',
+        element: '#reboot_type',
+        title: 'Server reboot',
+        description: 'Select the type of reboot, then click Reboot server.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/server/migrate',
-        element: '#tour-migrate-host',
-        title: 'Server Migration',
-        description: 'Insert SSH logins for a remote server that should have a clean OS install. This will transfer the installation - with all user accounts and data - to the new server.',
+        element: '#tour-migrate-host, [data-intro]',
+        title: 'Server migration',
+        description: 'Moves everything, with all accounts and data, to a new server with a clean OS. You only need its SSH login.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/settings/updates',
         element: '#version',
-        title: 'Versions',
-        description: 'View the currently installed OpenPanel version, the latest available version and its changelog, and set your update preferences. We recommend enabling both minor and major updates for security patches.',
+        title: 'Updates',
+        description: 'See the installed and the latest version, and choose what updates install on their own. We recommend all versions.',
         side: 'right',
         align: 'start'
     },
     {
         path: '/settings/updates',
         element: '#logs',
-        title: 'Update Logs',
-        description: 'View logs from previous updates.',
+        title: 'Update history',
+        description: 'Every update that ran on this server.',
         side: 'right',
         align: 'start'
     },
@@ -1078,7 +1062,7 @@ window.TOUR_STEPS = [
         path: '/settings/updates',
         element: '#rollback',
         title: 'Rollback',
-        description: 'Roll back to a previous version if anything went wrong.',
+        description: 'Go back to an earlier version if something went wrong.',
         side: 'right',
         align: 'start'
     },
@@ -1086,7 +1070,7 @@ window.TOUR_STEPS = [
         path: '/settings/locales',
         element: '#tour-locales-table',
         title: 'Locales',
-        description: 'View all available translations for the OpenPanel UI.',
+        description: 'All available translations of the user panel.',
         side: 'top',
         align: 'start'
     },
@@ -1094,23 +1078,23 @@ window.TOUR_STEPS = [
         path: '/settings/locales',
         element: '#tour-install-action',
         title: 'Install',
-        description: 'Click Install to install a locale for your users. Once installed, the user panel needs to be restarted to apply it - then it becomes available to users who have the locale feature enabled on their plan.',
+        description: 'Click Install to add a language for your users. After a restart of the user panel it’s available to users who have the locale feature in their package.',
         side: 'bottom',
         align: 'end'
     },
     {
         path: '/settings/locales',
         element: '#tour-default-action',
-        title: 'Set as Default',
-        description: 'Click Set as Default to make an installed locale the default for new users.',
+        title: 'Set as default',
+        description: 'Click Set as default to use an installed language for new users.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/settings/custom-code',
         element: '#tour-custom-code',
-        title: 'Custom Code',
-        description: 'Add custom CSS and JS to customize the user panel, custom code, set your API keys, a list of domains/usernames to forbid, and custom code to run after every update or on startup.',
+        title: 'Custom code',
+        description: 'Add your own CSS, JS and HTML to the user panel, change the welcome email, and run your own code after an update or before OpenPanel starts.',
         side: 'top',
         align: 'start'
     }

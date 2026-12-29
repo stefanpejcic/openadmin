@@ -15,7 +15,7 @@
     <link rel="icon" type="image/x-icon" href="/static/images/favicon.svg">
     <meta name="robots" content="noindex,nofollow">
     <meta name="csrf-token" content="{{.CSRFToken}}">
-    {{if .IsAdmin}}<meta name="op-superadmin" content="1">{{end}}
+    {{if .IsAdmin}}<meta name="op-superadmin" content="1">{{end}}{{if .IsReseller}}<meta name="op-reseller" content="1">{{end}}{{if eq .LicenseType "Enterprise"}}<meta name="op-enterprise" content="1">{{end}}
 
     <!-- THEME: light, dark or split (dark sidebar, light content), no saved pick follows the system -->
     <script>(function(){var t=localStorage.getItem('color-theme'),c=document.documentElement.classList;if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){c.add('dark');c.remove('theme-split');}else{c.remove('dark');c.toggle('theme-split',t==='split');}})();</script>
@@ -732,7 +732,7 @@
     </ul>
 </li>
 
-<li x-data="{ open: false, active: {{if or (or (or (or (or (or (or (or (or (or (hasPrefix .CurrentPath "/server/root-password") (hasPrefix .CurrentPath "/server/ssh")) (hasPrefix .CurrentPath "/server/resource-usage")) (hasPrefix .CurrentPath "/server/reboot")) (hasPrefix .CurrentPath "/server/timezone")) (hasPrefix .CurrentPath "/terminal")) (hasPrefix .CurrentPath "/server/processes")) (hasPrefix .CurrentPath "/tasks")) (hasPrefix .CurrentPath "/server/migrate")) (hasPrefix .CurrentPath "/server/crons")) (hasPrefix .CurrentPath "/server/swap")}}true{{else}}false{{end}} }" class="relative">
+<li id="server-menu" x-data="{ open: false, active: {{if or (or (or (or (or (or (or (or (or (or (hasPrefix .CurrentPath "/server/root-password") (hasPrefix .CurrentPath "/server/ssh")) (hasPrefix .CurrentPath "/server/resource-usage")) (hasPrefix .CurrentPath "/server/reboot")) (hasPrefix .CurrentPath "/server/timezone")) (hasPrefix .CurrentPath "/terminal")) (hasPrefix .CurrentPath "/server/processes")) (hasPrefix .CurrentPath "/tasks")) (hasPrefix .CurrentPath "/server/migrate")) (hasPrefix .CurrentPath "/server/crons")) (hasPrefix .CurrentPath "/server/swap")}}true{{else}}false{{end}} }" class="relative">
     <button @click="open = !open" class="flex w-full items-center justify-between gap-x-2.5 rounded-md p-2 text-base text-gray-900 transition hover:bg-gray-200/50 sm:text-sm dark:text-gray-400 hover:dark:bg-gray-900 hover:dark:text-gray-50 outline outline-offset-2 outline-0 focus-visible:outline-2 outline-blue-500 dark:outline-blue-500 cursor-pointer">
         <div class="flex items-center gap-2.5">
             <!-- Icon for Advanced -->

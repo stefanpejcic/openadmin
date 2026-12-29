@@ -4,8 +4,23 @@
     var STORAGE_INDEX = 'op_tour_index';
 
     // pages only the Super Admin can open would stop the tour on a 403
-    if (window.TOUR_STEPS && !document.querySelector('meta[name="op-superadmin"]')) {
-        window.TOUR_STEPS = window.TOUR_STEPS.filter(function (s) { return !s.superAdmin; });
+    function has(role) { return !!document.querySelector('meta[name="op-' + role + '"]'); }
+    window.TOUR_STEPS = (window.TOUR_STEPS || []).filter(function (s) {
+        return (has('superadmin') || !s.superAdmin) &&
+            (has('enterprise') || window.TOUR_ENTERPRISE_PATHS.indexOf(s.path) === -1) &&
+            (!has('reseller') || window.TOUR_RESELLER_PATHS.indexOf(s.path) !== -1);
+    });
+
+    function firstVisible(selector) {
+        return Array.prototype.find.call(document.querySelectorAll(selector), function (el) {
+            return el.getClientRects().length > 0;
+        });
+    }
+
+    // a step with an opener points at something hidden until that button is clicked
+    function target(step) {
+        if (step.opener) return firstVisible(step.opener) && document.querySelector(step.element);
+        return step.element.split(', ').map(firstVisible).find(Boolean);
     }
 
     function normalizePath(p) {
@@ -101,15 +116,26 @@
             pageSteps.push(steps[i]);
             i++;
         }
+        // the admin opened another page in the middle of the tour
+        if (!pageSteps.length) {
+            setState(false);
+            return;
+        }
         var nextIndexAfterPage = i;
         currentPageStartIndex = startIndex;
         currentPageEndIndex = nextIndexAfterPage;
 
         var visibleSteps = pageSteps.filter(function (s) {
-            return document.querySelector(s.element);
+            return target(s);
         });
+        // nothing to show here, like an empty list, so go on with the next page
         if (!visibleSteps.length) {
-            setState(false);
+            if (nextIndexAfterPage < steps.length) {
+                goToAdjacentPage(1);
+            } else {
+                setState(false);
+                markComplete();
+            }
             return;
         }
 
@@ -152,7 +178,7 @@
             // _tourStep keeps a reference back to our own step config (for beforeHide) -
             // driver.js only reads `element`/`popover` off this object, so this extra key
             // is harmless to it.
-            return { element: step.element, popover: popover, _tourStep: step };
+            return { element: target(step), popover: popover, _tourStep: step };
         });
 
         driverObj = window.driver.js.driver({
