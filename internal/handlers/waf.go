@@ -57,27 +57,27 @@ func wafResolveRuleFile(rulesDir, filename string) (string, bool) {
 func (wf *WAF) ServeWAFViewRules(w http.ResponseWriter, r *http.Request) {
 	filename := r.URL.Query().Get("edit")
 	if filename == "" {
-		auth.AddFlash(w, r, wf.Sessions, "Hacker? No filename provided in the query parameters.", "error")
+		_ = auth.AddFlash(w, r, wf.Sessions, "Hacker? No filename provided in the query parameters.", "error")
 		http.Redirect(w, r, "/security/waf/rules", http.StatusSeeOther)
 		return
 	}
 
 	absPath, ok := wafResolveRuleFile(WAFRulesDir, filename)
 	if !ok {
-		auth.AddFlash(w, r, wf.Sessions, "Hacker? Invalid file path", "error")
+		_ = auth.AddFlash(w, r, wf.Sessions, "Hacker? Invalid file path", "error")
 		http.Redirect(w, r, "/security/waf/rules", http.StatusSeeOther)
 		return
 	}
 
 	if !strings.HasSuffix(filename, ".conf") && !strings.HasSuffix(filename, ".conf.disabled") {
-		auth.AddFlash(w, r, wf.Sessions, "Hacker? Invalid file extension. Only .conf and .conf.disabled files are allowed.", "error")
+		_ = auth.AddFlash(w, r, wf.Sessions, "Hacker? Invalid file extension. Only .conf and .conf.disabled files are allowed.", "error")
 		http.Redirect(w, r, "/security/waf/rules", http.StatusSeeOther)
 		return
 	}
 
 	content, err := os.ReadFile(absPath)
 	if err != nil {
-		auth.AddFlash(w, r, wf.Sessions, "Error: rule file "+filename+" not found.", "error")
+		_ = auth.AddFlash(w, r, wf.Sessions, "Error: rule file "+filename+" not found.", "error")
 		http.Redirect(w, r, "/security/waf/rules", http.StatusSeeOther)
 		return
 	}
@@ -158,28 +158,28 @@ func (wf *WAF) ServeWAFRules(w http.ResponseWriter, r *http.Request) {
 			rulePath := filepath.Join(WAFRulesDir, matchedFile)
 			switch {
 			case action == "off" && wafRequiredRuleSets[ruleName]:
-				auth.AddFlash(w, r, wf.Sessions, "Rules set "+ruleName+" can't be disabled, all other rules depend on it and every request would be blocked.", "error")
+				_ = auth.AddFlash(w, r, wf.Sessions, "Rules set "+ruleName+" can't be disabled, all other rules depend on it and every request would be blocked.", "error")
 			case action == "off" && strings.HasSuffix(matchedFile, ".conf"):
 				if err := os.Rename(rulePath, rulePath+".disabled"); err == nil {
 					wafRulesReloadRun()
-					auth.AddFlash(w, r, wf.Sessions, "Rules set disabled. Restart Caddy to apply changes.", "success")
+					_ = auth.AddFlash(w, r, wf.Sessions, "Rules set disabled. Restart Caddy to apply changes.", "success")
 				} else {
-					auth.AddFlash(w, r, wf.Sessions, "Error: rules set "+ruleName+" was not changed: "+err.Error(), "error")
+					_ = auth.AddFlash(w, r, wf.Sessions, "Error: rules set "+ruleName+" was not changed: "+err.Error(), "error")
 				}
 			case action == "on" && strings.HasSuffix(matchedFile, ".conf.disabled"):
 				// these always end in .conf.disabled so a plain suffix strip is enough
 				newPath := strings.TrimSuffix(rulePath, ".disabled")
 				if err := os.Rename(rulePath, newPath); err == nil {
 					wafRulesReloadRun()
-					auth.AddFlash(w, r, wf.Sessions, "Rules set enabled. Restart Caddy to apply changes.", "success")
+					_ = auth.AddFlash(w, r, wf.Sessions, "Rules set enabled. Restart Caddy to apply changes.", "success")
 				} else {
-					auth.AddFlash(w, r, wf.Sessions, "Error: rules set "+ruleName+" was not changed: "+err.Error(), "error")
+					_ = auth.AddFlash(w, r, wf.Sessions, "Error: rules set "+ruleName+" was not changed: "+err.Error(), "error")
 				}
 			default:
-				auth.AddFlash(w, r, wf.Sessions, "Hacker! Invalid action.", "error")
+				_ = auth.AddFlash(w, r, wf.Sessions, "Hacker! Invalid action.", "error")
 			}
 		} else {
-			auth.AddFlash(w, r, wf.Sessions, "rule_file is missing from the POST request.", "error")
+			_ = auth.AddFlash(w, r, wf.Sessions, "rule_file is missing from the POST request.", "error")
 		}
 
 		http.Redirect(w, r, "/security/waf/rules", http.StatusSeeOther)
@@ -261,17 +261,17 @@ func (wf *WAF) ServeWAFStatus(w http.ResponseWriter, r *http.Request) {
 		switch enabledValue {
 		case "yes":
 			if status == "on" {
-				auth.AddFlash(w, r, wf.Sessions, "The module is already enabled; WAF will be enabled for any new domains.", "error")
+				_ = auth.AddFlash(w, r, wf.Sessions, "The module is already enabled; WAF will be enabled for any new domains.", "error")
 			} else if err := wafRunOpenCLIRun("waf", "enable"); err != nil {
-				auth.AddFlash(w, r, wf.Sessions, "Failed to change WAF status: "+err.Error(), "error")
+				_ = auth.AddFlash(w, r, wf.Sessions, "Failed to change WAF status: "+err.Error(), "error")
 			} else {
 				status = "on"
 			}
 		case "no":
 			if status == "off" {
-				auth.AddFlash(w, r, wf.Sessions, "The module is already disabled; WAF will not be enabled for any new domains.", "error")
+				_ = auth.AddFlash(w, r, wf.Sessions, "The module is already disabled; WAF will not be enabled for any new domains.", "error")
 			} else if err := wafRunOpenCLIRun("waf", "disable", "-y"); err != nil {
-				auth.AddFlash(w, r, wf.Sessions, "Failed to change WAF status: "+err.Error(), "error")
+				_ = auth.AddFlash(w, r, wf.Sessions, "Failed to change WAF status: "+err.Error(), "error")
 			} else {
 				status = "off"
 			}
@@ -368,9 +368,9 @@ func (wf *WAF) handleStatusAction(w http.ResponseWriter, r *http.Request, action
 		done = "OWASP CRS and app profiles updated."
 	case "check_updates":
 		if behind, _ := wafPendingUpdates(true); behind > 0 {
-			auth.AddFlash(w, r, wf.Sessions, "New WAF rule updates are available.", "success")
+			_ = auth.AddFlash(w, r, wf.Sessions, "New WAF rule updates are available.", "success")
 		} else {
-			auth.AddFlash(w, r, wf.Sessions, "WAF rules are up to date.", "success")
+			_ = auth.AddFlash(w, r, wf.Sessions, "WAF rules are up to date.", "success")
 		}
 		http.Redirect(w, r, "/security/waf", http.StatusSeeOther)
 		return true
@@ -393,7 +393,7 @@ func (wf *WAF) handleStatusAction(w http.ResponseWriter, r *http.Request, action
 			known = known || p.Key == key
 		}
 		if !known {
-			auth.AddFlash(w, r, wf.Sessions, "Error: unknown app profile.", "error")
+			_ = auth.AddFlash(w, r, wf.Sessions, "Error: unknown app profile.", "error")
 			http.Redirect(w, r, "/security/waf", http.StatusSeeOther)
 			return true
 		}
@@ -410,9 +410,9 @@ func (wf *WAF) handleStatusAction(w http.ResponseWriter, r *http.Request, action
 		if out != "" {
 			msg += ": " + wafFirstLines(out, 3)
 		}
-		auth.AddFlash(w, r, wf.Sessions, msg, "error")
+		_ = auth.AddFlash(w, r, wf.Sessions, msg, "error")
 	} else {
-		auth.AddFlash(w, r, wf.Sessions, done, "success")
+		_ = auth.AddFlash(w, r, wf.Sessions, done, "success")
 	}
 	http.Redirect(w, r, "/security/waf", http.StatusSeeOther)
 	return true
