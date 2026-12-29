@@ -76,8 +76,7 @@ type loginPageData struct {
 	CSRFToken        string
 	Next             string
 	Flashes          []auth.Flash
-	OpenpanelDomain  string
-	OpenpanelPort    string
+	OpenpanelURL     string
 }
 
 func (l *Login) renderLoginPage(w http.ResponseWriter, r *http.Request, status int) {
@@ -89,8 +88,7 @@ func (l *Login) renderLoginPage(w http.ResponseWriter, r *http.Request, status i
 		CSRFToken:        csrf.Token(r),
 		Next:             r.URL.Query().Get("next"),
 		Flashes:          auth.PopFlashes(w, r, l.Sessions),
-		OpenpanelDomain:  panelinfo.Domain(),
-		OpenpanelPort:    panelinfo.Port(),
+		OpenpanelURL:     panelinfo.URL(l.PublicIP),
 	}
 	w.WriteHeader(status)
 	webtemplates.Render(w, "login.html", data)
