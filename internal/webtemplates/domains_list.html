@@ -492,12 +492,7 @@ function userSearch() {
             ['csrf_token', 'domain_name'].forEach(k => f.delete(k))
             this.suspending = true
             try {
-                const res = await fetch('/domains/bulk', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name=csrf-token]').content },
-                    body: JSON.stringify({ action: 'suspend', value: f.toString(), items: this.bulkSuspend })
-                })
-                if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || '')
+                await bulkPost('/domains/bulk', { action: 'suspend', value: f.toString(), items: this.bulkSuspend })
                 window.location.reload()
             } catch (e) {
                 showToast(e.message || 'Error occurred during bulk action.', 'error')

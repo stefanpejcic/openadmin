@@ -347,7 +347,7 @@ document.addEventListener('keydown', function (e) {
 {{$skip := "mark_as_read"}}{{if .Unread}}{{$skip = ""}}{{end}}
 {{$bar := ""}}{{if .Unread}}{{$bar = "bg-blue-500"}}{{if eq .Severity "critical"}}{{$bar = "bg-red-500"}}{{else if eq .Severity "warning"}}{{$bar = "bg-yellow-500"}}{{end}}{{end}}
 						<tr data-n="{{.Index}}" data-id="{{.ID}}" {{if .Unread}}data-ack{{end}} class="group cursor-pointer *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 aria-selected:bg-gray-100 dark:aria-selected:bg-gray-900">
-{{template "bulk_row_checkbox" (dict "Key" (printf "%v" .Index) "Label" .Title "Skip" $skip "Bar" $bar "Top" true)}}
+{{template "bulk_row_checkbox" (dict "Key" (or (and .ID (printf "id:%s" .ID)) (printf "%v" .Index)) "Label" .Title "Skip" $skip "Bar" $bar "Top" true)}}
 							<td class="py-2.5 pr-4 pl-2 text-sm">
 								<div class="flex items-baseline gap-3">
 									<button type="button" class="nt-title min-w-0 flex-1 cursor-pointer truncate rounded text-left outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if .Unread}}font-semibold text-gray-900 dark:text-gray-50{{else}}text-gray-600 dark:text-gray-400{{end}}" title="{{.DisplayTitle}}">{{.DisplayTitle}}</button>

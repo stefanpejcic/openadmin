@@ -40,13 +40,20 @@ var (
 
 // websitesStart is a var so tests don't run opencli, scans and pagespeed checks take minutes so they run in the background
 var websitesStart = func(args ...string) error {
-	cmd := exec.Command("opencli", args...)
-	if err := cmd.Start(); err != nil {
+	bin, err := exec.LookPath("opencli")
+	if err != nil {
 		return err
 	}
-	go func() { _ = cmd.Wait() }()
+	go func() {
+		websitesSlots <- struct{}{}
+		defer func() { <-websitesSlots }()
+		_ = exec.Command(bin, args...).Run()
+	}()
 	return nil
 }
+
+// a big selection would start a check for every site at once
+var websitesSlots = make(chan struct{}, 4)
 
 type websiteRow struct {
 	ID          int    `json:"id"`

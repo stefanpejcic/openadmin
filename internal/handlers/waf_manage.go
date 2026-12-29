@@ -54,13 +54,36 @@ var wafOpenCLIOutput = func(args ...string) (string, error) {
 }
 
 // wafRulesReloadRun makes caddy read changed rule files in the background, a plain reload keeps the rules it already compiled; injectable for tests
-var wafRulesReloadRun = func() {
-	go func() {
-		// an opencli without 'waf reload' exits non-zero, the plain reload is what ran before
-		if err := exec.Command("opencli", "waf", "reload").Run(); err != nil {
-			caddyReloadRun()
+var wafRulesReloadRun = onePending(func() {
+	// an opencli without 'waf reload' exits non-zero, the plain reload is what ran before
+	if err := exec.Command("opencli", "waf", "reload").Run(); err != nil {
+		caddyReloadRun()
+	}
+})
+
+// onePending runs fn in the background, calls that come while it runs share one more run after it. Ten switched rule sets compiled every WAF ten times at once
+func onePending(fn func()) func() {
+	want := make(chan struct{}, 1)
+	var start sync.Once
+	return func() {
+		start.Do(func() {
+			go func() {
+				for range want {
+					// the rest of a bulk selection comes right behind
+					time.Sleep(300 * time.Millisecond)
+					select {
+					case <-want:
+					default:
+					}
+					fn()
+				}
+			}()
+		})
+		select {
+		case want <- struct{}{}:
+		default:
 		}
-	}()
+	}
 }
 
 // wafGitLogRun returns `git log --oneline` for a checkout, injectable for tests

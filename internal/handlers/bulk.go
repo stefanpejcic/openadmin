@@ -58,13 +58,16 @@ func BulkSkip(msg string) (*BulkCall, BulkResult) { return nil, BulkResult{Messa
 // BulkDo is a BulkRoute result that replays call
 func BulkDo(call BulkCall) (*BulkCall, BulkResult) { return &call, BulkResult{} }
 
+// bulkParallel says how many items of an action may run at once, items with the same group key still go one after another, workers < 2 means in order
+type bulkParallel func(action string) (workers int, group func(item string) string)
+
 // ServeBulkDispatch is a complete POST /<page>/bulk handler: validate the action, then replay each item through its single-item route on h
 func ServeBulkDispatch(sessions *auth.Manager, h http.Handler, w http.ResponseWriter, r *http.Request, actions []webtemplates.BulkAction, route BulkRoute) {
-	serveBulkDispatchOrdered(sessions, h, w, r, actions, route, nil, nil)
+	serveBulkDispatchOrdered(sessions, h, w, r, actions, route, nil, nil, nil)
 }
 
 // serveBulkDispatchOrdered lets order rearrange the items first, for routes where running one item changes the keys of the others, and batch take the whole selection at once
-func serveBulkDispatchOrdered(sessions *auth.Manager, h http.Handler, w http.ResponseWriter, r *http.Request, actions []webtemplates.BulkAction, route BulkRoute, order func(action string, items []string), batch BulkBatch) {
+func serveBulkDispatchOrdered(sessions *auth.Manager, h http.Handler, w http.ResponseWriter, r *http.Request, actions []webtemplates.BulkAction, route BulkRoute, order func(action string, items []string), batch BulkBatch, parallel bulkParallel) {
 	req, ok := decodeBulkRequest(w, r)
 	if !ok {
 		return
@@ -107,25 +110,31 @@ func serveBulkDispatchOrdered(sessions *auth.Manager, h http.Handler, w http.Res
 		}
 		req.Value = prefix + req.Value
 	}
-	if batch != nil {
-		if results, ok := batch(req.Action, req.Value, req.Items); ok {
-			finishBulk(sessions, w, r, act, results)
-			return
+
+	// closing the page must not stop the run halfway
+	r = r.WithContext(context.WithoutCancel(r.Context()))
+	serveBulkJob(sessions, w, r, act, len(req.Items), func(progress func()) []BulkResult {
+		if batch != nil {
+			if results, ok := batch(req.Action, req.Value, req.Items); ok {
+				return results
+			}
 		}
-	}
-	results := make([]BulkResult, 0, len(req.Items))
-	for _, item := range req.Items {
-		call, res := route(req.Action, req.Value, item)
-		if call != nil {
-			res = bulkDispatch(sessions, h, r, *call)
-			res.Item = call.Label
+		workers, group := 1, func(string) string { return "" }
+		if parallel != nil {
+			if n, g := parallel(req.Action); n > 1 {
+				workers, group = n, g
+			}
 		}
-		if res.Item == "" {
-			res.Item = item
-		}
-		results = append(results, res)
-	}
-	finishBulk(sessions, w, r, act, results)
+		return runBulkItems(req.Items, workers, group, func(item string) BulkResult {
+			defer progress()
+			call, res := route(req.Action, req.Value, item)
+			if call != nil {
+				res = bulkDispatch(sessions, h, r, *call)
+				res.Item = call.Label
+			}
+			return res
+		})
+	})
 }
 
 // validateBulkValue checks the value against the same limits the browser was given, once, before any row runs
@@ -170,8 +179,13 @@ func validateBulkValue(in *webtemplates.BulkInput, v string) string {
 
 func decodeBulkRequest(w http.ResponseWriter, r *http.Request) (BulkRequest, bool) {
 	var req BulkRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, bulkMaxBody)).Decode(&req); err != nil {
 		bulkError(w, "Invalid request body.")
+		return req, false
+	}
+	req.Items = uniqueBulkItems(req.Items)
+	if len(req.Items) > bulkMaxItems {
+		bulkError(w, fmt.Sprintf("Select at most %d items at once.", bulkMaxItems))
 		return req, false
 	}
 	if len(req.Items) == 0 {

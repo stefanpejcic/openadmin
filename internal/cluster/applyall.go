@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,6 +24,8 @@ const (
 	applyCookie   = "cluster_apply_all"
 	applyMaxBody  = 16 << 20
 	replayTimeout = 2 * time.Minute
+	// deleting a page of accounts takes a while
+	bulkReplayTimeout = time.Hour
 )
 
 var (
@@ -222,6 +225,8 @@ type replayRequest struct {
 	body                                        []byte
 	planName                                    string
 	ip                                          string
+	// 0 is replayTimeout
+	timeout time.Duration
 }
 
 func (rr replayRequest) pathOn(m *Manager, id string) (string, []byte, error) {
@@ -241,7 +246,7 @@ func (m *Manager) replayOn(n Node, u *admindb.User, rr replayRequest) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), replayTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), cmp.Or(rr.timeout, replayTimeout))
 	defer cancel()
 	page := m.fetchNodePage(ctx, n, tokenProbePath, u, rr.ip)
 	tok := csrfMetaRe.FindSubmatch(page)
@@ -477,6 +482,8 @@ func (m *Manager) handleClusterBulk(w http.ResponseWriter, r *http.Request, raw 
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
+	// the server cuts every answer after 30s
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(bulkReplayTimeout + time.Minute))
 	applyBegin(u.ID, len(targets))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -491,7 +498,7 @@ func (m *Manager) handleClusterBulk(w http.ResponseWriter, r *http.Request, raw 
 			name := m.serverName(id)
 			failed := 0
 			if err == nil {
-				rr := replayRequest{path: r.URL.Path, contentType: "application/json", accept: "application/json", body: body, ip: clientIPOf(r), onBody: func(answer []byte) {
+				rr := replayRequest{path: r.URL.Path, contentType: "application/json", accept: "application/json", body: body, ip: clientIPOf(r), timeout: bulkReplayTimeout, onBody: func(answer []byte) {
 					var parsed struct {
 						Results []map[string]any `json:"results"`
 					}

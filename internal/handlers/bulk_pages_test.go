@@ -102,7 +102,7 @@ func TestDomainsBulkBatchCloudflareRunsOnce(t *testing.T) {
 		}
 	}
 
-	if _, ok := domainsBulkBatch("waf", "on", []string{"a.com"}); ok {
+	if _, ok := domainsBulkBatch("hsts", "on", []string{"a.com"}); ok {
 		t.Fatal("expected other actions to go through the per-item route")
 	}
 }

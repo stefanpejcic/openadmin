@@ -1,8 +1,38 @@
 // shared checkbox selection + bulk-actions bar, markup lives in templates/partials/_bulk.html
+
+// posts a selection and waits for all of it, a long one gives a job to ask about so no proxy cuts it off
+async function bulkPost(endpoint, body, onProgress) {
+    const read = async response => ({ status: response.status, ok: response.ok, data: await response.json().catch(() => ({})) });
+    let answer = await read(await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Bulk-Async': '1', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content },
+        body: JSON.stringify(body)
+    }));
+    const job = answer.data.job;
+    let misses = 0;
+    while (answer.status === 202 && job) {
+        if (onProgress) onProgress(answer.data.done, answer.data.total);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        try {
+            const next = await read(await fetch('/bulk-jobs/' + encodeURIComponent(job), { headers: { 'Accept': 'application/json' } }));
+            if (next.status >= 500) throw new Error('HTTP ' + next.status);
+            answer = next;
+            misses = 0;
+        } catch (error) {
+            // the run goes on without the page, a short network drop is no reason to give up
+            if (++misses > 20) throw error;
+        }
+    }
+    // the server's own (translated) reason, like a CPU limit above the plan
+    if (!answer.ok) throw new Error(answer.data.error || '');
+    return answer.data;
+}
+
 function bulkActions(cfg) {
     return {
         bulkSelected: {},
         bulkRunning: false,
+        bulkProgress: '',
         bulkConfirming: null,
         bulkPending: [],
         bulkSkipped: 0,
@@ -95,16 +125,9 @@ function bulkActions(cfg) {
             if (input && !input.reportValidity()) return;
 
             this.bulkRunning = true;
-            fetch(cfg.endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content },
-                body: JSON.stringify({ action: action, field: this.bulkField, value: String(this.bulkValue), items: this.bulkPending })
-            })
-                .then(response => response.json().catch(() => ({})).then(data => {
-                    // the server's own (translated) reason, like a CPU limit above the plan
-                    if (!response.ok) throw new Error(data.error || '');
-                    return data;
-                }))
+            this.bulkProgress = '';
+            bulkPost(cfg.endpoint, { action: action, field: this.bulkField, value: String(this.bulkValue), items: this.bulkPending },
+                (done, total) => { this.bulkProgress = done > 0 ? done + ' / ' + total : ''; })
                 // the server flashes a summary banner, so just reload to show it
                 .then(() => window.location.reload())
                 .catch(error => {

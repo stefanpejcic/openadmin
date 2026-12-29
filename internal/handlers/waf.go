@@ -163,6 +163,8 @@ func (wf *WAF) ServeWAFRules(w http.ResponseWriter, r *http.Request) {
 				if err := os.Rename(rulePath, rulePath+".disabled"); err == nil {
 					wafRulesReloadRun()
 					auth.AddFlash(w, r, wf.Sessions, "Rules set disabled. Restart Caddy to apply changes.", "success")
+				} else {
+					auth.AddFlash(w, r, wf.Sessions, "Error: rules set "+ruleName+" was not changed: "+err.Error(), "error")
 				}
 			case action == "on" && strings.HasSuffix(matchedFile, ".conf.disabled"):
 				// these always end in .conf.disabled so a plain suffix strip is enough
@@ -170,6 +172,8 @@ func (wf *WAF) ServeWAFRules(w http.ResponseWriter, r *http.Request) {
 				if err := os.Rename(rulePath, newPath); err == nil {
 					wafRulesReloadRun()
 					auth.AddFlash(w, r, wf.Sessions, "Rules set enabled. Restart Caddy to apply changes.", "success")
+				} else {
+					auth.AddFlash(w, r, wf.Sessions, "Error: rules set "+ruleName+" was not changed: "+err.Error(), "error")
 				}
 			default:
 				auth.AddFlash(w, r, wf.Sessions, "Hacker! Invalid action.", "error")

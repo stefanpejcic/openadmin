@@ -241,9 +241,9 @@ var fixPermissionsBulkAction = webtemplates.BulkAction{Key: "fix_permissions", I
 	Confirm: "Set the owner of these mailboxes to the user their domain is on? It runs in the background."}
 
 // emailAccountsBulkBatch fixes the whole selection with one opencli, everything else goes per account
-func emailAccountsBulkBatch(action, _ string, items []string) ([]BulkResult, bool) {
+func emailAccountsBulkBatch(action, value string, items []string) ([]BulkResult, bool) {
 	if action != fixPermissionsBulkAction.Key {
-		return nil, false
+		return emailBulkApply(action, value, items)
 	}
 	known, missing := knownEmails(items)
 	if len(known) > 0 {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -19,8 +20,9 @@ import (
 // BulkRoutes registers every page's POST .../bulk endpoint, each one replays the selected rows through the page's own single-row routes on mux
 func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, users *Users, domains *Domains) {
 	mux.HandleFunc("POST /users/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
-		ServeBulkDispatch(sessions, mux, w, r, users.bulkActions(r), usersBulkRoute)
+		serveBulkDispatchOrdered(sessions, mux, w, r, users.bulkActions(r), usersBulkRoute, nil, nil, usersBulkParallel)
 	}))
+	mux.HandleFunc("GET /bulk-jobs/{id}", auth.RequireLogin(sessions, opts, ServeBulkJob(sessions)))
 	admin := func(pattern string, actions func() []webtemplates.BulkAction, route BulkRoute) {
 		mux.HandleFunc(pattern, auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 			ServeBulkDispatch(sessions, mux, w, r, actions(), route)
@@ -29,26 +31,26 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 	// resellers too, the replayed row routes check ownership and the batch is filtered here
 	mux.HandleFunc("POST /domains/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 		s := scopeFor(r, domains.MySQL)
-		serveBulkDispatchOrdered(sessions, mux, w, r, DomainsBulkActions(domains.ownerPHPVersions(nil)), domainsBulkRoute, nil, scopedBatch(s, s.AllowsDomain, domainsBulkBatch))
+		serveBulkDispatchOrdered(sessions, mux, w, r, DomainsBulkActions(domains.ownerPHPVersions(nil)), domainsBulkRoute, nil, scopedBatch(s, s.AllowsDomain, domainsBulkBatch), domainsBulkParallel(domains))
 	}))
 	// postfwd reloads once for the whole selection
 	mux.HandleFunc("POST /emails/domain-limits/bulk", auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
-		serveBulkDispatchOrdered(sessions, mux, w, r, EmailDomainLimitsBulkActions(), emailDomainLimitsBulkRoute, nil, emailDomainLimitsBulkBatch)
+		serveBulkDispatchOrdered(sessions, mux, w, r, EmailDomainLimitsBulkActions(), emailDomainLimitsBulkRoute, nil, emailDomainLimitsBulkBatch, nil)
 	}))
 	// one opencli call for the whole selection, so caddy reloads once
 	mux.HandleFunc("POST /domains/ratelimit/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 		s := scopeFor(r, domains.MySQL)
-		serveBulkDispatchOrdered(sessions, mux, w, r, RateLimitBulkActions(), rateLimitBulkRoute, nil, scopedBatch(s, s.AllowsDomain, rateLimitBulkBatch))
+		serveBulkDispatchOrdered(sessions, mux, w, r, RateLimitBulkActions(), rateLimitBulkRoute, nil, scopedBatch(s, s.AllowsDomain, rateLimitBulkBatch), nil)
 	}))
 	mux.HandleFunc("POST /domains/log/bulk", auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
-		serveBulkDispatchOrdered(sessions, mux, w, r, AccessLogsBulkActions(), accessLogsBulkRoute, nil, accessLogsBulkBatch)
+		serveBulkDispatchOrdered(sessions, mux, w, r, AccessLogsBulkActions(), accessLogsBulkRoute, nil, accessLogsBulkBatch, nil)
 	}))
 	admin("POST /services/bulk", ServicesBulkActions, servicesBulkRoute)
 	admin("POST /server/processes/bulk", ProcessesBulkActions, processesBulkRoute)
 	admin("POST /tasks/bulk", ProcessesBulkActions, processesBulkRoute)
 	admin("POST /administrators/bulk", func() []webtemplates.BulkAction { return AccountsBulkActions("administrators") }, accountsBulkRoute("/administrators"))
 	mux.HandleFunc("POST /notifications/bulk", auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
-		serveBulkDispatchOrdered(sessions, mux, w, r, NotificationsBulkActions(), notificationsBulkRoute, notificationsBulkOrder, nil)
+		serveBulkDispatchOrdered(sessions, mux, w, r, NotificationsBulkActions(), notificationsBulkRoute, nil, notificationsBulkBatch, nil)
 	}))
 	admin("POST /backups/system/bulk", SystemBackupsBulkActions, systemBackupsBulkRoute)
 	admin("POST /security/waf/rules/bulk", WAFRulesBulkActions, wafRulesBulkRoute)
@@ -70,7 +72,7 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 	}))
 	// the replayed /containers routes check the user is owned by whoever is logged in
 	mux.HandleFunc("POST /containers/{username}/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
-		ServeBulkDispatch(sessions, mux, w, r, UserContainersBulkActions(), userContainersBulkRoute(r.PathValue("username")))
+		serveBulkDispatchOrdered(sessions, mux, w, r, UserContainersBulkActions(), userContainersBulkRoute(r.PathValue("username")), nil, nil, containersBulkParallel)
 	}))
 	mux.HandleFunc("POST /server/crons/bulk", auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 		// the jobs as they are now, read once, a job keeps its schedule or logging while the other one changes
@@ -87,11 +89,11 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 	}))
 	mux.HandleFunc("POST /emails/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 		s := scopeFor(r, domains.MySQL)
-		serveBulkDispatchOrdered(sessions, mux, w, r, EmailAccountsBulkActions(), emailAccountsBulkRoute, nil, scopedBatch(s, s.AllowsEmail, emailAccountsBulkBatch))
+		serveBulkDispatchOrdered(sessions, mux, w, r, EmailAccountsBulkActions(), emailAccountsBulkRoute, nil, scopedBatch(s, s.AllowsEmail, emailAccountsBulkBatch), nil)
 	}))
 	// the replayed quota route checks the account is on one of the reseller's domains
 	mux.HandleFunc("POST /services/ftp/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
-		ServeBulkDispatch(sessions, mux, w, r, FTPBulkActions(), ftpBulkRoute)
+		serveBulkDispatchOrdered(sessions, mux, w, r, FTPBulkActions(), ftpBulkRoute, nil, nil, ftpBulkParallel(domains))
 	}))
 	mux.HandleFunc("POST /resellers/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 		ServeBulkDispatch(sessions, mux, w, r, AccountsBulkActions("resellers"), accountsBulkRoute("/resellers"))
@@ -267,8 +269,108 @@ func domainsBulkBatch(action, value string, items []string) ([]BulkResult, bool)
 			return nil, false
 		}
 		return rateLimitApply(items, value, 0, 0), true
+	case "waf":
+		return wafDomainsBulk(bulkOnOff(value, "enable", "disable"), items)
 	}
 	return nil, false
+}
+
+// wafDomainsRun is swapped in tests
+var wafDomainsRun = func(args ...string) string {
+	out, _ := exec.Command("opencli", append([]string{"waf", "domain"}, args...)...).CombinedOutput()
+	return string(out)
+}
+
+var wafDomainSetRe = regexp.MustCompile(`(?m)^SecRuleEngine \S+ is now set for domain (\S+)$`)
+
+// wafDomainsBulk switches all of them with one Caddy reload, ok is false for an opencli that takes one domain at a time
+func wafDomainsBulk(action string, items []string) ([]BulkResult, bool) {
+	results := make([]BulkResult, len(items))
+	var domains []string
+	for i, d := range items {
+		results[i].Item = d
+		switch {
+		case !isDomain(d):
+			results[i].Message = "Invalid domain."
+		case isOnionDomain(d):
+			results[i].Message = "Not available for .onion domains."
+		default:
+			domains = append(domains, d)
+		}
+	}
+	if len(domains) == 0 {
+		return results, true
+	}
+	out := wafDomainsRun(append(slices.Clone(domains), action)...)
+	if strings.Contains(out, "Invalid action for domain") {
+		return nil, false
+	}
+	set := map[string]bool{}
+	for _, m := range wafDomainSetRe.FindAllStringSubmatch(out, -1) {
+		set[m[1]] = true
+	}
+	for i, d := range items {
+		switch {
+		case results[i].Message != "":
+		case set[d]:
+			results[i].OK, results[i].Message = true, "WAF "+action+"d."
+		case strings.Contains(out, "nothing was changed"):
+			results[i].Message = "Caddy did not accept the configuration, nothing was changed."
+		default:
+			results[i].Message = "Domain config not found."
+		}
+	}
+	return results, true
+}
+
+// usersBulkParallel: opencli locks each account by itself, the IP change edits shared DNS files and the rest only starts something
+func usersBulkParallel(action string) (int, func(string) string) {
+	itself := func(user string) string { return user }
+	switch action {
+	case "suspend", "unsuspend", "password", "email", "plan", "twofa":
+		return bulkWorkers(6), itself
+	case "delete":
+		return bulkWorkers(4), itself
+	}
+	return 1, nil
+}
+
+// domainsBulkParallel keeps domains of one account in order, they share its webserver and its files
+func domainsBulkParallel(d *Domains) bulkParallel {
+	return func(action string) (int, func(string) string) {
+		switch action {
+		case "php", "hsts", "suspend", "unsuspend", "delete":
+			return bulkWorkers(6), domainOwnerGroup(d)
+		}
+		return 1, nil
+	}
+}
+
+func ftpBulkParallel(d *Domains) bulkParallel {
+	return func(string) (int, func(string) string) {
+		owner := domainOwnerGroup(d)
+		return bulkWorkers(4), func(user string) string { return owner(user[strings.LastIndex(user, "@")+1:]) }
+	}
+}
+
+// domainOwnerGroup is the owner of a domain, unknown ones all go into one group
+func domainOwnerGroup(d *Domains) func(string) string {
+	owners := map[string]string{}
+	rows, _ := paneldb.GetAllDomains(d.MySQL)
+	for _, row := range rows {
+		name, _ := row["domain_url"].(string)
+		owner, _ := row["username"].(string)
+		owners[strings.ToLower(name)] = owner
+	}
+	return func(domain string) string { return owners[strings.ToLower(domain)] }
+}
+
+// containersBulkParallel: starting goes in order, services can depend on each other
+func containersBulkParallel(action string) (int, func(string) string) {
+	if action == "stop" || action == "restart" {
+		return bulkWorkers(4), func(service string) string { return service }
+	}
+	return 1, nil
 }
 
 func bulkOnOff(value, on, off string) string {
@@ -556,24 +658,60 @@ func NotificationsBulkActions() []webtemplates.BulkAction {
 	}
 }
 
-// notificationsBulkRoute items are the row's line number, counted from the newest entry
-func notificationsBulkRoute(action, _, line string) (*BulkCall, BulkResult) {
-	if n, err := strconv.Atoi(line); err != nil || n < 1 {
-		return BulkSkip("Invalid notification.")
-	}
-	return BulkDo(BulkCall{Label: "#" + line, Method: http.MethodPost, Path: "/notifications/" + action + "/" + line})
+// notificationsBulkRoute never runs, the batch takes both actions
+func notificationsBulkRoute(string, string, string) (*BulkCall, BulkResult) {
+	return BulkSkip("Unknown bulk action.")
 }
 
-// notificationsBulkOrder deletes the oldest first, since deleting a line renumbers every older one after it
-func notificationsBulkOrder(action string, items []string) {
-	if action != "delete" {
-		return
+// notificationIDPrefix marks a row key with the notification's id, line numbers move when a new notification comes in
+const notificationIDPrefix = "id:"
+
+// notificationsBulkBatch changes the log once, items are ids or for old entries without one the line number from the newest
+func notificationsBulkBatch(action, _ string, items []string) ([]BulkResult, bool) {
+	results := make([]BulkResult, len(items))
+	unlock := lockNotifications()
+	defer unlock()
+	lines, err := readNotificationLines()
+	byID := map[string]int{}
+	for i, l := range lines {
+		if id := parseNotification(l).ID; id != "" {
+			byID[id] = i
+		}
 	}
-	sort.SliceStable(items, func(i, j int) bool {
-		a, _ := strconv.Atoi(items[i])
-		b, _ := strconv.Atoi(items[j])
-		return a > b
-	})
+	drop := map[int]bool{}
+	for i, it := range items {
+		results[i] = BulkResult{Item: it, Message: "Notification not found, reload the page."}
+		idx, found := -1, false
+		if id, ok := strings.CutPrefix(it, notificationIDPrefix); ok {
+			idx, found = byID[id]
+		} else if n, err := strconv.Atoi(it); err == nil && n >= 1 && n <= len(lines) {
+			idx, found = len(lines)-n, true
+		}
+		if !found {
+			continue
+		}
+		results[i].OK, results[i].Message = true, "Done."
+		if action == "delete" {
+			drop[idx] = true
+		} else {
+			lines[idx] = markNotificationLineRead(lines[idx])
+		}
+	}
+	if err == nil {
+		kept := lines[:0]
+		for i, l := range lines {
+			if !drop[i] {
+				kept = append(kept, l)
+			}
+		}
+		err = writeNotificationLines(kept)
+	}
+	if err != nil {
+		for i := range results {
+			results[i].OK, results[i].Message = false, "The notifications could not be saved."
+		}
+	}
+	return results, true
 }
 
 func SystemBackupsBulkActions() []webtemplates.BulkAction {
