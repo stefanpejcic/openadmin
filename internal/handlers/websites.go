@@ -829,6 +829,13 @@ func (ws *Websites) BulkRoute(action, _, item string) (*BulkCall, BulkResult) {
 	if !ok {
 		return BulkSkip("Website not found.")
 	}
+	call, res := ws.bulkSite(site, action, item)
+	// an id says nothing to the admin
+	res.Item = site.SiteName
+	return call, res
+}
+
+func (ws *Websites) bulkSite(site websiteRow, action, item string) (*BulkCall, BulkResult) {
 	form := url.Values{"id": {item}}
 	switch action {
 	case "pagespeed", "vulnerability":
@@ -841,9 +848,9 @@ func (ws *Websites) BulkRoute(action, _, item string) (*BulkCall, BulkResult) {
 		if site.Owner == "" {
 			return BulkSkip("Website has no owner.")
 		}
-		// a scan covers the owner's whole home, so a second site of the same owner is skipped
+		// a scan covers the owner's whole home, so it's done for a second site of the same owner too
 		if u, ok := cachedImunifyUsers()[site.Context]; ok && u.Scanning() {
-			return BulkSkip("ImunifyAV scan already queued for " + site.Owner + ".")
+			return nil, BulkResult{OK: true, Message: "Part of the scan already queued for " + site.Owner + "."}
 		}
 		return BulkDo(BulkCall{Label: site.SiteName, Method: http.MethodPost, Path: "/security/imunify/" + url.PathEscape(site.Owner)})
 	case "update":

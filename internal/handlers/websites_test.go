@@ -532,7 +532,7 @@ func TestWebsitesBulkImunifyFindsTheOwner(t *testing.T) {
 	}
 	site()
 	m.ExpectQuery("SELECT u.username, u.server FROM sites").WillReturnRows(sqlmock.NewRows([]string{"username", "server"}))
-	if call, res := ws.BulkRoute("imunify", "", "3"); call != nil || res.Message != "Website has no owner." {
+	if call, res := ws.BulkRoute("imunify", "", "3"); call != nil || res.Message != "Website has no owner." || res.Item != "d.com" {
 		t.Fatalf("got %v %v", call, res)
 	}
 }
