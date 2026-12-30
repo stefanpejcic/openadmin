@@ -345,7 +345,7 @@ document.addEventListener('keydown', function (e) {
 					<tbody class="divide-y divide-gray-200 dark:divide-gray-800">
 {{if .Notifications}}{{range .Notifications}}
 {{$skip := "mark_as_read"}}{{if .Unread}}{{$skip = ""}}{{end}}
-{{$bar := ""}}{{if .Unread}}{{$bar = "bg-blue-500"}}{{if eq .Severity "critical"}}{{$bar = "bg-red-500"}}{{else if eq .Severity "warning"}}{{$bar = "bg-yellow-500"}}{{end}}{{end}}
+{{$bar := ""}}{{if .Unread}}{{$bar = "bg-gray-300 dark:bg-gray-700"}}{{if eq .Severity "critical"}}{{$bar = "bg-red-500"}}{{end}}{{end}}
 						<tr data-n="{{.Index}}" data-id="{{.ID}}" {{if .Unread}}data-ack{{end}} class="group cursor-pointer *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 aria-selected:bg-gray-100 dark:aria-selected:bg-gray-900">
 {{template "bulk_row_checkbox" (dict "Key" (or (and .ID (printf "id:%s" .ID)) (printf "%v" .Index)) "Label" .Title "Skip" $skip "Bar" $bar "Top" true)}}
 							<td class="py-2.5 pr-4 pl-2 text-sm">
@@ -466,14 +466,10 @@ document.addEventListener('keydown', function (e) {
             {{with .Links}}<p class="mt-1 flex flex-wrap gap-x-3">{{range .}}<a href="{{.Href}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Text}}</a>{{end}}</p>{{end}}
         </div>{{end}}
 
-{{define "notif_tile"}}{{/* a circle when there is a percent, the same one as on the dashboard */}}
-{{if .Ring}}<span class="relative inline-grid size-10 shrink-0 place-items-center" role="meter" aria-label="{{.Label}} usage" aria-valuenow="{{.Percent}}" aria-valuemin="0" aria-valuemax="100">
-    <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true"><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"/><circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.Percent}} 100" class="{{.Color}}"/></svg>
-    <svg class="remixicon absolute size-4 text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg>
-</span>{{else}}<span class="inline-grid size-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-600 dark:bg-gray-900 dark:text-gray-400" aria-hidden="true"><svg class="remixicon size-[1.125rem]" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span>{{end}}{{end}}
+{{define "notif_tile"}}<span class="inline-grid size-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-600 dark:bg-gray-900 dark:text-gray-400" aria-hidden="true"><svg class="remixicon size-[1.125rem]" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span>{{end}}
 
 {{define "notif_view"}}
-{{with .Art}}<div class="nd-row">{{template "notif_art" .}}{{end}}<div class="nt-toggle min-w-0 max-w-2xl{{if .Art}} flex-1{{end}}">
+{{if .Art.HasData}}<div class="nd-row">{{template "notif_art" .Art}}{{end}}<div class="nt-toggle min-w-0 max-w-2xl{{if .Art.HasData}} flex-1{{end}}">
     {{if .Value}}<p class="break-words text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{if .ValueHref}}<a href="{{.ValueHref}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Value}}</a>{{else}}{{.Value}}{{end}}{{with .Label}} <span class="text-sm font-normal text-gray-600 dark:text-gray-400">{{.}}</span>{{end}}</p>
     {{with .Note}}<p class="mt-1 break-words text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.}}</p>{{end}}{{end}}
     {{if .Text}}<div{{if .Value}} class="mt-2"{{end}}>{{template "notif_text" .Text}}</div>{{end}}
@@ -497,7 +493,7 @@ document.addEventListener('keydown', function (e) {
         </div>{{end}}
         {{with .Pre}}<pre class="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md border border-gray-200 bg-gray-50 p-3 font-mono text-xs leading-5 text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200">{{.}}</pre>{{end}}
     </div>{{end}}
-</div>{{if .Art}}</div>{{end}}
+</div>{{if .Art.HasData}}</div>{{end}}
 {{end}}
 
 {{define "notif_text"}}{{if gt (len .) 320}}<p class="nt-full break-words"><span class="nt-full-short">{{jinjaTruncate . 280}}</span><span class="nt-full-text">{{.}}</span> <button type="button" aria-expanded="false" class="nt-full-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-full-more">Show full</span><span class="nt-full-less">Show less</span></button></p>{{else}}<p class="break-words">{{.}}</p>{{end}}{{end}}

@@ -1,6 +1,10 @@
 package handlers
 
-import "strings"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 // notifArt is the drawing next to an alert, disks look the same as on the Resource usage page
 type notifArt struct {
@@ -8,9 +12,59 @@ type notifArt struct {
 	Squares     []diskSquare
 	Platter     []diskArc
 	Bars        []trafficBar
+	Files       []notifFile
+	More        string // files that don't fit in the drawing, like +6.3M
 	Badge       string
 	Avatar      string // Gravatar hash of the user's email
 	Small       bool   // stands in place of the icon in a one line row
+}
+
+// HasData is false for drawings that only repeat what the icon says, like a server or a padlock
+func (a *notifArt) HasData() bool {
+	switch {
+	case a == nil:
+		return false
+	case a.Type == "HDD", a.Type == "SSD", a.Type == "NVMe":
+		return true
+	}
+	return a.Type != "file" && len(a.Squares)+len(a.Platter)+len(a.Bars)+len(a.Files) > 0
+}
+
+type notifFile struct {
+	X, Y int
+	Bad  bool
+}
+
+// malwareFiles draws nine files with the infected ones in red, more than nine leave the last place for the rest
+func malwareFiles(found int) (files []notifFile, more string) {
+	bad := map[int]bool{}
+	for i, place := range []int{1, 5, 3, 8, 0, 6, 4, 2, 7} {
+		bad[place] = i < found
+	}
+	for i := range 9 {
+		if i == 8 && found > 9 {
+			return files, "+" + shortFiles(found-8)
+		}
+		files = append(files, notifFile{X: 4 + i%3*62, Y: 2 + i/3*66, Bad: bad[i]})
+	}
+	return files, ""
+}
+
+// shortFiles is 950, 1.2K, 34K or 6.3M, always rounded down
+func shortFiles(n int) string {
+	for _, u := range []struct {
+		size int
+		unit string
+	}{{1e9, "B"}, {1e6, "M"}, {1e3, "K"}} {
+		if n < u.size {
+			continue
+		}
+		if tenths := n / (u.size / 10); tenths < 100 && tenths%10 != 0 {
+			return fmt.Sprintf("%d.%d%s", tenths/10, tenths%10, u.unit)
+		}
+		return strconv.Itoa(n/u.size) + u.unit
+	}
+	return strconv.Itoa(n)
 }
 
 type trafficBar struct {

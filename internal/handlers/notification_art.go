@@ -153,16 +153,15 @@ func (v *notifView) setArt(n Notification) {
 		a.Type, a.Badge = "dns", "x"
 	case v.Icon == "bug":
 		a.Type, a.Badge = "file", "alert"
-		found := v.Value != ""
+		if found, _ := strconv.Atoi(v.Value); found > 0 {
+			a.Type, a.Badge = "files", ""
+			a.Files, a.More = malwareFiles(found)
+			break
+		}
 		if info {
 			a.State, a.Badge = actionBadge(t)
 		}
-		a.Squares = squareGrid(6, 36, 43, 158, 16, 13, func(i int) string {
-			if found && (i == 9 || i == 16 || i == 17 || i == 27) {
-				return "er"
-			}
-			return ""
-		})
+		a.Squares = squareGrid(6, 36, 43, 158, 16, 13, func(int) string { return "" })
 	case v.Icon == "license":
 		a.Type, a.Badge = "license", "alert"
 	case t == "SYSTEM REBOOT!", t == "Reboot required":

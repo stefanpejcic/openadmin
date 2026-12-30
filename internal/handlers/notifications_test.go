@@ -98,10 +98,10 @@ func TestNotificationsViewRendersHTMLForEachMessageKind(t *testing.T) {
 	}
 	got := string(body)
 	for _, want := range []string{
-		"4 of 8 GB", `stroke-dasharray="50 100"`, "pid1 proc1\npid2 proc2",
-		`aria-label="CPU usage"`, `stroke-dasharray="80 100"`,
+		"4 of 8 GB", "pid1 proc1\npid2 proc2",
+		`>80% <span`,
 		"User processes: alice", "alice line", "sys line",
-		`stroke-dasharray="90 100"`, "/dev/sda1 90%\n/dev/sdb1 10%",
+		"/dev/sda1 90%\n/dev/sdb1 10%",
 		"View update log", `/settings/updates/log/?log_name=2.0.12.log`,
 		"View crashlog", `/services/crashlogs/log/?log_name=1788526911.txt`,
 		"Resolved after 25m", "5× · last 2026-01-01 16:20:00", "Container openpanel was not running.", "Show log", ">boom</pre>",

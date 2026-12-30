@@ -1,10 +1,15 @@
 package handlers
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"openadmin/internal/auth"
 	"openadmin/internal/config"
 )
 
@@ -118,5 +123,41 @@ func TestNotifAvatars(t *testing.T) {
 	}
 	if got := avatar("letter"); got != "" {
 		t.Errorf("nothing may be sent when Gravatar is off: %q", got)
+	}
+}
+
+func TestMalwareFiles(t *testing.T) {
+	for found, want := range map[int]string{1: "", 4: "", 9: "", 10: "+2", 1008: "+1K", 1250: "+1.2K", 34567: "+34K", 6344433: "+6.3M"} {
+		files, more := malwareFiles(found)
+		bad := 0
+		for _, f := range files {
+			if f.Bad {
+				bad++
+			}
+		}
+		if more != want || bad != min(found, 9-len(more[:min(len(more), 1)])) || len(files) > 9 {
+			t.Errorf("%d found: %d red of %d, %q", found, bad, len(files), more)
+		}
+	}
+}
+
+func TestNotifDrawingOnlyWithData(t *testing.T) {
+	path := withScratchNotificationsLog(t)
+	srv := httptest.NewServer(newNotificationsMux(&Notifications{Sessions: auth.NewManager("test-secret", false)}))
+	defer srv.Close()
+	for line, want := range map[string]bool{
+		`{"time":"2026-01-01 10:00:00","status":"unread","severity":"warning","category":"resources","title":"High Memory Usage!","message":"RAM usage is 91%.","details":{"kind":"ram","percent":91}}`:            true,
+		`{"time":"2026-01-01 10:00:00","status":"unread","severity":"critical","category":"service","source":"sentinel","title":"Caddy not active — websites down!","message":"Container caddy was not running."}`: false,
+	} {
+		_ = os.WriteFile(path, []byte(line+"\n"), 0o644)
+		resp, err := http.Get(srv.URL + "/notifications")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if got := strings.Contains(string(body), `<div class="nd-row">`); got != want || !strings.Contains(string(body), "<article data-n=") {
+			t.Errorf("drawing %v, want %v: %s", got, want, line)
+		}
 	}
 }
