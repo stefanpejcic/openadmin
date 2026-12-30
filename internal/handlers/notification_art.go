@@ -1,15 +1,10 @@
 package handlers
 
 import (
-	"crypto/md5"
-	"database/sql"
-	"encoding/hex"
 	"math"
 	"regexp"
 	"strconv"
 	"strings"
-
-	"openadmin/internal/config"
 )
 
 var (
@@ -202,7 +197,6 @@ func (v *notifView) setArt(n Notification) {
 		}
 	}
 	v.Art = a
-	a.Small = v.OneLine()
 }
 
 func actionArt(source, icon string) string {
@@ -252,43 +246,4 @@ func actionBadge(title string) (state, badge string) {
 		}
 	}
 	return "note", "edit"
-}
-
-// addAvatars gives the profile drawings the user's Gravatar, the same picture the user has in OpenPanel
-func addAvatars(db *sql.DB, rows []notificationRow) {
-	if !strings.EqualFold(config.Load(config.OpenpanelConfigPath).Get("USERS", "avatar_type", ""), "gravatar") {
-		return
-	}
-	emails := map[string]string{}
-	var names []any
-	for _, r := range rows {
-		if u := r.View.User; r.View.Email != "" {
-			emails[u] = r.View.Email
-		} else if _, seen := emails[u]; u != "" && !seen {
-			emails[u] = ""
-			names = append(names, u)
-		}
-	}
-	if db != nil && len(names) > 0 {
-		q, err := db.Query("SELECT username, email FROM users WHERE username IN (?"+strings.Repeat(",?", len(names)-1)+")", names...)
-		if err == nil {
-			for q.Next() {
-				var u, e string
-				if q.Scan(&u, &e) == nil && emails[u] == "" {
-					emails[u] = e
-				}
-			}
-			_ = q.Close()
-		}
-	}
-	for _, r := range rows {
-		email := r.View.Email
-		if email == "" {
-			email = emails[r.View.User]
-		}
-		if a := r.View.Art; a != nil && a.Type == "user" && strings.Contains(email, "@") {
-			sum := md5.Sum([]byte(strings.ToLower(strings.TrimSpace(email)))) //nolint:gosec // Gravatar asks for md5
-			a.Avatar = hex.EncodeToString(sum[:])
-		}
-	}
 }

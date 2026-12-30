@@ -619,7 +619,6 @@ func (n *Notifications) ServeView(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, newNotificationRow(e, i+1))
 		}
 	}
-	addAvatars(n.MySQL, rows)
 	sort.Strings(categories)
 
 	pausedUntil, isPaused := currentNotificationsPause()

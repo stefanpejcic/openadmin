@@ -11,7 +11,7 @@ func notifPage(items ...string) string {
 	var rows, articles string
 	for i, it := range items {
 		at, title, _ := strings.Cut(it, "|")
-		rows += fmt.Sprintf(`<tr data-n="%d" data-id="x" data-ack><td class="w-10"><input type="checkbox" class="bulk-select-box h-4 w-4" value="%d" :checked="!!bulkSelected[&#34;%d&#34;]" @change="bulkToggle($event.target)"></td><td><button type="button" class="nt-title">%s</button><i data-server-dot hidden></i><time datetime="%s">x</time></td></tr>`, i+1, i+1, i+1, title, at)
+		rows += fmt.Sprintf(`<tr data-n="%d" data-id="x" data-ack><td class="w-10"><input type="checkbox" class="bulk-select-box h-4 w-4" value="%d" :checked="!!bulkSelected[&#34;%d&#34;]" @change="bulkToggle($event.target)"></td><td><i data-server-dot hidden></i><button type="button" class="nt-title">%s</button><time datetime="%s">x</time></td></tr>`, i+1, i+1, i+1, title, at)
 		articles += fmt.Sprintf(`<article data-n="%d" data-ack><h2>%s</h2><i data-server-tag hidden></i><a href="/services">Services</a><form method="post" data-ack-form id="notification_%d" action="/notifications/mark_as_read/%d"><button type="submit">Ack</button></form></article>`, i+1, title, i+1, i+1)
 	}
 	return `<main id="no_margin_for_iframe"><div><input type="search" name="q"></div><table id="notifications_table"><thead><tr><th><input type="checkbox"></th><th>` +

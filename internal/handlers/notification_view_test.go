@@ -5,12 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"openadmin/internal/auth"
-	"openadmin/internal/config"
 )
 
 func TestNotifView(t *testing.T) {
@@ -92,12 +90,9 @@ func TestNotifArt(t *testing.T) {
 		{Notification{Source: "docker_backup", Severity: "critical", Category: "action", Title: "Backup failed", Message: "Backup of account 'bob' failed."}, "box", "bad", "alert"},
 		{Notification{Source: "whatever", Severity: "info", Title: "Something new"}, "rack", "note", "edit"},
 	} {
-		v, a := art(c.n)
+		_, a := art(c.n)
 		if a == nil || a.Type != c.kind || a.State != c.state || a.Badge != c.badge {
 			t.Errorf("%s: %+v", c.n.Title, a)
-		}
-		if a != nil && a.Small != v.OneLine() {
-			t.Errorf("%s: small %v", c.n.Title, a.Small)
 		}
 	}
 
@@ -105,24 +100,6 @@ func TestNotifArt(t *testing.T) {
 	v, a := art(Notification{Source: "sentinel", Severity: "warning", Category: "resources", Title: "High Memory Usage!", Message: "RAM usage is 91% (8133MB of 8937MB, threshold 85%).", Details: &NotificationDetails{Kind: "ram", Percent: 91}})
 	if a == nil || a.Type != "ram" || a.State != "bad" || v.Color != "stroke-red-500" || len(a.Squares) != 48 || a.Squares[43].Class == "" || a.Squares[44].Class != "" {
 		t.Errorf("ram: %+v %+v", v, a)
-	}
-}
-
-func TestNotifAvatars(t *testing.T) {
-	old := config.OpenpanelConfigPath
-	config.OpenpanelConfigPath = filepath.Join(t.TempDir(), "openpanel.config")
-	t.Cleanup(func() { config.OpenpanelConfigPath = old })
-	avatar := func(kind string) string {
-		os.WriteFile(config.OpenpanelConfigPath, []byte("[USERS]\navatar_type="+kind+"\n"), 0o644)
-		rows := []notificationRow{newNotificationRow(Notification{Source: "user_create", Severity: "info", Category: "action", Title: "User account 'bob' created", Message: "Account 'bob' created; email: User@Example.com; plan: Basic"}, 1)}
-		addAvatars(nil, rows)
-		return rows[0].View.Art.Avatar
-	}
-	if got := avatar("gravatar"); got != "b58996c504c5638798eb6b511e6f49af" {
-		t.Errorf("gravatar: %q", got)
-	}
-	if got := avatar("letter"); got != "" {
-		t.Errorf("nothing may be sent when Gravatar is off: %q", got)
 	}
 }
 
@@ -148,6 +125,7 @@ func TestNotifDrawingOnlyWithData(t *testing.T) {
 	for line, want := range map[string]bool{
 		`{"time":"2026-01-01 10:00:00","status":"unread","severity":"warning","category":"resources","title":"High Memory Usage!","message":"RAM usage is 91%.","details":{"kind":"ram","percent":91}}`:            true,
 		`{"time":"2026-01-01 10:00:00","status":"unread","severity":"critical","category":"service","source":"sentinel","title":"Caddy not active — websites down!","message":"Container caddy was not running."}`: false,
+		`{"time":"2026-01-01 10:00:00","status":"unread","severity":"info","category":"action","source":"user_create","title":"User account 'bob' imported from cPanel backup"}`:                                   false,
 	} {
 		_ = os.WriteFile(path, []byte(line+"\n"), 0o644)
 		resp, err := http.Get(srv.URL + "/notifications")
@@ -156,7 +134,7 @@ func TestNotifDrawingOnlyWithData(t *testing.T) {
 		}
 		body, _ := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
-		if got := strings.Contains(string(body), `<div class="nd-row">`); got != want || !strings.Contains(string(body), "<article data-n=") {
+		if got := strings.Contains(string(body), `<div class="nd-row">`); got != want || !strings.Contains(string(body), "<article data-n=") || !strings.Contains(string(body), "size-10 shrink-0 place-items-center") {
 			t.Errorf("drawing %v, want %v: %s", got, want, line)
 		}
 	}

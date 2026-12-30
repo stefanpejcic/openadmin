@@ -30,7 +30,7 @@ type notifView struct {
 	Actions, Settings []notifLink
 	Art               *notifArt // drawing next to an alert
 	Small             bool      // an action someone did, only a short row
-	User, Email       string    // whose account it is about, the email only when the message has it
+	Email             string    // only when the message has it
 }
 
 type notifItem struct {
@@ -848,7 +848,6 @@ func (v *notifView) fillAction(n Notification, msg string) {
 	case a == "user_transfer":
 		v.Icon = "user"
 		if m := regexp.MustCompile(`^Account (\S+) was transferred from (\S+) in (.+?)\. (.*)$`).FindStringSubmatch(msg); m != nil {
-			v.User = m[1]
 			v.Value, v.ValueHref, v.Note, v.Text = m[1], userLink(m[1]), "From "+m[2]+" in "+m[3], m[4]
 		}
 
@@ -858,11 +857,9 @@ func (v *notifView) fillAction(n Notification, msg string) {
 			return
 		}
 		rest := oneOrMany(afterFirstSentence(msg))
-		v.User = at(0)
 		v.Value, v.ValueHref, v.Text = at(0), userLink(at(0)), ""
 		switch a {
 		case "user_rename":
-			v.User = at(1)
 			v.Value, v.ValueHref, v.Note = at(1), userLink(at(1)), "Was "+at(0)
 		case "user_email", "user_ip":
 			v.Note = "Now " + at(1)

@@ -71,22 +71,6 @@ document.addEventListener('click', function (e) {
     var open = sw.closest('.nt-toggle').classList.toggle('is-open');
     sw.setAttribute('aria-expanded', open ? 'true' : 'false');
 });
-// pictures of users stay in the browser for a week, each one is fetched only once
-(function () {
-    var WEEK = 6048e5, waiting = {};
-    function get(hash) {
-        try { var c = JSON.parse(localStorage.getItem('gravatar:' + hash)); if (c && Date.now() - c.t < WEEK) return Promise.resolve(c.d); } catch (e) {}
-        return waiting[hash] = waiting[hash] || fetch('https://www.gravatar.com/avatar/' + hash + '?s=150&d=identicon', { credentials: 'omit', referrerPolicy: 'no-referrer' })
-            .then(function (r) { if (!r.ok) throw r; return r.blob(); })
-            .then(function (b) { return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { ok(f.result); }; f.onerror = no; f.readAsDataURL(b); }); })
-            .then(function (d) { try { localStorage.setItem('gravatar:' + hash, JSON.stringify({ t: Date.now(), d: d })); } catch (e) {} return d; });
-    }
-    document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-gravatar]').forEach(function (img) {
-            get(img.dataset.gravatar).then(function (d) { if (/^data:image\//.test(d)) { img.setAttribute('href', d); img.classList.add('on'); } }).catch(function () {});
-        });
-    });
-})();
 // open menus upward when there's no room below
 document.addEventListener('toggle', function (e) {
     var d = e.target;
@@ -350,8 +334,8 @@ document.addEventListener('keydown', function (e) {
 {{template "bulk_row_checkbox" (dict "Key" (or (and .ID (printf "id:%s" .ID)) (printf "%v" .Index)) "Label" .Title "Skip" $skip "Bar" $bar "Top" true)}}
 							<td class="py-2.5 pr-4 pl-2 text-sm">
 								<div class="flex items-baseline gap-3">
-									<button type="button" class="nt-title min-w-0 flex-1 cursor-pointer truncate rounded text-left outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if .Unread}}font-semibold text-gray-900 dark:text-gray-50{{else}}text-gray-600 dark:text-gray-400{{end}}" title="{{.DisplayTitle}}">{{.DisplayTitle}}</button>
 									{{/* the cluster merge swaps these two marks for the server */}}<i data-server-dot hidden></i>
+									<button type="button" class="nt-title min-w-0 flex-1 cursor-pointer truncate rounded text-left outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if .Unread}}font-semibold text-gray-900 dark:text-gray-50{{else}}text-gray-600 dark:text-gray-400{{end}}" title="{{.DisplayTitle}}">{{.DisplayTitle}}</button>
 									<time datetime="{{.Time}}" title="{{.Time}}" class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.ShortWhen}}</time>
 								</div>
 								<p class="mt-0.5 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500"><span class="size-1.5 shrink-0 rounded-full {{if .ResolvedAt}}bg-emerald-500{{else if eq .Severity "critical"}}bg-red-500{{else if eq .Severity "warning"}}bg-yellow-500{{else}}bg-blue-500{{end}}" title="{{if .ResolvedAt}}Resolved{{else}}{{titleWords .Severity}}{{end}}"></span><span class="truncate">{{if .ResolvedAt}}Resolved · {{end}}{{.View.Brief}}</span></p>
@@ -370,7 +354,7 @@ document.addEventListener('keydown', function (e) {
 {{range .Notifications}}
 				<article data-n="{{.Index}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" style="scroll-margin-top:-1.5rem" class="p-4 sm:px-6 lg:px-8 {{if .View.Small}}nt-small{{else}}lg:py-6{{end}}">
 					<div class="flex items-start gap-4">
-						{{if .View.OneLine}}{{template "notif_art" .View.Art}}{{else}}{{template "notif_tile" .View}}{{end}}
+						{{template "notif_tile" .View}}
 						<div class="min-w-0 flex-1">
 							<h2 class="break-words text-base font-semibold text-gray-900 dark:text-gray-50">{{.DisplayTitle}}{{if .View.OneLine}}{{if and .View.Value (not (contains .DisplayTitle .View.Value))}} <span class="nt-who">{{if .View.ValueHref}}<a href="{{.View.ValueHref}}">{{.View.Value}}</a>{{else}}{{.View.Value}}{{end}}{{with .View.Label}} {{.}}{{end}}</span>{{end}}{{with .View.Note}} <span class="nt-who text-sm">{{.}}</span>{{end}}{{end}}</h2>
 							<div class="mt-1 flex flex-wrap items-center gap-1.5">

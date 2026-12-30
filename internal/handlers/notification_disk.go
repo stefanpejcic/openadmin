@@ -15,8 +15,6 @@ type notifArt struct {
 	Files       []notifFile
 	More        string // files that don't fit in the drawing, like +6.3M
 	Badge       string
-	Avatar      string // Gravatar hash of the user's email
-	Small       bool   // stands in place of the icon in a one line row
 }
 
 // HasData is false for drawings that only repeat what the icon says, like a server or a padlock
