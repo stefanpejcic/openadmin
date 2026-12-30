@@ -3,11 +3,8 @@ package handlers
 import (
 	"fmt"
 	"net/http"
-	"os"
-	"strings"
 
 	"openadmin/internal/config"
-	"openadmin/internal/safefile"
 )
 
 // APISettingsUpdates bundles the /api/settings/updates* handlers.
@@ -30,23 +27,13 @@ func (a *APISettingsUpdates) handlePost(w http.ResponseWriter, r *http.Request) 
 	}
 	preference, _ := data["preference"].(string)
 
-	updates, ok := updatesPreferenceMap[preference]
+	_, ok := updatesPreferenceMap[preference]
 	if !ok {
 		writeJSONError(w, http.StatusBadRequest, "Invalid preference.")
 		return
 	}
 
-	raw, err := os.ReadFile(UpdatesConfigFilePath)
-	if err != nil {
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	content := string(raw)
-	for key, value := range updates {
-		content = strings.ReplaceAll(content, key+"=on", key+"="+value)
-		content = strings.ReplaceAll(content, key+"=off", key+"="+value)
-	}
-	if err := safefile.Write(UpdatesConfigFilePath, []byte(content), 0644); err != nil {
+	if err := saveUpdatePreference(preference); err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -113,16 +100,8 @@ func (a *APISettingsUpdates) ServeTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := writeEnvVersion(version); err != nil {
-		writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": err.Error()})
-		return
-	}
-	if err := updatesPullImageRun(version); err != nil {
-		writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": "Command failed: " + err.Error()})
-		return
-	}
-	if err := updatesComposeUpRun(); err != nil {
-		writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": "Command failed: " + err.Error()})
+	if msg := rollbackPanel(version); msg != "" {
+		writeJSONStatus(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": msg})
 		return
 	}
 

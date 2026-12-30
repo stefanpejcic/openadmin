@@ -363,22 +363,57 @@ func (u *Updates) handleDockerTagsPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := writeEnvVersion(version); err != nil {
-		fail(err.Error())
+	if msg := rollbackPanel(version); msg != "" {
+		fail(msg)
 		return
 	}
 
+	_ = auth.AddFlash(w, r, u.Sessions, fmt.Sprintf("Downgraded to version %s successfully.", version), "success")
+	http.Redirect(w, r, "/settings/updates", http.StatusSeeOther)
+}
+
+// rollbackPanel returns the message for the admin, empty when it worked, and pulls first so a failed download leaves .env on the version that runs
+func rollbackPanel(version string) string {
 	if err := updatesPullImageRun(version); err != nil {
-		fail("Command failed: " + err.Error())
-		return
+		return "Command failed: " + err.Error()
+	}
+	oldEnv, readErr := os.ReadFile(UpdatesEnvPath)
+	if readErr != nil && !os.IsNotExist(readErr) {
+		return readErr.Error()
+	}
+	if err := writeEnvVersion(version); err != nil {
+		return err.Error()
 	}
 	if err := updatesComposeUpRun(); err != nil {
-		fail("Command failed: " + err.Error())
-		return
+		if readErr != nil {
+			_ = os.Remove(UpdatesEnvPath)
+		} else if restoreErr := safefile.Write(UpdatesEnvPath, oldEnv, 0644); restoreErr != nil {
+			return fmt.Sprintf("Command failed: %v, and the previous version could not be restored in %s: %v", err, UpdatesEnvPath, restoreErr)
+		} else {
+			// compose may have already removed the old container
+			_ = updatesComposeUpRun()
+		}
+		return "Command failed: " + err.Error()
 	}
+	// otherwise the nightly opencli update installs the newer version again, no config file already counts as off
+	if err := saveUpdatePreference("none"); err != nil && !os.IsNotExist(err) {
+		return fmt.Sprintf("Downgraded to version %s, but automatic updates could not be turned off: %v", version, err)
+	}
+	return ""
+}
 
-	auth.AddFlash(w, r, u.Sessions, fmt.Sprintf("Downgraded to version %s successfully.", version), "success")
-	http.Redirect(w, r, "/settings/updates", http.StatusSeeOther)
+// saveUpdatePreference writes the two flags of a preference from updatesPreferenceMap
+func saveUpdatePreference(preference string) error {
+	raw, err := os.ReadFile(UpdatesConfigFilePath)
+	if err != nil {
+		return err
+	}
+	content := string(raw)
+	for key, value := range updatesPreferenceMap[preference] {
+		content = strings.ReplaceAll(content, key+"=on", key+"="+value)
+		content = strings.ReplaceAll(content, key+"=off", key+"="+value)
+	}
+	return safefile.Write(UpdatesConfigFilePath, []byte(content), 0644)
 }
 
 // currentPanelVersion re-reads .env since updates run with --no-restart and the startup value goes stale
@@ -469,21 +504,11 @@ func (u *Updates) ServeUpdates(w http.ResponseWriter, r *http.Request) {
 		preference := r.PostFormValue("preference")
 
 		// unknown or missing preference isn't in the map, report it instead of panicking later
-		updates, ok := updatesPreferenceMap[preference]
+		_, ok := updatesPreferenceMap[preference]
 		if !ok {
 			auth.AddFlash(w, r, u.Sessions, "Invalid update preference selected.", "error")
 		} else {
-			raw, err := os.ReadFile(UpdatesConfigFilePath)
-			if err != nil {
-				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-				return
-			}
-			content := string(raw)
-			for key, value := range updates {
-				content = strings.ReplaceAll(content, key+"=on", key+"="+value)
-				content = strings.ReplaceAll(content, key+"=off", key+"="+value)
-			}
-			if err := safefile.Write(UpdatesConfigFilePath, []byte(content), 0644); err != nil {
+			if err := saveUpdatePreference(preference); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
