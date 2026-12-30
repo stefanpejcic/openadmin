@@ -367,7 +367,7 @@ func (b *Backups) ServeUserBackupsConfiguration(w http.ResponseWriter, r *http.R
 			auth.AddFlash(w, r, b.Sessions, "Saved and applied to all "+strconv.Itoa(applied)+" existing accounts. Their backup.env now follows this configuration, backups are admin-managed, and their backup containers are restarting.", "success")
 		}
 	} else if updated > 0 {
-		auth.AddFlash(w, r, b.Sessions, "Saved. New accounts get this backup.env, "+strconv.Itoa(updated)+" existing accounts that use it are updated, the others keep their own.", "success")
+		_ = auth.AddFlash(w, r, b.Sessions, "Saved. New accounts get this backup.env, "+strconv.Itoa(updated)+" existing accounts that use it are updated, the others keep their own.", "success")
 	} else {
 		auth.AddFlash(w, r, b.Sessions, "Saved. New accounts get this backup.env, existing accounts keep their own.", "success")
 	}
