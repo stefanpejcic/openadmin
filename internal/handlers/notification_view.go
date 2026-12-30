@@ -396,6 +396,18 @@ func (v *notifView) fill(n Notification, msg string) {
 		}
 		v.Text = "They tried to connect straight to other mail servers. Malware on a hacked website sends spam this way, so scan the websites of those accounts."
 
+	case strings.HasPrefix(t, "Admin ") && strings.HasSuffix(t, " accessed from new IPs"):
+		who := strings.TrimSuffix(strings.TrimPrefix(t, "Admin "), " accessed from new IPs")
+		v.Icon, v.Value, v.Label, v.Note = "login", strconv.Itoa(n.Count), "new IPs", "Signed in as "+who
+		v.Items = nil
+		if n.Details != nil {
+			for _, ip := range n.Details.IPs {
+				v.Items = append(v.Items, notifItem{Name: ip.IP, Text: ip.Time})
+			}
+		}
+		v.Text = "If any of these isn't yours, change the password right away."
+		v.Actions = append(v.Actions, notifLink{Text: "View activity", Href: "/administrators/activity/" + url.PathEscape(who)}, notifLink{Text: "Change password", Href: "/administrators"})
+
 	case strings.HasPrefix(t, "Admin ") && strings.Contains(t, " accessed from new IP: "):
 		who, ip, _ := strings.Cut(strings.TrimPrefix(t, "Admin "), " accessed from new IP: ")
 		v.Icon, v.Value, v.Note = "login", ip, "Signed in as "+who
@@ -406,6 +418,14 @@ func (v *notifView) fill(n Notification, msg string) {
 		v.Icon = "ssh"
 		v.Value, v.Note = strings.Join(notifIPRe.FindAllString(msg, -1), ", "), "Connected over SSH now"
 		v.Text = "This IP never signed in to OpenAdmin and is not on the login whitelist."
+		if n.Details != nil && len(n.Details.IPs) > 1 {
+			v.Value, v.Label, v.Note = strconv.Itoa(len(n.Details.IPs)), "unknown IPs", "Connected over SSH"
+			v.Text = "These IPs never signed in to OpenAdmin and are not on the login whitelist."
+			v.Items = nil
+			for _, ip := range n.Details.IPs {
+				v.Items = append(v.Items, notifItem{Name: ip.IP, Text: ip.Time})
+			}
+		}
 		v.Actions = append(v.Actions, notifLink{Text: "Allow this IP", Href: "/settings/notifications#ssh_allowlist"}, notifLink{Text: "SSH settings", Href: "/server/ssh"})
 
 	case t == "SYSTEM REBOOT!":

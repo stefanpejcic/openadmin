@@ -880,7 +880,7 @@ const renderNewsItems = (items) => {
 
 
     <div id="tour-system-info" data-widget="info" data-os-move="{{if .OSMoveHint}}1{{end}}" data-sk class="">
-                    <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">System information</h3><p class="text-sm/6 text-gray-500 dark:text-gray-500">Your server's configuration.</p><select id="system-info-server" aria-label="Show system information for" {{if gt .ClusterCount 1}}style="visibility:hidden;min-height:30px" {{end}}class="mt-2 {{if le .ClusterCount 1}}hidden {{end}}w-full max-w-60 rounded-md border border-gray-300 bg-white px-2 py-1.5 font-medium text-gray-600 sm:text-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 outline-hidden"></select></div></div>
+                    <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">System information</h3><p id="system-info-sub" class="{{if gt .ClusterCount 1}}hidden {{end}}text-sm/6 text-gray-500 dark:text-gray-500">Your server's configuration.</p><select id="system-info-server" aria-label="Show system information for" {{if gt .ClusterCount 1}}style="visibility:hidden;min-height:30px" {{end}}class="mt-1 {{if le .ClusterCount 1}}hidden {{end}}w-full max-w-60 rounded-md border border-gray-300 bg-white px-2 py-1.5 font-medium text-gray-600 sm:text-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 outline-hidden"></select></div></div>
 
 
                     <div id="system-os-eol" class="hidden mt-2 flex gap-3 rounded-md p-4 text-sm" role="status"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
@@ -1470,11 +1470,15 @@ const renderNewsItems = (items) => {
 
     document.addEventListener('DOMContentLoaded', function() {
     loadSystemInfo('');
+    const noPicker = () => {
+        document.getElementById('system-info-server')?.classList.add('hidden');
+        document.getElementById('system-info-sub')?.classList.remove('hidden');
+    };
     // a master picks whose details these are, numbers like uptime or the kernel don't add up
     fetch('/server/cluster/health', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
         const sel = document.getElementById('system-info-server');
         if (!sel) return;
-        if (!d || d.role !== 'master' || !d.servers) { sel.classList.add('hidden'); return; }
+        if (!d || d.role !== 'master' || !d.servers) { noPicker(); return; }
         d.servers.forEach(s => {
             const o = document.createElement('option');
             o.value = s.master ? '' : s.id;
@@ -1483,6 +1487,7 @@ const renderNewsItems = (items) => {
             o.disabled = !s.online;
             sel.appendChild(o);
         });
+        document.getElementById('system-info-sub')?.classList.add('hidden');
         sel.classList.remove('hidden');
         sel.style.visibility = '';
         sel.addEventListener('change', () => {
@@ -1490,7 +1495,7 @@ const renderNewsItems = (items) => {
             const ip = document.getElementById('system-ipv4');
             if (ip) ip.textContent = sel.selectedOptions[0].dataset.address;
         });
-    }).catch(() => { document.getElementById('system-info-server')?.classList.add('hidden'); });
+    }).catch(noPicker);
 });
 
 function formatUptime(seconds) {

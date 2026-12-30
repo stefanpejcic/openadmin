@@ -285,9 +285,24 @@ func summaryProblemsFor(day string, limit int) ([]summaryProblem, int) {
 			Time, Status, Severity, Title string
 			LastSeen                      string `json:"last_seen"`
 			Count                         int
+			Details                       struct{ IPs []NotificationIP }
 		}
 		if json.Unmarshal([]byte(line), &n) != nil || (n.Severity != "warning" && n.Severity != "critical") {
 			continue
+		}
+		// new IPs of one admin share an entry, only the day's own ones count
+		var dayIPs []string
+		for _, e := range n.Details.IPs {
+			if strings.HasPrefix(e.Time, day) {
+				dayIPs = append(dayIPs, e.IP)
+				n.Time = e.Time
+			}
+		}
+		if len(n.Details.IPs) > 0 {
+			if len(dayIPs) == 0 {
+				continue
+			}
+			n.Title, n.Count = strings.TrimSuffix(n.Title, "s"), len(dayIPs)
 		}
 		// an alert counts for the day it started or the day it was last seen again
 		if !strings.HasPrefix(n.Time, day) && !strings.HasPrefix(n.LastSeen, day) {
@@ -305,8 +320,13 @@ func summaryProblemsFor(day string, limit int) ([]summaryProblem, int) {
 		if strings.HasPrefix(n.Time, day) && len(n.Time) >= 16 && (p.First == "" || n.Time[11:16] < p.First) {
 			p.First = n.Time[11:16]
 		}
-		if ip != "" && !slices.Contains(p.IPs, ip) {
-			p.IPs = append(p.IPs, ip)
+		if ip != "" {
+			dayIPs = append(dayIPs, ip)
+		}
+		for _, ip := range dayIPs {
+			if !slices.Contains(p.IPs, ip) {
+				p.IPs = append(p.IPs, ip)
+			}
 		}
 		p.Count += max(n.Count, 1)
 		if n.Severity == "critical" {

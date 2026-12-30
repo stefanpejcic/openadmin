@@ -49,3 +49,24 @@ func TestSummaryProblemsMergeIPs(t *testing.T) {
 		t.Fatalf("single IP should keep the original title: %+v", list)
 	}
 }
+
+func TestSummaryProblemsGroupedIPsCountTheirDay(t *testing.T) {
+	old := NotificationsLogPath
+	NotificationsLogPath = t.TempDir() + "/notifications.log"
+	defer func() { NotificationsLogPath = old }()
+	line := `{"time":"2026-11-13 09:00:00","last_seen":"2026-11-13 09:00:00","status":"unread","severity":"warning","title":"Admin ana accessed from new IPs","count":3,"details":{"ips":[{"ip":"192.0.2.3","time":"2026-11-13 09:00:00"},{"ip":"192.0.2.2","time":"2026-11-12 18:00:00"},{"ip":"192.0.2.1","time":"2026-11-12 17:00:00"}]}}`
+	if err := os.WriteFile(NotificationsLogPath, []byte(line+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := summaryProblemsFor("2026-11-12", 8)
+	if len(list) != 1 || list[0].Title != "Admin ana accessed from new IPs" || list[0].Count != 2 || list[0].First != "17:00" || len(list[0].IPs) != 2 {
+		t.Fatalf("two on the first day: %+v", list)
+	}
+	list, _ = summaryProblemsFor("2026-11-13", 8)
+	if len(list) != 1 || list[0].Title != "Admin ana accessed from new IP: 192.0.2.3" || list[0].Count != 1 {
+		t.Fatalf("one on the next: %+v", list)
+	}
+	if list, _ = summaryProblemsFor("2026-11-14", 8); len(list) != 0 {
+		t.Fatalf("none after: %+v", list)
+	}
+}

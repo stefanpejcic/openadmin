@@ -49,6 +49,28 @@ func TestNotifView(t *testing.T) {
 	}
 }
 
+func TestNotifNewAdminIPs(t *testing.T) {
+	n := Notification{Severity: "warning", Category: "security", Title: "Admin ana accessed from new IPs", Count: 62, Details: &NotificationDetails{IPs: []NotificationIP{{"192.0.2.2", "2026-11-12 18:00:00"}, {"192.0.2.1", "2026-11-12 17:00:00"}}}}
+	v := newNotifView(n, notificationSettingKey(n))
+	if v.Icon != "login" || v.Value != "62" || len(v.Items) != 2 || v.Items[0].Name != "192.0.2.2" || v.Items[0].Text != "2026-11-12 18:00:00" || v.Actions[0].Href != "/administrators/activity/ana" {
+		t.Errorf("%+v", v)
+	}
+	if _, href := notificationPageLink(n); href != "/administrators/activity/ana" {
+		t.Error(href)
+	}
+}
+
+func TestNotifSSHIPs(t *testing.T) {
+	n := Notification{Severity: "critical", Category: "security", Title: "Suspicious SSH login detected", Message: "from: 192.0.2.2 192.0.2.1. Check with: who.", Details: &NotificationDetails{IPs: []NotificationIP{{"192.0.2.2", "2026-11-12 18:00:00"}}}}
+	if v := newNotifView(n, notificationSettingKey(n)); v.Note != "Connected over SSH now" || len(v.Items) != 0 {
+		t.Errorf("one: %+v", v)
+	}
+	n.Details.IPs = append(n.Details.IPs, NotificationIP{"192.0.2.1", "2026-11-12 17:00:00"})
+	if v := newNotifView(n, notificationSettingKey(n)); v.Value != "2" || len(v.Items) != 2 || v.Items[1].Name != "192.0.2.1" {
+		t.Errorf("two: %+v", v)
+	}
+}
+
 func TestNotifArt(t *testing.T) {
 	art := func(n Notification) (notifView, *notifArt) {
 		v := newNotifView(n, notificationSettingKey(n))

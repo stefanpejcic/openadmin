@@ -39,6 +39,8 @@ type NotificationDetails struct {
 	Action     string             `json:"action,omitempty"`
 	System     []string           `json:"system,omitempty"`
 	Users      []NotificationUser `json:"users,omitempty"`
+	// several new IPs of one admin share an entry, newest first
+	IPs []NotificationIP `json:"ips,omitempty"`
 
 	// a disk that reported a problem
 	Disk       string `json:"disk,omitempty"`
@@ -51,6 +53,11 @@ type NotificationDetails struct {
 	BadSectors int64  `json:"bad_sectors,omitempty"`
 	Unreadable int64  `json:"unreadable,omitempty"`
 	Wear       *int64 `json:"wear,omitempty"`
+}
+
+type NotificationIP struct {
+	IP   string `json:"ip"`
+	Time string `json:"time"`
 }
 
 type NotificationUser struct {
