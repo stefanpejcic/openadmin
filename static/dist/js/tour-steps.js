@@ -362,9 +362,9 @@ window.TOUR_STEPS = [
     },
     {
         path: '/plans',
-        element: '#tour-plans-edit',
+        element: '.plan-menu-btn, #tour-plans-edit',
         title: 'Edit',
-        description: 'Click Edit to change a package.',
+        description: 'Open this menu to edit or delete a package.',
         side: 'left',
         align: 'start'
     },
@@ -626,7 +626,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/domains',
-        element: '#tour-domains-actions',
+        element: '.domain-menu-btn, #tour-domains-actions',
         title: 'Actions',
         description: 'Edit DNS, suspend or unsuspend, manage SSL, edit the vhost or Caddyfile, or delete a domain.',
         side: 'left',
@@ -1076,7 +1076,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/settings/locales',
-        element: '#tour-install-action',
+        element: '#tour-locales-table tbody form[x-data] button, #tour-install-action',
         title: 'Install',
         description: 'Click Install to add a language for your users. After a restart of the user panel it’s available to users who have the locale feature in their package.',
         side: 'bottom',
@@ -1084,7 +1084,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/settings/locales',
-        element: '#tour-default-action',
+        element: '#tour-locales-table input[name="default"] ~ button, #tour-default-action',
         title: 'Set as default',
         description: 'Click Set as default to use an installed language for new users.',
         side: 'bottom',

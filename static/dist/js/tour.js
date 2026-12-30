@@ -20,7 +20,36 @@
     // a step with an opener points at something hidden until that button is clicked
     function target(step) {
         if (step.opener) return firstVisible(step.opener) && document.querySelector(step.element);
-        return step.element.split(', ').map(firstVisible).find(Boolean);
+        return fitting(step.element.split(', ').map(firstVisible).find(Boolean));
+    }
+
+    // a long table or list leaves no room for the popover, so point at its first part
+    function fitting(el) {
+        while (el && el.tagName !== 'IFRAME' && el.getBoundingClientRect().height > window.innerHeight * 0.6) {
+            var first = Array.prototype.find.call(el.children, function (c) { return c.getClientRects().length > 0; });
+            if (!first) break;
+            el = first;
+        }
+        return el;
+    }
+
+    function shift(elStart, elSize, boxStart, boxSize) {
+        return elStart - boxStart - Math.max(0, (boxSize - elSize) / 2);
+    }
+
+    // scrollIntoView also moves overflow-hidden wrappers, on a phone that pushes the whole page aside
+    function reveal(el) {
+        for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            var css = getComputedStyle(p), r = el.getBoundingClientRect(), box = p.getBoundingClientRect();
+            if (/auto|scroll/.test(css.overflowX) && p.scrollWidth > p.clientWidth && (r.left < box.left || r.right > box.right)) {
+                p.scrollBy({ left: shift(r.left, r.width, box.left, box.width), behavior: 'instant' });
+            }
+            if (/auto|scroll/.test(css.overflowY) && p.scrollHeight > p.clientHeight && (r.top < box.top || r.bottom > box.bottom)) {
+                p.scrollBy({ top: shift(r.top, r.height, box.top, box.height), behavior: 'instant' });
+            }
+        }
+        var rect = el.getBoundingClientRect();
+        window.scrollBy({ top: shift(rect.top, rect.height, 0, window.innerHeight), behavior: 'instant' });
     }
 
     function normalizePath(p) {
@@ -178,7 +207,18 @@
             // _tourStep keeps a reference back to our own step config (for beforeHide) -
             // driver.js only reads `element`/`popover` off this object, so this extra key
             // is harmless to it.
-            return { element: target(step), popover: popover, _tourStep: step };
+            var el = target(step);
+            el.scrollIntoView = function () { reveal(el); };
+            return { element: el, popover: popover, _tourStep: step };
+        });
+
+        // widgets that load late push the element away, so follow it
+        var follow = new ResizeObserver(function () {
+            var el = driverObj && driverObj.getActiveElement();
+            if (!el) return;
+            var r = el.getBoundingClientRect();
+            if (r.top < 0 || r.bottom > window.innerHeight) reveal(el);
+            driverObj.refresh();
         });
 
         driverObj = window.driver.js.driver({
@@ -186,8 +226,8 @@
             allowKeyboardControl: true,
             overlayOpacity: 0.6,
             stagePadding: 4,
-            smoothScroll: true,
             steps: driverSteps,
+            onHighlightStarted: function (el) { if (el) reveal(el); },
             onPopoverRender: addKeyboardHint,
             // unlike onDeselected (which fires on every step-to-step transition, since
             // driver.js uses it to deselect the outgoing element before highlighting the
@@ -196,6 +236,7 @@
             // place to clear our state - clearing it on every transition would make a page
             // refresh mid-tour forget where the user was.
             onDestroyed: function (activeElement, activeStep) {
+                follow.disconnect();
                 setState(false);
                 markComplete();
                 runHook(activeStep && activeStep._tourStep && activeStep._tourStep.beforeHide);
@@ -205,6 +246,7 @@
         setState(true, startIndex);
         if (visibleSteps[0].beforeShow) runHook(visibleSteps[0].beforeShow);
         driverObj.drive();
+        follow.observe(document.querySelector('main') || document.body);
     }
 
     function start(fromCurrentPage) {
