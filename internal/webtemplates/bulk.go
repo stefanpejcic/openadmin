@@ -13,6 +13,8 @@ type BulkAction struct {
 	CountOnly bool
 	// the action only starts the work, the success flash says so instead of completed
 	Background bool
+	// where a Background action's results show up, empty for a list that follows them by itself
+	BackgroundNote string
 }
 
 // BulkInput describes the value field shown on confirm, Options turns it into a select and Fields into a pick-what-to-change select with one field per choice

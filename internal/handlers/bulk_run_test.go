@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -209,5 +210,33 @@ func TestOnePendingSharesRuns(t *testing.T) {
 	time.Sleep(900 * time.Millisecond)
 	if got := n.Load(); got < 1 || got > 2 {
 		t.Fatalf("%d runs for 10 calls", got)
+	}
+}
+
+func TestLocalesBulkBatchRunsOnce(t *testing.T) {
+	oldDir, oldRun, oldFlush := TranslationsDir, localesInstallAllRun, localesFlushCacheRun
+	t.Cleanup(func() { TranslationsDir, localesInstallAllRun, localesFlushCacheRun = oldDir, oldRun, oldFlush })
+	TranslationsDir = t.TempDir()
+	var calls [][]string
+	var fail error
+	localesInstallAllRun = func(l []string) error { calls = append(calls, l); return fail }
+	localesFlushCacheRun = func() {}
+
+	results, ok := localesBulkBatch("locale", "", []string{"de-de", "fr-fr"})
+	if !ok || len(results) != 2 || !results[1].OK || results[1].Item != "fr-fr" || len(calls) != 1 || len(calls[0]) != 2 {
+		t.Fatalf("got %v %v, calls %v", results, ok, calls)
+	}
+	// these go one by one, so each row says what's wrong with it
+	for name, c := range map[string]struct {
+		action string
+		items  []string
+	}{"not installed": {"update", []string{"de-de", "fr-fr"}}, "bad name": {"locale", []string{"de-de", "--help"}}, "delete": {"delete", []string{"de-de", "fr-fr"}}} {
+		if _, ok := localesBulkBatch(c.action, "", c.items); ok || len(calls) != 1 {
+			t.Errorf("%s: must not run as one call", name)
+		}
+	}
+	fail = errors.New("one failed")
+	if _, ok := localesBulkBatch("locale", "", []string{"de-de", "fr-fr"}); ok {
+		t.Error("a failed call must fall back to one by one")
 	}
 }

@@ -385,6 +385,15 @@ func (ws *Websites) siteByID(idStr string) (websiteRow, bool) {
 	return s, true
 }
 
+// withOwner adds the account the site's domain is on, empty for a site without a domain
+func (ws *Websites) withOwner(site websiteRow) websiteRow {
+	var owner, context sql.NullString
+	_ = ws.MySQL.QueryRow("SELECT u.username, u.server FROM sites s JOIN domains d ON d.domain_id = s.domain_id JOIN users u ON u.id = d.user_id WHERE s.id = ?", site.ID).Scan(&owner, &context)
+	// suspended accounts are SUSPENDED_<date>_<name>, usernames have no underscore
+	site.Owner, site.Context = owner.String[strings.LastIndex(owner.String, "_")+1:], context.String
+	return site
+}
+
 func sortWebsites(sites []websiteRow, col string, desc bool) {
 	key := map[string]func(s websiteRow) string{
 		"name":    func(s websiteRow) string { return strings.ToLower(s.SiteName) },
@@ -728,6 +737,23 @@ func (ws *Websites) HandleDetach(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/websites", http.StatusSeeOther)
 }
 
+// a var so tests can point it at a temp file
+var pagespeedKeyPath = "/etc/openpanel/openpanel/service/pagespeed.api"
+
+// hasPagespeedKey is true with a key for the server or one the account added itself
+func hasPagespeedKey(context string) bool {
+	paths := []string{pagespeedKeyPath}
+	if context != "" {
+		paths = append(paths, filepath.Join("/home", context, "docker-data/volumes", context+"_html_data", "_data/pagespeed_api_key.txt"))
+	}
+	for _, p := range paths {
+		if info, err := os.Lstat(p); err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // HandleCheck handles POST /websites/{check}, starts a PageSpeed or WordPress vulnerability check for one site
 func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 	check := r.PathValue("check")
@@ -748,6 +774,13 @@ func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	switch check {
 	case "pagespeed":
+		// opencli skips a site without a key and nobody sees why
+		if config.Load(config.OpenpanelConfigPath).Get("PANEL", "pagespeed_check", "") == "key" && !hasPagespeedKey(ws.withOwner(site).Context) {
+			activity.Fail(r.Context())
+			auth.AddFlash(w, r, ws.Sessions, "PageSpeed checks need a Google API key, add it in Settings > OpenPanel.", "error")
+			http.Redirect(w, r, "/websites", http.StatusSeeOther)
+			return
+		}
 		cmd, label = "websites-pagespeed", "PageSpeed check"
 	case "vulnerability":
 		if !site.IsWordPress() {
@@ -775,11 +808,11 @@ func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 func WebsitesBulkActions(imunify, git bool) []webtemplates.BulkAction {
 	actions := []webtemplates.BulkAction{
 		{Key: "update", Icon: "arrow-up", Label: "Update WordPress", Confirm: "Update WordPress to the newest version on the selected websites? No backup is made first.", Background: true},
-		{Key: "pagespeed", Icon: "refresh-cw", Label: "Check PageSpeed", Confirm: "Run a Google PageSpeed check for the selected websites?"},
-		{Key: "vulnerability", Icon: "shield-check", Label: "Scan for vulnerabilities", Confirm: "Scan the selected WordPress sites for vulnerable plugins and themes?"},
+		{Key: "pagespeed", Icon: "refresh-cw", Label: "Check PageSpeed", Confirm: "Run a Google PageSpeed check for the selected websites?", Background: true, BackgroundNote: "refresh in a minute to see the results"},
+		{Key: "vulnerability", Icon: "shield-check", Label: "Scan for vulnerabilities", Confirm: "Scan the selected WordPress sites for vulnerable plugins and themes?", Background: true, BackgroundNote: "refresh in a minute to see the results"},
 	}
 	if imunify {
-		actions = append(actions, webtemplates.BulkAction{Key: "imunify", Icon: "scan-search", Label: "Scan with ImunifyAV", Confirm: "Queue an ImunifyAV malware scan for the owners of the selected websites? Each owner is scanned once, even with several sites selected."})
+		actions = append(actions, webtemplates.BulkAction{Key: "imunify", Icon: "scan-search", Label: "Scan with ImunifyAV", Confirm: "Queue an ImunifyAV malware scan for the owners of the selected websites? Each owner is scanned once, even with several sites selected.", Background: true, BackgroundNote: "the results show here when a scan is done"})
 	}
 	if git {
 		actions = append(actions,
@@ -804,6 +837,7 @@ func (ws *Websites) BulkRoute(action, _, item string) (*BulkCall, BulkResult) {
 		}
 		return BulkDo(BulkCall{Label: site.SiteName, Method: http.MethodPost, Path: "/websites/" + action, Form: form})
 	case "imunify":
+		site = ws.withOwner(site)
 		if site.Owner == "" {
 			return BulkSkip("Website has no owner.")
 		}

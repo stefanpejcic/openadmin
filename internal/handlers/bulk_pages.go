@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -54,7 +55,9 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 	}))
 	admin("POST /backups/system/bulk", SystemBackupsBulkActions, systemBackupsBulkRoute)
 	admin("POST /security/waf/rules/bulk", WAFRulesBulkActions, wafRulesBulkRoute)
-	admin("POST /settings/locales/bulk", LocalesBulkActions, localesBulkRoute)
+	mux.HandleFunc("POST /settings/locales/bulk", auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
+		serveBulkDispatchOrdered(sessions, mux, w, r, LocalesBulkActions(), localesBulkRoute, nil, localesBulkBatch, nil)
+	}))
 	mux.HandleFunc("POST /plans/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 		// the plans this admin or reseller sees, read once for the whole run
 		var list struct {
@@ -127,7 +130,7 @@ func UsersBulkActions(plans []paneldb.RowMap, ips []string) []webtemplates.BulkA
 			Input: &webtemplates.BulkInput{Type: "select", Options: ipOpts}},
 		{Key: "twofa", Icon: "shield-off", Label: "Disable 2FA", Confirm: "Turn off two-factor authentication for the selected users? They can log in with just their password until they set it up again."},
 		{Key: "passkeys", Icon: "fingerprint", Label: "Delete Passkeys", Confirm: "Delete all passkeys of the selected users? They have to register them again to log in with a passkey."},
-		{Key: "backup", Icon: "archive", Label: "Generate backup", Confirm: "Start a full account backup for each selected user? They run in the background, one per user."},
+		{Key: "backup", Icon: "archive", Label: "Generate backup", Confirm: "Start a full account backup for each selected user? They run in the background, two at a time.", Background: true, BackgroundNote: "at most two run at a time, each one shows on the Export tab of its user when it's done"},
 		{Key: "delete", Icon: "trash", Label: "Delete", Confirm: "Permanently delete the selected users with all their websites, databases, emails and files? This cannot be undone.", Danger: true},
 	}
 }
@@ -143,7 +146,7 @@ func (u *Users) bulkActions(r *http.Request) []webtemplates.BulkAction {
 }
 
 // usersImunifyScanAction replays POST /security/imunify/{user}, which is admin only
-var usersImunifyScanAction = webtemplates.BulkAction{Key: "imunify", Icon: "scan-search", Label: "Scan with ImunifyAV", Confirm: "Queue an ImunifyAV malware scan of each selected user's files? Scans run in the background, results show on the Websites page."}
+var usersImunifyScanAction = webtemplates.BulkAction{Key: "imunify", Icon: "scan-search", Label: "Scan with ImunifyAV", Confirm: "Queue an ImunifyAV malware scan of each selected user's files? Scans run in the background, results show on the Websites page.", Background: true, BackgroundNote: "the results show on the Websites page"}
 
 // withImunifyScan adds the ImunifyAV scan for admins when the agent is installed
 func (u *Users) withImunifyScan(r *http.Request, actions []webtemplates.BulkAction) []webtemplates.BulkAction {
@@ -749,6 +752,28 @@ func LocalesBulkActions() []webtemplates.BulkAction {
 // localesBulkRoute posts the same field the row's own install/update/delete buttons do, the action key is that field's name
 func localesBulkRoute(action, _, locale string) (*BulkCall, BulkResult) {
 	return BulkDo(BulkCall{Method: http.MethodPost, Path: "/settings/locales", Form: url.Values{action: {locale}}})
+}
+
+// localesBulkBatch installs or updates the whole selection with one opencli call, anything unusual goes one by one so each row gets its own reason
+func localesBulkBatch(action, _ string, items []string) ([]BulkResult, bool) {
+	if (action != "locale" && action != "update") || len(items) < 2 {
+		return nil, false
+	}
+	results := make([]BulkResult, len(items))
+	for i, locale := range items {
+		if !localeFormatRe.MatchString(locale) {
+			return nil, false
+		}
+		if _, err := os.Stat(localePoPath(locale)); action == "update" && err != nil {
+			return nil, false
+		}
+		results[i] = BulkResult{Item: locale, OK: true, Message: "Done."}
+	}
+	if localesInstallAllRun(items) != nil {
+		return nil, false
+	}
+	localesFlushCacheRun()
+	return results, true
 }
 
 func UserContainersBulkActions() []webtemplates.BulkAction {

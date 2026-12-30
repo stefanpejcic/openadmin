@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -245,7 +246,7 @@ func bulkFlashMessage(act webtemplates.BulkAction, results []BulkResult) string 
 	if len(failed) == 0 {
 		msg := actionLabel + ": completed successfully for all " + total + " selected item(s)."
 		if act.Background {
-			msg = actionLabel + ": started for " + total + " selected item(s), the list shows when each one is done."
+			msg = actionLabel + ": started for " + total + " selected item(s), " + cmp.Or(act.BackgroundNote, "the list shows when each one is done") + "."
 		}
 		if act.CountOnly {
 			return msg

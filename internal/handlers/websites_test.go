@@ -515,3 +515,41 @@ func TestParseVulnerabilitiesCoreTitleFromSource(t *testing.T) {
 		t.Fatalf("issue name = %q", got)
 	}
 }
+
+func TestWebsitesBulkImunifyFindsTheOwner(t *testing.T) {
+	db, m, _ := sqlmock.New()
+	defer func() { _ = db.Close() }()
+	ws := &Websites{MySQL: db}
+	setImunifyUsersCache(map[string]imunifyUser{})
+	t.Cleanup(func() { setImunifyUsersCache(nil) })
+	site := func() {
+		m.ExpectQuery("SELECT id, site_name, type FROM sites").WillReturnRows(sqlmock.NewRows([]string{"id", "site_name", "type"}).AddRow(3, "d.com", "nodejs"))
+	}
+	site()
+	m.ExpectQuery("SELECT u.username, u.server FROM sites").WithArgs(3).WillReturnRows(sqlmock.NewRows([]string{"username", "server"}).AddRow("SUSPENDED_20261230_alice", "alice"))
+	if call, res := ws.BulkRoute("imunify", "", "3"); call == nil || call.Path != "/security/imunify/alice" {
+		t.Fatalf("got %v %v", call, res)
+	}
+	site()
+	m.ExpectQuery("SELECT u.username, u.server FROM sites").WillReturnRows(sqlmock.NewRows([]string{"username", "server"}))
+	if call, res := ws.BulkRoute("imunify", "", "3"); call != nil || res.Message != "Website has no owner." {
+		t.Fatalf("got %v %v", call, res)
+	}
+}
+
+func TestPagespeedKey(t *testing.T) {
+	old := pagespeedKeyPath
+	pagespeedKeyPath = filepath.Join(t.TempDir(), "pagespeed.api")
+	t.Cleanup(func() { pagespeedKeyPath = old })
+	if hasPagespeedKey("") {
+		t.Error("no file is no key")
+	}
+	_ = os.WriteFile(pagespeedKeyPath, nil, 0o600)
+	if hasPagespeedKey("") {
+		t.Error("an empty file is no key")
+	}
+	_ = os.WriteFile(pagespeedKeyPath, []byte("k"), 0o600)
+	if !hasPagespeedKey("") {
+		t.Error("the server's key counts for every site")
+	}
+}
