@@ -23,6 +23,8 @@ type notifView struct {
 	Text              string
 	Stats             []notifItem // a few numbers next to each other
 	Items             []notifItem
+	Groups            []notifGroup // lists with a small title over each
+	BlockIP, BlockID  string       // the address the Block button is for
 	Commands          []string
 	PreLabel, Pre     string
 	Actions, Settings []notifLink
@@ -33,7 +35,13 @@ type notifView struct {
 
 type notifItem struct {
 	Name, Href, Text string
+	Sub              string
 	Links            []notifLink
+}
+
+type notifGroup struct {
+	Title string
+	Items []notifItem
 }
 
 type notifLink struct {
@@ -443,7 +451,8 @@ func (v *notifView) fill(n Notification, msg string) {
 		v.Icon = "timer"
 
 	case n.Category == "traffic":
-		v.fillTraffic(t, msg)
+		v.fillTraffic(n, t, msg)
+		v.fillTrafficDetails(n)
 
 	case n.Category == "dns":
 		v.fillDNS(msg)
@@ -609,7 +618,7 @@ func (v *notifView) linkUsers() {
 	}
 }
 
-func (v *notifView) fillTraffic(t, msg string) {
+func (v *notifView) fillTraffic(n Notification, t, msg string) {
 	v.Icon = "traffic"
 	if m := regexp.MustCompile(`^Port (\S+): (\d+) connections in SYN_RECV state\.\s*(.*)$`).FindStringSubmatch(msg); m != nil {
 		v.Value, v.Label, v.Note, v.Text = m[2], "half-open connections", "Port "+m[1], m[3]
@@ -633,7 +642,11 @@ func (v *notifView) fillTraffic(t, msg string) {
 		total += c
 		text := m[3] + " connections on port " + m[2]
 		for _, extra := range strings.Split(m[4], " | ") {
-			if extra = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(extra), "domains: ")); extra != "" {
+			domains, ok := strings.CutPrefix(strings.TrimSpace(extra), "domains: ")
+			if ok && n.Details != nil && n.Details.Did[m[1]] != nil && len(n.Details.Did[m[1]].Sites) > 0 {
+				continue // listed with their requests
+			}
+			if extra = strings.ReplaceAll(domains, ",", ", "); extra != "" {
 				text += " · " + extra
 			}
 		}

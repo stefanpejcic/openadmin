@@ -422,8 +422,11 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /imav/{path...}":          func(r *http.Request) string { return "Changed ImunifyAV" },
 
 	// notifications
-	"POST /notifications/delete/{line_number}":         func(r *http.Request) string { return "Deleted a notification" },
-	"POST /notifications/mark_as_read/{line_number}":   func(r *http.Request) string { return "Marked a notification as read" },
+	"POST /notifications/delete/{line_number}":       func(r *http.Request) string { return "Deleted a notification" },
+	"POST /notifications/mark_as_read/{line_number}": func(r *http.Request) string { return "Marked a notification as read" },
+	"POST /notifications/block_ip/{line_number}": func(r *http.Request) string {
+		return "Blocked IP " + r.PostFormValue("ip") + " for 60 minutes"
+	},
 	"POST /notifications/pause":                        func(r *http.Request) string { return "Paused notifications" },
 	"POST /notifications/resume":                       func(r *http.Request) string { return "Resumed notifications" },
 	"POST /notifications/mark_as_unread/{line_number}": func(r *http.Request) string { return "Marked a notification as unread" },

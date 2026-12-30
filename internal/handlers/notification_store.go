@@ -42,6 +42,10 @@ type NotificationDetails struct {
 	// several new IPs of one admin share an entry, newest first
 	IPs []NotificationIP `json:"ips,omitempty"`
 
+	// what was going on when there was too much traffic, Did is per IP
+	Traffic *NotificationTraffic            `json:"traffic,omitempty"`
+	Did     map[string]*NotificationTraffic `json:"did,omitempty"`
+
 	// a disk that reported a problem
 	Disk       string `json:"disk,omitempty"`
 	Model      string `json:"model,omitempty"`
