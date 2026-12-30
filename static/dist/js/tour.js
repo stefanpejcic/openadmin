@@ -40,11 +40,13 @@
     // scrollIntoView also moves overflow-hidden wrappers, on a phone that pushes the whole page aside
     function reveal(el) {
         for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            // driver.js hides the overflow of the box around the highlighted element, it still has to scroll
+            var held = !!p.querySelector(':scope > .driver-active-element');
             var css = getComputedStyle(p), r = el.getBoundingClientRect(), box = p.getBoundingClientRect();
-            if (/auto|scroll/.test(css.overflowX) && p.scrollWidth > p.clientWidth && (r.left < box.left || r.right > box.right)) {
+            if ((held || /auto|scroll/.test(css.overflowX)) && p.scrollWidth > p.clientWidth && (r.left < box.left || r.right > box.right)) {
                 p.scrollBy({ left: shift(r.left, r.width, box.left, box.width), behavior: 'instant' });
             }
-            if (/auto|scroll/.test(css.overflowY) && p.scrollHeight > p.clientHeight && (r.top < box.top || r.bottom > box.bottom)) {
+            if ((held || /auto|scroll/.test(css.overflowY)) && p.scrollHeight > p.clientHeight && (r.top < box.top || r.bottom > box.bottom)) {
                 p.scrollBy({ top: shift(r.top, r.height, box.top, box.height), behavior: 'instant' });
             }
         }
@@ -227,7 +229,13 @@
             overlayOpacity: 0.6,
             stagePadding: 4,
             steps: driverSteps,
-            onHighlightStarted: function (el) { if (el) reveal(el); },
+            onHighlightStarted: function (el) {
+                // a quick click on Next leaves the previous element marked
+                document.querySelectorAll('.driver-active-element').forEach(function (old) {
+                    if (old !== el) old.classList.remove('driver-active-element');
+                });
+                if (el) reveal(el);
+            },
             onPopoverRender: addKeyboardHint,
             // unlike onDeselected (which fires on every step-to-step transition, since
             // driver.js uses it to deselect the outgoing element before highlighting the

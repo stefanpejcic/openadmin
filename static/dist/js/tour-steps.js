@@ -618,7 +618,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/domains',
-        element: '#domains',
+        element: '#domains_table, #domains',
         title: 'Domains',
         description: 'All domains with their requests, PHP version, webserver, SSL, WAF and owner.',
         side: 'top',
