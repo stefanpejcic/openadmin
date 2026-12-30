@@ -160,7 +160,7 @@
 
                                 <td x-show="columns.ftp_limit" class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left tabular-nums">{{if eq (toInt (index . "ftp_limit")) 0}}&#8734;{{else}}{{index . "ftp_limit"}}{{end}}</td>
 
-                                <td x-show="columns.feature_set" class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left select-text"><a href="/features/{{index . "feature_set"}}" class="text-blue-500 hover:underline hover:underline-offset-4">{{index . "feature_set"}}</a></td>
+                                <td x-show="columns.feature_set" class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left select-text">{{$fs := printf "%v" (index . "feature_set")}}{{if index $.FeatureSets $fs}}<a href="/features/{{index . "feature_set"}}" class="text-blue-500 hover:underline hover:underline-offset-4">{{index . "feature_set"}}</a>{{else}}{{$fs}}{{end}}</td>
 
 
                                 <td x-show="columns.user_count" class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left tabular-nums">

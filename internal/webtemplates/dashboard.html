@@ -138,55 +138,6 @@
                         <div class="p-4 px-6">
 
 
-{{if .IsReseller}}
-<dl class="my-4 grid grid-cols-1 gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-    <div class="relative w-full border p-6 text-left shadow-xs bg-white dark:bg-raised border-gray-200 dark:border-gray-900 flex flex-col justify-between rounded-md">
-        <div>
-            <p class="text-sm text-gray-500 dark:text-gray-500">OpenPanel accounts</p>
-            <p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.CurrentAccounts}}</p>
-        </div>
-        <div>
-            <p class="mt-2 flex items-center justify-between text-sm tabular-nums text-gray-500 dark:text-gray-500">
-                <span>{{.AccountsPercent}}%</span>
-                <span>
-                {{.CurrentAccounts}}
-                of
-                {{if eq .MaxAccounts "unlimited"}}&#8734;{{else}}{{.MaxAccounts}}{{end}}
-                </span>
-            </p>
-
-            <div class="mt-2 flex w-full items-center" role="meter" aria-label="Accounts used" aria-valuenow="{{.AccountsPercent}}" aria-valuemin="0" aria-valuemax="100">
-                <div class="relative flex h-2 w-full items-center overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
-                    <div class="h-full rounded-full {{.AccountsMeter}}" style="width: {{.AccountsPercent}}%;"></div>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="relative w-full border p-6 text-left shadow-xs bg-white dark:bg-raised border-gray-200 dark:border-gray-900 flex flex-col justify-between rounded-md">
-        <div>
-            <p class="text-sm text-gray-500 dark:text-gray-500">Disk space used</p>
-            <p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.CurrentDiskGB}} GB</p>
-        </div>
-        <div>
-            <p class="mt-2 flex items-center justify-between text-sm tabular-nums text-gray-500 dark:text-gray-500">
-                <span>{{.DiskPercent}}%</span>
-                <span>{{.CurrentDiskGB}} of {{if eq .MaxDiskGB "unlimited"}}&#8734;{{else}}{{.MaxDiskGB}}{{end}}</span>
-            </p>
-
-            <div class="mt-2 flex w-full items-center" role="meter" aria-label="Disk space used" aria-valuenow="{{.DiskPercent}}" aria-valuemin="0" aria-valuemax="100">
-                <div class="relative flex h-2 w-full items-center overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
-                    <div class="h-full rounded-full {{.DiskMeter}}" style="width: {{.DiskPercent}}%;"></div>
-                </div>
-            </div>
-        </div>
-
-    </div>
-</dl>
-{{end}}
-
-
 <style>
     /* placeholders while a card loads, the script of the card drops data-sk when its answer is here or failed */
     .sk{display:block;border-radius:.25rem;background:var(--color-gray-200)}
@@ -202,7 +153,7 @@
         @keyframes sk{50%{opacity:.5}}
     }
 </style>
-<dl id="dashboard-widgets" {{if not .IsReseller}}data-loading {{end}}class="{{if .IsReseller}}-mx-6 -mb-4{{else}}-mx-6 -my-4{{end}} grid grid-cols-1 gap-px sm:grid-cols-1 md:grid-flow-row-dense md:grid-cols-2 lg:grid-cols-6">
+<dl id="dashboard-widgets" data-loading class="-mx-6 -my-4 grid grid-cols-1 gap-px sm:grid-cols-1 md:grid-flow-row-dense md:grid-cols-2 lg:grid-cols-6">
 
 
 
@@ -478,6 +429,33 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
         </div>
 
+{{if .IsReseller}}
+        <div id="limits-widget" data-widget="limits" class="flex flex-col">
+            <div class="flex items-start justify-between gap-4 pb-2">
+                <div class="min-w-0 flex-1">
+                    <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Your limits</h3>
+                    <p class="text-sm/6 text-gray-500 dark:text-gray-500">Accounts and disk space you can give to your users.</p>
+                </div>
+                <a href="/users" class="text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">View accounts &rarr;</a>
+            </div>
+            <div class="flex flex-col gap-6">
+                <div>
+                    <p class="flex items-baseline justify-between gap-4 text-sm text-gray-500 dark:text-gray-500">
+                        <span>OpenPanel accounts</span>
+                        <span class="tabular-nums"><span class="text-lg font-semibold text-gray-900 dark:text-gray-50">{{.CurrentAccounts}}</span> of {{if eq .MaxAccounts "unlimited"}}&#8734;{{else}}{{.MaxAccounts}}{{end}}</span>
+                    </p>
+                    <div class="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800" role="meter" aria-label="Accounts used" aria-valuenow="{{.AccountsPercent}}" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full {{.AccountsMeter}}" style="width: {{.AccountsPercent}}%;"></div></div>
+                </div>
+                <div>
+                    <p class="flex items-baseline justify-between gap-4 text-sm text-gray-500 dark:text-gray-500">
+                        <span>Disk space used</span>
+                        <span class="tabular-nums"><span class="text-lg font-semibold text-gray-900 dark:text-gray-50">{{.CurrentDiskGB}} GB</span> of {{if eq .MaxDiskGB "unlimited"}}&#8734;{{else}}{{.MaxDiskGB}} GB{{end}}</span>
+                    </p>
+                    <div class="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800" role="meter" aria-label="Disk space used" aria-valuenow="{{.DiskPercent}}" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full {{.DiskMeter}}" style="width: {{.DiskPercent}}%;"></div></div>
+                </div>
+            </div>
+        </div>
+{{end}}
 {{if not .IsReseller}}
         <div id="traffic-widget" data-widget="traffic" class="flex flex-col">
             <div class="flex items-start justify-between gap-4 pb-2">
@@ -883,6 +861,7 @@ const renderNewsItems = (items) => {
                     <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">System information</h3><p id="system-info-sub" class="{{if gt .ClusterCount 1}}hidden {{end}}text-sm/6 text-gray-500 dark:text-gray-500">Your server's configuration.</p><select id="system-info-server" aria-label="Show system information for" {{if gt .ClusterCount 1}}style="visibility:hidden;min-height:30px" {{end}}class="mt-1 {{if le .ClusterCount 1}}hidden {{end}}w-full max-w-60 rounded-md border border-gray-300 bg-white px-2 py-1.5 font-medium text-gray-600 sm:text-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 outline-hidden"></select></div></div>
 
 
+                    <div {{if .IsReseller}}hidden{{end}}>
                     <div id="system-os-eol" class="hidden mt-2 flex gap-3 rounded-md p-4 text-sm" role="status"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
                         <div class="min-w-0">
                             <p class="font-medium" id="system-os-eol-title"></p>
@@ -904,6 +883,7 @@ const renderNewsItems = (items) => {
                             <p class="mt-1">That many means the server hasn't been upgraded in a long time. Back up the server first, then run the upgrade from the <a href="/terminal" class="font-medium underline underline-offset-4">Terminal</a>.</p>
                         </div>
                     </div>
+                    </div>
                     <div class="mt-2 divide-y divide-gray-200 text-sm dark:divide-gray-800">
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Hostname</span>
@@ -917,14 +897,14 @@ const renderNewsItems = (items) => {
                             <span class="text-gray-600 dark:text-gray-400">OS</span>
                             <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os" href="/security/center#os" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-os" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
                         </div>
-                        <a href="/settings/updates" title="Click to manage Update Preferences" class="block">
-                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
+                        <a {{if not .IsReseller}}href="/settings/updates" title="Click to manage Update Preferences"{{end}} class="block">
+                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5{{if not .IsReseller}} transition hover:bg-gray-50 dark:hover:bg-gray-900{{end}}">
                                 <span class="text-gray-600 dark:text-gray-400">OpenPanel version</span>
                                 <span id="system-openpanel" class="font-medium tabular-nums text-gray-900 dark:text-gray-50">{{.PanelVersion}}</span>
                             </div>
                         </a>
-                        <a href="/server/timezone" title="Manage server time settings" class="block">
-                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
+                        <a {{if not .IsReseller}}href="/server/timezone" title="Manage server time settings"{{end}} class="block">
+                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5{{if not .IsReseller}} transition hover:bg-gray-50 dark:hover:bg-gray-900{{end}}">
                                 <span class="text-gray-600 dark:text-gray-400">Server time</span>
                                 <span id="server-time" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                             </div>
@@ -941,8 +921,8 @@ const renderNewsItems = (items) => {
                             <span class="text-gray-600 dark:text-gray-400">Uptime</span>
                             <span id="system-uptime" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                         </div>
-                        <a href="/server/processes?sort=pid" title="Click to open Process manager" class="block">
-                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
+                        <a {{if not .IsReseller}}href="/server/processes?sort=pid" title="Click to open Process manager"{{end}} class="block">
+                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5{{if not .IsReseller}} transition hover:bg-gray-50 dark:hover:bg-gray-900{{end}}">
                                 <span class="text-gray-600 dark:text-gray-400">Running processes</span>
                                 <span style="--sk-w:2.5rem" id="system-processes" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                             </div>
@@ -970,7 +950,6 @@ const renderNewsItems = (items) => {
     </div>
 </div>
 
-{{if not .IsReseller}}
 <script src="{{asset "/static/vendor/sortablejs/Sortable.min.js"}}"></script>
 <script>
 // dashboard layout saved on the admin's account: widget order, width, collapsed widgets and the header buttons
@@ -980,8 +959,8 @@ const renderNewsItems = (items) => {
     var grid = document.getElementById('dashboard-widgets');
     if (!grid) { return; }
     // default arrangement, a saved order or width replaces it
-    var DEFAULT_ORDER = ['usage', 'traffic', 'tasks', 'cluster', 'activity', 'info', 'news', 'improve'];
-    var DEFAULT_SIZE = { tasks: 1, usage: 1.5, traffic: 1.5, cluster: 1, activity: 1, info: 1, news: 1, improve: 1 };
+    var DEFAULT_ORDER = ['usage', 'limits', 'traffic', 'tasks', 'cluster', 'activity', 'info', 'news', 'improve'];
+    var DEFAULT_SIZE = { tasks: 1, usage: 1.5, limits: 1.5, traffic: 1.5, cluster: 1, activity: 1, info: 1, news: 1, improve: 1 };
     var DEFAULT_COLLAPSED = {};
     function isCollapsed(id) { return id in layout.collapsed ? !!layout.collapsed[id] : !!DEFAULT_COLLAPSED[id]; }
     // widgets with their own collapse button
@@ -1365,7 +1344,6 @@ const renderNewsItems = (items) => {
     requestAnimationFrame(function () { grid.removeAttribute('data-loading'); });
 })();
 </script>
-{{end}}
 <script src="{{asset "/static/vendor/moment/moment.min.js"}}"></script>
 
 <script src="/static/pages/dashboard.js" defer="defer"></script>
@@ -1422,6 +1400,7 @@ const renderNewsItems = (items) => {
             });
         };
         if (securitySummary) { apply(securitySummary); return; }
+        {{if .IsReseller}}return;{{end}}
         fetch('/security/center/system', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
             securitySummary = d || {};
             apply(securitySummary);

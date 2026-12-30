@@ -216,7 +216,7 @@ func (ws *Websites) HandleGit(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 	}
 	site, ok := ws.siteGit(r.FormValue("id"))
-	if !ok {
+	if !ok || !ws.mayUse(r, site) {
 		fail("Website not found.")
 		return
 	}

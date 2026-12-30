@@ -147,7 +147,7 @@ var modernAreas = []navArea{
 				tabSpec{admin, "/domains/vhost-templates", "VirtualHost Templates", isVhost},
 			)
 		}},
-	{label: "Websites", icon: websitesIcon, menuID: "websites-menu", show: adminOnly,
+	{label: "Websites", icon: websitesIcon, menuID: "websites-menu", show: func(c *Chrome) bool { return true },
 		match: func(c *Chrome, path string) bool { return strings.HasPrefix(path, "/websites") },
 		tabs: func(c *Chrome, path string) []NavLink {
 			return buildTabs(tabSpec{true, "/websites", "Websites", true})
@@ -241,7 +241,7 @@ var modernAreas = []navArea{
 				tabSpec{!c.IsReseller, "/terminal", "Terminal", strings.HasPrefix(path, "/terminal")},
 				tabSpec{!c.IsReseller, "/server/ssh", "SSH Access", strings.HasPrefix(path, "/server/ssh")},
 				tabSpec{c.IsAdmin, "/server/root-password", "Root password", strings.HasPrefix(path, "/server/root-password")},
-				tabSpec{true, "/server/crons", "Scheduled actions", strings.HasPrefix(path, "/server/crons")},
+				tabSpec{!c.IsReseller, "/server/crons", "Scheduled actions", strings.HasPrefix(path, "/server/crons")},
 				tabSpec{!c.IsReseller, "/tasks", "Tasks", strings.HasPrefix(path, "/tasks")},
 				tabSpec{!c.IsReseller, "/server/timezone", "Server time", strings.HasPrefix(path, "/server/timezone")},
 				tabSpec{!c.IsReseller, "/server/reboot", "Server reboot", strings.HasPrefix(path, "/server/reboot")},
@@ -263,6 +263,8 @@ var modernAreas = []navArea{
 				tabSpec{admin, "/settings/notifications", "Notifications", strings.HasPrefix(path, "/settings/notifications")},
 				tabSpec{admin, "/settings/updates", "Updates", strings.HasPrefix(path, "/settings/updates")},
 				tabSpec{true, "/settings/locales", "Locales", strings.HasPrefix(path, "/settings/locales")},
+				// after Locales, so the Settings menu still opens a page that is always there
+				tabSpec{c.ResellerAPI, "/settings/api", "API Access", strings.HasPrefix(path, "/settings/api")},
 				tabSpec{admin, "/settings/custom-code", "Custom code", strings.HasPrefix(path, "/settings/custom-code")},
 			)
 		}},
@@ -298,6 +300,20 @@ func BuildModernNav(c *Chrome) ([]NavItem, []NavLink) {
 		}
 	}
 	return items, tabs
+}
+
+// ResellerPages is every page a reseller has in the menu, the search box offers only these
+func ResellerPages(c *Chrome) map[string]bool {
+	pages := map[string]bool{}
+	for _, a := range modernAreas {
+		if !a.show(c) {
+			continue
+		}
+		for _, tab := range a.tabs(c, "") {
+			pages[strings.TrimSuffix(tab.Href, "/")] = true
+		}
+	}
+	return pages
 }
 
 // helpDocs maps a tab's href to its docs page (website/docs/<doc>.md), so every page under that tab gets the tab bar's Documentation button
@@ -421,7 +437,7 @@ func DashboardTabs(c *Chrome) []NavLink {
 	}
 	tabs := buildTabs(
 		tabSpec{true, "/dashboard", "Dashboard", path == "/" || path == "/dashboard"},
-		tabSpec{true, "/notifications", "Notifications", strings.HasPrefix(path, "/notifications")},
+		tabSpec{!c.IsReseller, "/notifications", "Notifications", strings.HasPrefix(path, "/notifications")},
 		tabSpec{c.SummaryTab, "/dashboard/summary", "Daily summary", strings.HasPrefix(path, "/dashboard/summary")},
 		tabSpec{!c.IsReseller && isEnterprise(c), "/server/cluster", "Multi-server", strings.HasPrefix(path, "/server/cluster")},
 		tabSpec{!c.IsReseller && isEnterprise(c), "/license", "License", hasAnyPrefix(path, "/license", "/support/")},

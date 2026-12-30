@@ -50,12 +50,23 @@ func (s *Search) ServeSearchFilter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u := auth.CurrentUser(r); u == nil || u.Role != "admin" {
+		var allowed map[string]bool
+		if IsReseller(r) {
+			chrome := buildChrome(r, "")
+			allowed = webtemplates.ResellerPages(&chrome)
+			// the index has no entry for the reseller's own account page
+			data = append(data, json.RawMessage(`{"name":"My account","link":"/account","description":"Change your password","keywords":["password","profile","account"]}`))
+		}
 		kept := data[:0]
 		for _, e := range data {
 			var entry struct {
 				Link string `json:"link"`
 			}
-			if json.Unmarshal(e, &entry) == nil && webtemplates.SuperAdminOnly(entry.Link) {
+			bad := json.Unmarshal(e, &entry) != nil
+			if !bad && webtemplates.SuperAdminOnly(entry.Link) {
+				continue
+			}
+			if allowed != nil && (bad || !allowed[strings.TrimSuffix(entry.Link, "/")]) {
 				continue
 			}
 			kept = append(kept, e)
@@ -124,9 +135,9 @@ func (s *Search) ServeSearchWebsites(w http.ResponseWriter, r *http.Request) {
 	var names []string
 	var err error
 	if siteName != "" {
-		names, err = paneldb.SearchSiteNames(s.MySQL, siteName)
+		names, err = paneldb.SearchSiteNames(s.MySQL, siteName, actingReseller(r))
 	} else {
-		names, err = paneldb.ListSiteNames(s.MySQL)
+		names, err = paneldb.ListSiteNames(s.MySQL, actingReseller(r))
 	}
 	if err != nil {
 		writeJSON(w, [][]string{})

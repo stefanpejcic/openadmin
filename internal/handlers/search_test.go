@@ -365,3 +365,19 @@ func TestServeSearchFilterHidesSuperAdminPagesFromOtherAdmins(t *testing.T) {
 		}
 	}
 }
+
+// resellers find only pages they have in the menu
+func TestServeSearchPagesForReseller(t *testing.T) {
+	srv, client := newSearchTestServer(t, &Search{JSONFilePath: "/nonexistent"}, "reseller")
+	resp, err := client.Get(srv.URL + "/search/pages")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	for link, want := range map[string]bool{"/websites": true, "/domains": true, "/account": true, "/server/crons": false, "/security/firewall": false, "/settings/general": false} {
+		if strings.Contains(string(body), `"link":"`+link+`"`) != want {
+			t.Errorf("%s in results should be %v", link, want)
+		}
+	}
+}

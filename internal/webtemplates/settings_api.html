@@ -16,17 +16,17 @@
         <div  class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="grow">
                 <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">API access</h1>
-                <p class="text-sm text-gray-500 dark:text-gray-500">Browse and test every API endpoint with the interactive reference below.</p>
+                <p class="text-sm text-gray-500 dark:text-gray-500">{{if .IsReseller}}Every endpoint your account can call. You're already signed in here, so <b>Try it out</b> works on your own users. From your own code, get a token first with <code>POST /api/</code> and your OpenAdmin username and password.{{else}}Browse and test every API endpoint with the interactive reference below.{{end}}</p>
             </div>
             <div class="flex flex-none items-center gap-2">
 
                 {{if eq .APIStatus "on"}}
-<a href="/static/openapi.yaml" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13 10H18L12 16L6 10H11V3H13V10ZM4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19Z"/></svg>Download spec</a>
-<form method="POST">
+<a href="{{if .IsReseller}}/settings/api/openapi.yaml{{else}}/static/openapi.yaml{{end}}" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13 10H18L12 16L6 10H11V3H13V10ZM4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19Z"/></svg>Download spec</a>
+{{if not .IsReseller}}<form method="POST">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <input type="hidden" name="action" value="off">
 <button class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" type="submit">Disable API access</button>
-</form>
+</form>{{end}}
 {{end}}
             </div>
         </div>
@@ -44,7 +44,12 @@
 
 <div{{if or (eq .APIStatus "on") (eq .BasicAuthEnabled "on")}} class="mx-auto w-full max-w-7xl"{{end}}>
 
-{{if eq .BasicAuthEnabled "on"}}
+{{if and .IsReseller (or (eq .BasicAuthEnabled "on") (ne .APIStatus "on"))}}
+<div class="flex flex-col items-center px-4 py-16 text-center">
+    <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">The API is turned off</h3>
+    <p class="mt-1 max-w-md text-sm text-gray-500 dark:text-gray-500">Ask the server administrator to turn it on.</p>
+</div>
+{{else if eq .BasicAuthEnabled "on"}}
 
 
 
@@ -177,7 +182,7 @@
         syncSwaggerDarkMode();
 
         window.ui = SwaggerUIBundle({
-            url: '/static/openapi.yaml',
+            url: '{{if .IsReseller}}/settings/api/openapi.yaml{{else}}/static/openapi.yaml{{end}}',
             dom_id: '#swagger-ui',
             presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
             layout: 'StandaloneLayout',

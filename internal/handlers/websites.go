@@ -371,6 +371,21 @@ func (ws *Websites) loadSites() ([]websiteRow, error) {
 	return sites, rows.Err()
 }
 
+// mayUse is true for admins and for the reseller the site's owner belongs to
+func (ws *Websites) mayUse(r *http.Request, site websiteRow) bool {
+	scope := scopeFor(r, ws.MySQL)
+	return !scope.IsReseller() || scope.AllowsUser(ws.withOwner(site).Owner)
+}
+
+// siteFor is siteByID limited to the reseller's own users, someone else's site looks like a missing one
+func (ws *Websites) siteFor(r *http.Request, idStr string) (websiteRow, bool) {
+	site, ok := ws.siteByID(idStr)
+	if !ok || !ws.mayUse(r, site) {
+		return websiteRow{}, false
+	}
+	return site, true
+}
+
 func (ws *Websites) siteByID(idStr string) (websiteRow, bool) {
 	id, err := strconv.Atoi(idStr)
 	if err != nil || ws.MySQL == nil {
@@ -603,6 +618,9 @@ func renderGzip(w http.ResponseWriter, r *http.Request, name string, data any) {
 func (ws *Websites) ServeList(w http.ResponseWriter, r *http.Request) {
 	sites, err := ws.loadSites()
 	mysqlIsDown := err != nil
+	if scope := scopeFor(r, ws.MySQL); scope.IsReseller() {
+		sites = filterRows(scope, sites, func(s websiteRow) bool { return scope.AllowsUser(s.Owner) })
+	}
 
 	latestWP := ""
 	for _, s := range sites {
@@ -684,7 +702,7 @@ func (ws *Websites) ServeList(w http.ResponseWriter, r *http.Request) {
 
 // ServeVulnerabilities handles GET /websites/vulnerabilities/{id}, the popup body for one site's report
 func (ws *Websites) ServeVulnerabilities(w http.ResponseWriter, r *http.Request) {
-	site, ok := ws.siteByID(r.PathValue("id"))
+	site, ok := ws.siteFor(r, r.PathValue("id"))
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -699,9 +717,14 @@ func (ws *Websites) ServeVulnerabilities(w http.ResponseWriter, r *http.Request)
 // HandleScan handles POST /websites/scan, scans one user's files or every user's for sites missing from Site Manager
 func (ws *Websites) HandleScan(w http.ResponseWriter, r *http.Request) {
 	target := strings.TrimSpace(r.FormValue("username"))
+	scope := scopeFor(r, ws.MySQL)
+	if target == "" && scope.IsReseller() {
+		ws.scanResellerUsers(w, r, scope)
+		return
+	}
 	if target == "" {
 		target = "-all"
-	} else if !userExists(ws.MySQL, target) {
+	} else if !scope.AllowsUser(target) || !userExists(ws.MySQL, target) {
 		activity.Fail(r.Context())
 		auth.AddFlash(w, r, ws.Sessions, "User \""+target+"\" does not exist.", "error")
 		http.Redirect(w, r, "/websites", http.StatusSeeOther)
@@ -718,9 +741,35 @@ func (ws *Websites) HandleScan(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/websites", http.StatusSeeOther)
 }
 
+// scanResellerUsers is "scan all users" for a reseller, one scan per account since opencli -all takes the whole server
+func (ws *Websites) scanResellerUsers(w http.ResponseWriter, r *http.Request, scope *resellerScope) {
+	users := scope.Users()
+	sort.Strings(users)
+	started := 0
+	for _, u := range users {
+		if strings.HasPrefix(u, "SUSPENDED_") {
+			continue
+		}
+		if err := websitesStart("websites-scan", u); err != nil {
+			activity.Fail(r.Context())
+			_ = auth.AddFlash(w, r, ws.Sessions, "Failed to start the scan: "+err.Error(), "error")
+			http.Redirect(w, r, "/websites", http.StatusSeeOther)
+			return
+		}
+		started++
+	}
+	if started == 0 {
+		activity.Fail(r.Context())
+		_ = auth.AddFlash(w, r, ws.Sessions, "You have no active users to scan.", "error")
+	} else {
+		_ = auth.AddFlash(w, r, ws.Sessions, "Scanning all your users for websites, new sites show up here once it finishes.", "info")
+	}
+	http.Redirect(w, r, "/websites", http.StatusSeeOther)
+}
+
 // HandleDetach handles POST /websites/detach, removes the Site Manager entry and keeps files and databases
 func (ws *Websites) HandleDetach(w http.ResponseWriter, r *http.Request) {
-	site, ok := ws.siteByID(r.FormValue("id"))
+	site, ok := ws.siteFor(r, r.FormValue("id"))
 	if !ok {
 		activity.Fail(r.Context())
 		auth.AddFlash(w, r, ws.Sessions, "Website not found.", "error")
@@ -757,7 +806,7 @@ func hasPagespeedKey(context string) bool {
 // HandleCheck handles POST /websites/{check}, starts a PageSpeed or WordPress vulnerability check for one site
 func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 	check := r.PathValue("check")
-	site, ok := ws.siteByID(r.FormValue("id"))
+	site, ok := ws.siteFor(r, r.FormValue("id"))
 	if !ok {
 		activity.Fail(r.Context())
 		auth.AddFlash(w, r, ws.Sessions, "Website not found.", "error")
@@ -768,7 +817,11 @@ func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 	var cmd, label string
 	if extdata.Off(check + "_check") {
 		activity.Fail(r.Context())
-		_ = auth.AddFlash(w, r, ws.Sessions, "This check is turned off in Settings > OpenPanel > Privacy.", "error")
+		msg := "This check is turned off in Settings > OpenPanel > Privacy."
+		if IsReseller(r) {
+			msg = "This check is turned off by the server administrator."
+		}
+		_ = auth.AddFlash(w, r, ws.Sessions, msg, "error")
 		http.Redirect(w, r, "/websites", http.StatusSeeOther)
 		return
 	}
@@ -777,7 +830,11 @@ func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 		// opencli skips a site without a key and nobody sees why
 		if config.Load(config.OpenpanelConfigPath).Get("PANEL", "pagespeed_check", "") == "key" && !hasPagespeedKey(ws.withOwner(site).Context) {
 			activity.Fail(r.Context())
-			_ = auth.AddFlash(w, r, ws.Sessions, "PageSpeed checks need a Google API key, add it in Settings > OpenPanel.", "error")
+			msg := "PageSpeed checks need a Google API key, add it in Settings > OpenPanel."
+			if IsReseller(r) {
+				msg = "PageSpeed checks need a Google API key, ask the server administrator to add it."
+			}
+			_ = auth.AddFlash(w, r, ws.Sessions, msg, "error")
 			http.Redirect(w, r, "/websites", http.StatusSeeOther)
 			return
 		}
@@ -824,8 +881,12 @@ func WebsitesBulkActions(imunify, git bool) []webtemplates.BulkAction {
 }
 
 // BulkRoute items are site ids, each one goes through the single-site route
-func (ws *Websites) BulkRoute(action, _, item string) (*BulkCall, BulkResult) {
-	site, ok := ws.siteByID(item)
+func (ws *Websites) BulkRoute(r *http.Request) BulkRoute {
+	return func(action, _, item string) (*BulkCall, BulkResult) { return ws.bulkRoute(r, action, item) }
+}
+
+func (ws *Websites) bulkRoute(r *http.Request, action, item string) (*BulkCall, BulkResult) {
+	site, ok := ws.siteFor(r, item)
 	if !ok {
 		return BulkSkip("Website not found.")
 	}

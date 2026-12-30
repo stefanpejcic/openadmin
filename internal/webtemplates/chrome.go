@@ -13,9 +13,10 @@ type Chrome struct {
 	CurrentUser string
 	CSRFToken   string
 
-	IsReseller bool
-	IsAdmin    bool
-	IsUser     bool
+	IsReseller  bool
+	ResellerAPI bool // a reseller on a server with the API on gets the API page
+	IsAdmin     bool
+	IsUser      bool
 
 	PanelVersion        string
 	PublicIP            string

@@ -314,7 +314,7 @@
 
                             <td x-show="columns.memory_limit" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
 
-                <a class="hover:text-gray-900 dark:hover:text-gray-50" href="/server/processes?sort=memory&owner={{$plain}}">
+                <a class="hover:text-gray-900 dark:hover:text-gray-50" {{if not $.IsReseller}}href="/server/processes?sort=memory&owner={{$plain}}"{{end}}>
                     <div class="relative" data-tip="{{$widget.MemTooltip}}" role="meter" aria-label="Memory usage" aria-valuenow="{{$widget.MemPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.MemPercent}}">
                         <svg width="28" height="28" viewBox="0 0 28 28" class="-rotate-90 transform" aria-hidden="true">
                             <circle r="12.5" cx="14" cy="14" stroke-width="3" fill="transparent" stroke="" stroke-linecap="round" class="stroke-gray-200 dark:stroke-gray-800"></circle>
@@ -329,7 +329,7 @@
 
                             <td x-show="columns.cpu_limit" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
 
-                <a class="hover:text-gray-900 dark:hover:text-gray-50" href="/server/processes?sort=cpu&owner={{$plain}}">
+                <a class="hover:text-gray-900 dark:hover:text-gray-50" {{if not $.IsReseller}}href="/server/processes?sort=cpu&owner={{$plain}}"{{end}}>
                     <div class="relative" data-tip="{{$widget.CPUTooltip}}" role="meter" aria-label="CPU usage" aria-valuenow="{{$widget.CPUPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.CPUPercent}}">
                         <svg width="28" height="28" viewBox="0 0 28 28" class="-rotate-90 transform" aria-hidden="true">
                             <circle r="12.5" cx="14" cy="14" stroke-width="3" fill="transparent" stroke="" stroke-linecap="round" class="stroke-gray-200 dark:stroke-gray-800"></circle>

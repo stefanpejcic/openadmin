@@ -85,6 +85,7 @@ func fetchFeatureSets(currentUser *admindb.User) []string {
 type plansListPageData struct {
 	webtemplates.Chrome
 	Plans         []paneldb.RowMap
+	FeatureSets   map[string]bool // sets this login can open in the Feature manager
 	MySQLIsDown   bool
 	SortCol       string
 	SortDirection string
@@ -134,8 +135,14 @@ func (p *Plans) renderList(w http.ResponseWriter, r *http.Request, plans []panel
 		return
 	}
 	chrome := buildChrome(r, "Plans")
-	chrome.BulkActions = PlansBulkActions(fetchFeatureSets(auth.CurrentUser(r)))
+	sets := fetchFeatureSets(auth.CurrentUser(r))
+	chrome.BulkActions = PlansBulkActions(sets)
+	openable := make(map[string]bool, len(sets))
+	for _, s := range sets {
+		openable[s] = true
+	}
 	renderGzip(w, r, "plans.html", plansListPageData{
+		FeatureSets:   openable,
 		Chrome:        chrome,
 		Plans:         plans,
 		MySQLIsDown:   mysqlIsDown,

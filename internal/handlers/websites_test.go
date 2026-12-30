@@ -34,7 +34,7 @@ func newWebsitesTestServer(t *testing.T, ws *Websites) (*httptest.Server, *http.
 		mux.HandleFunc("POST /websites/update", ws.HandleUpdate)
 		mux.HandleFunc("POST /websites/{check}", ws.HandleCheck)
 		mux.HandleFunc("POST /websites/bulk", func(w http.ResponseWriter, r *http.Request) {
-			ServeBulkDispatch(sessions, mux, w, r, WebsitesBulkActions(false, false), ws.BulkRoute)
+			ServeBulkDispatch(sessions, mux, w, r, WebsitesBulkActions(false, false), ws.BulkRoute(r))
 		})
 	})
 }
@@ -527,12 +527,12 @@ func TestWebsitesBulkImunifyFindsTheOwner(t *testing.T) {
 	}
 	site()
 	m.ExpectQuery("SELECT u.username, u.server FROM sites").WithArgs(3).WillReturnRows(sqlmock.NewRows([]string{"username", "server"}).AddRow("SUSPENDED_20261230_alice", "alice"))
-	if call, res := ws.BulkRoute("imunify", "", "3"); call == nil || call.Path != "/security/imunify/alice" {
+	if call, res := ws.bulkRoute(httptest.NewRequest(http.MethodPost, "/websites/bulk", nil), "imunify", "3"); call == nil || call.Path != "/security/imunify/alice" {
 		t.Fatalf("got %v %v", call, res)
 	}
 	site()
 	m.ExpectQuery("SELECT u.username, u.server FROM sites").WillReturnRows(sqlmock.NewRows([]string{"username", "server"}))
-	if call, res := ws.BulkRoute("imunify", "", "3"); call != nil || res.Message != "Website has no owner." || res.Item != "d.com" {
+	if call, res := ws.bulkRoute(httptest.NewRequest(http.MethodPost, "/websites/bulk", nil), "imunify", "3"); call != nil || res.Message != "Website has no owner." || res.Item != "d.com" {
 		t.Fatalf("got %v %v", call, res)
 	}
 }

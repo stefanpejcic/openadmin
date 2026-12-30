@@ -244,7 +244,7 @@
     </div>
 
     <style>@media (min-width: 768px) { .op-usertabs { display: none; } }</style>
-    <nav class="flex w-full overflow-x-auto border-b border-gray-200 px-4 op-usertabs dark:border-gray-800" aria-label="User sections">
+    <nav class="flex w-full overflow-x-auto overflow-y-hidden border-b border-gray-200 px-4 op-usertabs dark:border-gray-800" aria-label="User sections">
         <div style="position: relative;">
             <ul role="tablist" class="flex items-center justify-start gap-1 whitespace-nowrap">
                 <li class="flex" role="presentation">
@@ -1029,7 +1029,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                      <div class="group relative flex items-center justify-between gap-3 rounded-md bg-gray-50 py-2.5 pl-3 pr-10 text-sm dark:bg-gray-900"><span class="flex items-center gap-1 text-gray-600 dark:text-gray-400"><span>Home dir</span>{{template "info_tip" (dict "Hover" true "ID" "info-home-dir" "Label" "Home dir" "Description" "Where the account's files, docker-compose.yml and .env are on the server.")}}</span><span class="font-medium text-gray-900 dark:text-gray-50">/home/{{.DockerCtx}}/</span></div>
 
                      <div class="group relative flex items-center justify-between gap-3 rounded-md bg-gray-50 py-2.5 pl-3 pr-10 text-sm dark:bg-gray-900"><span class="flex items-center gap-1 text-gray-600 dark:text-gray-400"><span>Server</span>{{template "info_tip" (dict "Hover" true "ID" "info-server" "Label" "Server" "Description" "The server this account lives on.")}}</span><span class="font-medium text-gray-900 dark:text-gray-50 flex items-center gap-1">{{.ServerName}}
-                        {{if eq .LicenseType "Enterprise"}}<a href="#export" @click="activeTab='export'; exportMode='transfer'; window.location.hash='export'" class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" aria-label="Transfer to another server"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></a>{{end}}
+                        {{if and (eq .LicenseType "Enterprise") (not .IsReseller)}}<a href="#export" @click="activeTab='export'; exportMode='transfer'; window.location.hash='export'" class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" aria-label="Transfer to another server"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></a>{{end}}
                         </span></div>
 
                      <div class="rounded-md bg-gray-50 text-sm dark:bg-gray-900" :class="editing ? 'sm:col-span-2' : ''" x-data="{ editing: false, msg: '' }" @custom-message.window="msg = $event.detail; editing = false">
@@ -1882,7 +1882,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                                  <span class="w-14">Enabled</span>
                               </label>
                            </form>
-                           <a href="/terminal/${username}/${containerName}" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8" aria-label="Open a terminal in ${containerName}" title="Terminal"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM4 5V19H20V5H4ZM12 15H18V17H12V15ZM8.66685 12L5.83842 9.17157L7.25264 7.75736L11.4953 12L7.25264 16.2426L5.83842 14.8284L8.66685 12Z"/></svg></a>
+                           {{if not .IsReseller}}<a href="/terminal/${username}/${containerName}" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8" aria-label="Open a terminal in ${containerName}" title="Terminal"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM4 5V19H20V5H4ZM12 15H18V17H12V15ZM8.66685 12L5.83842 9.17157L7.25264 7.75736L11.4953 12L7.25264 16.2426L5.83842 14.8284L8.66685 12Z"/></svg></a>{{end}}
                         </div>
                     `;
                     actionsCell.html(actionsInfo);
@@ -2586,12 +2586,12 @@ function userUsageHistory(username) {
             <!-- EXPORT USER -->
             <div x-show="activeTab === 'export'" class="p-4 sm:p-6" x-cloak>
 
-              <div class="mb-6 w-full max-w-4xl text-left">
+              {{if not .IsReseller}}<div class="mb-6 w-full max-w-4xl text-left">
                 <div class="inline-flex items-center gap-1 rounded-md bg-gray-100 p-1 dark:bg-gray-900 flex w-full" role="group" aria-label="Export type">
                   <button type="button" @click="exportMode = 'backup'" :aria-pressed="(exportMode === 'backup').toString()" class="inline-flex items-center justify-center whitespace-nowrap rounded px-3 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 flex-1">Generate full account backup</button>
                   <button type="button" @click="exportMode = 'transfer'" :aria-pressed="(exportMode === 'transfer').toString()" class="inline-flex items-center justify-center whitespace-nowrap rounded px-3 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 flex-1">Transfer to another server</button>
                 </div>
-              </div>
+              </div>{{end}}
 
               <!-- GENERATE FULL ACCOUNT BACKUP -->
               <div x-show="exportMode === 'backup'"

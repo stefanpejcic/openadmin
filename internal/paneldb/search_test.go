@@ -17,7 +17,7 @@ func TestListSiteNames(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT site_name FROM sites`)).
 		WillReturnRows(sqlmock.NewRows([]string{"site_name"}).AddRow("a.com").AddRow("b.com"))
 
-	got, err := ListSiteNames(db)
+	got, err := ListSiteNames(db, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestSearchSiteNames(t *testing.T) {
 		WithArgs("%example%").
 		WillReturnRows(sqlmock.NewRows([]string{"site_name"}).AddRow("example.com"))
 
-	got, err := SearchSiteNames(db, "example")
+	got, err := SearchSiteNames(db, "example", "")
 	if err != nil {
 		t.Fatal(err)
 	}

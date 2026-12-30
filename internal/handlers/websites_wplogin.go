@@ -264,7 +264,7 @@ func (ws *Websites) ServeLogin(w http.ResponseWriter, r *http.Request) {
 		JOIN domains d ON d.domain_id = s.domain_id
 		JOIN users u ON u.id = d.user_id
 		WHERE s.id = ?`, r.PathValue("id")).Scan(&siteName, &typ, &docroot, &owner, &userContext)
-	if err != nil {
+	if err != nil || !scopeFor(r, ws.MySQL).AllowsUser(owner.String) {
 		fail("Website not found.")
 		return
 	}

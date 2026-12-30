@@ -39,13 +39,28 @@ func (a *APISettings) ServeAPIEndpointsList(w http.ResponseWriter, r *http.Reque
 	}
 
 	w.Header().Set("Content-Type", "text/plain")
-	text, err := apidocs.Text(scheme + "://" + host)
+	render := apidocs.Text
+	if IsReseller(r) {
+		render = apidocs.ResellerText
+	}
+	text, err := render(scheme + "://" + host)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte("Unable to build the endpoints list: " + err.Error()))
 		return
 	}
 	w.Write([]byte(text))
+}
+
+// ServeResellerSpec handles GET /settings/api/openapi.yaml, the reference without the endpoints a reseller can't call
+func (a *APISettings) ServeResellerSpec(w http.ResponseWriter, r *http.Request) {
+	spec, err := apidocs.ResellerSpec()
+	if err != nil {
+		http.Error(w, "Unable to build the API reference.", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/yaml")
+	_, _ = w.Write(spec)
 }
 
 type apiSettingsPageData struct {
@@ -60,6 +75,9 @@ type apiSettingsPageData struct {
 // ServeAPISettings handles GET/POST /settings/api and /settings/api/.
 func (a *APISettings) ServeAPISettings(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
+		if denyReseller(w, r) {
+			return
+		}
 		r.ParseForm()
 		action := strings.ToLower(r.PostFormValue("action"))
 		if action != "on" && action != "off" {
@@ -83,6 +101,9 @@ func (a *APISettings) ServeAPISettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.URL.Query().Get("view") == "api_log" {
+		if denyReseller(w, r) {
+			return
+		}
 		content, err := os.ReadFile(APILogPath)
 		w.Header().Set("Content-Type", "text/plain")
 		if err != nil {

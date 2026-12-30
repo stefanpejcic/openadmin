@@ -507,6 +507,14 @@ func (d *Dashboard) serveResellerDashboard(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
+	// 0 is no limit, same as in opencli
+	if maxAccounts == "0" {
+		maxAccounts = "unlimited"
+	}
+	if toDisplayString(maxDiskBlocks) == "0" {
+		maxDiskBlocks = "unlimited"
+	}
+
 	maxDiskGB := "unlimited"
 	if toDisplayString(maxDiskBlocks) != "unlimited" {
 		maxDiskGB = blocksToGB(maxDiskBlocks)
@@ -537,6 +545,7 @@ func (d *Dashboard) serveResellerDashboard(w http.ResponseWriter, r *http.Reques
 	webtemplates.Render(w, "dashboard.html", dashboardPageData{
 		Chrome:                buildChrome(r, "Reseller Dashboard"),
 		dashboardResellerData: data,
+		Layout:                d.layout(r),
 		Flashes:               auth.PopFlashes(w, r, d.Sessions),
 	})
 }

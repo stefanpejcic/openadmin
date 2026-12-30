@@ -77,3 +77,25 @@ func TestEveryAPIRouteIsDocumented(t *testing.T) {
 		}
 	}
 }
+
+func TestResellerSpecHasOnlyTheirEndpoints(t *testing.T) {
+	spec, err := ResellerSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := ResellerText("https://x:2087")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{
+		"/api/users/{username}": true, "/api/websites": true, "/api/domains": true, "/api/import/logs/account/{log_filename": true, "/api/login": true,
+		"/api/server/crons": false, "/api/server/root-password": false, "/api/server/reboot": false, "/api/security/firewall": false, "/api/plans/resellers": false,
+	} {
+		if strings.Contains(string(spec), "    "+path) != want {
+			t.Errorf("%s in the reseller's openapi.yaml should be %v", path, want)
+		}
+		if strings.Contains(text, " "+path) != want {
+			t.Errorf("%s in the reseller's endpoint list should be %v", path, want)
+		}
+	}
+}

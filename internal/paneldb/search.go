@@ -3,8 +3,18 @@ package paneldb
 import "database/sql"
 
 // every site_name, always queried fresh
-func ListSiteNames(db *sql.DB) ([]string, error) {
-	rows, err := db.Query(`SELECT site_name FROM sites`)
+// sites of one reseller's users
+const resellerSites = ` FROM sites s JOIN domains d ON d.domain_id = s.domain_id JOIN users u ON u.id = d.user_id WHERE u.owner = ?`
+
+// ListSiteNames is every site, or only those of a reseller's accounts
+func ListSiteNames(db *sql.DB, resellerOwner string) ([]string, error) {
+	query := `SELECT site_name FROM sites`
+	var args []interface{}
+	if resellerOwner != "" {
+		query = `SELECT s.site_name` + resellerSites
+		args = append(args, resellerOwner)
+	}
+	rows, err := db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -13,8 +23,12 @@ func ListSiteNames(db *sql.DB) ([]string, error) {
 }
 
 // LIKE '%query%' capped at 5, the caller caps the total at 10
-func SearchSiteNames(db *sql.DB, query string) ([]string, error) {
-	rows, err := db.Query(`SELECT site_name FROM sites WHERE site_name LIKE ? LIMIT 5`, "%"+query+"%")
+func SearchSiteNames(db *sql.DB, query, resellerOwner string) ([]string, error) {
+	q, args := `SELECT site_name FROM sites WHERE site_name LIKE ? LIMIT 5`, []interface{}{"%" + query + "%"}
+	if resellerOwner != "" {
+		q, args = `SELECT s.site_name`+resellerSites+` AND s.site_name LIKE ? LIMIT 5`, []interface{}{resellerOwner, "%" + query + "%"}
+	}
+	rows, err := db.Query(q, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -68,7 +68,7 @@ func (ws *Websites) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 		_ = auth.AddFlash(w, r, ws.Sessions, msg, category)
 		http.Redirect(w, r, "/websites", http.StatusSeeOther)
 	}
-	site, ok := ws.siteByID(r.FormValue("id"))
+	site, ok := ws.siteFor(r, r.FormValue("id"))
 	switch {
 	case !ok:
 		flash("Website not found.", "error")

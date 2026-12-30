@@ -18,6 +18,11 @@ import (
 
 func newAPISettingsTestServer(t *testing.T) (*httptest.Server, *http.Client) {
 	t.Helper()
+	return newAPISettingsTestServerAs(t, "admin")
+}
+
+func newAPISettingsTestServerAs(t *testing.T, role string) (*httptest.Server, *http.Client) {
+	t.Helper()
 	dir := t.TempDir()
 	origPath := admindb.Path
 	admindb.Path = filepath.Join(dir, "users.db")
@@ -30,7 +35,7 @@ func newAPISettingsTestServer(t *testing.T) (*httptest.Server, *http.Client) {
 	t.Cleanup(func() { db.Close() })
 
 	hash, _ := auth.GeneratePasswordHash("pw")
-	db.CreateUser("caller", hash, "admin")
+	db.CreateUser("caller", hash, role)
 	caller, err := db.UserByUsername("caller")
 	if err != nil {
 		t.Fatal(err)
@@ -277,5 +282,37 @@ func TestServeAPIEndpointsListUsesRequestHost(t *testing.T) {
 	want := "curl -X GET '" + srv.URL + "/api/whoami'"
 	if !strings.Contains(string(body), want) {
 		t.Fatalf("expected %q in the list, got %s", want, truncate(string(body)))
+	}
+}
+
+func TestServeAPISettingsForReseller(t *testing.T) {
+	for status, want := range map[string]string{"on": "/settings/api/openapi.yaml", "off": "Ask the server administrator"} {
+		withScratchAPISettingsConfig(t, status, "no")
+		srv, client := newAPISettingsTestServerAs(t, "reseller")
+		resp, err := client.Get(srv.URL + "/settings/api")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if !strings.Contains(string(body), want) || strings.Contains(string(body), "/static/openapi.yaml") || strings.Contains(string(body), `name="action"`) {
+			t.Errorf("api %s: wrong reseller page, want %q and no switch", status, want)
+		}
+		resp, err = client.Get(srv.URL + "/settings/api?view=api_log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("a reseller could read the API log, got %d", resp.StatusCode)
+		}
+		resp, err = client.PostForm(srv.URL+"/settings/api", map[string][]string{"action": {"on"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("a reseller could switch the API, got %d", resp.StatusCode)
+		}
 	}
 }

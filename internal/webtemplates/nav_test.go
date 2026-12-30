@@ -60,7 +60,7 @@ func TestBuildModernNavGating(t *testing.T) {
 
 func TestBuildModernNavReseller(t *testing.T) {
 	items, tabs := BuildModernNav(&Chrome{CurrentPath: "/security/2fa", IsReseller: true, LicenseType: "Enterprise"})
-	if got := labels(items); got != "Accounts,Hosting plans,Domains,Databases,Emails,Backups,Services,Security,Server,Settings" {
+	if got := labels(items); got != "Accounts,Hosting plans,Domains,Websites,Databases,Emails,Backups,Services,Security,Server,Settings" {
 		t.Errorf("unexpected reseller sidebar: %s", got)
 	}
 	got, active := tabLabels(tabs)
@@ -77,13 +77,14 @@ func TestBuildModernNavReseller(t *testing.T) {
 // resellers only get the scoped pages in each area
 func TestBuildModernNavResellerTabs(t *testing.T) {
 	cases := map[string]string{
-		"/domains":              "Domains,DNS zone editor,Rate limiting",
-		"/emails/queue":         "Accounts,Queue,Email deliverability,Track delivery",
-		"/databases/mongodb":    "MySQL,PostgreSQL,MongoDB",
-		"/user/import":          "Import Account",
-		"/security/waf/domains": "Web firewall (Coraza),ImunifyAV",
-		"/server/crons":         "Resource usage,Scheduled actions",
-		"/settings/locales":     "Locales",
+		"/domains":               "Domains,DNS zone editor,Rate limiting",
+		"/websites":              "Websites",
+		"/emails/queue":          "Accounts,Queue,Email deliverability,Track delivery",
+		"/databases/mongodb":     "MySQL,PostgreSQL,MongoDB",
+		"/user/import":           "Import Account",
+		"/security/waf/domains":  "Web firewall (Coraza),ImunifyAV",
+		"/server/resource-usage": "Resource usage",
+		"/settings/locales":      "Locales",
 	}
 	for path, want := range cases {
 		_, tabs := BuildModernNav(&Chrome{CurrentPath: path, IsReseller: true, LicenseType: "Enterprise", EnabledModules: []string{"dns"}})

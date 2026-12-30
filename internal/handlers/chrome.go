@@ -163,6 +163,7 @@ func buildChrome(r *http.Request, title string) webtemplates.Chrome {
 		CurrentUser:         username,
 		CSRFToken:           csrf.Token(r),
 		IsReseller:          isReseller,
+		ResellerAPI:         isReseller && licenseType() == "Enterprise" && apiFeatureEnabled(),
 		IsAdmin:             isAdmin,
 		IsUser:              isUser,
 		PanelVersion:        chromeSite.PanelVersion,
