@@ -279,7 +279,7 @@ func addAvatars(db *sql.DB, rows []notificationRow) {
 					emails[u] = e
 				}
 			}
-			q.Close()
+			_ = q.Close()
 		}
 	}
 	for _, r := range rows {

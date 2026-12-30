@@ -443,7 +443,7 @@ func (s *SSH) render(w http.ResponseWriter, r *http.Request, code int, config st
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
-	webtemplates.Render(w, "server_ssh.html", mergeChrome(data, r, "SSH"))
+	_ = webtemplates.Render(w, "server_ssh.html", mergeChrome(data, r, "SSH"))
 }
 
 // ServeSSHFullConfig handles GET/POST /server/ssh/config.
@@ -486,7 +486,7 @@ func (s *SSH) ServeSSHFullConfig(w http.ResponseWriter, r *http.Request) {
 				again(http.StatusUnprocessableEntity, map[string]interface{}{"ConfigError": msg, "Refused": ok})
 				return
 			}
-			auth.AddFlash(w, r, s.Sessions, "SSH configuration updated and service restarted.", "success")
+			_ = auth.AddFlash(w, r, s.Sessions, "SSH configuration updated and service restarted.", "success")
 		}
 		http.Redirect(w, r, "/server/ssh#advanced", http.StatusSeeOther)
 		return

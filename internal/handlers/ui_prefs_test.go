@@ -32,8 +32,10 @@ func as(u *admindb.User) *http.Request {
 func TestShowIntroOnce(t *testing.T) {
 	admin := withPrefDB(t)
 	other := &admindb.User{ID: 8, Role: "admin"}
-	if !showIntro(as(admin), "waf", true, false) || !showIntro(as(admin), "waf", true, false) {
-		t.Fatal("it stays until it's closed or used")
+	for i := 0; i < 2; i++ {
+		if !showIntro(as(admin), "waf", true, false) {
+			t.Fatal("it stays until it's closed or used")
+		}
 	}
 	if showIntro(as(admin), "waf", false, false) {
 		t.Fatal("an unknown state shows nothing")

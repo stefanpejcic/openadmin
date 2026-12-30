@@ -48,7 +48,7 @@ func TestRunBulkItemsParallelKeepsGroupsInOrder(t *testing.T) {
 			t.Errorf("result %d = %+v, want item %s", i, res[i], it)
 		}
 	}
-	if !(slices.Index(order, "a1") < slices.Index(order, "a2") && slices.Index(order, "a2") < slices.Index(order, "a3")) {
+	if slices.Index(order, "a1") >= slices.Index(order, "a2") || slices.Index(order, "a2") >= slices.Index(order, "a3") {
 		t.Errorf("group a ran out of order: %v", order)
 	}
 	if most.Load() < 2 {

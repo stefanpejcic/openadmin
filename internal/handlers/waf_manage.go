@@ -57,7 +57,7 @@ var wafOpenCLIOutput = func(args ...string) (string, error) {
 var wafRulesReloadRun = onePending(func() {
 	// an opencli without 'waf reload' exits non-zero, the plain reload is what ran before
 	if err := exec.Command("opencli", "waf", "reload").Run(); err != nil {
-		caddyReloadRun()
+		_ = caddyReloadRun()
 	}
 })
 
