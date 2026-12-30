@@ -1,13 +1,16 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"openadmin/internal/podman"
@@ -34,7 +37,7 @@ var backupsRestartUserBackup = func(userContext string) {
 	_ = timed.Run()
 }
 
-// secureBackupEnv makes the default backup.env root only, it holds the backup credentials and compose reads it as root anyway
+// secureBackupEnv makes the default backup.env root only, it holds the backup credentials and accounts get their own copy
 func secureBackupEnv() error {
 	if err := os.Chmod(BackupEnvPath, 0600); err != nil {
 		return err
@@ -45,12 +48,73 @@ func secureBackupEnv() error {
 	return nil
 }
 
-// writeBackupEnv saves the default backup.env, WriteFile keeps an existing file's mode so it's secured after
-func writeBackupEnv(data []byte) error {
+// writeBackupEnv saves the default backup.env and updates the accounts that follow it, WriteFile keeps an existing file's mode so it's secured after
+func writeBackupEnv(data []byte) (updated int, err error) {
+	old, oldErr := os.ReadFile(BackupEnvPath)
 	if err := safefile.Write(BackupEnvPath, data, 0600); err != nil {
+		return 0, err
+	}
+	if err := secureBackupEnv(); err != nil {
+		return 0, err
+	}
+	markers, _ := filepath.Glob(filepath.Join(BackupsCoreUsersRoot, "*", "admin.backups"))
+	for _, m := range markers {
+		home := filepath.Join(BackupsHomeRoot, filepath.Base(filepath.Dir(m)))
+		if !followsBackupEnv(filepath.Join(home, "backup.env"), old, oldErr == nil) {
+			continue
+		}
+		if e := copyBackupEnv(home, data); e != nil {
+			err = errors.Join(err, e)
+			continue
+		}
+		updated++
+	}
+	return updated, err
+}
+
+// followsBackupEnv is true for a link to the default or an unchanged copy of it, an admin-managed account can also have its own settings
+func followsBackupEnv(path string, old []byte, haveOld bool) bool {
+	if target, err := os.Readlink(path); err == nil {
+		return target == BackupEnvPath
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() || !haveOld || fi.Size() != int64(len(old)) {
+		return false
+	}
+	have, err := io.ReadAll(io.LimitReader(f, int64(len(old))+1))
+	return err == nil && bytes.Equal(have, old)
+}
+
+// copyBackupEnv puts data in the account's backup.env, root's and readable by the account's group since compose runs as the account
+func copyBackupEnv(home string, data []byte) error {
+	st, err := os.Stat(home)
+	if err != nil {
 		return err
 	}
-	return secureBackupEnv()
+	tmp, err := os.CreateTemp(home, ".backup.env-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	_, err = tmp.Write(data)
+	if err == nil && os.Geteuid() == 0 {
+		err = tmp.Chown(0, int(st.Sys().(*syscall.Stat_t).Gid))
+	}
+	if err == nil {
+		err = tmp.Chmod(0640)
+	}
+	if e := tmp.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		return err
+	}
+	// the rename replaces a link itself, not the file it points to
+	return os.Rename(tmp.Name(), filepath.Join(home, "backup.env"))
 }
 
 // backupAccountContexts lists every account's context, the folder under /home that holds its backup.env
@@ -73,10 +137,14 @@ func backupAccountContexts(db *sql.DB) ([]string, error) {
 	return out, rows.Err()
 }
 
-// applyBackupEnvToAccounts links every account's backup.env to the default and marks backups as admin-managed (discussion #1146)
+// applyBackupEnvToAccounts copies the default backup.env to every account and marks backups as admin-managed (discussion #1146)
 func applyBackupEnvToAccounts(contexts []string) (applied int, failed []string) {
 	if err := secureBackupEnv(); err != nil {
 		return 0, []string{BackupEnvPath + ": " + err.Error()}
+	}
+	data, err := os.ReadFile(BackupEnvPath)
+	if err != nil {
+		return 0, []string{err.Error()}
 	}
 	var restart []string
 	for _, c := range contexts {
@@ -87,12 +155,7 @@ func applyBackupEnvToAccounts(contexts []string) (applied int, failed []string) 
 		if fi, err := os.Stat(home); err != nil || !fi.IsDir() {
 			continue
 		}
-		envPath := filepath.Join(home, "backup.env")
-		if err := os.Remove(envPath); err != nil && !os.IsNotExist(err) {
-			failed = append(failed, c+": "+err.Error())
-			continue
-		}
-		if err := os.Symlink(BackupEnvPath, envPath); err != nil {
+		if err := copyBackupEnv(home, data); err != nil {
 			failed = append(failed, c+": "+err.Error())
 			continue
 		}
