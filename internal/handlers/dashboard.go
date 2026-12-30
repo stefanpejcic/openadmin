@@ -1499,7 +1499,7 @@ func (d *Dashboard) ServeResourceUsagePage(w http.ResponseWriter, r *http.Reques
 	if isResellerSession(r) {
 		page = "system_resources_reseller.html"
 	}
-	webtemplates.Render(w, page, mergeChrome(map[string]interface{}{
+	_ = webtemplates.Render(w, page, mergeChrome(map[string]interface{}{
 		"RecentJSON": template.JS(recent),
 		"DiskStyle":  uiPref(r, "disk_style"),
 		"IOStyle":    uiPref(r, "io_style"),
