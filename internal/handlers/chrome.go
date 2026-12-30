@@ -157,6 +157,11 @@ func buildChrome(r *http.Request, title string) webtemplates.Chrome {
 	_, tourSkipErr := os.Stat(ChromeTourSkipFilePath)
 	tourShow := user != nil && !isReseller && os.IsNotExist(tourSkipErr)
 
+	version := chromeSite.PanelVersion
+	if isReseller {
+		version = ""
+	}
+
 	c := webtemplates.Chrome{
 		Title:               title,
 		CurrentPath:         r.URL.Path,
@@ -166,7 +171,7 @@ func buildChrome(r *http.Request, title string) webtemplates.Chrome {
 		ResellerAPI:         isReseller && licenseType() == "Enterprise" && apiFeatureEnabled(),
 		IsAdmin:             isAdmin,
 		IsUser:              isUser,
-		PanelVersion:        chromeSite.PanelVersion,
+		PanelVersion:        version,
 		PublicIP:            chromeSite.PublicIP,
 		ServerHostname:      chromeSite.ServerHostname,
 		ForceDomainValue:    chromeSite.ForceDomainValue,

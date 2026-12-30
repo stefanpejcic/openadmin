@@ -124,6 +124,14 @@ function updateSSEUI(data) {
             usageCores = {};
             servers.forEach(s => { usageCores[s.name] = s.cores; });
             flagUsage('cpu', busy ? usageLevel(busy.avg) : '', busy ? `CPU on ${busy.name} is at ${busy.avg.toFixed(0)}%` : '');
+        } else if (data.cpu.total !== undefined) {
+            // resellers get only the total, not the cores
+            const total = data.cpu.total;
+            el.textContent = total.toFixed(0) + "%";
+            toneByPercent(el, total);
+            showCard("cpu", { title: "CPU", pct: total, value: total.toFixed(1) + "%", note: "Average of the last second" });
+            usageCores = {};
+            flagUsage('cpu', usageLevel(total), `CPU is at ${total.toFixed(0)}%`);
         } else {
             const cores = Object.entries(data.cpu).map(([name, val]) => [parseInt(name.replace(/\D/g, ''), 10), val]).sort((a, b) => a[0] - b[0]);
             const avg = cores.reduce((a, c) => a + c[1], 0) / (cores.length || 1);
@@ -145,6 +153,8 @@ function updateSSEUI(data) {
         if (data.memory.servers) {
             const servers = [...data.memory.servers].sort((a, b) => parseFloat(b.ram.percent) - parseFloat(a.ram.percent));
             showCard("memory", { title: "RAM", pct, value: mem.ram.percent, note: servers.length ? `Fullest server: ${servers[0].name}` : "", rows: servers.map(s => tipRow(s.name, `${s.ram.used} of ${s.ram.total}`, parseFloat(s.ram.percent))).join("") });
+        } else if (!mem.ram.total) {
+            showCard("memory", { title: "RAM", pct, value: mem.ram.percent, note: "Used now" });
         } else {
             showCard("memory", { title: "RAM", pct, value: mem.ram.percent, note: `${mem.ram.used} of ${mem.ram.total} used`,
                 rows: tipRow("Available", mem.ram.available) + (parseFloat(mem.swap.total) ? tipRow("Swap", `${mem.swap.used} of ${mem.swap.total}`, Math.min(99, parseFloat(mem.swap.percent))) : tipRow("Swap", "None")) });
@@ -165,8 +175,8 @@ function updateSSEUI(data) {
         if (root) {
             document.getElementById("sse_disk").textContent = root.percent.toFixed(0) + "%";
             toneByPercent(document.getElementById("sse_disk"), root.percent);
-            showCard("disk", { title: "Disk", pct: root.percent, value: root.percent.toFixed(1) + "%", note: cluster ? (disks[0] ? `Fullest server: ${disks[0].device}` : "") : `${formatBytes(root.used)} of ${formatBytes(root.total)} used`,
-                rows: cluster ? disks.map(d => tipRow(d.device, `${formatBytes(d.used)} of ${formatBytes(d.total)}`, d.percent)).join("")
+            showCard("disk", { title: "Disk", pct: root.percent, value: root.percent.toFixed(1) + "%", note: root.total === undefined ? "Used now" : cluster ? (disks[0] ? `Fullest server: ${disks[0].device}` : "") : `${formatBytes(root.used)} of ${formatBytes(root.total)} used`,
+                rows: root.total === undefined ? "" : cluster ? disks.map(d => tipRow(d.device, `${formatBytes(d.used)} of ${formatBytes(d.total)}`, d.percent)).join("")
                     : tipRow("Free", formatBytes(root.free)) + tipRow("Partition", root.device) + disks.filter(d => d.device !== root.device).map(d => tipRow(d.mountpoint, `${formatBytes(d.used)} of ${formatBytes(d.total)}`, d.percent)).join("") });
             flagUsage('disk', usageLevel(root.percent), `Disk ${cluster ? 'on the fullest server' : '/'} is ${root.percent.toFixed(0)}% full`);
         }

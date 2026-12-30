@@ -19,6 +19,7 @@ window.TOUR_ENTERPRISE_PATHS = ['/resellers', '/user/import', '/domains/dns-clus
 // the only pages of the tour a reseller can open
 window.TOUR_RESELLER_PATHS = ['/dashboard', '/plans', '/features', '/users', '/user/new', '/user/import', '/domains', '/domains/dns', '/services/ftp', '/security/2fa', '/security/passkeys', '/server/resource-usage', '/settings/locales'];
 
+// reseller is the text resellers get instead, false leaves the step out for them
 // element can list several targets, the first one that shows on the page is used
 window.TOUR_STEPS = [
     {
@@ -26,6 +27,7 @@ window.TOUR_STEPS = [
         element: '#tour-resource-usage',
         title: 'Resource usage',
         description: 'Updated periodically. Hover over it to see details like CPU cores or partition names. Click it to jump to Process Manager, sorted by that resource so you can see exactly what’s using it.',
+        reseller: 'Load, CPU, RAM and disk of the server, updated periodically.',
         side: 'bottom',
         align: 'end'
     },
@@ -942,6 +944,7 @@ window.TOUR_STEPS = [
         element: '#tour-tab-cpu',
         title: 'CPU usage',
         description: 'Load of every core and thread.',
+        reseller: 'CPU use of the whole server.',
         side: 'bottom',
         align: 'start'
     },
@@ -950,6 +953,7 @@ window.TOUR_STEPS = [
         element: '#tour-tab-ram',
         title: 'Memory & swap',
         description: 'RAM and swap in use. You can drop the cache and clear swap here.',
+        reseller: 'RAM in use.',
         side: 'bottom',
         align: 'start'
     },
@@ -958,6 +962,7 @@ window.TOUR_STEPS = [
         element: '#tour-tab-disk',
         title: 'Disk usage',
         description: 'Space on the root filesystem and what uses it.',
+        reseller: false,
         side: 'bottom',
         align: 'start'
     },
@@ -966,6 +971,7 @@ window.TOUR_STEPS = [
         element: '#tour-tab-network',
         title: 'Network IO',
         description: 'Traffic of all network interfaces.',
+        reseller: false,
         side: 'bottom',
         align: 'start'
     },

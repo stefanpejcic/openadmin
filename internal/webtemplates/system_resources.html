@@ -30,7 +30,7 @@
             <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Resource usage</h1>
             <p class="text-sm text-gray-500 dark:text-gray-500">Real-time server resource usage, continuing from the last 5 hours.</p>
             </div>
-            {{if not .IsReseller}}<div class="shrink-0"><a href="/server/resource-usage/history" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12H4C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C9.25022 4 6.82447 5.38734 5.38451 7.50024L8 7.5V9.5H2V3.5H4L3.99989 5.99918C5.82434 3.57075 8.72873 2 12 2ZM13 7L12.9998 11.585L16.2426 14.8284L14.8284 16.2426L10.9998 12.413L11 7H13Z"/></svg>View history</a></div>{{end}}
+            <div class="shrink-0"><a href="/server/resource-usage/history" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12H4C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C9.25022 4 6.82447 5.38734 5.38451 7.50024L8 7.5V9.5H2V3.5H4L3.99989 5.99918C5.82434 3.57075 8.72873 2 12 2ZM13 7L12.9998 11.585L16.2426 14.8284L14.8284 16.2426L10.9998 12.413L11 7H13Z"/></svg>View history</a></div>
             </div>
             <div id="usage_warnings" class="hidden mt-3 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500" role="status"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><div id="usage_warnings_list" class="space-y-1"></div></div>
         </header>
@@ -101,7 +101,7 @@
         <p class="{{$p}}">1, 5 and 15 minute load average, refreshed every 2 seconds.</p>
     </div>
     <div class="min-w-0 lg:col-span-2">
-        <a {{if not .IsReseller}}href="/server/processes?sort=cpu"{{end}} class="mb-2 inline-flex items-center gap-1.5 text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50"><span class="load-indicator inline-flex text-gray-500" id="load-indicator"></span><span id="load1min">…</span> <span id="load5min">…</span> <span id="load15min">…</span></a>
+        <a href="/server/processes?sort=cpu" class="mb-2 inline-flex items-center gap-1.5 text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50"><span class="load-indicator inline-flex text-gray-500" id="load-indicator"></span><span id="load1min">…</span> <span id="load5min">…</span> <span id="load15min">…</span></a>
         <div class="mb-2 flex items-center justify-end gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>1 min</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>5 min</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400 border-dashed"></span>15 min</span></div>
         <div class="relative h-52"><canvas id="chart-load" role="img" aria-label="Load average"></canvas></div>
     </div>
@@ -114,7 +114,7 @@
         <p class="{{$p}}">Load of every core and thread, and the total over time.</p>
     </div>
     <div class="min-w-0 lg:col-span-2">
-        <p class="text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50"><a {{if not .IsReseller}}href="/server/processes?sort=cpu"{{end}}>CPU <span id="cpu_total">…</span></a></p>
+        <p class="text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50"><a href="/server/processes?sort=cpu">CPU <span id="cpu_total">…</span></a></p>
         <div class="sq" id="ck">
             <div class="dk-b">
                 <div class="dk-pic"><div id="cpu_chips"></div><div class="ck-l" aria-hidden="true">Idle<i></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>Busy</div></div>
@@ -136,12 +136,12 @@
 <div id="ram" class="{{$section}}">
     <div>
         <h2 id="tour-tab-ram" class="{{$h2}}">Memory &amp; swap</h2>
-        <p class="{{$p}}">RAM and swap in use.{{if not .IsReseller}} Dropping the cache frees memory the kernel keeps for file caching.{{end}}</p>
+        <p class="{{$p}}">RAM and swap in use. Dropping the cache frees memory the kernel keeps for file caching.</p>
     </div>
     <div class="min-w-0 lg:col-span-2">
         <div class="mb-2 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="flex flex-wrap items-center gap-2 ram-info"><span class="text-sm font-medium text-gray-900 dark:text-gray-50"><a {{if not .IsReseller}}href="/server/processes?sort=memory"{{end}}>Memory <span id="human-readable-info" class="tabular-nums"></span></a></span> {{if not .IsReseller}}<button type="button" class="{{$btn}}" id="clear-cache">Drop cache</button>{{end}}</div>
-            <div class="flex flex-wrap items-center gap-2 ram-info"><span class="text-sm font-medium text-gray-900 dark:text-gray-50">Swap <span id="swap-human-readable-info" class="tabular-nums"></span></span> {{if not .IsReseller}}<button type="button" class="{{$btn}}" id="clear-swap">Clear swap</button>{{end}}</div>
+            <div class="flex flex-wrap items-center gap-2 ram-info"><span class="text-sm font-medium text-gray-900 dark:text-gray-50"><a href="/server/processes?sort=memory">Memory <span id="human-readable-info" class="tabular-nums"></span></a></span> <button type="button" class="{{$btn}}" id="clear-cache">Drop cache</button></div>
+            <div class="flex flex-wrap items-center gap-2 ram-info"><span class="text-sm font-medium text-gray-900 dark:text-gray-50">Swap <span id="swap-human-readable-info" class="tabular-nums"></span></span> <button type="button" class="{{$btn}}" id="clear-swap">Clear swap</button></div>
         </div>
         <div class="sq" id="rk">
             <div class="dk-b">
@@ -168,7 +168,7 @@
     <div>
         <h2 id="tour-tab-disk" class="{{$h2}}">Disk usage</h2>
         <p class="{{$p}}">Space on the root filesystem.</p>
-        {{if not .IsReseller}}<p id="disk_measured" class="{{$p}}"></p><p id="disk_checked" class="{{$p}}"></p>{{end}}
+        <p id="disk_measured" class="{{$p}}"></p><p id="disk_checked" class="{{$p}}"></p>
     </div>
     <div class="min-w-0 lg:col-span-2">
         <div class="sq" id="dk">
@@ -189,7 +189,7 @@
                     <div><span>Filesystem type</span><b id="disk_fstype"></b></div>
                 </div>
             </div>
-            {{if not .IsReseller}}<div id="disk_health" hidden></div>{{end}}
+            <div id="disk_health" hidden></div>
         </div>
     </div>
 </div>

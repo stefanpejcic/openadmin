@@ -101,11 +101,19 @@ func (s *APISystem) ServeSystemInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	info.RunningProcesses = processCount()
 
+	if isResellerToken(r) {
+		writeJSON(w, info.forReseller())
+		return
+	}
 	writeJSON(w, info)
 }
 
 // 1 second per-core sample, same as the dashboard's /json/cpu
 func (s *APISystem) ServeCPUUsage(w http.ResponseWriter, r *http.Request) {
+	if isResellerToken(r) {
+		writeJSON(w, resellerCPU(cpuUsageSnapshot()))
+		return
+	}
 	writeJSON(w, cpuUsageSnapshot())
 }
 
@@ -123,7 +131,7 @@ func (s *APISystem) ServeMemoryUsage(w http.ResponseWriter, r *http.Request) {
 		percent = math.Round(float64(used)/float64(total)*1000) / 10
 	}
 
-	writeJSON(w, map[string]interface{}{
+	usage := map[string]interface{}{
 		"ram_info": map[string]interface{}{
 			"total": total, "available": available, "used": used, "percent": percent,
 		},
@@ -133,11 +141,19 @@ func (s *APISystem) ServeMemoryUsage(w http.ResponseWriter, r *http.Request) {
 			"used":      humanReadableGB(used),
 			"percent":   fmt.Sprintf("%v%%", percent),
 		},
-	})
+	}
+	if isResellerToken(r) {
+		usage = resellerMemory(usage)
+	}
+	writeJSON(w, usage)
 }
 
 // every mounted filesystem minus pseudo fs and /snap, same math as /json/disk but without its /boot and /etc/bind skips
 func (s *APISystem) ServeDiskUsage(w http.ResponseWriter, r *http.Request) {
+	if isResellerToken(r) {
+		writeJSON(w, resellerDisk(apiDiskPartitionsUsage()))
+		return
+	}
 	writeJSON(w, apiDiskPartitionsUsage())
 }
 

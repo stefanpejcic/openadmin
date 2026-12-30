@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+            {{template "chrome_flashes" .}}
+
+{{$section := "grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3"}}
+<div id="blocks-container">
+    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+        <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+            <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Resource usage</h1>
+            <p class="text-sm text-gray-500 dark:text-gray-500">How busy the server is now, continuing from the last 5 hours.</p>
+            </div>
+            <div class="shrink-0"><a href="/server/resource-usage/history" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12H4C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C9.25022 4 6.82447 5.38734 5.38451 7.50024L8 7.5V9.5H2V3.5H4L3.99989 5.99918C5.82434 3.57075 8.72873 2 12 2ZM13 7L12.9998 11.585L16.2426 14.8284L14.8284 16.2426L10.9998 12.413L11 7H13Z"/></svg>View history</a></div>
+        </header>
+    </div>
+
+    <div class="px-4 py-6 sm:px-6 lg:px-8">
+<div id="usage-tiles" class="mb-6 grid grid-cols-3 gap-3">
+    {{template "usage_reseller_tile" (dict "Key" "cpu" "Label" "CPU" "Icon" "M6 18H18V6H6V18ZM14 20H10V22H8V20H5C4.44772 20 4 19.5523 4 19V16H2V14H4V10H2V8H4V5C4 4.44772 4.44772 4 5 4H8V2H10V4H14V2H16V4H19C19.5523 4 20 4.44772 20 5V8H22V10H20V14H22V16H20V19C20 19.5523 19.5523 20 19 20H16V22H14V20ZM8 8H16V16H8V8Z")}}
+    {{template "usage_reseller_tile" (dict "Key" "ram" "Label" "RAM" "Icon" "M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3V7ZM2 5C1.44772 5 1 5.44772 1 6V18C1 18.5523 1.44772 19 2 19H22C22.5523 19 23 18.5523 23 18V6C23 5.44772 22.5523 5 22 5H2ZM11 9H5V12H11V9ZM13 9H19V12H13V9Z")}}
+    {{template "usage_reseller_tile" (dict "Key" "disk" "Label" "Disk" "Icon" "M5.5 2C4.99568 2 4.57028 2.37554 4.50772 2.87597L3.00772 14.876C3.00258 14.9171 3 14.9585 3 15V21C3 21.5523 3.44772 22 4 22H20C20.5523 22 21 21.5523 21 21V15C21 14.9585 20.9974 14.9171 20.9923 14.876L19.4923 2.87597C19.4297 2.37554 19.0043 2 18.5 2H5.5ZM5 16H19V20H5V16ZM15 17H17V19H15V17ZM13 17H11V19H13V17Z")}}
+</div>
+<div class="max-w-7xl">
+
+<div id="load" class="{{$section}}">
+    <div>
+        <h2 id="tour-tab-load" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Load average</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">1, 5 and 15 minute load average, refreshed every 2 seconds.</p>
+    </div>
+    <div class="min-w-0 lg:col-span-2">
+        <p id="load-now" class="mb-2 text-sm font-medium tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</p>
+        <div class="relative h-52"><canvas id="chart-load" role="img" aria-label="Load average"></canvas></div>
+    </div>
+</div>
+<div class="mx-auto my-6 h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div>
+
+<div id="cpu" class="{{$section}}">
+    <div>
+        <h2 id="tour-tab-cpu" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">CPU usage</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">CPU use in percent.</p>
+    </div>
+    <div class="min-w-0 lg:col-span-2">
+        <div class="relative h-52"><canvas id="chart-cpu" role="img" aria-label="CPU usage"></canvas></div>
+    </div>
+</div>
+<div class="mx-auto my-6 h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div>
+
+<div id="ram" class="{{$section}}">
+    <div>
+        <h2 id="tour-tab-ram" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Memory</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">RAM in use, in percent.</p>
+    </div>
+    <div class="min-w-0 lg:col-span-2">
+        <div class="relative h-52"><canvas id="chart-ram" role="img" aria-label="Memory"></canvas></div>
+    </div>
+</div>
+
+</div>
+    </div>
+</div>
+
+<script src="{{asset "/static/vendor/chartjs/chart.umd.min.js"}}"></script>
+<script src="{{asset "/static/dist/js/charts.js"}}"></script>
+<script>window.recentUsage = {{.RecentJSON}}; window.serverTime = {{.ServerTime}};</script>
+<script src="{{asset "/static/pages/usage-reseller.js"}}" defer="defer"></script>
+
+    </main>
+
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>
+
+{{define "usage_reseller_tile"}}
+      <div data-tile="{{.Key}}" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+          <span class="relative inline-grid size-12 shrink-0 place-items-center">
+              <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
+                  <circle data-usage-ring cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="0 100" class="stroke-gray-900 dark:stroke-gray-50"></circle>
+              </svg>
+              <svg class="remixicon absolute size-[1.125rem] text-gray-500 dark:text-gray-400" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="{{.Icon}}"/></svg>
+          </span>
+          <span class="min-w-0 flex-1 text-sm">
+              <span class="block text-gray-600 dark:text-gray-400">{{.Label}}</span>
+              <span data-usage-value class="block font-semibold tabular-nums text-gray-900 dark:text-gray-50">&nbsp;</span>
+          </span>
+      </div>
+{{end}}

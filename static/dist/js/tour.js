@@ -8,8 +8,9 @@
     window.TOUR_STEPS = (window.TOUR_STEPS || []).filter(function (s) {
         return (has('superadmin') || !s.superAdmin) &&
             (has('enterprise') || window.TOUR_ENTERPRISE_PATHS.indexOf(s.path) === -1) &&
-            (!has('reseller') || window.TOUR_RESELLER_PATHS.indexOf(s.path) !== -1);
+            (!has('reseller') || (window.TOUR_RESELLER_PATHS.indexOf(s.path) !== -1 && s.reseller !== false));
     });
+    if (has('reseller')) window.TOUR_STEPS.forEach(function (s) { if (s.reseller) s.description = s.reseller; });
 
     function firstVisible(selector) {
         return Array.prototype.find.call(document.querySelectorAll(selector), function (el) {

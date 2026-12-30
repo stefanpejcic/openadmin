@@ -50,9 +50,9 @@
         <a href="?minutes={{.Minutes}}&view=line" role="button" data-chart-style="lines" aria-label="Lines" title="Lines" aria-pressed="false" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3V19H21V21H3V3H5ZM20.2929 6.29289L21.7071 7.70711L16 13.4142L13 10.415L8.70711 14.7071L7.29289 13.2929L13 7.58579L16 10.585L20.2929 6.29289Z"/></svg>
         </a>
-        <a href="?minutes={{.Minutes}}&view=grid" role="button" aria-label="Table" title="Table" aria-pressed="{{if eq .View "grid"}}true{{else}}false{{end}}" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+        {{if not .IsReseller}}<a href="?minutes={{.Minutes}}&view=grid" role="button" aria-label="Table" title="Table" aria-pressed="{{if eq .View "grid"}}true{{else}}false{{end}}" class="inline-flex items-center justify-center whitespace-nowrap rounded px-2 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
           <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4H21V6H3V4ZM3 19H21V21H3V19ZM3 14H21V16H3V14ZM3 9H21V11H3V9Z"/></svg>
-        </a>
+        </a>{{end}}
       </div>
 
       <a href="/server/resource-usage" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M9 7.53861L15 21.5386L18.6594 13H23V11H17.3406L15 16.4614L9 2.46143L5.3406 11H1V13H6.6594L9 7.53861Z"/></svg>Live usage</a>
@@ -77,7 +77,7 @@
       <div class="section-body space-y-4">
 
       <div data-page-bar class="lg:sticky top-16 -mx-2 bg-white px-2 py-3 dark:bg-gray-950">
-      <div id="usage-tiles" class="hidden grid-cols-2 gap-3 xl:grid-cols-4">
+      <div id="usage-tiles" class="hidden gap-3 {{if .IsReseller}}grid-cols-3{{else}}grid-cols-2 xl:grid-cols-4{{end}}">
             <div data-tile="cpu" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
                 <span class="relative inline-grid size-12 shrink-0 place-items-center">
                     <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
@@ -104,7 +104,7 @@
                     <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
                 </span>
             </div>
-            <div data-tile="swap" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+            {{if not .IsReseller}}<div data-tile="swap" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
                 <span class="relative inline-grid size-12 shrink-0 place-items-center">
                     <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
                         <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
@@ -117,7 +117,7 @@
                     <span data-usage-note class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">&nbsp;</span>
                 </span>
             </div>
-            <div data-tile="disk" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
+            {{end}}<div data-tile="disk" class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
                 <span class="relative inline-grid size-12 shrink-0 place-items-center">
                     <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
                         <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
@@ -150,10 +150,10 @@
       </div>
       <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
         <div class="mb-3 flex items-start justify-between gap-4">
-          <div><h2 id="memory" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Memory &amp; swap</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">RAM and swap in use, in percent.</p></div>
-          <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>RAM</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Swap</span></div>
+          <div><h2 id="memory" class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{if .IsReseller}}Memory{{else}}Memory &amp; swap{{end}}</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">{{if .IsReseller}}RAM{{else}}RAM and swap{{end}} in use, in percent.</p></div>
+          {{if not .IsReseller}}<div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-900 dark:border-gray-50"></span>RAM</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Swap</span></div>{{end}}
         </div>
-        <div class="relative" style="height:200px"><canvas id="chart-mem" role="img" aria-label="Memory &amp; swap"></canvas></div>
+        <div class="relative" style="height:200px"><canvas id="chart-mem" role="img" aria-label="{{if .IsReseller}}Memory{{else}}Memory &amp; swap{{end}}"></canvas></div>
       </div>
       <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
         <div class="mb-3 flex items-start justify-between gap-4">
@@ -161,7 +161,7 @@
         </div>
         <div class="relative" style="height:200px"><canvas id="chart-disk" role="img" aria-label="Disk usage"></canvas></div>
       </div>
-      <div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
+      {{if not .IsReseller}}<div class="min-w-0 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-900 dark:bg-raised">
         <div class="mb-3 flex items-start justify-between gap-4">
           <div><h2 id="connections" class="text-sm font-semibold text-gray-900 dark:text-gray-50">Web connections</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Open connections to the web server.</p></div>
         </div>
@@ -174,7 +174,7 @@
           <div data-static-legend class="flex shrink-0 items-center gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-gray-400"></span>Pass</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-yellow-500"></span>Warn</span><span class="flex items-center gap-1"><span class="w-3 border-t-2 border-red-500"></span>Fail</span></div>
         </div>
         <div class="relative" style="height:200px"><canvas id="chart-checks" role="img" aria-label="Health checks"></canvas></div>
-      </div>
+      </div>{{end}}
     </div>
 
       </div>
@@ -380,15 +380,15 @@
 
   const PCT = v => v + "%", WHOLE = { ticks: { precision: 0 } }, PERCENT = { max: 100, ticks: { callback: PCT } };
   const INK = () => opChart.ink(), GRAY = () => opChart.rgb("gray");
-  const TILES = { cpu: s => s.cpu_pct, ram: s => s.mem.pct, swap: s => s.swap.pct, disk: s => s.disk_pct };
+  const TILES = { cpu: s => s.cpu_pct, ram: s => s.mem.pct,{{if not .IsReseller}} swap: s => s.swap.pct,{{end}} disk: s => s.disk_pct };
   // lines of each chart, the first one is the one drawn per server on a cluster
   const CHARTS = [
     { id: "chart-cpu", unit: "%", y: { suggestedMax: 50, ticks: { callback: PCT } }, lines: [["CPU", s => s.cpu_pct, INK, true]] },
     { id: "chart-load", y: { suggestedMax: 1 }, lines: [["Load 1m", s => +s.load["1m"], INK, true], ["Load 5m", s => +s.load["5m"], GRAY]] },
-    { id: "chart-mem", unit: "%", y: PERCENT, lines: [["RAM", s => s.mem.pct, INK, true], ["Swap", s => s.swap.pct, GRAY]] },
+    { id: "chart-mem", unit: "%", y: PERCENT, lines: [["RAM", s => s.mem.pct, INK, true]{{if not .IsReseller}}, ["Swap", s => s.swap.pct, GRAY]{{end}}] },
     { id: "chart-disk", unit: "%", y: PERCENT, lines: [["Disk", s => s.disk_pct, INK, true]] },
-    { id: "chart-conn", y: WHOLE, lines: [["Connections", s => s.web_conn, INK, true]] },
-    { id: "chart-checks", stacked: true, y: WHOLE, lines: [["Fail", s => s.fail, opChart.rgb("red")], ["Warn", s => s.warn, opChart.rgb("yellow")], ["Pass", s => s.pass, GRAY]] }
+    {{if not .IsReseller}}{ id: "chart-conn", y: WHOLE, lines: [["Connections", s => s.web_conn, INK, true]] },
+    { id: "chart-checks", stacked: true, y: WHOLE, lines: [["Fail", s => s.fail, opChart.rgb("red")], ["Warn", s => s.warn, opChart.rgb("yellow")], ["Pass", s => s.pass, GRAY]] }{{end}}
   ];
 
   let rows = [];      // snapshots of the server, or of the one with the most of them
@@ -567,7 +567,7 @@
     .then(r => r.ok ? r.json() : null).catch(() => null)
     .then(d => start(((d && d.per_server) || []).filter(p => p.snapshots && p.snapshots.length)));
 
-  // ── Grid / table view (Alpine) ────────────────────────────────────
+{{if not .IsReseller}}  // ── Grid / table view (Alpine) ────────────────────────────────────
   window.snapshotTable = function() {
     return {
       allRows: RAW_LOCAL,
@@ -663,7 +663,7 @@
       }
     };
   };
-
+{{end}}
 })();
 </script>
 

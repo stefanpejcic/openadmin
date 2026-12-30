@@ -2245,7 +2245,7 @@
                 "method": "GET",
                 "path": "/api/system",
                 "auth": "RequireAPIToken",
-                "description": "Returns a snapshot of host system information: hostname, OS, kernel version, CPU model, uptime (seconds), running process count, OpenPanel version, and available package updates count.",
+                "description": "Returns a snapshot of host system information: hostname, OS, kernel version, CPU model, uptime (seconds), running process count, OpenPanel version, and available package updates count. A reseller only gets the hostname, time and uptime.",
                 "response": {
                     "hostname": "server1",
                     "os": "Ubuntu 22.04.3 LTS",
@@ -2262,7 +2262,7 @@
                 "method": "GET",
                 "path": "/api/usage/cpu",
                 "auth": "RequireAPIToken",
-                "description": "Returns per-core CPU usage percentages from a 1-second blocking sample, keyed by core name.",
+                "description": "Returns per-core CPU usage percentages from a 1-second blocking sample, keyed by core name. A reseller gets one `total` for the whole server.",
                 "response": {
                     "cpu0": 12.5,
                     "cpu1": 8.3
@@ -2272,7 +2272,7 @@
                 "method": "GET",
                 "path": "/api/usage/memory",
                 "auth": "RequireAPIToken",
-                "description": "Returns current RAM usage: raw byte figures (total/available/used/percent) plus a human-readable version of the same figures.",
+                "description": "Returns current RAM usage: raw byte figures (total/available/used/percent) plus a human-readable version of the same figures. A reseller only gets the percent.",
                 "response": {
                     "ram_info": {
                         "total": 16777216000,
@@ -2292,7 +2292,7 @@
                 "method": "GET",
                 "path": "/api/usage/server",
                 "auth": "RequireAPIToken",
-                "description": "Returns disk usage for every mounted filesystem (excluding pseudo-filesystems, /snap, and podman storage), each with device, mountpoint, fstype, and total/used/free bytes plus used percent.",
+                "description": "Returns disk usage for every mounted filesystem (excluding pseudo-filesystems, /snap, and podman storage), each with device, mountpoint, fstype, and total/used/free bytes plus used percent. A reseller only gets the `percent` of `/`.",
                 "response": [
                     {
                         "device": "/dev/sda1",

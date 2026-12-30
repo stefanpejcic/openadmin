@@ -10,9 +10,11 @@ import (
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+
+	"openadmin/internal/admindb"
 )
 
-func newAPISystemMux(s *APISystem) *http.ServeMux {
+func newAPISystemMux(s *APISystem) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/docker/info", s.ServeDockerInfo)
 	mux.HandleFunc("GET /api/ips", s.ServeIPs)
@@ -20,7 +22,9 @@ func newAPISystemMux(s *APISystem) *http.ServeMux {
 	mux.HandleFunc("GET /api/usage/cpu", s.ServeCPUUsage)
 	mux.HandleFunc("GET /api/usage/memory", s.ServeMemoryUsage)
 	mux.HandleFunc("GET /api/usage/server", s.ServeDiskUsage)
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux.ServeHTTP(w, withAPIUser(r, &admindb.User{Username: "admin1", Role: "admin"}))
+	})
 }
 
 func TestAPIServeDockerInfoSuccess(t *testing.T) {

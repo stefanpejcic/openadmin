@@ -51,6 +51,8 @@ func dashboardTestServer(t *testing.T, dash *Dashboard, role string) (*httptest.
 	mux.HandleFunc("/dashboard", dash.ServeDashboard)
 	mux.HandleFunc("/onboarding", dash.ServeOnboardingPage)
 	mux.HandleFunc("/json/system", dash.ServeSystemInfo)
+	mux.HandleFunc("/json/os-eol", dash.ServeOSEOL)
+	mux.HandleFunc("/json/{resource}", dash.ServeResourceUsage)
 	mux.HandleFunc("/json/combined_activity", dash.ServeCombinedActivity)
 	mux.HandleFunc("/json/user_activity_status", dash.ServeUserActivityStatus)
 	mux.HandleFunc("/server/resource-usage", dash.ServeResourceUsagePage)

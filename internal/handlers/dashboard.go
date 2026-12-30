@@ -814,6 +814,10 @@ var osEOLCache = ttlCache[extdata.EOL]{ttl: 10 * time.Minute}
 
 // ServeOSEOL handles GET /json/os-eol, when this server's OS stops getting security updates, empty when it isn't known
 func (d *Dashboard) ServeOSEOL(w http.ResponseWriter, r *http.Request) {
+	if isResellerSession(r) {
+		writeJSONError(w, http.StatusForbidden, "Forbidden: administrator role required")
+		return
+	}
 	writeJSON(w, osEOLCache.get(func() extdata.EOL { return extdata.OSEOL(context.Background(), osPrettyName()) }))
 }
 
@@ -842,6 +846,10 @@ func (d *Dashboard) ServeSystemInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	info.RunningProcesses = processCount()
 
+	if isResellerSession(r) {
+		writeJSON(w, info.forReseller())
+		return
+	}
 	writeJSON(w, info)
 }
 
@@ -945,6 +953,21 @@ func (d *Dashboard) ServeCombinedActivity(w http.ResponseWriter, r *http.Request
 // live cpu, memory, load and disk for the dashboard widget, io and network aren't done since no page here calls them
 func (d *Dashboard) ServeResourceUsage(w http.ResponseWriter, r *http.Request) {
 	resource := r.PathValue("resource")
+	if isResellerSession(r) {
+		switch resource {
+		case "disk":
+			writeJSON(w, resellerDisk(diskUsageSnapshot()))
+		case "memory":
+			writeJSON(w, resellerMemory(ramUsageSnapshot()))
+		case "load":
+			writeJSON(w, resellerLoad(loadUsageSnapshot()))
+		case "cpu":
+			writeJSON(w, resellerCPU(cpuUsageSnapshot()))
+		default:
+			writeJSONError(w, http.StatusForbidden, "Forbidden: administrator role required")
+		}
+		return
+	}
 	switch resource {
 	case "disk":
 		writeJSON(w, diskUsageSnapshot())
@@ -1468,11 +1491,15 @@ func loadResourceUsageSnapshots(minutes int) []json.RawMessage {
 // ServeResourceUsagePage handles GET /server/resource-usage.
 func (d *Dashboard) ServeResourceUsagePage(w http.ResponseWriter, r *http.Request) {
 	// the charts start with the last hours, so they aren't empty until enough live readings come in
-	recent, err := json.Marshal(loadResourceUsageSnapshots(5 * 60))
+	recent, err := json.Marshal(usageSnapshotsFor(r, 5*60))
 	if err != nil {
 		recent = []byte("[]")
 	}
-	webtemplates.Render(w, "system_resources.html", mergeChrome(map[string]interface{}{
+	page := "system_resources.html"
+	if isResellerSession(r) {
+		page = "system_resources_reseller.html"
+	}
+	webtemplates.Render(w, page, mergeChrome(map[string]interface{}{
 		"RecentJSON": template.JS(recent),
 		"DiskStyle":  uiPref(r, "disk_style"),
 		"IOStyle":    uiPref(r, "io_style"),
@@ -1506,7 +1533,8 @@ func longestUsagePeriod(snapshots []json.RawMessage) int {
 // ServeResourceUsageHistory handles GET /server/resource-usage/history.
 func (d *Dashboard) ServeResourceUsageHistory(w http.ResponseWriter, r *http.Request) {
 	view := r.URL.Query().Get("view")
-	if view == "" {
+	// the table is mostly columns resellers don't have
+	if view == "" || isResellerSession(r) {
 		view = "line"
 	}
 	minutes, picked := 60, false
@@ -1516,7 +1544,7 @@ func (d *Dashboard) ServeResourceUsageHistory(w http.ResponseWriter, r *http.Req
 	if !picked && r.URL.Query().Get("output") != "json" {
 		minutes = 30 * 1440
 	}
-	snapshots := loadResourceUsageSnapshots(minutes)
+	snapshots := usageSnapshotsFor(r, minutes)
 	if minutes == 30*1440 && !picked {
 		minutes = longestUsagePeriod(snapshots)
 	}
@@ -1548,7 +1576,7 @@ func (d *Dashboard) ServeResourceUsageHistoryData(w http.ResponseWriter, r *http
 	if m, err := strconv.Atoi(r.URL.Query().Get("minutes")); err == nil {
 		minutes = m
 	}
-	snapshots := loadResourceUsageSnapshots(minutes)
+	snapshots := usageSnapshotsFor(r, minutes)
 	writeJSON(w, map[string]interface{}{
 		"minutes":   minutes,
 		"count":     len(snapshots),

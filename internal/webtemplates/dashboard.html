@@ -893,44 +893,44 @@ const renderNewsItems = (items) => {
                             <span class="text-gray-600 dark:text-gray-400">IPv4 address</span>
                             <span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="system-ipv4">{{.PublicIP}}</span>
                         </div>
-                        <div class="flex items-center justify-between gap-4 py-2.5">
+                        {{if not .IsReseller}}<div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">OS</span>
                             <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os" href="/security/center#os" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-os" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
-                        </div>
-                        <a {{if not .IsReseller}}href="/settings/updates" title="Click to manage Update Preferences"{{end}} class="block">
-                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5{{if not .IsReseller}} transition hover:bg-gray-50 dark:hover:bg-gray-900{{end}}">
+                        </div>{{end}}
+                        {{if not .IsReseller}}<a href="/settings/updates" title="Click to manage Update Preferences" class="block">
+                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
                                 <span class="text-gray-600 dark:text-gray-400">OpenPanel version</span>
                                 <span id="system-openpanel" class="font-medium tabular-nums text-gray-900 dark:text-gray-50">{{.PanelVersion}}</span>
                             </div>
-                        </a>
+                        </a>{{end}}
                         <a {{if not .IsReseller}}href="/server/timezone" title="Manage server time settings"{{end}} class="block">
                             <div class="flex items-center justify-between gap-4 rounded-md py-2.5{{if not .IsReseller}} transition hover:bg-gray-50 dark:hover:bg-gray-900{{end}}">
                                 <span class="text-gray-600 dark:text-gray-400">Server time</span>
                                 <span id="server-time" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                             </div>
                         </a>
-                        <div class="flex items-center justify-between gap-4 py-2.5">
+                        {{if not .IsReseller}}<div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Kernel</span>
                             <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-kernel" href="/security/center#kernel" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-kernel" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
-                        </div>
-                        <div class="flex items-center justify-between gap-4 py-2.5">
+                        </div>{{end}}
+                        {{if not .IsReseller}}<div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">CPU</span>
                             <span style="--sk-w:9rem" id="system-cpu" class="sk-value truncate font-medium text-gray-900 dark:text-gray-50"></span>
-                        </div>
+                        </div>{{end}}
                         <div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Uptime</span>
                             <span id="system-uptime" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                         </div>
-                        <a {{if not .IsReseller}}href="/server/processes?sort=pid" title="Click to open Process manager"{{end}} class="block">
-                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5{{if not .IsReseller}} transition hover:bg-gray-50 dark:hover:bg-gray-900{{end}}">
+                        {{if not .IsReseller}}<a href="/server/processes?sort=pid" title="Click to open Process manager" class="block">
+                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
                                 <span class="text-gray-600 dark:text-gray-400">Running processes</span>
                                 <span style="--sk-w:2.5rem" id="system-processes" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
                             </div>
-                        </a>
-                        <div class="flex items-center justify-between gap-4 py-2.5">
+                        </a>{{end}}
+                        {{if not .IsReseller}}<div class="flex items-center justify-between gap-4 py-2.5">
                             <span class="text-gray-600 dark:text-gray-400">Package updates</span>
                             <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os_updates" href="/security/center#os_updates" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span style="--sk-w:2.5rem" id="system-packages" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
-                        </div>
+                        </div>{{end}}
                     </div>
 
     </div>
@@ -1413,10 +1413,14 @@ const renderNewsItems = (items) => {
         .then(response => response.json())
         .then(data => {
             document.getElementById('system-hostname').textContent = data.hostname;
+            document.getElementById('system-uptime').textContent = formatUptime(data.uptime);
+            document.getElementById('server-time').textContent = formatServerTime(new Date(data.time));
+            startFakeTimeCounter(data.time);
+            // resellers don't get the hardware and versions
+            if (!data.os) return;
             document.getElementById('system-os').textContent = data.os;
             document.getElementById('system-kernel').textContent = data.kernel;
             document.getElementById('system-cpu').textContent = data.cpu;
-            document.getElementById('system-uptime').textContent = formatUptime(data.uptime);
             document.getElementById('system-processes').textContent = data.running_processes;
             document.getElementById('system-packages').textContent = data.package_updates;
             checkOSEol(data.os, base, !node);
@@ -1435,10 +1439,7 @@ const renderNewsItems = (items) => {
             var pending = parseInt(data.package_updates, 10);
             document.getElementById('system-packages-warning').classList.toggle('hidden', !(pending > 1000));
             document.getElementById('system-packages-warning-count').textContent = pending;
-            document.getElementById('server-time').textContent = formatServerTime(new Date(data.time));
             document.getElementById('system-openpanel').textContent = data.openpanel_version;
-
-            startFakeTimeCounter(data.time);
         })
         .catch(error => {
             console.error('Error fetching system info:', error);
