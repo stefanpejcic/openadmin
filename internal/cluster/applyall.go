@@ -227,6 +227,8 @@ type replayRequest struct {
 	ip                                          string
 	// 0 is replayTimeout
 	timeout time.Duration
+	// set for bulk posts, a server with a long run then answers with a job and its progress comes here
+	onProgress func(done int)
 }
 
 func (rr replayRequest) pathOn(m *Manager, id string) (string, []byte, error) {
@@ -283,6 +285,9 @@ func (m *Manager) replayOn(n Node, u *admindb.User, rr replayRequest) error {
 	if rr.requested != "" {
 		req.Header.Set("X-Requested-With", rr.requested)
 	}
+	if rr.onProgress != nil {
+		req.Header.Set(bulkAsyncHeader, "1")
+	}
 	client := &http.Client{Transport: m.client(n).Transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -294,6 +299,14 @@ func (m *Manager) replayOn(n Node, u *admindb.User, rr replayRequest) error {
 		return fmt.Errorf("answered %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
 	}
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, maxRPCBody))
+	if rr.onProgress != nil {
+		answer, err = waitBulkJob(ctx, resp.StatusCode, answer, func(ctx context.Context, path string) (int, []byte, error) {
+			return m.getFrom(ctx, n, u, rr.ip, path)
+		}, rr.onProgress)
+		if err != nil {
+			return err
+		}
+	}
 	if rr.onBody != nil {
 		rr.onBody(answer)
 	}
@@ -355,15 +368,30 @@ func (m *Manager) replayLocal(r *http.Request, rr replayRequest, next http.Handl
 	out.ContentLength = int64(len(body))
 	out.Header.Set("X-CSRFToken", tok)
 	out.Header.Del("Accept-Encoding")
+	out.Header.Del(bulkAsyncHeader)
+	if rr.onProgress != nil {
+		out.Header.Set(bulkAsyncHeader, "1")
+	}
 	rec := &pageRecorder{header: http.Header{}, status: http.StatusOK}
 	next.ServeHTTP(rec, out)
 	if !responseOK(rec.status, rec.header.Get("Location")) {
 		return fmt.Errorf("answered %d", rec.status)
 	}
-	if rr.onBody != nil {
-		rr.onBody(rec.body.Bytes())
+	answer := rec.body.Bytes()
+	if rr.onProgress != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), cmp.Or(rr.timeout, replayTimeout))
+		defer cancel()
+		answer, err = waitBulkJob(ctx, rec.status, answer, func(ctx context.Context, path string) (int, []byte, error) {
+			return getLocal(ctx, r, next, path)
+		}, rr.onProgress)
+		if err != nil {
+			return err
+		}
 	}
-	return answerError(rec.body.Bytes())
+	if rr.onBody != nil {
+		rr.onBody(answer)
+	}
+	return answerError(answer)
 }
 
 // runWithApplyAll lets the server the admin is on go first, csrf and validation included, the others only get the change if that worked
@@ -485,9 +513,11 @@ func (m *Manager) handleClusterBulk(w http.ResponseWriter, r *http.Request, raw 
 	// the server cuts every answer after 30s
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(bulkReplayTimeout + time.Minute))
 	applyBegin(u.ID, len(targets))
-	var mu sync.Mutex
+	// the page may be gone before the run is, so it gets its own copy of the request
+	async := r.Header.Get(bulkAsyncHeader) != ""
+	r = r.Clone(context.WithoutCancel(r.Context()))
+	job := &clusterBulk{done: map[string]int{}, total: len(req.Items), owner: u.ID, results: []map[string]any{}, finished: make(chan struct{})}
 	var wg sync.WaitGroup
-	results := []map[string]any{}
 	for id, items := range targets {
 		wg.Add(1)
 		go func(id string, items []string) {
@@ -498,21 +528,21 @@ func (m *Manager) handleClusterBulk(w http.ResponseWriter, r *http.Request, raw 
 			name := m.serverName(id)
 			failed := 0
 			if err == nil {
-				rr := replayRequest{path: r.URL.Path, contentType: "application/json", accept: "application/json", body: body, ip: clientIPOf(r), timeout: bulkReplayTimeout, onBody: func(answer []byte) {
+				rr := replayRequest{path: r.URL.Path, contentType: "application/json", accept: "application/json", body: body, ip: clientIPOf(r), timeout: bulkReplayTimeout, onProgress: func(n int) { job.setDone(id, n) }, onBody: func(answer []byte) {
 					var parsed struct {
 						Results []map[string]any `json:"results"`
 					}
 					if json.Unmarshal(answer, &parsed) != nil {
 						return
 					}
-					mu.Lock()
-					defer mu.Unlock()
+					job.mu.Lock()
+					defer job.mu.Unlock()
 					for _, res := range parsed.Results {
 						if ok, _ := res["ok"].(bool); !ok {
 							failed++
 						}
 						res["server"] = name
-						results = append(results, res)
+						job.results = append(job.results, res)
 					}
 				}}
 				if id == LocalNode {
@@ -523,6 +553,7 @@ func (m *Manager) handleClusterBulk(w http.ResponseWriter, r *http.Request, raw 
 					err = errors.New("unknown server")
 				}
 			}
+			job.setDone(id, len(items))
 			res := ApplyResult{Server: name, OK: err == nil && failed == 0}
 			switch {
 			case err != nil:
@@ -533,9 +564,11 @@ func (m *Manager) handleClusterBulk(w http.ResponseWriter, r *http.Request, raw 
 			applyDone(u.ID, res)
 		}(id, items)
 	}
-	wg.Wait()
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"results": results})
+	go func() {
+		wg.Wait()
+		close(job.finished)
+	}()
+	job.answer(w, async)
 }
 
 // handleWebsiteScan runs the scan on the server picked on the form, or on every server, and goes back to the list

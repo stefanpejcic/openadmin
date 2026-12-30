@@ -122,6 +122,10 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, clusterJobsPrefix) {
+			serveClusterJob(w, r, u)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, rspamdServerPrefix) {
 			m.handleRspamdServer(w, r, u, next)
 			return
