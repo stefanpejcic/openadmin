@@ -777,7 +777,7 @@ func (ws *Websites) HandleCheck(w http.ResponseWriter, r *http.Request) {
 		// opencli skips a site without a key and nobody sees why
 		if config.Load(config.OpenpanelConfigPath).Get("PANEL", "pagespeed_check", "") == "key" && !hasPagespeedKey(ws.withOwner(site).Context) {
 			activity.Fail(r.Context())
-			auth.AddFlash(w, r, ws.Sessions, "PageSpeed checks need a Google API key, add it in Settings > OpenPanel.", "error")
+			_ = auth.AddFlash(w, r, ws.Sessions, "PageSpeed checks need a Google API key, add it in Settings > OpenPanel.", "error")
 			http.Redirect(w, r, "/websites", http.StatusSeeOther)
 			return
 		}
