@@ -71,7 +71,7 @@ func dropClusterJob(id string) {
 func writeBulkJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
+	_ = json.NewEncoder(w).Encode(v)
 }
 
 // answer waits a bit for the run and gives its results, or a job id when it takes longer
@@ -186,7 +186,7 @@ func (m *Manager) getFrom(ctx context.Context, n Node, u *admindb.User, ip, path
 	if err != nil {
 		return 0, nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxRPCBody))
 	return resp.StatusCode, body, err
 }
