@@ -709,3 +709,11 @@ func TestSetDefaultsComposePerconaTogglesMySQLImage(t *testing.T) {
 		t.Fatalf("mount added twice:\n%s", again)
 	}
 }
+
+func TestDefaultsHidePublishedPorts(t *testing.T) {
+	for key, want := range map[string]bool{"MYSQL_PUBLISH": true, "POSTGRES_PUBLISH": true, "MYSQL_PORT": true, "PROXY_HTTP_PORT": false, "MYSQL_RAM": false} {
+		if got := defaultsEnvKeyExcluded(key); got != want {
+			t.Errorf("defaultsEnvKeyExcluded(%q) = %v, want %v", key, got, want)
+		}
+	}
+}

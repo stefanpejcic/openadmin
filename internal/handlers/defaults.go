@@ -57,6 +57,10 @@ func defaultsEnvKeyExcluded(key string) bool {
 	if strings.HasSuffix(key, "_PORT") && key != "PROXY_HTTP_PORT" {
 		return true
 	}
+	// MYSQL_PUBLISH and POSTGRES_PUBLISH are empty until a user turns remote access on, as required fields they blocked saving
+	if strings.HasSuffix(key, "_PUBLISH") {
+		return true
+	}
 	return strings.HasSuffix(key, "_PW") || strings.HasSuffix(key, "_PASSWORD") || strings.HasSuffix(key, "_USER")
 }
 
