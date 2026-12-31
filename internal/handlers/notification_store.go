@@ -28,6 +28,7 @@ type Notification struct {
 // NotificationDetails is the structured data behind the special renderings on the Notifications page.
 type NotificationDetails struct {
 	Kind       string             `json:"kind,omitempty"`
+	Account    string             `json:"account,omitempty"`
 	Percent    float64            `json:"percent,omitempty"`
 	UsedMB     int                `json:"used_mb,omitempty"`
 	TotalMB    int                `json:"total_mb,omitempty"`
@@ -127,7 +128,7 @@ func (n Notification) Mutes() bool {
 		return false
 	}
 	switch {
-	case n.Category == "security", n.Category == "action", n.Category == "update", n.Title == "SYSTEM REBOOT!", n.Title == "Rate limit reached":
+	case n.Source == resellerNotificationSource, n.Category == "security", n.Category == "action", n.Category == "update", n.Title == "SYSTEM REBOOT!", n.Title == "Rate limit reached":
 		return false
 	}
 	return n.Details == nil || n.Details.Kind != "oom"
@@ -165,9 +166,9 @@ func markNotificationLineRead(raw string) string {
 	return strings.Replace(raw, " UNREAD ", " READ ", 1)
 }
 
-// lockNotifications takes the same flock opencli uses around notifications.log writes
-func lockNotifications() func() {
-	f, err := os.OpenFile(NotificationsLogPath+".lock", os.O_CREATE|os.O_RDWR, 0644)
+// lockNotifications takes the same flock opencli uses around writes to this log
+func lockNotifications(logPath string) func() {
+	f, err := os.OpenFile(logPath+".lock", os.O_CREATE|os.O_RDWR, 0644)
 	if err != nil {
 		return func() {}
 	}

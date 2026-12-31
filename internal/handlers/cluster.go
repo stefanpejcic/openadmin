@@ -164,6 +164,9 @@ type clusterServerOption struct {
 	ID       string
 	Name     string
 	Accounts []string
+	// Owners has the reseller of each account that has one
+	Owners      map[string]string
+	OwnersKnown bool
 }
 
 func (c *Cluster) serverOptions(st cluster.State) []clusterServerOption {
@@ -174,6 +177,9 @@ func (c *Cluster) serverOptions(st cluster.State) []clusterServerOption {
 			continue
 		}
 		out = append(out, clusterServerOption{ID: n.ID, Name: n.Name, Accounts: accounts[n.ID]})
+	}
+	for i := range out {
+		out[i].Owners, out[i].OwnersKnown = c.Manager.AccountOwners(out[i].ID)
 	}
 	return out
 }

@@ -74,7 +74,7 @@ func adviseLimits(groups []limitsGroup, raw map[string]map[string]string, h limi
 			isRAM := strings.HasSuffix(r.Label, "RAM")
 			if g.Name == "CLAMD" && r.Label == "STARTUP_DELAY" && hasModule(h.Modules, "malware_scan") {
 				r.Advice = limitAdvice{30, 600,
-					"Recommended: at least 30 seconds, ClamAV downloads its malware signature database on startup.",
+					"Recommended: at least 30 seconds, ClamAV loads its malware signature database on startup.",
 					"Recommended: no more than 600 seconds."}
 				continue
 			}

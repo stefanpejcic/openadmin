@@ -2329,8 +2329,8 @@
             {
                 "method": "GET",
                 "path": "/api/notifications",
-                "auth": "RequireAPIAdmin",
-                "description": "Returns all notification log lines, newest first, with blank lines skipped; creates an empty log file if none exists yet.",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Returns all notification log lines, newest first, with blank lines skipped; creates an empty log file if none exists yet. A reseller only gets the notifications about their own accounts and limits.",
                 "response": {
                     "success": true,
                     "notifications": [
@@ -2342,8 +2342,8 @@
             {
                 "method": "POST",
                 "path": "/api/notifications/{line_number}/read",
-                "auth": "RequireAPIAdmin",
-                "description": "Marks one notification as read, identified by its 1-indexed line_number counted from the newest (bottom-of-file) entry; if a 'command=mark_all_as_read' query param or JSON body field is given instead, marks every notification as read.",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Marks one notification as read, identified by its 1-indexed line_number counted from the newest (bottom-of-file) entry; if a 'command=mark_all_as_read' query param or JSON body field is given instead, marks every notification as read. A reseller only gets the notifications about their own accounts and limits.",
                 "params": "?command=mark_all_as_read",
                 "response": {
                     "success": true
@@ -2352,8 +2352,8 @@
             {
                 "method": "DELETE",
                 "path": "/api/notifications/{line_number}",
-                "auth": "RequireAPIAdmin",
-                "description": "Deletes one notification, identified by its 1-indexed line_number counted from the newest entry; if a 'command=delete_all' query param or JSON body field is given instead, deletes every notification.",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Deletes one notification, identified by its 1-indexed line_number counted from the newest entry; if a 'command=delete_all' query param or JSON body field is given instead, deletes every notification. A reseller only gets the notifications about their own accounts and limits.",
                 "params": "?command=delete_all",
                 "response": {
                     "success": true
@@ -3036,7 +3036,7 @@
                 "method": "POST",
                 "path": "/api/settings/resellers",
                 "auth": "RequireAPIToken",
-                "description": "Runs one reseller-account action (create/reset_password/rename_user/update/change_plan/update_branding/suspend/unsuspend/delete/disable_2fa/disable_passkeys); create and change_plan accept a reseller plan name in plan; delete moves the reseller's accounts to admin, or deletes them too when with_users is true; suspend also suspends the reseller's active accounts and unsuspend wakes only those; a caller with the reseller role can only ever reset their own password through this endpoint regardless of the submitted action/username.",
+                "description": "Runs one reseller-account action (create/reset_password/rename_user/update/change_plan/update_branding/update_nameservers/update_theme/suspend/unsuspend/delete/disable_2fa/disable_passkeys); create and change_plan accept a reseller plan name in plan; delete moves the reseller's accounts to admin, or deletes them too when with_users is true; suspend also suspends the reseller's active accounts and unsuspend wakes only those; update_branding takes brand_name, logo_url, logo_dark_url, favicon_url and support_url, update_nameservers takes ns1 to ns4 and update_zones (true also changes the DNS zones of existing domains), update_theme takes theme (a theme folder, default for the built-in one); values that aren't sent stay as they are and an empty one goes back to the server's; a caller with the reseller role can only reset their own password and change their own branding, nameservers and theme, regardless of the submitted username.",
                 "body": {
                     "action": "update",
                     "username": "reseller1",
@@ -3071,8 +3071,17 @@
                         2,
                         3
                     ],
+                    "reseller_plan": "reseller_basic",
+                    "brand_name": "Example Agency",
                     "logo_url": "",
-                    "reseller_plan": "reseller_basic"
+                    "logo_dark_url": "",
+                    "favicon_url": "",
+                    "support_url": "",
+                    "ns1": "ns1.example.com",
+                    "ns2": "ns2.example.com",
+                    "ns3": "",
+                    "ns4": "",
+                    "theme": ""
                 }
             },
             {
@@ -3900,7 +3909,7 @@
                 "method": "GET",
                 "path": "/api/import/{panel_type}",
                 "auth": "RequireAPIAdminOrReseller",
-                "description": "Lists import log files (with derived status) for a given backup panel type. `panel_type` must be one of \"cpanel\", \"cyberpanel\" or \"directadmin\" (unlike the HTML /import/{panel_type} route, \"openpanel\" restores are not exposed here -- see /user/import instead); any other value returns 400.",
+                "description": "Lists import log files (with derived status) for a given backup panel type. `panel_type` must be one of \"openpanel\", \"cpanel\", \"cyberpanel\" or \"directadmin\"; any other value returns 400. A reseller only gets the logs of their own imports.",
                 "response": [
                     {
                         "filename": "a.log",
@@ -3912,7 +3921,7 @@
                 "method": "POST",
                 "path": "/api/import/{panel_type}",
                 "auth": "RequireAPIAdminOrReseller",
-                "description": "Starts an import of a cPanel, CyberPanel or DirectAdmin backup into a new OpenPanel account, cloning/running the import script for the given backup path and target hosting plan in the background. DirectAdmin also takes the optional `username` (import under another name, needed when the DirectAdmin one isn't allowed, like admin) and `php_versions` (the old server's PHP versions in DirectAdmin's order, like \"8.3,7.4\").",
+                "description": "Starts an import of a cPanel, CyberPanel or DirectAdmin backup into a new OpenPanel account, cloning/running the import script for the given backup path and target hosting plan in the background. DirectAdmin also takes the optional `username` (import under another name, needed when the DirectAdmin one isn't allowed, like admin) and `php_versions` (the old server's PHP versions in DirectAdmin's order, like \"8.3,7.4\"). For \"openpanel\" only `path` is needed. A reseller's `path` has to be a backup they uploaded and `plan_name` one of their assigned plans.",
                 "body": {
                     "path": "/root/backup-user.tar.gz",
                     "plan_name": "default_plan_apache"
@@ -4003,7 +4012,7 @@
                 "method": "POST",
                 "path": "/api/import/upload",
                 "auth": "RequireAPIAdminOrReseller",
-                "description": "Uploads an OpenPanel backup (.tar.gz in a multipart 'file' field) to /home/reseller_imports/<username>/; the response has the path to pass to POST /api/import/openpanel."
+                "description": "Uploads a backup (.tar.gz, .tar.zst or .tar in a multipart 'file' field) to /home/reseller_imports/<username>/; the response has the path to pass to POST /api/import/{panel_type}."
             },
             {
                 "method": "POST",

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -166,8 +167,80 @@ func TestResolveResellerBackupStaysInUploadFolder(t *testing.T) {
 			t.Fatalf("%s should be refused", p)
 		}
 	}
-	if got := listUploadedBackups("res1", false); len(got) != 1 {
+	if got := listUploadedBackups("res1"); len(got) != 1 {
 		t.Fatalf("expected only the real backup listed, symlinks are skipped, got %v", got)
+	}
+}
+
+// all four types start for a reseller only with their own upload and a plan of theirs, in the GUI and the API
+func TestResellerImportsOnlyOwnBackupAndPlan(t *testing.T) {
+	dir := t.TempDir()
+	orig := ImportUploadDir
+	ImportUploadDir = dir
+	t.Cleanup(func() { ImportUploadDir = orig })
+	resellerAllowedPlans(t, "res1", 7)
+	os.MkdirAll(filepath.Join(dir, "res1"), 0700)
+	os.MkdirAll(filepath.Join(dir, "res2"), 0700)
+	own, foreign := filepath.Join(dir, "res1", "a.tar.gz"), filepath.Join(dir, "res2", "b.tar.gz")
+	os.WriteFile(own, []byte("x"), 0600)
+	os.WriteFile(foreign, []byte("x"), 0600)
+
+	var ran []string
+	origScript, origRestore := importerCloneAndRunImportScriptRun, importerRestoreOpenPanelBackupRun
+	importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName string, extraArgs []string) (bool, error) {
+		ran = append([]string{displayName, backupPath, planName}, extraArgs...)
+		return false, nil
+	}
+	importerRestoreOpenPanelBackupRun = func(backupPath, reseller string) error {
+		ran = []string{"OpenPanel", backupPath, importResellerFlag + reseller}
+		return nil
+	}
+	origTimeout := importerNewLogWaitTimeout
+	importerNewLogWaitTimeout = 0
+	t.Cleanup(func() {
+		importerCloneAndRunImportScriptRun, importerRestoreOpenPanelBackupRun = origScript, origRestore
+		importerNewLogWaitTimeout = origTimeout
+	})
+
+	for _, panel := range []string{"openpanel", "cpanel", "cyberpanel", "directadmin"} {
+		for _, c := range []struct {
+			path, plan string
+			ok         bool
+		}{
+			{own, "mine", true},
+			{foreign, "mine", false},
+			{"/etc/passwd", "mine", false},
+			{own, "notmine", panel == "openpanel"}, // opencli checks the plan saved in the backup
+		} {
+			for _, api := range []bool{true, false} {
+				db, mock, _ := sqlmock.New()
+				mock.MatchExpectationsInOrder(false)
+				mock.ExpectQuery(`SELECT \* FROM plans WHERE plans.id IN`).WithArgs(7).
+					WillReturnRows(sqlmock.NewRows([]string{"id", "name"}).AddRow(7, "mine"))
+				ran = nil
+				rec := httptest.NewRecorder()
+				if api {
+					body, _ := json.Marshal(map[string]string{"path": c.path, "plan_name": c.plan})
+					r := resellerRequest(http.MethodPost, "/api/import/"+panel, string(body))
+					r.Header.Set("Content-Type", "application/json")
+					r.SetPathValue("panel_type", panel)
+					(&APIImport{MySQL: db}).ServeImportFromBackup(rec, r)
+				} else {
+					form := url.Values{"path": {c.path}, "plan_name": {c.plan}}
+					r := resellerRequest(http.MethodPost, "/import/"+panel, form.Encode())
+					r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+					r.SetPathValue("panel_type", panel)
+					(&Importer{MySQL: db, Sessions: auth.NewManager("test-secret", false)}).ServeImportFromBackup(rec, r)
+				}
+				db.Close()
+				if (ran != nil) != c.ok {
+					t.Fatalf("%s api=%v path=%s plan=%s: started=%v, want %v (%d %s)", panel, api, c.path, c.plan, ran != nil, c.ok, rec.Code, rec.Body)
+				}
+				if c.ok && (ran[1] != own || ran[len(ran)-1] != "--reseller=res1") {
+					t.Fatalf("%s: wrong arguments %v", panel, ran)
+				}
+			}
+		}
 	}
 }
 

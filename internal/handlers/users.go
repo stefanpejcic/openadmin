@@ -508,6 +508,8 @@ func (u *Users) resellerScope(r *http.Request) string {
 
 type usersListPageData struct {
 	webtemplates.Chrome
+	TotalUsers    int
+	ReplyTo       string
 	Pager         *listPager
 	Users         []paneldb.RowMap
 	Plans         []paneldb.RowMap
@@ -703,12 +705,14 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 		owner = r.URL.Query().Get("reseller")
 	}
 	alerts := buildUsersUsageAlerts(widgets)
+	totalUsers, replyTo := len(users), userMessageReplyTo(r)
 	users, pager := pageRows(r, users, func(row paneldb.RowMap) string { return rowText(row, "username", "email", "owner", "server") }, func(row paneldb.RowMap) bool {
 		rowPlan, _ := row["name"].(string)
 		return (plan == "" || rowPlan == plan) && (owner == "" || rowText(row, "owner") == owner+" ")
 	})
 	chrome := buildChrome(r, "Users")
 	chrome.BulkActions = u.withImunifyScan(r, UsersBulkActions(plans, serverPublicIPs()))
+	chrome.BulkActions = append(chrome.BulkActions, usersMessageAction)
 	// transfer runs through the admin-only /import/transfer routes, so resellers don't get it
 	if u.resellerScope(r) == "" {
 		chrome.BulkActions = append(chrome.BulkActions, webtemplates.BulkAction{Key: "transfer", Icon: "transfer", Label: "Transfer", Modal: "open-bulk-transfer"})
@@ -716,6 +720,8 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 	renderGzip(w, r, "users_list.html", usersListPageData{
 		PlanNames:     planNames,
 		OwnerNames:    ownerNames,
+		TotalUsers:    totalUsers,
+		ReplyTo:       replyTo,
 		HasNoOwner:    hasNoOwner,
 		Chrome:        chrome,
 		Users:         users,

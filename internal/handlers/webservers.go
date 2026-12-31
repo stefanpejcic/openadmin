@@ -26,7 +26,8 @@ func webserverServicesInComposeData(data []byte) ([]string, error) {
 	var doc struct {
 		Services map[string]struct {
 			Volumes []any `yaml:"volumes"`
-			Ports   []any `yaml:"ports"`
+			// the database has a plain string here, []any would fail the whole file
+			Ports any `yaml:"ports"`
 		} `yaml:"services"`
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -34,7 +35,7 @@ func webserverServicesInComposeData(data []byte) ([]string, error) {
 	}
 	var names []string
 	for name, svc := range doc.Services {
-		if len(svc.Ports) > 0 && mountsVolume(svc.Volumes, "webserver_data") {
+		if ports, _ := svc.Ports.([]any); len(ports) > 0 && mountsVolume(svc.Volumes, "webserver_data") {
 			names = append(names, name)
 		}
 	}

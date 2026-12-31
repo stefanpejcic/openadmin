@@ -364,6 +364,9 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 			return nil, errors.New("invalid account")
 		}
 		_, err := m.MySQL.Exec(`UPDATE users SET owner = NULL WHERE username = ?`, a.Account)
+		if err == nil {
+			syncOwner(a.Account)
+		}
 		return map[string]bool{"ok": true}, err
 	case "rspamd":
 		return m.RspamdOn != nil && m.RspamdOn(), nil
@@ -422,6 +425,8 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 		return m.Pull(groups)
 	case "accounts":
 		return m.listAccounts()
+	case "account_owners":
+		return m.accountOwners()
 	case "account_info":
 		var a accountArgs
 		if err := json.Unmarshal(raw, &a); err != nil || !accountRe.MatchString(a.Account) {
@@ -539,6 +544,23 @@ func (m *Manager) listAccounts() ([]string, error) {
 			return nil, err
 		}
 		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (m *Manager) accountOwners() (map[string]string, error) {
+	rows, err := m.MySQL.Query(`SELECT username, owner FROM users WHERE owner IS NOT NULL AND owner NOT IN ('', 'root')`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var u, owner string
+		if err := rows.Scan(&u, &owner); err != nil {
+			return nil, err
+		}
+		out[u] = owner
 	}
 	return out, rows.Err()
 }

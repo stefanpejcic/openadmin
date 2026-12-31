@@ -345,3 +345,54 @@ func TestEnterprisePriceYearAndShort(t *testing.T) {
 		t.Errorf("unknown section: %q", got)
 	}
 }
+
+func TestLicensedPageShowsWhatIsIncluded(t *testing.T) {
+	withStubLicenseRunOpenCLI(t, func(args ...string) (string, string, error) { return `{"key":"enterprise-abc123"}`, "", nil })
+	features := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"price":"14.95€ / month","sections":[{"title":"Emails","features":["Email Accounts"]},{"title":"New one","features":["A","B"]}]}`)
+	}))
+	defer features.Close()
+	origURL, origCache, origFetched := enterpriseFeaturesURL, enterpriseCache, enterpriseFetched
+	enterpriseFeaturesURL, enterpriseCache, enterpriseFetched = features.URL, nil, time.Time{}
+	t.Cleanup(func() { enterpriseFeaturesURL, enterpriseCache, enterpriseFetched = origURL, origCache, origFetched })
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, n := range []int{128, 342, 0} {
+		mock.ExpectQuery("SELECT COUNT").WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(n))
+	}
+	srv, client := newLicensePageTestServer(t, &LicensePage{MySQL: db})
+	resp, err := client.Get(srv.URL + "/license")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	got := string(body)
+	for _, want := range []string{"Included in your license", `href="/emails/accounts" class="lic-link"`, `<div class="lic-link">`, "<dd>128</dd>", "<dd>0</dd>", "data-hidden", "</html>"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+	if strings.Contains(got, "Buy a license") {
+		t.Fatal("a paying customer is asked to buy")
+	}
+}
+
+func TestLicenseInfoTellsTheClusterServers(t *testing.T) {
+	withStubLicenseRunOpenCLI(t, func(args ...string) (string, string, error) { return `{"Owner":"amy"}`, "", nil })
+	srv, client := newLicensePageTestServer(t, &LicensePage{Servers: func() []LicenseServer {
+		return []LicenseServer{{IP: "203.0.113.10", Name: "server1.example.com", Accounts: 3, Online: true, Here: true}}
+	}})
+	resp, err := client.Get(srv.URL + "/license/info")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if got := string(body); !strings.Contains(got, `"name":"server1.example.com"`) || !strings.Contains(got, `"here":true`) || !strings.Contains(got, `amy`) {
+		t.Fatalf("got %s", got)
+	}
+}

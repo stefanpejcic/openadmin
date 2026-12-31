@@ -221,7 +221,7 @@ var notifBlockRun = func(ip string) error {
 func (n *Notifications) HandleBlockIP(w http.ResponseWriter, r *http.Request) {
 	lineNumber, _ := strconv.Atoi(r.PathValue("line_number"))
 	ip := r.PostFormValue("ip")
-	lines, err := readNotificationLines()
+	lines, err := readNotificationLines(NotificationsLogPath)
 	idx := -1
 	if err == nil {
 		idx = notificationLineIndex(r, lines, lineNumber)

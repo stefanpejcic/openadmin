@@ -29,6 +29,9 @@ func fakeImunify(t *testing.T, paths ...string) (list map[int]string, fail *bool
 		if *fail {
 			return nil, errors.New("agent is not running")
 		}
+		if args[0] == "config" {
+			return nil, errors.New("no settings in this test")
+		}
 		switch args[2] {
 		case "list":
 			items := []map[string]any{}
@@ -63,16 +66,18 @@ func has(list map[int]string, p string) bool {
 	return false
 }
 
+func anyEntry(string) bool { return true }
+
 func TestMergeListKeepsLocalEntries(t *testing.T) {
-	merged, from := mergeList("# note\nmine\nboth\n", "both\nnew\n", nil)
+	merged, from := mergeList("# note\nmine\nboth\n", "both\nnew\n", nil, anyEntry)
 	if merged != "# note\nmine\nboth\nnew\n" || !slices.Equal(from, []string{"new"}) {
 		t.Fatalf("add: %q %v", merged, from)
 	}
-	merged, from = mergeList(merged, "", from)
+	merged, from = mergeList(merged, "", from, anyEntry)
 	if merged != "# note\nmine\nboth\n" || len(from) != 0 {
 		t.Fatalf("remove: %q %v", merged, from)
 	}
-	merged, from = mergeList("a\n", "a\n", []string{"a"})
+	merged, from = mergeList("a\n", "a\n", []string{"a"}, anyEntry)
 	if merged != "a\n" || !slices.Equal(from, []string{"a"}) {
 		t.Fatalf("unchanged: %q %v", merged, from)
 	}
@@ -130,7 +135,7 @@ func TestImunifyListSync(t *testing.T) {
 	}
 
 	dirs, _ := os.ReadDir(backupDir())
-	if err := undoImunifyIgnored(filepath.Join(backupDir(), dirs[len(dirs)-1].Name())); err != nil || !has(list, "/shared") {
+	if err := undoImunify(filepath.Join(backupDir(), dirs[len(dirs)-1].Name())); err != nil || !has(list, "/shared") {
 		t.Fatalf("undo: %v %v", err, list)
 	}
 

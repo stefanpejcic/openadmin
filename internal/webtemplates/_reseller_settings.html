@@ -1,0 +1,105 @@
+{{/* branding, nameservers and theme of a reseller's accounts, on Reseller account and on the admin's edit page */}}
+{{define "reseller_settings"}}
+{{$input := "block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-full appearance-none px-2.5 py-2 text-sm"}}
+{{$label := "block text-sm font-medium leading-none text-gray-900 dark:text-gray-50"}}
+{{$help := "mt-1.5 text-xs text-gray-500 dark:text-gray-500"}}
+{{$save := "relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60"}}
+{{$actions := "mt-6 flex flex-col-reverse gap-2 border-t border-gray-200 pt-6 sm:flex-row sm:justify-end dark:border-gray-800"}}
+{{$s := .Settings}}
+{{$whose := "every account this reseller owns"}}{{if .SelfService}}{{$whose = "every account you own"}}{{end}}
+
+<div class="my-10 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+<div id="brandingSection" class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3">
+    <div>
+        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Branding</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">What users see in OpenPanel, for {{$whose}}. Empty fields use the server's branding. The login page always uses the server's.</p>
+    </div>
+    <div class="lg:col-span-2">
+        <form method="POST" action="/resellers" x-data="{ logo: '{{jsq $s.LogoURL}}', dark: '{{jsq $s.LogoDarkURL}}', icon: '{{jsq $s.FaviconURL}}' }">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="action" value="update_branding">
+            {{if .Username}}<input type="hidden" name="username" value="{{.Username}}">{{end}}
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
+                <div class="col-span-full sm:col-span-3">
+                    <label class="{{$label}}" for="brand_name">Brand name</label>
+                    <input class="{{$input}} mt-2" name="brand_name" id="brand_name" type="text" maxlength="60" value="{{$s.BrandName}}" placeholder="Example Hosting">
+                    <p class="{{$help}}">In the browser tab, next to the menu when there is no logo, and in two-factor authentication apps.</p>
+                </div>
+                <div class="col-span-full sm:col-span-3">
+                    <label class="{{$label}}" for="support_url">Support link</label>
+                    <input class="{{$input}} mt-2" name="support_url" id="support_url" type="text" value="{{$s.SupportURL}}" placeholder="https://example.com/support">
+                    <p class="{{$help}}">Adds <b>Support</b> to the account menu. A page, or an address like mailto:support@example.com.</p>
+                </div>
+                <div class="col-span-full">
+                    <label class="{{$label}}" for="logo_url">Logo URL</label>
+                    <input class="{{$input}} mt-2" name="logo_url" id="logo_url" type="text" x-model="logo" placeholder="https://example.com/logo.png">
+                    <template x-if="logo"><img :src="logo" class="mt-2 h-9 max-w-xs rounded-md object-contain" alt="Logo preview"></template>
+                </div>
+                <div class="col-span-full">
+                    <label class="{{$label}}" for="logo_dark_url">Dark mode logo URL</label>
+                    <input class="{{$input}} mt-2" name="logo_dark_url" id="logo_dark_url" type="text" x-model="dark" placeholder="https://example.com/logo-dark.png">
+                    <template x-if="dark"><img :src="dark" class="mt-2 h-9 max-w-xs rounded-md bg-gray-900 object-contain p-1" alt="Dark mode logo preview"></template>
+                    <p class="{{$help}}">With only one logo set, it is used in both modes.</p>
+                </div>
+                <div class="col-span-full">
+                    <label class="{{$label}}" for="favicon_url">Favicon URL</label>
+                    <input class="{{$input}} mt-2" name="favicon_url" id="favicon_url" type="text" x-model="icon" placeholder="https://example.com/favicon.ico">
+                    <template x-if="icon"><img :src="icon" class="mt-2 size-6 object-contain" alt="Favicon preview"></template>
+                </div>
+            </div>
+            <div class="{{$actions}}"><button type="submit" class="{{$save}}">Save branding</button></div>
+        </form>
+    </div>
+</div>
+
+{{if .DNSModuleEnabled}}
+<div class="my-10 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+<div id="nameserversSection" class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3">
+    <div>
+        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Nameservers</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Used in the DNS zones of new domains and shown in OpenPanel, for {{$whose}}. They have to point to this server.{{if .ServerNameservers}} Leave all empty to use the server's: {{.ServerNameservers}}.{{end}}</p>
+    </div>
+    <div class="lg:col-span-2">
+        <form method="POST" action="/resellers">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="action" value="update_nameservers">
+            {{if .Username}}<input type="hidden" name="username" value="{{.Username}}">{{end}}
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
+                <div class="col-span-full sm:col-span-3"><label class="{{$label}}" for="ns1">Nameserver 1</label><input class="{{$input}} mt-2" name="ns1" id="ns1" type="text" value="{{$s.NS1}}" placeholder="ns1.example.com"></div>
+                <div class="col-span-full sm:col-span-3"><label class="{{$label}}" for="ns2">Nameserver 2</label><input class="{{$input}} mt-2" name="ns2" id="ns2" type="text" value="{{$s.NS2}}" placeholder="ns2.example.com"></div>
+                <div class="col-span-full sm:col-span-3"><label class="{{$label}}" for="ns3">Nameserver 3</label><input class="{{$input}} mt-2" name="ns3" id="ns3" type="text" value="{{$s.NS3}}"></div>
+                <div class="col-span-full sm:col-span-3"><label class="{{$label}}" for="ns4">Nameserver 4</label><input class="{{$input}} mt-2" name="ns4" id="ns4" type="text" value="{{$s.NS4}}"></div>
+                <label class="col-span-full flex items-start gap-2 text-sm text-gray-900 dark:text-gray-50">
+                    <input type="checkbox" name="update_zones" value="yes" class="mt-0.5 size-4 rounded border-gray-300 dark:border-gray-800">
+                    <span>Also change the nameservers in the DNS zones of existing domains</span>
+                </label>
+            </div>
+            <div class="{{$actions}}"><button type="submit" class="{{$save}}">Save nameservers</button></div>
+        </form>
+    </div>
+</div>
+{{end}}
+
+<div class="my-10 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+<div id="themeSection" class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3">
+    <div>
+        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">OpenPanel theme</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">How OpenPanel looks for {{$whose}}.{{if .UsersPickTheme}} Users who picked a theme themselves keep it.{{end}}</p>
+    </div>
+    <div class="lg:col-span-2">
+        <form method="POST" action="/resellers">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="action" value="update_theme">
+            {{if .Username}}<input type="hidden" name="username" value="{{.Username}}">{{end}}
+            <label class="{{$label}}" for="theme">Theme</label>
+            <select name="theme" id="theme" class="{{$input}} mt-2 dark:[color-scheme:dark]" style="max-width:24rem">
+                <option value="">Same as the server ({{.ServerTheme}})</option>
+                <option value="default"{{if eq $s.Theme "default"}} selected{{end}}>Default</option>
+                {{range .PanelThemes}}<option value="{{.Folder}}"{{if eq $s.Theme .Folder}} selected{{end}}>{{.Name}}</option>{{end}}
+            </select>
+            {{if .ThemeMissing}}<p class="{{$help}}">The theme {{$s.Theme}} is no longer installed, the server's theme is used.</p>{{end}}
+            <div class="{{$actions}}"><button type="submit" class="{{$save}}">Save theme</button></div>
+        </form>
+    </div>
+</div>
+{{end}}

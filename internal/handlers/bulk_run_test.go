@@ -155,7 +155,7 @@ func TestNotificationsBulkGoesByID(t *testing.T) {
 	line := func(id string) string { return `{"id":"` + id + `","status":"unread","title":"` + id + `"}` }
 	os.WriteFile(NotificationsLogPath, []byte(line("1001")+"\n"+line("1002")+"\n"+line("1003")+"\n"), 0o644)
 	// 1003 came in after the page was opened, 1002 was line 1 then
-	res, _ := notificationsBulkBatch("delete", "", []string{"id:1002", "id:9999"})
+	res, _ := notificationsBulkBatch(NotificationsLogPath)("delete", "", []string{"id:1002", "id:9999"})
 	if !res[0].OK || res[1].OK {
 		t.Fatalf("%+v", res)
 	}

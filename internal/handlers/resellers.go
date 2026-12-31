@@ -28,7 +28,7 @@ type Resellers struct {
 var resellerValidActions = map[string]bool{
 	"create": true, "reset_password": true, "rename_user": true, "update": true,
 	"suspend": true, "unsuspend": true, "delete": true, "disable_2fa": true, "disable_passkeys": true,
-	"update_branding": true, "change_plan": true, "delete_with_users": true,
+	"update_branding": true, "update_nameservers": true, "update_theme": true, "change_plan": true, "delete_with_users": true,
 }
 
 // admin.ini [RESELLERS] enabled=yes, off by default, can't be turned off while resellers exist
@@ -66,8 +66,8 @@ type resellerRow struct {
 	CurrentDiskBlocks int    `json:"current_disk_blocks"`
 	MaxDiskBlocks     int    `json:"max_disk_blocks"`
 	AllowedPlans      []int  `json:"allowed_plans"`
-	LogoURL           string `json:"logo_url"`
 	ResellerPlan      string `json:"reseller_plan"`
+	resellerSettings
 }
 
 type resellerData struct {
@@ -76,8 +76,8 @@ type resellerData struct {
 	AllowedPlans      paneldb.PlanIDs `json:"allowed_plans"`
 	CurrentDiskBlocks int             `json:"current_disk_blocks"`
 	MaxDiskBlocks     int             `json:"max_disk_blocks"`
-	LogoURL           string          `json:"logo_url"`
 	ResellerPlan      string          `json:"reseller_plan"`
+	resellerSettings
 }
 
 func defaultResellerData() resellerData {
@@ -129,12 +129,10 @@ func (rs *Resellers) handlePost(w http.ResponseWriter, r *http.Request, currentU
 	password := r.PostFormValue("password")
 
 	if currentUser.Role == "reseller" {
-		if action == "update_branding" {
-			// besides their own password a reseller can only set their own logo URL, username forced to theirs
-			username = currentUser.Username
-		} else {
+		// besides their own password a reseller can only set what their own accounts look like, username forced to theirs
+		username = currentUser.Username
+		if resellerSettingKeys[action] == nil {
 			action = "reset_password"
-			username = currentUser.Username
 		}
 	}
 
@@ -255,17 +253,8 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 		}
 		return runOpenCLI(adminCommandError, args...)
 
-	case "update_branding":
-		// only sets the logo URL, admin.sh update_reseller_account only touches fields whose flag is passed
-		logoURL := strings.TrimSpace(r.FormValue("logo_url"))
-		if !validResellerLogoURL(logoURL) {
-			return false, invalidLogoURLMessage
-		}
-		ok, out := runOpenCLI(adminCommandError, "opencli", "admin", "update", username, "--logo_url="+logoURL)
-		if !ok {
-			return false, opencliResultMessage(ok, out)
-		}
-		return true, "Branding updated for " + username + "."
+	case "update_branding", "update_nameservers", "update_theme":
+		return saveResellerSettings(action, username, formValue(r), r.PostFormValue("update_zones") == "yes")
 
 	case "suspend":
 		return runOpenCLI(adminCommandError, "opencli", "admin", "suspend", username)
@@ -315,8 +304,8 @@ func (rs *Resellers) render(w http.ResponseWriter, r *http.Request) {
 			CurrentDiskBlocks: rd.CurrentDiskBlocks,
 			MaxDiskBlocks:     rd.MaxDiskBlocks,
 			AllowedPlans:      rd.AllowedPlans,
-			LogoURL:           rd.LogoURL,
 			ResellerPlan:      rd.ResellerPlan,
+			resellerSettings:  rd.resellerSettings,
 		})
 	}
 
@@ -382,13 +371,13 @@ func (rs *Resellers) ServeEditForm(w http.ResponseWriter, r *http.Request) {
 		if rs.MySQL != nil {
 			plans, _ = paneldb.GetAllPlans(rs.MySQL, nil)
 		}
-		webtemplates.Render(w, "users_update_reseller.html", mergeChrome(map[string]interface{}{
+		webtemplates.Render(w, "users_update_reseller.html", mergeChrome(resellerSettingsForm(map[string]interface{}{
 			"Username":      user.Username,
 			"ResellerData":  rd,
 			"Plans":         plans,
 			"ResellerPlans": listResellerPlans(),
 			"Flashes":       auth.PopFlashes(w, r, rs.Sessions),
-		}, r, "Edit Reseller: "+user.Username))
+		}), r, "Edit Reseller: "+user.Username))
 	}
 }
 
@@ -401,13 +390,13 @@ func (rs *Resellers) ServeAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rd := readResellerData(currentUser.Username)
-	webtemplates.Render(w, "users_password_reseller.html", mergeChrome(map[string]interface{}{
+	webtemplates.Render(w, "users_password_reseller.html", mergeChrome(resellerSettingsForm(map[string]interface{}{
 		"Username":     "",
 		"SelfService":  true,
 		"Self":         currentUser.Username,
 		"ResellerData": rd,
 		"Flashes":      auth.PopFlashes(w, r, rs.Sessions),
-	}, r, "Change password"))
+	}), r, "Reseller account"))
 }
 
 // invalidLogoURLMessage is shown for a logo URL validResellerLogoURL rejects

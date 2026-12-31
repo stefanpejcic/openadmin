@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"openadmin/internal/paneldb"
@@ -59,6 +62,13 @@ func (m *Manager) exportReseller(name string) (*resellerExport, error) {
 	return out, nil
 }
 
+// syncOwner saves the owner's branding, nameservers and theme in the accounts again, a var for tests
+var syncOwner = func(account string) {
+	if out, err := exec.Command("opencli", "admin", "sync-account", account).CombinedOutput(); err != nil {
+		log.Printf("cluster: settings of the owner of %s not saved: %s", account, strings.TrimSpace(string(out)))
+	}
+}
+
 // importReseller creates the reseller here if it's missing, an existing one keeps its login and limits and only gets the new account counted
 func (m *Manager) importReseller(r resellerExport) error {
 	if !accountRe.MatchString(r.Name) {
@@ -110,7 +120,12 @@ func (m *Manager) importReseller(r resellerExport) error {
 	if err := os.MkdirAll(filepath.Dir(resellerFile(r.Name)), 0755); err != nil {
 		return err
 	}
-	return os.WriteFile(resellerFile(r.Name), raw, 0644)
+	if err := os.WriteFile(resellerFile(r.Name), raw, 0644); err != nil {
+		return err
+	}
+	// the account came before the reseller, so it has no branding, nameservers or theme yet
+	syncOwner("--reseller=" + r.Name)
+	return nil
 }
 
 // adminRole says if a name is taken among this server's admins, empty when it's free

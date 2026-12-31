@@ -791,11 +791,18 @@ func TestTransferPickerListsOtherMembers(t *testing.T) {
 	Dir = t.TempDir()
 	m := &Manager{loaded: true, Hostname: "stefan", state: State{Role: RoleMaster, Nodes: []Node{{ID: "n1", Name: "petar"}, {ID: "n2", Name: "lazar"}}}}
 	m.health = map[string]NodeHealth{"n2": {Online: false}}
-	out := string(m.transferPicker([]byte(`<form method="POST" id="transfer-form" action="/import/transfer/"><input name="host"></form>`), "rasa", "n1"))
+	out := string(m.transferPicker([]byte(`<form method="POST" id="transfer-form" action="/import/transfer/"><input name="host"></form>`), "rasa", "n1", ""))
 	for _, want := range []string{`data-account="rasa"`, `data-from="n1"`, "Another server over SSH", `value="local"`, `disabled>lazar (offline)`, `<input name="host">`} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %s: %s", want, out)
 		}
+	}
+	if !strings.Contains(out, `<div hidden><label class="text-sm font-medium" for="cluster-transfer-reseller">`) {
+		t.Fatalf("the reseller choice shows for an account without one: %s", out)
+	}
+	owned := string(m.transferPicker([]byte(`<form id="transfer-form"></form>`), "rasa", "n1", "This account belongs to the reseller amy"))
+	if !strings.Contains(owned, `<div><label class="text-sm font-medium" for="cluster-transfer-reseller">This account belongs to the reseller amy<`) {
+		t.Fatalf("the reseller choice is missing: %s", owned)
 	}
 	if strings.Contains(out, `value="n1"`) {
 		t.Fatalf("the account's own server can't be a destination: %s", out)

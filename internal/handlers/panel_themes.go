@@ -535,6 +535,9 @@ func (o *OpenpanelSettings) ServeUninstallTheme(w http.ResponseWriter, r *http.R
 	if users > 0 {
 		msg += fmt.Sprintf(" %d user(s) who picked it now use the server theme.", users)
 	}
+	if n := clearResellerTheme(folder); n > 0 {
+		msg += fmt.Sprintf(" The accounts of %d reseller(s) who used it now use the server theme.", n)
+	}
 	applyPanelSettings(OpenpanelSettingsRestartFlagPath)
 	_ = auth.AddFlash(w, r, o.Sessions, msg, "success")
 	http.Redirect(w, r, "/settings/open-panel#display", http.StatusSeeOther)

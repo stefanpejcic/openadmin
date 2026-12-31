@@ -91,7 +91,7 @@ func SuperAdminOnly(path string) bool {
 
 func isAccountsPath(c *Chrome, path string) bool {
 	return (strings.HasPrefix(path, "/user") && !strings.HasPrefix(path, "/user/import")) ||
-		hasAnyPrefix(path, "/resellers", "/administrators", "/account", "/containers/", "/php/") ||
+		hasAnyPrefix(path, "/resellers", "/administrators", "/account", "/reports/usage", "/containers/", "/php/") ||
 		(c.IsReseller && hasAnyPrefix(path, "/security/2fa", "/security/passkeys"))
 }
 
@@ -109,6 +109,7 @@ var modernAreas = []navArea{
 				tabSpec{true, "/users", "Users", (strings.HasPrefix(path, "/user") && !strings.HasPrefix(path, "/user/import")) || hasAnyPrefix(path, "/containers/", "/php/")},
 				tabSpec{isEnterprise(c) && !c.IsReseller, "/resellers", "Resellers", strings.HasPrefix(path, "/resellers")},
 				tabSpec{!c.IsReseller, "/administrators", "Administrators", strings.HasPrefix(path, "/administrators")},
+				tabSpec{true, "/reports/usage", "Usage report", strings.HasPrefix(path, "/reports/usage")},
 				tabSpec{c.IsReseller, "/account", "Reseller account", strings.HasPrefix(path, "/account")},
 				tabSpec{c.IsReseller, "/security/2fa", "Two-factor authentication", strings.HasPrefix(path, "/security/2fa")},
 				tabSpec{c.IsReseller, "/security/passkeys", "Passkeys", strings.HasPrefix(path, "/security/passkeys")},
@@ -265,6 +266,7 @@ var modernAreas = []navArea{
 				tabSpec{true, "/settings/locales", "Locales", strings.HasPrefix(path, "/settings/locales")},
 				// after Locales, so the Settings menu still opens a page that is always there
 				tabSpec{c.ResellerAPI, "/settings/api", "API Access", strings.HasPrefix(path, "/settings/api")},
+				tabSpec{c.IsReseller, "/settings/notifications", "Notifications", strings.HasPrefix(path, "/settings/notifications")},
 				tabSpec{admin, "/settings/custom-code", "Custom code", strings.HasPrefix(path, "/settings/custom-code")},
 			)
 		}},
@@ -319,6 +321,7 @@ func ResellerPages(c *Chrome) map[string]bool {
 // helpDocs maps a tab's href to its docs page (website/docs/<doc>.md), so every page under that tab gets the tab bar's Documentation button
 var helpDocs = map[string]string{
 	"/users":                         "admin/accounts/users",
+	"/reports/usage":                 "admin/accounts/usage-report",
 	"/resellers":                     "admin/accounts/resellers",
 	"/administrators":                "admin/accounts/administrators",
 	"/plans":                         "admin/plans/hosting_plans",
@@ -437,7 +440,7 @@ func DashboardTabs(c *Chrome) []NavLink {
 	}
 	tabs := buildTabs(
 		tabSpec{true, "/dashboard", "Dashboard", path == "/" || path == "/dashboard"},
-		tabSpec{!c.IsReseller, "/notifications", "Notifications", strings.HasPrefix(path, "/notifications")},
+		tabSpec{true, "/notifications", "Notifications", strings.HasPrefix(path, "/notifications")},
 		tabSpec{c.SummaryTab, "/dashboard/summary", "Daily summary", strings.HasPrefix(path, "/dashboard/summary")},
 		tabSpec{!c.IsReseller && isEnterprise(c), "/server/cluster", "Multi-server", strings.HasPrefix(path, "/server/cluster")},
 		tabSpec{!c.IsReseller && isEnterprise(c), "/license", "License", hasAnyPrefix(path, "/license", "/support/")},

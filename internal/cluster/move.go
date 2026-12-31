@@ -115,6 +115,19 @@ func (m *Manager) serverIP(id string) (string, error) {
 	return "", fmt.Errorf("%s has no ipv4 address", host)
 }
 
+// HealthByIP is Health with each server's ip as its address, one whose ip can't be found is left out
+func (m *Manager) HealthByIP() (out []NodeHealth) {
+	for _, h := range m.Health() {
+		ip, err := m.serverIP(h.ID)
+		if err != nil {
+			continue
+		}
+		h.Address = ip
+		out = append(out, h)
+	}
+	return out
+}
+
 // Accounts lists the movable accounts per server
 func (m *Manager) Accounts() map[string][]string {
 	out := map[string][]string{}
@@ -129,6 +142,15 @@ func (m *Manager) Accounts() map[string][]string {
 		}
 	}
 	return out
+}
+
+// AccountOwners lists which reseller owns which account, false when the server can't tell
+func (m *Manager) AccountOwners(id string) (map[string]string, bool) {
+	var owners map[string]string
+	if m.call(id, "account_owners", nil, &owners) != nil {
+		return nil, false
+	}
+	return owners, true
 }
 
 // preflight refuses the cases the transfer can't carry over correctly, before anything is touched

@@ -463,7 +463,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	apiSettingsNotifications := &handlers.APISettingsNotifications{}
 	apiLicense := &handlers.APILicense{}
 	apiSupport := &handlers.APISupport{}
-	apiImport := &handlers.APIImport{}
+	apiImport := &handlers.APIImport{MySQL: d.MySQL}
 
 	authOpts := auth.Options{
 		ValidateSessionIP: d.ValidateSessionIP,
@@ -630,9 +630,9 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /api/usage/memory", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIToken(apiSystem.ServeMemoryUsage)))
 	mux.HandleFunc("GET /api/usage/server", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIToken(apiSystem.ServeDiskUsage)))
 
-	mux.HandleFunc("GET /api/notifications", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdmin(apiNotifications.ServeNotifications)))
-	mux.HandleFunc("POST /api/notifications/{line_number}/read", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdmin(apiNotifications.HandleMarkRead)))
-	mux.HandleFunc("DELETE /api/notifications/{line_number}", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdmin(apiNotifications.HandleDelete)))
+	mux.HandleFunc("GET /api/notifications", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdminOrReseller(apiNotifications.ServeNotifications)))
+	mux.HandleFunc("POST /api/notifications/{line_number}/read", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdminOrReseller(apiNotifications.HandleMarkRead)))
+	mux.HandleFunc("DELETE /api/notifications/{line_number}", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdminOrReseller(apiNotifications.HandleDelete)))
 	mux.HandleFunc("GET /api/notifications/pause", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdmin(apiNotifications.ServePauseStatus)))
 	mux.HandleFunc("POST /api/notifications/pause", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdmin(apiNotifications.HandlePause)))
 	mux.HandleFunc("POST /api/notifications/resume", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPIAdmin(apiNotifications.HandleResume)))
@@ -877,18 +877,20 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /security/passkeys/rename", auth.RequireLogin(sessions, authOpts, passkeys.HandleRename))
 	mux.HandleFunc("POST /security/passkeys/delete", auth.RequireLogin(sessions, authOpts, passkeys.HandleDelete))
 
-	mux.HandleFunc("GET /notifications", auth.RequireAdmin(sessions, authOpts, notifications.ServeView))
-	mux.HandleFunc("POST /notifications/delete/{line_number}", auth.RequireAdmin(sessions, authOpts, notifications.HandleDelete))
-	mux.HandleFunc("POST /notifications/mark_as_read/{line_number}", auth.RequireAdmin(sessions, authOpts, notifications.HandleMarkAsRead))
-	mux.HandleFunc("POST /notifications/mark_as_unread/{line_number}", auth.RequireAdmin(sessions, authOpts, notifications.HandleMarkAsUnread))
+	mux.HandleFunc("GET /notifications", auth.RequireLogin(sessions, authOpts, notifications.ServeView))
+	mux.HandleFunc("POST /notifications/delete/{line_number}", auth.RequireLogin(sessions, authOpts, notifications.HandleDelete))
+	mux.HandleFunc("POST /notifications/mark_as_read/{line_number}", auth.RequireLogin(sessions, authOpts, notifications.HandleMarkAsRead))
+	mux.HandleFunc("POST /notifications/mark_as_unread/{line_number}", auth.RequireLogin(sessions, authOpts, notifications.HandleMarkAsUnread))
 	mux.HandleFunc("POST /notifications/block_ip/{line_number}", auth.RequireAdmin(sessions, authOpts, notifications.HandleBlockIP))
 	mux.HandleFunc("POST /notifications/pause", auth.RequireAdmin(sessions, authOpts, notifications.PauseNotifications))
 	mux.HandleFunc("POST /notifications/resume", auth.RequireAdmin(sessions, authOpts, notifications.ResumeNotifications))
 	mux.HandleFunc("POST /notifications/snooze/{line_number}", auth.RequireAdmin(sessions, authOpts, notifications.HandleSnooze))
 	mux.HandleFunc("POST /notifications/unsnooze/{line_number}", auth.RequireAdmin(sessions, authOpts, notifications.HandleUnsnooze))
 
-	mux.HandleFunc("GET /settings/notifications", auth.RequireAdmin(sessions, authOpts, notificationSettings.ServeSettings))
-	mux.HandleFunc("POST /settings/notifications", auth.RequireAdmin(sessions, authOpts, notificationSettings.HandleUpdate))
+	mux.HandleFunc("GET /reports/usage", auth.RequireLogin(sessions, authOpts, users.ServeUsageReport))
+
+	mux.HandleFunc("GET /settings/notifications", auth.RequireLogin(sessions, authOpts, notificationSettings.ServeSettings))
+	mux.HandleFunc("POST /settings/notifications", auth.RequireLogin(sessions, authOpts, notificationSettings.HandleUpdate))
 	mux.HandleFunc("POST /settings/notifications/test-smtp", auth.RequireAdmin(sessions, authOpts, notificationSettings.TestSMTP))
 	mux.HandleFunc("POST /settings/notifications/test-webhook", auth.RequireAdmin(sessions, authOpts, notificationSettings.TestWebhook))
 
@@ -1311,6 +1313,12 @@ func newHandler(d appDeps) (http.Handler, error) {
 	handlers.ChromeClusterCount = clusterManager.ClusterCount
 	handlers.ClusterManager = clusterManager
 	clusterPage := &handlers.Cluster{Sessions: sessions, Manager: clusterManager, Licensed: licensed}
+	licensePage.Servers = func() (out []handlers.LicenseServer) {
+		for _, h := range clusterManager.HealthByIP() {
+			out = append(out, handlers.LicenseServer{IP: h.Address, Name: h.Name, Version: h.Version, Accounts: h.Users, Domains: h.Domains, Online: h.Online, Here: h.ID == cluster.LocalNode, Paused: h.Paused})
+		}
+		return out
+	}
 	handlers.SecurityClusterManager = clusterManager
 	clusterAdmin := func(h http.HandlerFunc) http.HandlerFunc { return auth.RequireAdmin(sessions, authOpts, h) }
 	mux.HandleFunc("GET /server/cluster", clusterAdmin(clusterPage.ServePage))

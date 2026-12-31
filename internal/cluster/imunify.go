@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 const (
@@ -30,7 +31,13 @@ const (
 var mergedKeys = []string{imunifyIgnoreKey, filePrefix + imunifyPatternsPath}
 
 // a path inside one account's home stays on its server, the same username can be another customer elsewhere
-var oneAccountRe = regexp.MustCompile(`^/home\d*/[^/*?\[]+(/|$)`)
+var (
+	oneAccountRe = regexp.MustCompile(`^/home\d*/[^/*?\[]+(/|$)`)
+	// the same for ignored.txt, where + stands for /home and a name without regex signs is one account
+	oneAccountPatternRe = regexp.MustCompile(`^(\^?/home\d*/|\^?\+/?)[A-Za-z0-9_-]+(/|\$|$)`)
+)
+
+const maxPattern = 4096
 
 var imunifyAgent = func(args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -73,10 +80,22 @@ func imunifyIgnored() (map[string]int64, error) {
 	return paths, nil
 }
 
-// imunifyError is a sync where only ImunifyAV's list failed
-type imunifyError struct{ err error }
+// imunifyError is a sync where only ImunifyAV's ignore list or settings failed
+type imunifyError struct {
+	list, settings error
+	failed         int
+}
 
-func (e imunifyError) Error() string { return "ImunifyAV ignore list failed: " + e.err.Error() }
+func (e imunifyError) Error() string {
+	var parts []string
+	if e.list != nil {
+		parts = append(parts, "ImunifyAV ignore list failed: "+e.list.Error())
+	}
+	if e.settings != nil {
+		parts = append(parts, "ImunifyAV settings failed: "+e.settings.Error())
+	}
+	return strings.Join(parts, ", ")
+}
 
 // followRev also changes when ImunifyAV gets installed here, so follow mode picks up its lists then
 func followRev(rev string) string {
@@ -90,39 +109,57 @@ func sharedIgnorePath(p string) bool {
 	return strings.HasPrefix(p, "/") && !strings.ContainsAny(p, "\r\n") && !oneAccountRe.MatchString(p)
 }
 
-var imunifyCache struct {
+// sharedPattern is a line of ignored.txt that may come from the master
+func sharedPattern(p string) bool {
+	return len(p) <= maxPattern && !strings.ContainsFunc(p, unicode.IsControl) && !oneAccountPatternRe.MatchString(p)
+}
+
+// agentCache keeps an answer for a minute since the agent takes about a second
+type agentCache[T any] struct {
 	sync.Mutex
-	value string
+	value T
 	ok    bool
 	until time.Time
 }
 
-// DropImunifyCache makes the next sync read the GUI list again, called after changes in ImunifyAV's GUI
-func DropImunifyCache() {
-	imunifyCache.Lock()
-	imunifyCache.until = time.Time{}
-	imunifyCache.Unlock()
+func (c *agentCache[T]) get(read func() (T, error)) (T, bool) {
+	c.Lock()
+	defer c.Unlock()
+	if !time.Now().Before(c.until) {
+		v, err := read()
+		c.value, c.ok, c.until = v, err == nil, time.Now().Add(imunifyCacheTTL)
+	}
+	return c.value, c.ok
 }
 
-// imunifyIgnoreValue is the GUI list one path per line, kept for a minute since the agent takes about a second, not ok without ImunifyAV
+func (c *agentCache[T]) drop() {
+	c.Lock()
+	c.until = time.Time{}
+	c.Unlock()
+}
+
+var imunifyCache agentCache[string]
+
+// DropImunifyCache makes the next sync ask ImunifyAV again, called after changes in its GUI
+func DropImunifyCache() {
+	imunifyCache.drop()
+	imunifyConfigCache.drop()
+}
+
+// imunifyIgnoreValue is the GUI list one path per line, not ok without ImunifyAV
 func imunifyIgnoreValue() (string, bool) {
 	if !imunifyInstalled() {
 		return "", false
 	}
-	imunifyCache.Lock()
-	defer imunifyCache.Unlock()
-	if time.Now().Before(imunifyCache.until) {
-		return imunifyCache.value, imunifyCache.ok
-	}
-	paths, err := imunifyIgnored()
-	list := make([]string, 0, len(paths))
-	for p := range paths {
-		list = append(list, p)
-	}
-	sort.Strings(list)
-	imunifyCache.value, imunifyCache.ok = strings.Join(list, "\n"), err == nil
-	imunifyCache.until = time.Now().Add(imunifyCacheTTL)
-	return imunifyCache.value, imunifyCache.ok
+	return imunifyCache.get(func() (string, error) {
+		paths, err := imunifyIgnored()
+		list := make([]string, 0, len(paths))
+		for p := range paths {
+			list = append(list, p)
+		}
+		sort.Strings(list)
+		return strings.Join(list, "\n"), err
+	})
 }
 
 // changeImunifyIgnored adds and removes only what differs between old and want, a path added here in the meantime stays; no rescan for a removed path
@@ -168,8 +205,8 @@ func entries(s string) []string {
 	return out
 }
 
-// mergeList adds the master's entries to local and drops ones that came from the master before and are gone there now, from is what the master owns after it
-func mergeList(local, master string, before []string) (merged string, from []string) {
+// mergeList adds the master's entries that shared accepts and drops ones that came from the master before and are gone there now, from is what the master owns after it
+func mergeList(local, master string, before []string, shared func(string) bool) (merged string, from []string) {
 	onMaster, here := map[string]bool{}, map[string]bool{}
 	for _, e := range entries(master) {
 		onMaster[e] = true
@@ -186,6 +223,9 @@ func mergeList(local, master string, before []string) (merged string, from []str
 		}
 	}
 	for _, e := range entries(master) {
+		if !shared(e) {
+			continue
+		}
 		if !here[e] {
 			here[e] = true
 			lines = append(lines, e)
@@ -207,6 +247,7 @@ func mergeFromMaster(local, remote map[string]string, before map[string][]string
 	for k, v := range remote {
 		out[k] = v
 	}
+	dropUnusableSettings(local, out)
 	from := map[string][]string{}
 	for _, k := range mergedKeys {
 		master, ok := remote[k]
@@ -219,7 +260,11 @@ func mergeFromMaster(local, remote map[string]string, before map[string][]string
 			delete(out, k)
 			continue
 		}
-		merged, owned := mergeList(mine, master, before[k])
+		shared := sharedPattern
+		if k == imunifyIgnoreKey {
+			shared = sharedIgnorePath
+		}
+		merged, owned := mergeList(mine, master, before[k], shared)
 		if k == imunifyIgnoreKey {
 			paths := entries(merged)
 			sort.Strings(paths)
@@ -230,24 +275,32 @@ func mergeFromMaster(local, remote map[string]string, before map[string][]string
 	return out, from
 }
 
-// imunifyBackup is what a sync did to the GUI list
+// imunifyBackup is what a sync did to the GUI list, and the settings from before it
 type imunifyBackup struct {
-	Old string `json:"old"`
-	New string `json:"new"`
+	Old      string            `json:"old"`
+	New      string            `json:"new"`
+	Settings map[string]string `json:"settings,omitempty"`
 }
 
-// undoImunifyIgnored takes back what a sync did to the GUI list, nothing when it didn't change it
-func undoImunifyIgnored(dir string) error {
+// undoImunify takes back what a sync did in ImunifyAV, nothing when it didn't change it
+func undoImunify(dir string) error {
 	raw, err := os.ReadFile(filepath.Join(dir, imunifyBackupName))
 	if err != nil {
-		return nil //nolint:nilerr // this sync didn't change the list
+		return nil //nolint:nilerr // this sync didn't change ImunifyAV
 	}
 	var b imunifyBackup
 	if err := json.Unmarshal(raw, &b); err != nil {
 		return err
 	}
-	if err := changeImunifyIgnored(b.New, b.Old); err != nil {
-		return fmt.Errorf("settings are restored, but not the ImunifyAV ignore list: %w", err)
+	var listErr, settingsErr error
+	if b.Old != b.New {
+		listErr = changeImunifyIgnored(b.New, b.Old)
+	}
+	if len(b.Settings) > 0 {
+		settingsErr = changeImunifySettings(b.Settings)
+	}
+	if listErr != nil || settingsErr != nil {
+		return fmt.Errorf("other settings are restored, but %w", imunifyError{list: listErr, settings: settingsErr})
 	}
 	return nil
 }

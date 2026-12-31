@@ -64,7 +64,7 @@ func TestBuildModernNavReseller(t *testing.T) {
 		t.Errorf("unexpected reseller sidebar: %s", got)
 	}
 	got, active := tabLabels(tabs)
-	if got != "Users,Reseller account,Two-factor authentication,Passkeys" || active != "Two-factor authentication" {
+	if got != "Users,Usage report,Reseller account,Two-factor authentication,Passkeys" || active != "Two-factor authentication" {
 		t.Errorf("unexpected reseller tabs: %s (active %s)", got, active)
 	}
 	for _, it := range items {
@@ -84,7 +84,7 @@ func TestBuildModernNavResellerTabs(t *testing.T) {
 		"/user/import":           "Import Account",
 		"/security/waf/domains":  "Web firewall (Coraza),ImunifyAV",
 		"/server/resource-usage": "Resource usage",
-		"/settings/locales":      "Locales",
+		"/settings/locales":      "Locales,Notifications",
 	}
 	for path, want := range cases {
 		_, tabs := BuildModernNav(&Chrome{CurrentPath: path, IsReseller: true, LicenseType: "Enterprise", EnabledModules: []string{"dns"}})

@@ -259,6 +259,9 @@ func newNotificationRow(n Notification, index int) notificationRow {
 // notificationPageLink points a notification at the OpenAdmin page where the admin can look into or fix it
 func notificationPageLink(n Notification) (text, href string) {
 	t := strings.TrimSpace(n.Title)
+	if n.Source == resellerNotificationSource {
+		return resellerNotificationLink(n)
+	}
 	if text, href = notificationActionLink(n.Source, t, n.Message); href != "" {
 		return text, href
 	}
@@ -316,6 +319,9 @@ func notificationPageLink(n Notification) (text, href string) {
 // notificationSettingKey is the /settings/notifications field that turns this alert off, its id on that page
 func notificationSettingKey(n Notification) string {
 	if n.Source != "" && n.Source != "sentinel" {
+		if n.Source == resellerNotificationSource {
+			return n.Category
+		}
 		if n.Source == "update" {
 			return "update"
 		}
@@ -493,20 +499,22 @@ type parsedNotifications struct {
 var notificationsCache fileCache[parsedNotifications]
 
 // readNotifications is newest first, every page's unread badge calls it so the parse is reused until the log changes; callers must not modify the slice
-func readNotifications() ([]Notification, error) {
-	p, ok := notificationsCache.get(NotificationsLogPath, func(string) parsedNotifications {
-		entries, err := parseNotificationLines()
+func readNotifications() ([]Notification, error) { return readNotificationsOf(NotificationsLogPath) }
+
+func readNotificationsOf(logPath string) ([]Notification, error) {
+	p, ok := notificationsCache.get(logPath, func(string) parsedNotifications {
+		entries, err := parseNotificationLines(logPath)
 		return parsedNotifications{entries, err}
 	})
 	if !ok {
 		// missing log, readNotificationLines creates it
-		return parseNotificationLines()
+		return parseNotificationLines(logPath)
 	}
 	return p.entries, p.err
 }
 
-func parseNotificationLines() ([]Notification, error) {
-	lines, err := readNotificationLines()
+func parseNotificationLines(logPath string) ([]Notification, error) {
+	lines, err := readNotificationLines(logPath)
 	if err != nil {
 		return nil, err
 	}
@@ -571,7 +579,7 @@ func ClusterNotifications() []cluster.NotificationBrief {
 }
 
 func (n *Notifications) ServeView(w http.ResponseWriter, r *http.Request) {
-	entries, err := readNotifications()
+	entries, err := readNotificationsOf(notificationsLogFor(r))
 	if err != nil {
 		http.Error(w, "NOTIFICATIONS - Error loading notifications: "+err.Error(), http.StatusOK)
 		return
@@ -668,11 +676,12 @@ func (n *Notifications) ServeView(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func readNotificationLines() ([]string, error) {
-	raw, err := os.ReadFile(NotificationsLogPath)
+func readNotificationLines(logPath string) ([]string, error) {
+	raw, err := os.ReadFile(logPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			os.WriteFile(NotificationsLogPath, nil, 0644)
+			os.MkdirAll(filepath.Dir(logPath), 0750)
+			os.WriteFile(logPath, nil, 0644)
 			return nil, nil
 		}
 		return nil, err
@@ -686,21 +695,22 @@ func readNotificationLines() ([]string, error) {
 	return lines, nil
 }
 
-func writeNotificationLines(lines []string) error {
+func writeNotificationLines(logPath string, lines []string) error {
 	var b strings.Builder
 	for _, l := range lines {
 		b.WriteString(l)
 		b.WriteString("\n")
 	}
-	return safefile.Write(NotificationsLogPath, []byte(b.String()), 0644)
+	return safefile.Write(logPath, []byte(b.String()), 0644)
 }
 
 // line_number counts from 1 at the newest entry at the bottom
 func (n *Notifications) HandleDelete(w http.ResponseWriter, r *http.Request) {
 	lineNumber, _ := strconv.Atoi(r.PathValue("line_number"))
-	unlock := lockNotifications()
+	logPath := notificationsLogFor(r)
+	unlock := lockNotifications(logPath)
 	defer unlock()
-	lines, err := readNotificationLines()
+	lines, err := readNotificationLines(logPath)
 	if err != nil {
 		http.Error(w, "Log file not found", http.StatusBadRequest)
 		return
@@ -716,7 +726,7 @@ func (n *Notifications) HandleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := writeNotificationLines(lines); err != nil {
+	if err := writeNotificationLines(logPath, lines); err != nil {
 		http.Error(w, "Error deleting notification: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -726,9 +736,10 @@ func (n *Notifications) HandleDelete(w http.ResponseWriter, r *http.Request) {
 // HandleMarkAsRead handles POST /notifications/mark_as_read/{line_number}.
 func (n *Notifications) HandleMarkAsRead(w http.ResponseWriter, r *http.Request) {
 	lineNumber, _ := strconv.Atoi(r.PathValue("line_number"))
-	unlock := lockNotifications()
+	logPath := notificationsLogFor(r)
+	unlock := lockNotifications(logPath)
 	defer unlock()
-	lines, err := readNotificationLines()
+	lines, err := readNotificationLines(logPath)
 	if err != nil {
 		http.Error(w, "Log file not found", http.StatusBadRequest)
 		return
@@ -745,7 +756,7 @@ func (n *Notifications) HandleMarkAsRead(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if err := writeNotificationLines(lines); err != nil {
+	if err := writeNotificationLines(logPath, lines); err != nil {
 		http.Error(w, "Error marking notification as read: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -755,9 +766,10 @@ func (n *Notifications) HandleMarkAsRead(w http.ResponseWriter, r *http.Request)
 // HandleMarkAsUnread is the Undo next to an acknowledged notification
 func (n *Notifications) HandleMarkAsUnread(w http.ResponseWriter, r *http.Request) {
 	lineNumber, _ := strconv.Atoi(r.PathValue("line_number"))
-	unlock := lockNotifications()
+	logPath := notificationsLogFor(r)
+	unlock := lockNotifications(logPath)
 	defer unlock()
-	lines, err := readNotificationLines()
+	lines, err := readNotificationLines(logPath)
 	if err != nil {
 		http.Error(w, "Log file not found", http.StatusBadRequest)
 		return
@@ -768,7 +780,7 @@ func (n *Notifications) HandleMarkAsUnread(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	lines[idx] = markNotificationLineUnread(lines[idx])
-	if err := writeNotificationLines(lines); err != nil {
+	if err := writeNotificationLines(logPath, lines); err != nil {
 		http.Error(w, "Error marking notification as unread: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -827,7 +839,7 @@ func (n *Notifications) ResumeNotifications(w http.ResponseWriter, r *http.Reque
 
 // title of the notification at line_number, counted from the newest, so snooze doesn't need the raw title from the browser
 func notificationTitleForLine(lineNumber int) (string, bool) {
-	lines, err := readNotificationLines()
+	lines, err := readNotificationLines(NotificationsLogPath)
 	if err != nil || lineNumber < 1 || lineNumber > len(lines) {
 		return "", false
 	}
@@ -862,9 +874,9 @@ func (n *Notifications) HandleSnooze(w http.ResponseWriter, r *http.Request) {
 
 // unmuteNotifications ends the quiet time an acknowledge gave this title
 func unmuteNotifications(title string) {
-	unlock := lockNotifications()
+	unlock := lockNotifications(NotificationsLogPath)
 	defer unlock()
-	lines, err := readNotificationLines()
+	lines, err := readNotificationLines(NotificationsLogPath)
 	if err != nil {
 		return
 	}
@@ -885,7 +897,7 @@ func unmuteNotifications(title string) {
 	if !changed {
 		return
 	}
-	if err := writeNotificationLines(lines); err != nil {
+	if err := writeNotificationLines(NotificationsLogPath, lines); err != nil {
 		log.Printf("unmute %q: %v", title, err)
 	}
 }

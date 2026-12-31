@@ -674,20 +674,76 @@ func TestServeImportFromBackupCpanelPOSTIgnoresDirectAdminOptions(t *testing.T) 
 	}
 }
 
-func TestImportBackupNameReFor(t *testing.T) {
-	for name, want := range map[string][2]bool{
-		"bob_2024-01-15_10-30-00.tar.gz": {true, true},
-		"user.admin.bob.tar.zst":         {true, false},
-		"backup-Nov-28-2026-1.tar":       {true, false},
-		"bob.zip":                        {false, false},
-		"a b.tar.gz":                     {false, false},
+func TestImportBackupNameRe(t *testing.T) {
+	for name, want := range map[string]bool{
+		"bob_2024-01-15_10-30-00.tar.gz": true,
+		"user.admin.bob.tar.zst":         true,
+		"backup-Nov-28-2026-1.tar":       true,
+		"bob.zip":                        false,
+		"a b.tar.gz":                     false,
+		"a'b.tar.gz":                     false,
 	} {
-		if got := importBackupNameReFor(true).MatchString(name); got != want[0] {
-			t.Fatalf("admin upload %q = %v, want %v", name, got, want[0])
+		if got := importBackupNameRe.MatchString(name); got != want {
+			t.Fatalf("upload %q = %v, want %v", name, got, want)
 		}
-		if got := importBackupNameReFor(false).MatchString(name); got != want[1] {
-			t.Fatalf("reseller upload %q = %v, want %v", name, got, want[1])
+	}
+}
+
+// fakeGit makes git clone write script as cp-import.sh
+func fakeGit(t *testing.T, script string) {
+	t.Helper()
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "script"), []byte(script), 0644)
+	// git clone --branch podman <url> <dir>
+	os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\ncp '"+bin+"/script' \"$5/cp-import.sh\"\n"), 0755)
+	// without systemd-run the script is started as a child
+	os.WriteFile(filepath.Join(bin, "systemd-run"), []byte("#!/bin/sh\nexit 1\n"), 0755)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	orig := ImporterScriptsDir
+	ImporterScriptsDir = filepath.Join(t.TempDir(), "import-scripts")
+	t.Cleanup(func() { ImporterScriptsDir = orig })
+}
+
+func TestOldImportScriptNeverRunsForReseller(t *testing.T) {
+	ran := filepath.Join(t.TempDir(), "ran")
+	fakeGit(t, "# RESELLER_IMPORT=1\necho \"$@\" > "+ran+"\n")
+	cloneFailed, err := importerCloneAndRunImportScriptRun("cPanel", "/x/a.tar.gz", "basic", []string{importResellerFlag + "res1"})
+	if cloneFailed || err == nil || !strings.Contains(err.Error(), "resellers") {
+		t.Fatalf("expected a refusal, got %v %v", cloneFailed, err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if _, err := os.Stat(ran); err == nil {
+		t.Fatal("the old script ran for a reseller")
+	}
+	if left, _ := os.ReadDir(ImporterScriptsDir); len(left) != 0 {
+		t.Fatalf("expected the clone to be removed, got %v", left)
+	}
+}
+
+func TestImportScriptRunsInItsOwnFolder(t *testing.T) {
+	ran := filepath.Join(t.TempDir(), "ran")
+	fakeGit(t, "RESELLER_IMPORT=1\necho \"$@\" >> "+ran+"\n")
+	os.MkdirAll(filepath.Join(ImporterScriptsDir, "old"), 0700)
+	old := time.Now().Add(-2 * importScriptsKeep)
+	os.Chtimes(filepath.Join(ImporterScriptsDir, "old"), old, old)
+	for i := 0; i < 2; i++ {
+		if _, err := importerCloneAndRunImportScriptRun("cPanel", "/x/a.tar.gz", "basic", []string{importResellerFlag + "res1"}); err != nil {
+			t.Fatal(err)
 		}
+	}
+	if left, _ := os.ReadDir(ImporterScriptsDir); len(left) != 2 {
+		t.Fatalf("expected a folder for each import and the old one removed, got %v", left)
+	}
+	want := "--backup-location='/x/a.tar.gz' --plan-name='basic' --reseller=res1\n"
+	for i := 0; ; i++ {
+		got, _ := os.ReadFile(ran)
+		if string(got) == want+want {
+			return
+		}
+		if i > 50 {
+			t.Fatalf("unexpected script args %q", got)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
 

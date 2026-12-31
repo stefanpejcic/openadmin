@@ -17,7 +17,7 @@
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
          <div class="grow">
             <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Notifications</h1>
-            {{with .LastCheck}}
+            {{if .IsReseller}}<p class="text-sm text-gray-500 dark:text-gray-500">Problems on your accounts and your own limits.</p>{{else}}{{with .LastCheck}}
             {{if not .Ran}}
             <p id="sentinel-last-check" class="text-sm text-yellow-700 dark:text-yellow-500">Sentinel has not run any checks yet, make sure the <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">opencli sentinel</code> cron job is enabled.</p>
             {{else}}
@@ -25,6 +25,7 @@
                 Last check: {{.Ago}} ({{.At}})
                 {{if .Stale}}&middot; Sentinel has not run recently, check the <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">opencli sentinel</code> cron job.{{end}}
             </p>
+            {{end}}
             {{end}}
             {{end}}
          </div>
@@ -258,7 +259,7 @@ document.addEventListener('keydown', function (e) {
                     {{if .Categories}}
                     <select form="notifications-filter" name="category" onchange="this.form.submit()" aria-label="Filter by category" class="filter-select block min-w-0 truncate">
                         <option value="all">All categories</option>
-                        {{range .Categories}}<option value="{{.}}"{{if eq $.Category .}} selected{{end}}>{{if eq . "dns"}}DNS{{else}}{{titleWords .}}{{end}}</option>{{end}}
+                        {{range .Categories}}<option value="{{.}}"{{if eq $.Category .}} selected{{end}}>{{if eq . "dns"}}DNS{{else if eq . "ssl"}}SSL{{else}}{{titleWords .}}{{end}}</option>{{end}}
                     </select>
                     {{end}}
                 </div>
@@ -267,7 +268,7 @@ document.addEventListener('keydown', function (e) {
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
-                {{if .NotificationsPaused}}
+                {{if not .IsReseller}}{{if .NotificationsPaused}}
                 <form method="POST" action="/notifications/resume" class="flex items-center">
                     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
                     <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M18.5859 20H4.00016C3.72401 20 3.50016 19.7762 3.50016 19.5C3.50016 19.3918 3.53525 19.2866 3.60016 19.2L4.00016 18.6667V10C4.00016 8.67022 4.32462 7.41619 4.8987 6.31279L1.39355 2.80765L2.80777 1.39343L22.6068 21.1924L21.1925 22.6066L18.5859 20ZM6.40776 7.82185C6.14458 8.49707 6.00016 9.23169 6.00016 10V18H16.5859L6.40776 7.82185ZM20.0002 15.7858L18.0002 13.7858V10C18.0002 6.68633 15.3139 4.00003 12.0002 4.00003C10.9117 4.00003 9.89096 4.28986 9.01087 4.79655L7.55919 3.34486C8.8297 2.49537 10.3571 2.00003 12.0002 2.00003C16.4184 2.00003 20.0002 5.58176 20.0002 10V15.7858ZM9.50016 21H14.5002C14.5002 22.3807 13.3809 23.5 12.0002 23.5C10.6194 23.5 9.50016 22.3807 9.50016 21Z"/></svg><span>Paused until {{.NotificationsPausedUntil}}, resume</span></button>
@@ -287,6 +288,7 @@ document.addEventListener('keydown', function (e) {
                         <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Pause</button>
                     </div>
                 </form>
+                {{end}}
                 {{end}}
             <div id="tour-bulk-actions" class="flex gap-2">
                 <form method="POST" action="/notifications/mark_as_read/9999">
@@ -369,7 +371,7 @@ document.addEventListener('keydown', function (e) {
                                         {{if .ResolvedAt}}
                                         <span title="Resolved at {{.ResolvedAt}}" class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Resolved{{if .ResolvedAfter}} after {{.ResolvedAfter}}{{end}}</span>
                                         {{end}}
-                                        {{with .Category}}<span class="text-xs text-gray-500 dark:text-gray-500">{{if eq . "dns"}}DNS{{else}}{{titleWords .}}{{end}}</span>{{end}}
+                                        {{with .Category}}<span class="text-xs text-gray-500 dark:text-gray-500">{{if eq . "dns"}}DNS{{else if eq . "ssl"}}SSL{{else}}{{titleWords .}}{{end}}</span>{{end}}
                                         <time datetime="{{.Time}}" title="{{.Time}}" class="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.When}}</time>
                                     </div>
                                     {{if gt .Count 1}}<p class="mt-1 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.Count}}× · last {{.LastSeen}}</p>{{end}}
@@ -389,7 +391,7 @@ document.addEventListener('keydown', function (e) {
                                         <button type="submit" class="cursor-pointer font-medium text-gray-900 underline underline-offset-4 dark:text-gray-50">Undo</button>
                                     </form>
                                 {{end}}
-                                {{if .Snoozed}}<form method="post" action="/notifications/unsnooze/{{.Index}}" class="inline">
+                                {{if and .Snoozed (not $.IsReseller)}}<form method="post" action="/notifications/unsnooze/{{.Index}}" class="inline">
                                     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                                     <button type="submit" aria-label="Snoozed until {{.SnoozedUntil}}, unsnooze" class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20 cursor-pointer hover:bg-yellow-100 dark:hover:bg-yellow-400/20 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M18.5859 20H4.00016C3.72401 20 3.50016 19.7762 3.50016 19.5C3.50016 19.3918 3.53525 19.2866 3.60016 19.2L4.00016 18.6667V10C4.00016 8.67022 4.32462 7.41619 4.8987 6.31279L1.39355 2.80765L2.80777 1.39343L22.6068 21.1924L21.1925 22.6066L18.5859 20ZM6.40776 7.82185C6.14458 8.49707 6.00016 9.23169 6.00016 10V18H16.5859L6.40776 7.82185ZM20.0002 15.7858L18.0002 13.7858V10C18.0002 6.68633 15.3139 4.00003 12.0002 4.00003C10.9117 4.00003 9.89096 4.28986 9.01087 4.79655L7.55919 3.34486C8.8297 2.49537 10.3571 2.00003 12.0002 2.00003C16.4184 2.00003 20.0002 5.58176 20.0002 10V15.7858ZM9.50016 21H14.5002C14.5002 22.3807 13.3809 23.5 12.0002 23.5C10.6194 23.5 9.50016 22.3807 9.50016 21Z"/></svg>
@@ -400,7 +402,7 @@ document.addEventListener('keydown', function (e) {
                                     <summary aria-label="More actions for {{.Title}}" title="More actions" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8 list-none cursor-pointer"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M4.5 10.5C3.675 10.5 3 11.175 3 12C3 12.825 3.675 13.5 4.5 13.5C5.325 13.5 6 12.825 6 12C6 11.175 5.325 10.5 4.5 10.5ZM19.5 10.5C18.675 10.5 18 11.175 18 12C18 12.825 18.675 13.5 19.5 13.5C20.325 13.5 21 12.825 21 12C21 11.175 20.325 10.5 19.5 10.5ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></summary>
                                     <div role="menu" aria-label="Actions for {{.Title}}" class="nt-menu-list absolute right-0 top-full mt-1 w-56 z-50 rounded-md border border-gray-200 bg-white p-1 text-sm whitespace-normal shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">
                                         {{if .ManageHref}}<a role="menuitem" href="{{.ManageHref}}" class="nt-manage w-full flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 text-gray-900 dark:text-gray-50 font-medium">{{.ManageText}}</a>{{end}}
-                                        {{if not .Snoozed}}
+                                        {{if not (or .Snoozed $.IsReseller)}}
                                         <form method="post" action="/notifications/snooze/{{.Index}}" class="px-1 pb-1">
                                             <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                                             <p class="px-1 py-1 text-xs text-gray-500 dark:text-gray-500">Snooze for</p>

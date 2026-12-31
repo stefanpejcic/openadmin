@@ -201,7 +201,7 @@ function submitServiceAction(form, loadingMessage, onSettled) {
 {{if .Statuses}}
 {{range .Statuses}}{{$name := .Name}}{{$svc := .}}
                         <tr x-show="searchQuery === '' || $el.textContent.toLowerCase().includes(searchQuery.toLowerCase())" class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
-{{if and (eq $.LicenseType "Community") (or (hasPrefix $svc.RealName "openadmin_") (eq $svc.RealName "clamav"))}}{{template "bulk_row_empty"}}{{else}}{{$skip := ""}}{{if eq $svc.Label "up"}}{{$skip = "start"}}{{else if eq $svc.Label "down"}}{{$skip = "stop"}}{{end}}{{if eq $svc.RealName "admin"}}{{$skip = "stop,restart"}}{{end}}
+{{if and (eq $.LicenseType "Community") (or (hasPrefix $svc.RealName "openadmin_") (eq $svc.RealName "clamav"))}}{{template "bulk_row_empty"}}{{else}}{{$skip := ""}}{{if eq $svc.Label "up"}}{{$skip = "start"}}{{else if or (eq $svc.Label "down") (eq $svc.Label "ondemand")}}{{$skip = "stop"}}{{end}}{{if eq $svc.RealName "admin"}}{{$skip = "stop,restart"}}{{end}}
 {{template "bulk_row_checkbox" (dict "Key" (printf "%s:%s" $svc.Type $svc.RealName) "Label" $name "Skip" $skip)}}{{end}}
 
                             <td class="hidden relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400">
@@ -228,6 +228,8 @@ function submitServiceAction(form, loadingMessage, onSettled) {
           <span class="inline-flex items-center gap-1.5 text-sm text-gray-900 dark:text-gray-50"><span class="size-2 rounded-full bg-emerald-500" aria-hidden="true"></span>Active</span>
 {{else if eq $svc.Label "down"}}
           <span class="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-500"><span class="size-2 rounded-full bg-gray-400 dark:bg-gray-600" aria-hidden="true"></span>Inactive</span>
+{{else if eq $svc.Label "ondemand"}}
+          <span class="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-500" title="It runs only while files are scanned, to save memory"><span class="size-2 rounded-full bg-blue-500" aria-hidden="true"></span>Starts when needed</span>
 {{else}}
           <span class="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-500"><span class="size-2 rounded-full bg-gray-400 dark:bg-gray-600" aria-hidden="true"></span>Unknown</span>
 {{end}}
@@ -292,7 +294,7 @@ function submitServiceAction(form, loadingMessage, onSettled) {
                     :class="{ 'opacity-50 cursor-not-allowed': $store.actions.locked }"
                     @click="
                         const form = $el.closest('form');
-                        opConfirm('Stop {{jsq $svc.RealName}}? It stays down until you start it again.').then(ok => {
+                        opConfirm('Stop {{jsq $svc.RealName}}? {{if eq $svc.RealName "clamav"}}Scans in progress fail, the next one starts it again.{{else}}It stays down until you start it again.{{end}}').then(ok => {
                             if (!ok) return;
                             $store.actions.locked = true;
                             submitServiceAction(form, 'Stopping {{jsq $svc.RealName}}…');

@@ -341,6 +341,8 @@ type serviceStatusEntry struct {
 	RealName string `json:"real_name"`
 	Type     string `json:"type"`
 	Status   *bool  `json:"status"`
+	// stopped on purpose, the next scan starts it
+	OnDemand bool `json:"on_demand,omitempty"`
 }
 
 // status and control only, no version/port details
@@ -381,7 +383,8 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 			status = &up
 		}
 
-		statuses[displayName] = serviceStatusEntry{RealName: realName, Type: serviceType, Status: status}
+		onDemand := realName == "clamav" && (status == nil || !*status) && clamavStartsOnDemand()
+		statuses[displayName] = serviceStatusEntry{RealName: realName, Type: serviceType, Status: status, OnDemand: onDemand}
 	}
 
 	if r.URL.Query().Has("json") {
@@ -399,6 +402,9 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 			} else {
 				label = "down"
 			}
+		}
+		if entry.OnDemand {
+			label = "ondemand"
 		}
 		views = append(views, serviceStatusRow{Name: name, RealName: entry.RealName, Type: entry.Type, Label: label})
 	}

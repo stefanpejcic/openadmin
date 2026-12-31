@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,9 +10,11 @@ import (
 )
 
 // APIImport holds the /api/import handlers
-type APIImport struct{}
+type APIImport struct {
+	MySQL *sql.DB
+}
 
-// apiImportPanelDisplayNames lists the backup panel types /api/import/{panel_type} accepts, resellers only get openpanel
+// apiImportPanelDisplayNames lists the backup panel types /api/import/{panel_type} accepts
 var apiImportPanelDisplayNames = map[string]string{
 	"cpanel":      "cPanel",
 	"cyberpanel":  "CyberPanel",
@@ -40,10 +43,6 @@ func (a *APIImport) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 			return
 		}
 		reseller := actingReseller(r)
-		if reseller != "" && panelType != "openpanel" {
-			writeJSONError(w, http.StatusForbidden, "Resellers can only import OpenPanel backups.")
-			return
-		}
 		if panelType == "openpanel" {
 			if body.Path == "" {
 				writeJSONError(w, http.StatusBadRequest, "Backup path is required.")
@@ -76,6 +75,16 @@ func (a *APIImport) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 				writeJSONError(w, http.StatusBadRequest, sentenceFromErr(err))
 				return
 			}
+		}
+
+		if reseller != "" {
+			resolved, err := checkResellerImport(a.MySQL, reseller, body.Path, body.PlanName)
+			if err != nil {
+				writeJSONError(w, http.StatusForbidden, err.Error())
+				return
+			}
+			body.Path = resolved
+			extraArgs = append(extraArgs, importResellerFlag+reseller)
 		}
 
 		cloneFailed, err := importerCloneAndRunImportScriptRun(displayName, body.Path, body.PlanName, extraArgs)

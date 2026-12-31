@@ -29,6 +29,7 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	enabledModulesValue := strings.Join(body.EnabledModules, ",")
+	before := modulesEnabledList(ModulesConfigFilePath)
 
 	raw, err := os.ReadFile(ModulesConfigFilePath)
 	if err != nil {
@@ -52,7 +53,7 @@ func (a *APISettingsModules) handlePost(w http.ResponseWriter, r *http.Request) 
 	phpmyadminEnabled := hasModule(body.EnabledModules, "phpmyadmin")
 	syncPhpMyAdmin()
 	syncGavran()
-	updateServiceInDockerCompose("clamav", strings.Contains(enabledModulesValue, "malware_scan"))
+	syncClamav(before, hasModule(body.EnabledModules, "malware_scan"))
 	syncImunifyPanelGUI(enabledModulesValue)
 	setNotificationServiceMonitored("phpmyadmin", phpmyadminEnabled)
 

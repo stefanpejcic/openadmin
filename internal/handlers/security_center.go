@@ -1941,7 +1941,7 @@ func malwareScanRow(by map[string]secLayer) (SecRow, bool) {
 	r := SecRow{ID: "malware_scan", Stage: "inside", Name: "Malware scanner",
 		Does: "Scans user files for malware on a schedule and lets users run on-demand scans.",
 		Why:  "Detects malware that was uploaded before scanning was enabled or was missed by real-time scanning.",
-		Rec:  "One scanner is sufficient. Schedule a monthly scan outside peak hours in [ImunifyAV](/security/imunify/). ClamAV requires about 1 GB of memory and is not recommended on servers with less than 4 GB."}
+		Rec:  "One scanner is sufficient. Schedule a monthly scan outside peak hours in [ImunifyAV](/security/imunify/). ClamAV requires about 1 GB of memory while it scans and is not recommended on servers with less than 4 GB."}
 	var tools, now []string
 	if imu.State == "on" {
 		tools = append(tools, "ImunifyAV")
@@ -1949,7 +1949,11 @@ func malwareScanRow(by map[string]secLayer) (SecRow, bool) {
 	}
 	if clam.State == "on" {
 		tools = append(tools, "ClamAV")
-		now = append(now, "ClamAV is available for on-demand scans.")
+		if fc.flag("on_demand") && fc.str("container") != "running" {
+			now = append(now, "ClamAV is stopped and starts when a scan needs it.")
+		} else {
+			now = append(now, "ClamAV is available for on-demand scans.")
+		}
 		r.MemoryMB += clam.MemoryMB
 	}
 	if hasImu && imu.State != "missing" {

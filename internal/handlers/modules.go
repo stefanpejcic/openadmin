@@ -139,6 +139,7 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		}
 		sort.Strings(keys)
 		enabledModulesValue := strings.Join(keys, ",")
+		before := modulesEnabledList(ModulesConfigFilePath)
 
 		raw, err := os.ReadFile(ModulesConfigFilePath)
 		if err != nil {
@@ -167,7 +168,7 @@ func (m *Modules) ServeModules(w http.ResponseWriter, r *http.Request) {
 		syncPhpMyAdmin()
 		setNotificationServiceMonitored("phpmyadmin", phpmyadminEnabled)
 		syncGavran()
-		updateServiceInDockerCompose("clamav", hasModule(saved, "malware_scan"))
+		syncClamav(before, hasModule(saved, "malware_scan"))
 		syncImunifyPanelGUI(enabledModulesValue)
 
 		// added in 1.7.61 to generate rndc.key when dns module is enabled

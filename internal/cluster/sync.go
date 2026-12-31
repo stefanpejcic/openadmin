@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -75,7 +76,7 @@ func iniPath(file string) string {
 
 // classify says which group a key belongs to, "" means it never leaves this server, apply checks it too so a bad master can't write anywhere else
 func classify(key string) string {
-	if key == imunifyIgnoreKey {
+	if key == imunifyIgnoreKey || isImunifySetting(key) {
 		return GroupCore
 	}
 	if path, ok := strings.CutPrefix(key, filePrefix); ok {
@@ -150,6 +151,9 @@ func BuildSnapshot() (*Snapshot, error) {
 	if v, ok := imunifyIgnoreValue(); ok {
 		values[imunifyIgnoreKey] = v
 	}
+	if settings, ok := imunifySettingValues(); ok {
+		maps.Copy(values, settings)
+	}
 	return &Snapshot{Rev: snapshotRev(values), Values: values}, nil
 }
 
@@ -191,7 +195,7 @@ func diff(local, remote map[string]string, groups, pinned []string) []Change {
 		if group == "" || !hasString(groups, group) || local[k] == v {
 			continue
 		}
-		c := Change{Key: k, Group: group, Old: local[k], New: v, Pinned: hasString(pinned, k)}
+		c := Change{Key: k, Group: group, Old: local[k], New: v, Pinned: isPinned(pinned, k)}
 		changes = append(changes, c)
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].Key < changes[j].Key })
@@ -323,22 +327,23 @@ func (m *Manager) Pull(groups []string) (SyncResult, error) {
 		}
 	}
 	res.Applied = len(apply)
-	rev, listFailed := followRev(remote.Rev), ""
+	rev, failed, listFailed := followRev(remote.Rev), "", false
 	if len(apply) > 0 {
 		var ie imunifyError
 		if err := applyChanges(apply, st.FromMaster); errors.As(err, &ie) {
-			res.Applied--
-			rev, listFailed = "", ", "+ie.Error()
+			res.Applied -= ie.failed
+			rev, failed, listFailed = "", ", "+ie.Error(), ie.list != nil
 		} else if err != nil {
 			return SyncResult{}, m.recordSync(st.LastRev, err)
 		}
 		res.Services = planApply(apply).run()
 	}
-	if _, ok := local.Values[imunifyIgnoreKey]; !ok && imunifyInstalled() {
+	_, listRead := local.Values[imunifyIgnoreKey]
+	if _, settingsRead := local.Values[imunifyPrefix+"MALWARE_SCAN_SCHEDULE.interval"]; imunifyInstalled() && (!listRead || !settingsRead) {
 		// ImunifyAV didn't answer, follow mode tries again
 		rev = ""
 	}
-	res.Message = fmt.Sprintf("%d setting(s) applied, %d pinned and kept", res.Applied, res.Skipped) + listFailed
+	res.Message = fmt.Sprintf("%d setting(s) applied, %d pinned and kept", res.Applied, res.Skipped) + failed
 	if res.Applied > 0 {
 		Notify("Settings synced from the master", res.Message+".", "info")
 	}
@@ -349,7 +354,7 @@ func (m *Manager) Pull(groups []string) (SyncResult, error) {
 			owned[k] = v
 		}
 		for k, v := range fromMaster {
-			if !hasString(s.Pinned, k) && (k != imunifyIgnoreKey || listFailed == "") {
+			if !hasString(s.Pinned, k) && (k != imunifyIgnoreKey || !listFailed) {
 				owned[k] = v
 			}
 		}
@@ -371,7 +376,7 @@ func (m *Manager) recordSync(rev string, cause error) error {
 func backupDir() string { return filepath.Join(Dir, "backups") }
 
 // backup copies every file a change touches, a file that didn't exist yet is listed so rollback removes it
-func backup(paths []string, ignored *imunifyBackup, before map[string][]string) error {
+func backup(paths []string, imunify *imunifyBackup, before map[string][]string) error {
 	dir := filepath.Join(backupDir(), time.Now().Format("20060102-150405.000"))
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -400,8 +405,8 @@ func backup(paths []string, ignored *imunifyBackup, before map[string][]string) 
 	if err := writeJSONFile(filepath.Join(dir, fromMasterName), before); err != nil {
 		return err
 	}
-	if ignored != nil {
-		if err := writeJSONFile(filepath.Join(dir, imunifyBackupName), ignored); err != nil {
+	if imunify != nil {
+		if err := writeJSONFile(filepath.Join(dir, imunifyBackupName), imunify); err != nil {
 			return err
 		}
 	}
@@ -417,13 +422,18 @@ func backup(paths []string, ignored *imunifyBackup, before map[string][]string) 
 // applyChanges writes the changes, before is what the master owned in the merged lists until now, undo needs it
 func applyChanges(changes []Change, before map[string][]string) error {
 	touched := map[string]bool{}
-	var ignored *imunifyBackup
+	var ignored *Change
+	was, settings := map[string]string{}, map[string]string{}
 	for _, c := range changes {
 		if classify(c.Key) == "" {
 			return fmt.Errorf("refusing to sync %q", c.Key)
 		}
 		if c.Key == imunifyIgnoreKey {
-			ignored = &imunifyBackup{Old: c.Old, New: c.New}
+			ignored = &c
+			continue
+		}
+		if isImunifySetting(c.Key) {
+			was[c.Key], settings[c.Key] = c.Old, c.New
 			continue
 		}
 		if path, ok := strings.CutPrefix(c.Key, filePrefix); ok {
@@ -437,13 +447,20 @@ func applyChanges(changes []Change, before map[string][]string) error {
 	for p := range touched {
 		paths = append(paths, p)
 	}
-	if err := backup(paths, ignored, before); err != nil {
+	var imunify *imunifyBackup
+	if ignored != nil || len(settings) > 0 {
+		imunify = &imunifyBackup{Settings: was}
+		if ignored != nil {
+			imunify.Old, imunify.New = ignored.Old, ignored.New
+		}
+	}
+	if err := backup(paths, imunify, before); err != nil {
 		return fmt.Errorf("could not back up current settings: %w", err)
 	}
 
 	loaded := map[string]config.Data{}
 	for _, c := range changes {
-		if c.Key == imunifyIgnoreKey {
+		if c.Key == imunifyIgnoreKey || isImunifySetting(c.Key) {
 			continue
 		}
 		if path, ok := strings.CutPrefix(c.Key, filePrefix); ok {
@@ -468,10 +485,19 @@ func applyChanges(changes []Change, before map[string][]string) error {
 		}
 	}
 	// last, so a stopped ImunifyAV doesn't keep the other settings from applying
+	var ie imunifyError
 	if ignored != nil {
-		if err := changeImunifyIgnored(ignored.Old, ignored.New); err != nil {
-			return imunifyError{err}
+		if ie.list = changeImunifyIgnored(ignored.Old, ignored.New); ie.list != nil {
+			ie.failed++
 		}
+	}
+	if len(settings) > 0 {
+		if ie.settings = changeImunifySettings(settings); ie.settings != nil {
+			ie.failed += len(settings)
+		}
+	}
+	if ie.failed > 0 {
+		return ie
 	}
 	return nil
 }
@@ -510,7 +536,7 @@ func (m *Manager) Rollback() (name, services string, err error) {
 			}
 		}
 	}
-	listErr := undoImunifyIgnored(latest)
+	listErr := undoImunify(latest)
 	var fromMaster map[string][]string
 	raw, ownedErr := os.ReadFile(filepath.Join(latest, fromMasterName))
 	if ownedErr == nil {

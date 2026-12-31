@@ -64,6 +64,7 @@ type mailerSMTPConfig struct {
 	Debug         bool
 	// name the certificate is checked against when it isn't Server, localhost on a server whose mailserver has the panel hostname's cert
 	TLSName string
+	ReplyTo string
 }
 
 // localMailserverSMTP uses localhost without a login, the mailserver doesn't trust the public hostname
@@ -310,7 +311,7 @@ var mailerSendRun = func(cfg mailerSMTPConfig, to, subject, htmlBody string) err
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write([]byte(buildMIMEMessage(from, strings.Join(accepted, ", "), subject, htmlBody))); err != nil {
+	if _, err := w.Write([]byte(buildMIMEMessage(from, strings.Join(accepted, ", "), cfg.ReplyTo, subject, htmlBody))); err != nil {
 		w.Close()
 		return err
 	}
@@ -347,7 +348,7 @@ func isPartialSend(err error) bool {
 	return errors.As(err, &re) && !re.all
 }
 
-func buildMIMEMessage(from, to, subject, htmlBody string) string {
+func buildMIMEMessage(from, to, replyTo, subject, htmlBody string) string {
 	var b strings.Builder
 	// Date and Message-ID are required, amavis on the local mailserver bounces mail without them as BAD-HEADER
 	domain := "localhost"
@@ -360,6 +361,9 @@ func buildMIMEMessage(from, to, subject, htmlBody string) string {
 	fmt.Fprintf(&b, "Message-ID: <%x@%s>\r\n", id, domain)
 	fmt.Fprintf(&b, "From: %s\r\n", from)
 	fmt.Fprintf(&b, "To: %s\r\n", to)
+	if replyTo != "" {
+		fmt.Fprintf(&b, "Reply-To: %s\r\n", replyTo)
+	}
 	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("UTF-8", subject))
 	b.WriteString("MIME-Version: 1.0\r\n")
 	// quoted-printable keeps the long lines of the html templates under SMTP's 998 character limit
@@ -462,12 +466,10 @@ func parseEmailUsageItems(raw string) []emailUsageItem {
 	return items
 }
 
-// with no SMTP login set this sends unauthenticated through the local MTA as root@<hostname> instead of failing with 503
-func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
+// mailerSendConfig is the saved relay, else our mailserver if there is one, else plain SMTP to the local MTA
+func mailerSendConfig() mailerSMTPConfig {
 	cfg := loadMailerSMTPConfig()
-	serverHostname := generalHostname()
-
-	// no relay set: our mailserver if there is one, else plain SMTP to the local MTA, the form's ssl/tls/login defaults apply to neither
+	// the form's ssl/tls/login defaults don't apply to the local ones
 	if cfg.Server == "" {
 		local, ok := localMailserverSMTP()
 		if !ok {
@@ -482,8 +484,15 @@ func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if cfg.Username == "" {
-		cfg.DefaultSender = "root@" + serverHostname
+		cfg.DefaultSender = "root@" + generalHostname()
 	}
+	return cfg
+}
+
+// with no SMTP login set this sends unauthenticated through the local MTA as root@<hostname> instead of failing with 503
+func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
+	cfg := mailerSendConfig()
+	serverHostname := generalHostname()
 
 	// ParseMultipartForm since sentinel.sh sends --form-string multipart, ParseForm leaves an empty PostForm that makes every PostFormValue ""
 	r.ParseMultipartForm(32 << 20)

@@ -22,6 +22,20 @@ type LicensePage struct {
 	Sessions *auth.Manager
 	// MySQL is for how much of the Community limits is used, may be nil
 	MySQL *sql.DB
+	// Servers knows the servers of the cluster by ip, may be nil
+	Servers func() []LicenseServer
+}
+
+// LicenseServer is what the page shows for an ip the license works on
+type LicenseServer struct {
+	IP       string `json:"ip"`
+	Name     string `json:"name"`
+	Version  string `json:"version,omitempty"`
+	Accounts int    `json:"accounts"`
+	Domains  int    `json:"domains"`
+	Online   bool   `json:"online"`
+	Here     bool   `json:"here,omitempty"`
+	Paused   bool   `json:"paused,omitempty"`
 }
 
 // swapped in tests so opencli never runs
@@ -66,8 +80,10 @@ func (l *LicensePage) ServeLicense(w http.ResponseWriter, r *http.Request) {
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, l.Sessions),
 	}
-	if key == nil || key == "" {
-		up := enterpriseFeatures(r.Context())
+	up := enterpriseFeatures(r.Context())
+	if key != nil && key != "" {
+		data["Upgrade"], data["Counts"] = up, l.counts()
+	} else {
 		usage := l.communityUsage(up)
 		data["Upgrade"], data["Usage"], data["LimitReached"] = up, usage, anyLimitReached(usage)
 	}
@@ -129,6 +145,35 @@ func (s enterpriseSection) Short() string {
 		return v
 	}
 	return strings.Join(s.Features[:min(3, len(s.Features))], ", ")
+}
+
+// licenseSectionLinks is where an admin finds each section of features.json
+var licenseSectionLinks = map[string]string{
+	"Websites":     "/websites",
+	"Files":        "/services/ftp",
+	"Databases":    "/databases",
+	"Web servers":  "/settings/defaults",
+	"Accounts":     "/resellers",
+	"Domains":      "/domains",
+	"Emails":       "/emails/accounts",
+	"Integrations": "/settings/api",
+	"System":       "/settings/modules",
+}
+
+func (s enterpriseSection) Href() string { return licenseSectionLinks[s.Title] }
+
+// counts is what the server hosts now, a number that can't be read is left out
+func (l *LicensePage) counts() (out []communityLimit) {
+	if l.MySQL == nil {
+		return nil
+	}
+	for _, t := range [][2]string{{"Accounts", "users"}, {"Domains", "domains"}, {"Websites", "sites"}} {
+		c := communityLimit{Name: t[0]}
+		if l.MySQL.QueryRow("SELECT COUNT(*) FROM "+t[1]).Scan(&c.Used) == nil {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func anyLimitReached(limits []communityLimit) bool {
@@ -235,7 +280,11 @@ func (l *LicensePage) ServeLicenseInfo(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "Failed to retrieve license info")
 		return
 	}
-	writeJSON(w, map[string]string{"info": strings.TrimSpace(stdout)})
+	servers := []LicenseServer{}
+	if l.Servers != nil {
+		servers = append(servers, l.Servers()...)
+	}
+	writeJSON(w, map[string]interface{}{"info": strings.TrimSpace(stdout), "servers": servers})
 }
 
 // ServeLicenseVerify handles POST /license/verify.

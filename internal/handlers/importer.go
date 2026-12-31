@@ -217,14 +217,14 @@ var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName 
 	if err := os.Chmod(ImporterScriptsDir, 0700); err != nil {
 		return true, err
 	}
-	tempDir := filepath.Join(ImporterScriptsDir, displayName+"-to-OpenPanel")
-	repoURL := "https://github.com/stefanpejcic/" + displayName + "-to-OpenPanel"
-	importScript := filepath.Join(tempDir, "cp-import.sh")
-
-	// RemoveAll unlinks a symlink instead of following it
-	if err := os.RemoveAll(tempDir); err != nil {
+	removeOldImportScripts()
+	// a folder for each import, a second one would delete the script of an import that still runs
+	tempDir, err := os.MkdirTemp(ImporterScriptsDir, displayName+"-to-OpenPanel-")
+	if err != nil {
 		return true, err
 	}
+	repoURL := "https://github.com/stefanpejcic/" + displayName + "-to-OpenPanel"
+	importScript := filepath.Join(tempDir, "cp-import.sh")
 
 	var stderr strings.Builder
 	cloneCmd := exec.Command("git", "clone", "--branch", "podman", repoURL, tempDir)
@@ -235,7 +235,16 @@ var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName 
 			// git never ran, like when it's not installed, so stderr is empty and we use the exec error
 			msg = err.Error()
 		}
+		os.RemoveAll(tempDir)
 		return true, errors.New(msg)
+	}
+
+	// an older script has no checks for resellers
+	for _, arg := range extraArgs {
+		if strings.HasPrefix(arg, importResellerFlag) && !importScriptTakesResellers(importScript) {
+			os.RemoveAll(tempDir)
+			return false, fmt.Errorf("The %s import isn't available to resellers yet.", displayName)
+		}
 	}
 
 	args := []string{"bash", importScript,
@@ -245,6 +254,22 @@ var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName 
 		return false, err
 	}
 	return false, nil
+}
+
+// importScriptsKeep is longer than any import runs
+const importScriptsKeep = 7 * 24 * time.Hour
+
+// removeOldImportScripts deletes the clones of earlier imports
+func removeOldImportScripts() {
+	entries, _ := os.ReadDir(ImporterScriptsDir)
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil || (info.IsDir() && time.Since(info.ModTime()) < importScriptsKeep) {
+			continue
+		}
+		// RemoveAll unlinks a symlink instead of following it
+		os.RemoveAll(filepath.Join(ImporterScriptsDir, e.Name()))
+	}
 }
 
 // ServeImportFromBackup handles GET/POST /import/{panel_type}.
@@ -261,13 +286,6 @@ func (im *Importer) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 		backupPath := r.PostFormValue("path")
 		planName := r.PostFormValue("plan_name")
 		reseller := actingReseller(r)
-
-		// the cPanel, CyberPanel and DirectAdmin import scripts can't enforce reseller limits or ownership
-		if reseller != "" && panelType != "openpanel" {
-			auth.AddFlash(w, r, im.Sessions, "Resellers can only import OpenPanel backups.", "danger")
-			http.Redirect(w, r, "/user/import", http.StatusSeeOther)
-			return
-		}
 
 		if panelType == "openpanel" {
 			if backupPath == "" {
@@ -310,6 +328,17 @@ func (im *Importer) ServeImportFromBackup(w http.ResponseWriter, r *http.Request
 				http.Redirect(w, r, "/user/import", http.StatusSeeOther)
 				return
 			}
+		}
+
+		if reseller != "" {
+			resolved, err := checkResellerImport(im.MySQL, reseller, backupPath, planName)
+			if err != nil {
+				_ = auth.AddFlash(w, r, im.Sessions, err.Error(), "danger")
+				http.Redirect(w, r, "/user/import", http.StatusSeeOther)
+				return
+			}
+			backupPath = resolved
+			extraArgs = append(extraArgs, importResellerFlag+reseller)
 		}
 
 		cloneFailed, err := importerCloneAndRunImportScriptRun(displayName, backupPath, planName, extraArgs)
@@ -431,7 +460,7 @@ var importerBackupPatterns = []*regexp.Regexp{
 // looks for backup files directly in /, /home and /root
 func (im *Importer) ServeListBackupFiles(w http.ResponseWriter, r *http.Request) {
 	if reseller := actingReseller(r); reseller != "" {
-		writeJSON(w, listUploadedBackups(reseller, false))
+		writeJSON(w, listUploadedBackups(reseller))
 		return
 	}
 
@@ -465,7 +494,7 @@ func (im *Importer) ServeListBackupFiles(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if u := actingUsername(r); u != "" {
-		backups = append(backups, listUploadedBackups(u, true)...)
+		backups = append(backups, listUploadedBackups(u)...)
 	}
 	writeJSON(w, backups)
 }

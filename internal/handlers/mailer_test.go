@@ -664,7 +664,7 @@ func TestServeSendEmailPartialSendStillSucceeds(t *testing.T) {
 
 func TestBuildMIMEMessageHasRequiredHeaders(t *testing.T) {
 	long := strings.Repeat("x", 3000)
-	msg := buildMIMEMessage("root@s1.example.com", "a@b.com", "Dnevni izveštaj", "<p>"+long+"</p>")
+	msg := buildMIMEMessage("root@s1.example.com", "a@b.com", "", "Dnevni izveštaj", "<p>"+long+"</p>")
 	for _, want := range []string{"\r\nDate: ", "Message-ID: <", "@s1.example.com>", "Subject: =?UTF-8?q?", "Content-Transfer-Encoding: quoted-printable"} {
 		if !strings.Contains("\r\n"+msg, want) {
 			t.Fatalf("missing %q in %q", want, msg[:300])

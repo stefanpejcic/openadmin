@@ -29,6 +29,9 @@ const webserversTestCompose = `services:
   varnish:
     image: varnish
     ports: ["${HTTP_PORT}"]
+  mysql:
+    image: mysql
+    ports: "${MYSQL_PUBLISH:-}"
 `
 
 func TestWebserverServicesInComposeData(t *testing.T) {

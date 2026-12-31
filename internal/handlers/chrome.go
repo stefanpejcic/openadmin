@@ -131,7 +131,10 @@ func buildChrome(r *http.Request, title string) webtemplates.Chrome {
 	unread := 0
 	serviceDown := ""
 	var restartMessages []string
-	if !isReseller {
+	if isReseller {
+		entries, _ := readNotificationsOf(notificationsLogFor(r))
+		unread, _ = unreadNotificationSummary(entries)
+	} else {
 		// count every unread one, capping at the last 5 lines made the badge stop making sense, the sidebar still shows 20+ above 30
 		entries, _ := readNotifications()
 		unread, serviceDown = unreadNotificationSummary(entries)

@@ -103,6 +103,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // both are there only with a key saved
     if (!document.querySelector('.btn-verify')) return;
+    const keyField = document.querySelector('#license-key'), showKey = document.querySelector('#license-key-show');
+    const setKeyHidden = hidden => {
+        keyField.toggleAttribute('data-hidden', hidden);
+        showKey.textContent = hidden ? 'Show' : 'Hide';
+        showKey.setAttribute('aria-pressed', String(!hidden));
+    };
+    showKey.addEventListener('click', () => setKeyHidden(!keyField.hasAttribute('data-hidden')));
+    // a new key is typed in the open
+    keyField.addEventListener('input', () => setKeyHidden(false));
     document.querySelector('.btn-verify').addEventListener('click', function (event) {
         event.preventDefault();
         this.disabled = true;
@@ -151,6 +160,7 @@ function verifyLicense() {
     const problem = () => {
         licenseStatus('bg-yellow-500', 'Not confirmed');
         document.getElementById('license-servers').classList.add('hidden');
+        document.getElementById('license-renews').hidden = true;
         box.innerHTML = `<p class="text-sm text-gray-600 dark:text-gray-400">${escapeHtml(text)}</p>`;
     };
     fetch('/license/info')
@@ -163,22 +173,25 @@ function verifyLicense() {
         document.getElementById('license-type').textContent = 'OpenPanel ' + (info['License Type'] || 'Enterprise').replace(/ License$/i, '');
         licenseStatus(due ? 'bg-yellow-500' : 'bg-emerald-500', due ? 'Active, due soon' : 'Active');
         const owner = [info['Owner'], info['Company Name']].filter(Boolean).join(', ');
-        const facts = [['Owner', owner], ['Email', info['Email']], ['Billing', info['Billing Cycle']],
-            ['Since', licenseDate(info['Registration Date'])], ['Next due date', licenseDate(info['Next Due Date']) || 'Never']];
+        const since = licenseDate(info['Registration Date']), renews = licenseDate(info['Next Due Date']), name = info['Company Name'] || info['Owner'];
+        if (name) document.getElementById('license-owner').textContent = `Licensed to ${name}${since ? ', customer since ' + since : ''}.`;
+        const renewBox = document.getElementById('license-renews');
+        renewBox.querySelector('dd').textContent = renews || 'Never';
+        renewBox.querySelector('small').textContent = renews ? info['Billing Cycle'] || '' : 'No due date';
+        renewBox.hidden = false;
+        const facts = [['Owner', owner], ['Email', info['Email']]];
         box.innerHTML = '<dl class="flex flex-wrap gap-x-8 gap-y-4">' + facts.filter(f => f[1]).map(f =>
             `<div class="min-w-0"><dt class="text-sm text-gray-500 dark:text-gray-500">${escapeHtml(f[0])}</dt><dd class="mt-1 break-words text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-50">${escapeHtml(f[1])}</dd></div>`
         ).join('') + '</dl>';
         const here = document.getElementById('license_info').dataset.serverIp;
         const ips = String(info['Valid IP'] || '').split(',').map(ip => ip.trim()).filter(Boolean).sort((a, b) => (b === here) - (a === here));
-        document.getElementById('license-ips').innerHTML = '<ul class="divide-y divide-gray-200 overflow-hidden rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">' + ips.map(ip =>
-            `<li class="flex items-center justify-between gap-4 px-4 py-2.5 tabular-nums text-gray-900 dark:text-gray-50">${escapeHtml(ip)}${ip === here ? '<span class="text-xs font-medium text-gray-500 dark:text-gray-500">This server</span>' : ''}</li>`
-        ).join('') + '</ul>';
+        document.getElementById('license-ips').innerHTML = licenseServers(ips, response.servers || [], here);
         document.getElementById('license-servers').classList.toggle('hidden', !ips.length);
         // free accounts don't get ticket support, they go to github discussions like the community edition
         const supportLink = document.getElementById('license-support-link');
         if (supportLink && /free/i.test(info['Billing Cycle'] || '')) {
             supportLink.href = 'https://github.com/stefanpejcic/OpenPanel/discussions';
-            supportLink.firstElementChild.textContent = 'Ask on GitHub Discussions';
+            supportLink.textContent = 'Ask on GitHub Discussions';
         }
         document.getElementById('license-due-warning').classList.toggle('hidden', !due);
         document.getElementById('license-due-warning-title').textContent = due;
@@ -191,6 +204,24 @@ function verifyLicense() {
         verifyButton.innerHTML = 'Re-verify';
         verifyButton.disabled = false;
     });
+}
+
+// a server of this cluster shows what's known about it, any other licensed address only its ip
+function licenseServers(ips, known, here) {
+    const icon = '<span class="inline-grid size-9 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-50" aria-hidden="true"><svg class="remixicon size-4.5" viewBox="0 0 24 24" fill="currentColor"><path d="M5 11H19V5H5V11ZM21 4V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V4C3 3.44772 3.44772 3 4 3H20C20.5523 3 21 3.44772 21 4ZM19 13H5V19H19V13ZM7 15H10V17H7V15ZM7 7H10V9H7V7Z"/></svg></span>';
+    const count = (n, word) => `${Number(n).toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+    let others = 0;
+    const rows = ips.map(ip => {
+        const s = known.find(k => k.ip === ip), local = s ? s.here : ip === here;
+        if (!s && !local) others++;
+        const badge = local ? '<span class="lic-badge">This server</span>' : '';
+        const facts = !s ? [] : s.online ? [s.version && 'Version ' + s.version, count(s.accounts, 'account'), count(s.domains, 'domain')] : [];
+        const state = !s ? '' : `<span class="flex items-center gap-2"><span class="size-2 shrink-0 rounded-full ${s.online ? 'bg-emerald-500' : s.paused ? 'bg-gray-400' : 'bg-red-500'}" aria-hidden="true"></span>${s.online ? 'Online' : s.paused ? 'Paused' : 'Offline'}</span>`;
+        return `<li class="lic-server">${icon}<div class="min-w-0 flex-1"><p class="flex flex-wrap items-center gap-2 font-medium text-gray-900 dark:text-gray-50"><span class="min-w-0 break-words">${escapeHtml(s && s.name ? s.name : ip)}</span>${badge}</p>`
+            + `<p class="lic-facts text-gray-500 dark:text-gray-500">${[s && s.name && s.name !== ip ? ip : '', ...facts].filter(Boolean).map(f => `<span>${escapeHtml(f)}</span>`).join('')}</p></div>${state}</li>`;
+    }).join('');
+    const hint = others ? `<p class="mt-3 text-gray-500 dark:text-gray-500">Add ${others === 1 ? 'the other server' : 'the other servers'} to a <a href="/server/cluster" class="text-blue-500 hover:underline hover:underline-offset-4">cluster</a> to see and manage ${others === 1 ? 'it' : 'them'} from here.</p>` : '';
+    return `<ul class="divide-y divide-gray-200 overflow-hidden rounded-md border border-gray-200 text-gray-600 dark:divide-gray-800 dark:border-gray-800 dark:text-gray-400">${rows}</ul>${hint}`;
 }
 
 function escapeHtml(s) {

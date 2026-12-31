@@ -1037,8 +1037,8 @@ func (m *Manager) fetchLocalPage(r *http.Request, next http.Handler) []byte {
 // mergePage is the backend side of every list showing all servers, the active server's page is what the visitor keeps
 var userPageRe = regexp.MustCompile(`^/users/([^/]+)$`)
 
-// transferPicker offers the cluster's members on the account's transfer form, the ssh fields stay for a server outside it
-func (m *Manager) transferPicker(page []byte, account, activeID string) []byte {
+// transferPicker offers the cluster's members on the account's transfer form, the ssh fields stay for a server outside it, no resellerLabel hides that choice
+func (m *Manager) transferPicker(page []byte, account, activeID, resellerLabel string) []byte {
 	at := bytes.Index(page, []byte(`id="transfer-form"`))
 	if at < 0 {
 		return page
@@ -1069,7 +1069,13 @@ func (m *Manager) transferPicker(page []byte, account, activeID string) []byte {
 		}
 		add(n.ID, n.Name, online)
 	}
-	b.WriteString(`</select></div><div id="cluster-transfer-member" class="mt-4" style="display:none"><label class="text-sm font-medium" for="cluster-transfer-reseller">If the account belongs to a reseller</label><select id="cluster-transfer-reseller" class="mt-2 mb-3 relative block w-full appearance-none rounded-md border px-2.5 py-2 shadow-xs outline-none sm:text-sm border-gray-300 dark:border-gray-800 text-gray-900 dark:text-gray-50 bg-white dark:bg-gray-950"><option value="copy">Copy its reseller to the new server</option><option value="drop">Leave it without a reseller</option></select><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="cluster-transfer-live" checked> Live: stop the account for the final copy and forward its websites until DNS moves</label><button type="button" id="cluster-transfer-start" class="mt-3 relative inline-flex items-center justify-center whitespace-nowrap rounded-md border px-3 py-2 text-center text-sm font-medium shadow-xs border-transparent bg-black text-white hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 cursor-pointer">Start move</button><div id="cluster-transfer-result" role="status" class="mt-2 text-sm text-gray-600 dark:text-gray-400"></div></div></div>`)
+	b.WriteString(`</select></div><div id="cluster-transfer-member" class="mt-4" style="display:none">`)
+	hide := ""
+	if resellerLabel == "" {
+		hide = " hidden"
+	}
+	fmt.Fprintf(&b, `<div%s><label class="text-sm font-medium" for="cluster-transfer-reseller">%s</label>`, hide, html.EscapeString(resellerLabel))
+	b.WriteString(`<select id="cluster-transfer-reseller" class="mt-2 mb-3 relative block w-full appearance-none rounded-md border px-2.5 py-2 shadow-xs outline-none sm:text-sm border-gray-300 dark:border-gray-800 text-gray-900 dark:text-gray-50 bg-white dark:bg-gray-950"><option value="copy">Copy its reseller to the new server</option><option value="drop">Leave it without a reseller</option></select></div><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="cluster-transfer-live" checked> Live: websites switch to the new server at the end, visitors only wait a few seconds. The account is then suspended on the old server, which forwards them until you delete it there</label><button type="button" id="cluster-transfer-start" class="mt-3 relative inline-flex items-center justify-center whitespace-nowrap rounded-md border px-3 py-2 text-center text-sm font-medium shadow-xs border-transparent bg-black text-white hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 cursor-pointer">Start move</button><div id="cluster-transfer-result" role="status" class="mt-2 text-sm text-gray-600 dark:text-gray-400"></div></div></div>`)
 	out := make([]byte, 0, len(page)+b.Len())
 	out = append(out, page[:at]...)
 	out = append(out, b.String()...)
@@ -1451,7 +1457,18 @@ func (m *Manager) mergePageBody(page []byte, r *http.Request, activeID, activeNa
 		return m.serverPicker(page, r.URL.Path, activeID, u)
 	}
 	if match := userPageRe.FindStringSubmatch(r.URL.Path); match != nil {
-		return m.transferPicker(page, match[1], activeID)
+		if !bytes.Contains(page, []byte(`id="transfer-form"`)) {
+			return page
+		}
+		label := "If the account belongs to a reseller"
+		var info accountInfo
+		if m.call(activeID, "account_info", accountArgs{Account: match[1]}, &info) == nil {
+			label = ""
+			if info.Owner != "" && info.Owner != "root" {
+				label = "This account belongs to the reseller " + info.Owner
+			}
+		}
+		return m.transferPicker(page, match[1], activeID, label)
 	}
 	if !tablesMerge(r.URL.Path) || !bytes.Contains(page, []byte("<table")) {
 		// totals, pickers and top lists still add up every server where the page marks them

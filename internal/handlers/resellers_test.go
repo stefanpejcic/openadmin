@@ -442,7 +442,7 @@ func TestServeAccountAllowedForReseller(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
 	}
-	if !strings.Contains(string(body), "Change your reseller account password.") {
+	if !strings.Contains(string(body), "what the users of your accounts see in OpenPanel.") {
 		t.Fatalf("expected self-service copy, got %s", truncate(string(body)))
 	}
 	if !strings.Contains(string(body), `name="logo_url"`) {

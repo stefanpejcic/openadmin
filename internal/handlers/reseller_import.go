@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bufio"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -11,24 +12,17 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+
+	"openadmin/internal/paneldb"
 )
 
 // ImportUploadDir holds uploaded backups, one folder per OpenAdmin account, a reseller can only restore from their own folder
 var ImportUploadDir = "/home/reseller_imports"
 
-var importBackupNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.tar\.gz$`)
+// DirectAdmin backups can be .tar.zst or a plain .tar, the others are .tar.gz
+var importBackupNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.tar(\.gz|\.zst)?$`)
 
-// admins can also upload DirectAdmin backups, which can be .tar.zst or a plain .tar
-var importAdminBackupNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.tar(\.gz|\.zst)?$`)
-
-func importBackupNameReFor(admin bool) *regexp.Regexp {
-	if admin {
-		return importAdminBackupNameRe
-	}
-	return importBackupNameRe
-}
-
-// opencli user-restore writes this line near the top of the log for reseller restores
+// opencli user-restore and the import scripts write this line near the top of the log of a reseller's import
 var importLogResellerRe = regexp.MustCompile(`^\[[^\]]+\] Reseller: (\S+)$`)
 
 func importUploadDirFor(username string) string {
@@ -57,17 +51,45 @@ func resolveResellerBackup(reseller, path string) (string, error) {
 	return real, nil
 }
 
-// listUploadedBackups lists the backups in a user's upload folder, .tar.gz only for resellers
-func listUploadedBackups(username string, admin bool) []string {
+// importResellerFlag tells an import script whose account to make, it checks the reseller's limits and the owners of the domains
+const importResellerFlag = "--reseller="
+
+// checkResellerImport returns the real path of the backup when it's the reseller's own upload and the plan is one of theirs
+func checkResellerImport(db *sql.DB, reseller, path, planName string) (string, error) {
+	resolved, err := resolveResellerBackup(reseller, path)
+	if err != nil {
+		return "", err
+	}
+	plans, err := paneldb.GetAllPlans(db, resellerPlanScope(reseller))
+	if err != nil {
+		return "", errors.New("Can't check your plans, try again.")
+	}
+	for _, p := range plans {
+		if name, _ := p["name"].(string); name == planName {
+			return resolved, nil
+		}
+	}
+	return "", errors.New("The plan isn't one of yours.")
+}
+
+var importScriptResellerRe = regexp.MustCompile(`(?m)^RESELLER_IMPORT=1$`)
+
+// importScriptTakesResellers is false for a script from before imports by resellers
+func importScriptTakesResellers(path string) bool {
+	raw, err := os.ReadFile(path)
+	return err == nil && importScriptResellerRe.Match(raw)
+}
+
+// listUploadedBackups lists the backups in a user's upload folder
+func listUploadedBackups(username string) []string {
 	dir := importUploadDirFor(username)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return []string{}
 	}
-	nameRe := importBackupNameReFor(admin)
 	out := []string{}
 	for _, e := range entries {
-		if e.Type().IsRegular() && nameRe.MatchString(e.Name()) {
+		if e.Type().IsRegular() && importBackupNameRe.MatchString(e.Name()) {
 			out = append(out, filepath.Join(dir, e.Name()))
 		}
 	}
@@ -135,14 +157,9 @@ func saveImportUpload(r *http.Request, username string) (string, error) {
 			continue
 		}
 		name := filepath.Base(part.FileName())
-		admin := actingReseller(r) == ""
-		if !importBackupNameReFor(admin).MatchString(name) {
+		if !importBackupNameRe.MatchString(name) {
 			part.Close()
-			kind := "a .tar.gz file"
-			if admin {
-				kind = "a .tar.gz, .tar.zst or .tar file"
-			}
-			return "", errors.New("The backup has to be " + kind + ", with only letters, numbers, dots, dashes and underscores in its name.")
+			return "", errors.New("The backup has to be a .tar.gz, .tar.zst or .tar file, with only letters, numbers, dots, dashes and underscores in its name.")
 		}
 		dir := importUploadDirFor(username)
 		if err := os.MkdirAll(dir, 0700); err != nil {

@@ -472,6 +472,67 @@
 {{template "bulk_bar" .}}
 </div>
 
+<!-- One email to the selected or all accounts, opened by the bulk bar's Send message action -->
+<div x-data="bulkMessageModal()" @open-bulk-message.window="show($event.detail.items)" x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @click.self="if (!busy) open = false" @keydown.escape.window="if (!busy) open = false" role="dialog" aria-modal="true" aria-labelledby="users-message-title" x-trap.noscroll="open"
+     x-transition:enter="transition duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0">
+  <form @submit.prevent="send()" class="w-full max-w-lg rounded-md border border-gray-200 bg-white text-left shadow-lg dark:border-gray-900 dark:bg-raised">
+    <div class="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-4 dark:border-gray-900">
+      <div class="min-w-0">
+        <h3 id="users-message-title" class="text-base font-semibold text-gray-900 dark:text-gray-50">Send a message to <span x-text="all ? {{.TotalUsers}} : items.length"></span> account(s)</h3>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Each account gets its own email. Accounts without an email address are skipped.</p>
+        <p x-show="!all" class="mt-2 break-words text-xs text-gray-500 dark:text-gray-500" x-text="items.slice(0, 20).join(', ') + (items.length > 20 ? ', +' + (items.length - 20) : '')"></p>
+      </div>
+      <button type="button" @click="if (!busy) open = false" aria-label="Close" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5"><path d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"/></svg></button>
+    </div>
+    <div class="space-y-4 px-6 py-4">
+      <div>
+        <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="message_subject">Subject <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+        <input type="text" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2" id="message_subject" x-model="subject" required maxlength="150">
+      </div>
+      <div>
+        <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="message_text">Message <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+        <textarea class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2" id="message_text" x-model="message" rows="8" required maxlength="10000"></textarea>
+      </div>
+      <div>
+        <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="message_reply_to">Reply-to address{{if .IsReseller}} <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span>{{end}}</label>
+        <input type="email" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2" id="message_reply_to" x-model="replyTo" {{if .IsReseller}}required{{end}} placeholder="support@example.com">
+        <p class="mt-2 text-xs text-gray-500 dark:text-gray-500">The email is sent from this server's address, replies go here.</p>
+      </div>
+      <label for="message_all" class="inline-flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-50"><input type="checkbox" id="message_all" x-model="all"> Send to all {{.TotalUsers}} accounts</label>
+      <div x-show="error" role="alert" class="flex gap-3 rounded-md p-4 text-sm bg-red-50 text-red-900 dark:bg-red-950/70 dark:text-red-500">
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 10.5858L9.17157 7.75736L7.75736 9.17157L10.5858 12L7.75736 14.8284L9.17157 16.2426L12 13.4142L14.8284 16.2426L16.2426 14.8284L13.4142 12L16.2426 9.17157L14.8284 7.75736L12 10.5858Z"/></svg>
+        <span x-text="error"></span>
+      </div>
+    </div>
+    <div class="flex flex-col-reverse gap-2 border-t border-gray-200 px-6 py-4 sm:flex-row sm:justify-end dark:border-gray-900">
+      <button type="button" x-bind:disabled="busy" @click="open = false" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Cancel</button>
+      <button type="submit" :disabled="busy" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500"><span x-show="busy" class="inline-flex"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="remixicon size-4 shrink-0 animate-spin"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span x-text="progress ? 'Sending ' + progress : 'Send message'">Send message</span></button>
+    </div>
+  </form>
+</div>
+<script>
+function bulkMessageModal() {
+    return {
+        open: false, busy: false, all: false, items: [], subject: '', message: '', replyTo: {{.ReplyTo}}, error: '', progress: '',
+        show(items) {
+            this.items = items; this.open = true; this.all = false; this.error = '';
+        },
+        async send() {
+            this.busy = true; this.error = '';
+            try {
+                await bulkPost('/users/message', { items: this.all ? [] : this.items, all: this.all, subject: this.subject, message: this.message, reply_to: this.replyTo },
+                    (done, total) => { this.progress = done + ' / ' + total; });
+                // the banner after the reload lists who got it and who was skipped
+                window.location.reload();
+            } catch (e) {
+                this.error = e.message || 'The message could not be sent.';
+                this.busy = false; this.progress = '';
+            }
+        }
+    };
+}
+</script>
+
 <!-- Transfer to another server, opened by the bulk bar's Transfer action -->
 <div x-data="bulkTransferModal()" @open-bulk-transfer.window="show($event.detail.items)" x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @click.self="open = false" @keydown.escape.window="open = false" role="dialog" aria-modal="true" aria-labelledby="users-list-dialog-1-title" x-trap.noscroll="open"
      x-transition:enter="transition duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0">

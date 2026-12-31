@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -207,6 +208,9 @@ func (u *Users) updateUserReseller(username, newReseller string) (ok bool, errMs
 		if err := u.MySQL.QueryRow(`SELECT COUNT(*) FROM users WHERE owner = ?`, newReseller).Scan(&currentAccounts); err == nil {
 			saveResellerAccounts(newReseller, currentAccounts)
 		}
+	}
+	if ok, out := syncAccountOwner(username); !ok {
+		log.Printf("owner of %s changed, but not its branding: %s", username, out)
 	}
 	return true, ""
 }

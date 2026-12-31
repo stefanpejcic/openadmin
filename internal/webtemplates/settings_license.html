@@ -19,12 +19,36 @@
         </div>
         <div class="flex flex-none items-center gap-2">
             {{if not .Key}}<a href="#key" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">I have a key</a>{{end}}
-            <a target="_blank" rel="noopener" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" href="https://my.openpanel.com/clientarea.php?action=products">my.openpanel.com<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
+            {{if not .Key}}<a target="_blank" rel="noopener" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" href="https://my.openpanel.com/clientarea.php?action=products">my.openpanel.com<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>{{end}}
         </div>
     </header>
 </div>
 
 <div id="license-alerts" aria-live="polite"></div>
+
+{{if .Key}}<link rel="stylesheet" href="{{asset "/static/pages/intro.css"}}">
+<div data-intro id="license-panel" class="rounded-lg dark">
+    <div class="lic-top">
+        <div style="flex:1 1 320px;min-width:0">
+            <p class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400" role="status"><span id="license-dot" class="size-2 shrink-0 rounded-full bg-gray-300 dark:bg-gray-700" aria-hidden="true"></span><span id="license-status">Checking…</span></p>
+            <h2 id="license-type" class="lic-name">OpenPanel Enterprise</h2>
+            <p id="license-owner" class="text-sm leading-6 text-gray-500 dark:text-gray-500">Unlimited accounts, domains and websites on this server.</p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px">
+            <a id="license-support-link" href="https://my.openpanel.com/submitticket.php?step=2&amp;deptid=2" target="_blank" rel="noopener" class="rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-black bg-black text-white hover:bg-gray-800 dark:border-gray-50 dark:bg-gray-50 dark:text-gray-900">Open a support ticket</a>
+            <a href="https://my.openpanel.com/clientarea.php?action=products" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900">Manage license<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
+        </div>
+    </div>
+    <dl class="lic-part lic-stats">
+        {{range .Counts}}<div><dt>{{.Name}}</dt><dd>{{.Used}}</dd><small>No limit</small></div>{{end}}
+        <div id="license-renews" hidden><dt>Renews</dt><dd></dd><small></small></div>
+    </dl>
+    {{with .Upgrade}}{{if .Sections}}<div class="lic-part"><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Included in your license</h2>
+        <div class="lic-links">
+            {{range .Sections}}{{if .Href}}<a href="{{.Href}}" class="lic-link"><span class="inline-grid size-9 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-900 dark:bg-gray-950 dark:text-gray-50" aria-hidden="true"><svg class="remixicon size-4.5" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span><span class="min-w-0"><span class="lic-t">{{.Title}}</span><span class="lic-d">{{.Short}}</span></span></a>{{else}}<div class="lic-link"><span class="inline-grid size-9 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-900 dark:bg-gray-950 dark:text-gray-50" aria-hidden="true"><svg class="remixicon size-4.5" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span><span class="min-w-0"><span class="lic-t">{{.Title}}</span><span class="lic-d">{{.Short}}</span></span></div>{{end}}{{end}}
+        </div></div>{{end}}{{end}}
+</div>
+{{end}}
 
 {{if not .Key}}<link rel="stylesheet" href="{{asset "/static/pages/intro.css"}}">
 <div data-intro id="enterprise-upgrade" class="rounded-lg dark" style="position:relative">{{with .Upgrade}}{{if .PriceYear}}<span class="lic-c"><span class="lic-coupon lic-off" id="lic-coupon"><span class="lic-stub"><svg class="lic-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg><span class="lic-msg">2 months free</span></span><span class="lic-body" aria-hidden="true">-17% yearly</span></span></span>{{end}}{{end}}<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px 48px"><div style="flex:1 1 320px;min-width:0"><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Upgrade to Enterprise</h2><p class="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-500">Unlimited accounts, domains and websites, with emails, resellers, the API and more. Need more room? Add servers and manage them all from one panel.</p><p class="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-500">Your accounts and settings stay as they are.</p><p style="margin-top:16px"><a style="font-size:14px" href="https://openpanel.com/enterprise/" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-medium text-gray-900 dark:text-gray-50"><span style="border-bottom:1px solid #a3a3a3">Compare editions</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-3.5 shrink-0"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"></path></svg></a></p></div><div style="max-width:100%">{{with .Upgrade}}{{if .PriceYear}}<p style="margin-bottom:12px;color:#fafafa"><span style="font-size:24px;line-height:32px;font-weight:600">{{.PriceYear}}</span> <span style="font-size:14px;color:#a3a3a3">/ year per server</span></p>{{end}}{{end}}<div style="display:flex;flex-wrap:wrap;gap:12px"><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license&amp;billingcycle=annually&amp;skipconfig=1" target="_blank" rel="noopener" class="rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-black bg-black text-white hover:bg-gray-800 dark:border-gray-50 dark:bg-gray-50 dark:text-gray-900">Buy a license</a><a href="#key" class="rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900">Enter a key</a></div></div></div>{{if .LimitReached}}<div id="lic-limits" class="lic-part"><h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Community limits on this server</h2><div style="display:flex;flex-wrap:wrap;gap:20px 48px;margin-top:16px">{{range .Usage}}{{if ge .Used 0}}<div class="lic-l {{if ge .Percent 90}}lic-r{{else if ge .Percent 70}}lic-y{{end}}"><p><span>{{.Name}}</span><b>{{.Used}} of {{.Limit}}</b></p><div><i style="width:{{.Percent}}%"></i></div></div>{{end}}{{end}}</div></div>{{end}}
@@ -42,8 +66,8 @@
 {{if .Key}}
         <section class="grid scroll-mt-16 grid-cols-1 gap-x-14 gap-y-6 py-6 lg:grid-cols-3">
             <div>
-                <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Your license</h2>
-                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Who it belongs to and when it renews. Checked on my.openpanel.com.</p>
+                <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Details</h2>
+                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Who the license belongs to, as saved on my.openpanel.com.</p>
             </div>
             <div class="min-w-0 lg:col-span-2">
     <div id="license-due-warning" class="hidden mb-6 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500" role="status"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
@@ -53,22 +77,15 @@
         </div>
     </div>
                 <div id="license_info" role="region" aria-label="License info" data-server-ip="{{.ServerIP}}">
-                    <div class="flex flex-wrap items-start gap-4">
-                        <span class="inline-grid size-12 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-50" aria-hidden="true"><svg class="remixicon size-6" viewBox="0 0 24 24" fill="currentColor"><path d="M10.7577 11.8281L18.6066 3.97919L20.0208 5.3934L18.6066 6.80761L21.0815 9.28249L19.6673 10.6967L17.1924 8.22183L15.7782 9.63604L17.8995 11.7574L16.4853 13.1716L14.364 11.0503L12.1719 13.2423C13.4581 15.1837 13.246 17.8251 11.5355 19.5355C9.58291 21.4882 6.41709 21.4882 4.46447 19.5355C2.51184 17.5829 2.51184 14.4171 4.46447 12.4645C6.17493 10.754 8.81633 10.5419 10.7577 11.8281ZM10.1213 18.1213C11.2929 16.9497 11.2929 15.0503 10.1213 13.8787C8.94975 12.7071 7.05025 12.7071 5.87868 13.8787C4.70711 15.0503 4.70711 16.9497 5.87868 18.1213C7.05025 19.2929 8.94975 19.2929 10.1213 18.1213Z"/></svg></span>
-                        <div class="min-w-0 flex-1">
-                            <p id="license-type" class="text-lg font-semibold text-gray-900 dark:text-gray-50">OpenPanel Enterprise</p>
-                            <p class="mt-0.5 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400" role="status"><span id="license-dot" class="size-2 shrink-0 rounded-full bg-gray-300 dark:bg-gray-700" aria-hidden="true"></span><span id="license-status">Checking…</span></p>
-                        </div>
-                        <button type="button" class="btn-verify relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Re-verify</button>
-                    </div>
-                    <div id="license_data" class="mt-5 min-w-0"></div>
+                    <div id="license_data" class="min-w-0"><p class="text-sm text-gray-500 dark:text-gray-500">Checking…</p></div>
+                    <button type="button" class="btn-verify mt-5 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Re-verify</button>
                 </div>
             </div>
         </section>
         <section id="license-servers" class="hidden grid scroll-mt-16 grid-cols-1 gap-x-14 gap-y-6 py-6 lg:grid-cols-3">
             <div>
                 <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Servers</h2>
-                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">IP addresses this license works on.</p>
+                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Where this license works. Change the addresses on my.openpanel.com.</p>
             </div>
             <div class="min-w-0 lg:col-span-2">
                 <div id="license-ips" class="text-sm"></div>
@@ -77,26 +94,18 @@
         <section id="key" class="grid scroll-mt-16 grid-cols-1 gap-x-14 gap-y-6 py-6 lg:grid-cols-3">
             <div>
                 <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">License key</h2>
-                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Replace it here if you get a new one. Saving it checks the key first.</p>
+                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Paste a new key here to replace it. It's checked before it's saved.</p>
             </div>
             <div class="min-w-0 lg:col-span-2">
                 <form id="license-form" method="POST">
                     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
                     <label class="sr-only" for="license-key">License key</label>
                     <div class="flex flex-wrap gap-2">
-                        <input class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 appearance-none px-2.5 py-2 text-sm min-w-0 flex-1" name="key" id="license-key" autocomplete="off" spellcheck="false" placeholder="enterprise-xxxxxxxxxxx" {{if .Key}}value="{{.Key}}"{{end}} required>
+                        <input class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 appearance-none px-2.5 py-2 text-sm min-w-0 flex-1" name="key" id="license-key" data-hidden autocomplete="off" spellcheck="false" placeholder="enterprise-xxxxxxxxxxx" {{if .Key}}value="{{.Key}}"{{end}} required>
+                        <button type="button" id="license-key-show" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" aria-pressed="false">Show</button>
                         <button id="save_license_btn" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-50 dark:text-gray-900 dark:hover:bg-gray-200 dark:disabled:bg-gray-800 dark:disabled:text-gray-500" type="submit">Save key</button>
                     </div>
                 </form>
-            </div>
-        </section>
-        <section class="grid scroll-mt-16 grid-cols-1 gap-x-14 gap-y-6 py-6 lg:grid-cols-3">
-            <div>
-                <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Downgrade to Community</h2>
-                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Removes the key and turns off all Enterprise features. You can add the key again later.</p>
-            </div>
-            <div class="min-w-0 lg:col-span-2">
-                <button type="button" class="btn-downgrade relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-red-600 shadow-xs hover:bg-red-50 disabled:text-red-300 dark:border-gray-800 dark:bg-gray-950 dark:text-red-500 dark:hover:bg-red-500/10 dark:disabled:text-red-900">Downgrade</button>
             </div>
         </section>
 {{else}}
@@ -119,16 +128,25 @@
 {{end}}
         <section class="grid scroll-mt-16 grid-cols-1 gap-x-14 gap-y-6 py-6 lg:grid-cols-3">
             <div>
-                <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Support</h2>
-                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">{{if .Key}}Create a report about this server and add it when you ask for help.{{else}}The community helps on GitHub. Enterprise includes support tickets.{{end}}</p>
+                <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{if .Key}}Server report{{else}}Support{{end}}</h2>
+                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">{{if .Key}}Add it to your ticket, so we see the setup of this server right away.{{else}}The community helps on GitHub. Enterprise includes support tickets.{{end}}</p>
             </div>
             <div class="min-w-0 lg:col-span-2">
                 <div class="flex flex-wrap gap-2">
-                    {{if .Key}}<a id="license-support-link" href="https://my.openpanel.com/submitticket.php?step=2&deptid=2" target="_blank" rel="noopener" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><span>Open a support ticket</span><svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>{{else}}<a href="https://github.com/stefanpejcic/OpenPanel/discussions" target="_blank" rel="noopener" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Ask on GitHub Discussions<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>{{end}}
+                    {{if not .Key}}<a href="https://github.com/stefanpejcic/OpenPanel/discussions" target="_blank" rel="noopener" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Ask on GitHub Discussions<svg class="remixicon inline size-3.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>{{end}}
                     <a id="tour-generate-report-btn" href="/support/report" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Generate report</a>
                 </div>
             </div>
         </section>
+{{if .Key}}        <section class="grid scroll-mt-16 grid-cols-1 gap-x-14 gap-y-6 py-6 lg:grid-cols-3">
+            <div>
+                <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Downgrade to Community</h2>
+                <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Removes the key and turns off all Enterprise features. You can add the key again later.</p>
+            </div>
+            <div class="min-w-0 lg:col-span-2">
+                <button type="button" class="btn-downgrade relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-red-600 shadow-xs hover:bg-red-50 disabled:text-red-300 dark:border-gray-800 dark:bg-gray-950 dark:text-red-500 dark:hover:bg-red-500/10 dark:disabled:text-red-900">Downgrade</button>
+            </div>
+        </section>{{end}}
 </div>
 </div>
 

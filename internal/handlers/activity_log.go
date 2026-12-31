@@ -175,6 +175,10 @@ func accountActions(r *http.Request, kind string) string {
 		return actJoin("Updated limits for", kind, user)
 	case "update_branding":
 		return actJoin("Updated branding for", kind, user)
+	case "update_nameservers":
+		return actJoin("Updated nameservers for", kind, user)
+	case "update_theme":
+		return actJoin("Changed the OpenPanel theme for accounts of", kind, user)
 	case "change_plan":
 		return actJoin("Moved", kind, user, "to package", quoted(actForm(r, "reseller_plan")))
 	}

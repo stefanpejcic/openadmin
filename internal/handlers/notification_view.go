@@ -211,6 +211,10 @@ func (v *notifView) topUsers() {
 
 func (v *notifView) fill(n Notification, msg string) {
 	t := strings.TrimSpace(n.Title)
+	if n.Source == resellerNotificationSource {
+		v.Icon = map[string]string{"disk": "disk", "malware": "bug", "ssl": "ssl", "limits": "user"}[n.Category]
+		return
+	}
 	if n.Source != "" && n.Source != "sentinel" && n.Source != "collect_stats" && n.Category != "update" {
 		v.fillAction(n, msg)
 		return

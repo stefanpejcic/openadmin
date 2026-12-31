@@ -337,15 +337,15 @@
                     {{range .Servers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
                 </select>
             </div>
-            <div class="sm:col-span-3">
-                <label class="{{$label}}" for="move_reseller">If the account belongs to a reseller</label>
+            <div class="sm:col-span-3" id="move_reseller_field" hidden>
+                <label class="{{$label}}" for="move_reseller" id="move_reseller_label">If the account belongs to a reseller</label>
                 <select class="{{$select}} mt-2" name="reseller" id="move_reseller">
                     <option value="copy">Copy its reseller to the new server</option>
                     <option value="drop">Leave it without a reseller</option>
                 </select>
             </div>
             <div class="sm:col-span-3 flex flex-wrap items-center gap-4">
-                <label class="{{$check}}"><span class="relative flex"><input type="checkbox" class="peer size-4 shrink-0 cursor-pointer appearance-none rounded border border-gray-300 bg-white shadow-xs transition checked:border-blue-500 checked:bg-blue-500 disabled:cursor-not-allowed disabled:bg-gray-100 dark:border-gray-800 dark:bg-gray-950 dark:checked:border-blue-500 dark:checked:bg-blue-500 dark:disabled:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" name="live" checked><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="pointer-events-none absolute inset-0 hidden size-4 p-0.5 text-white peer-checked:block peer-disabled:text-gray-400 dark:peer-disabled:text-gray-500"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg></span> Live: stop the account for the final copy and forward its websites until DNS moves</label>
+                <label class="{{$check}}"><span class="relative flex"><input type="checkbox" class="peer size-4 shrink-0 cursor-pointer appearance-none rounded border border-gray-300 bg-white shadow-xs transition checked:border-blue-500 checked:bg-blue-500 disabled:cursor-not-allowed disabled:bg-gray-100 dark:border-gray-800 dark:bg-gray-950 dark:checked:border-blue-500 dark:checked:bg-blue-500 dark:disabled:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" name="live" checked><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="pointer-events-none absolute inset-0 hidden size-4 p-0.5 text-white peer-checked:block peer-disabled:text-gray-400 dark:peer-disabled:text-gray-500"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg></span> Live: websites switch to the new server at the end, visitors only wait a few seconds. The account is then suspended on the old server, which forwards them until you delete it there</label>
                 <button class="{{$btn}}" type="submit" data-confirm="Start moving this account?">Start move</button>
             </div>
         </form>
@@ -462,8 +462,20 @@
         {{range .Servers}}{{.ID}}: [{{range .Accounts}}{{.}},{{end}}],
         {{end}}
     };
+    // a server with an older version doesn't tell the owners, its accounts always show the choice
+    var owners = {
+        {{range .Servers}}{{if .OwnersKnown}}{{.ID}}: {{.Owners}},{{end}}
+        {{end}}
+    };
     var from = document.getElementById('move_from');
     var account = document.getElementById('move_account');
+    var resellerField = document.getElementById('move_reseller_field');
+    function showReseller() {
+        var known = owners[from.value];
+        var owner = known && Object.prototype.hasOwnProperty.call(known, account.value) ? known[account.value] : '';
+        resellerField.hidden = !account.value || (known && !owner);
+        document.getElementById('move_reseller_label').textContent = owner ? 'This account belongs to the reseller ' + owner : 'If the account belongs to a reseller';
+    }
     function fill() {
         account.innerHTML = '<option value="" disabled selected>Select account</option>';
         (accounts[from.value] || []).forEach(function (a) {
@@ -472,7 +484,12 @@
             account.appendChild(o);
         });
     }
-    if (from) { from.addEventListener('change', fill); fill(); }
+    if (from) {
+        from.addEventListener('change', function () { fill(); showReseller(); });
+        account.addEventListener('change', showReseller);
+        fill();
+        showReseller();
+    }
     // an account can't move to the server it's already on
     var to = document.getElementById('move_to');
     function blockSameServer() {

@@ -9913,11 +9913,15 @@ paths:
       security:
       - bearerAuth: []
     post:
-      summary: Runs one reseller-account action (create/reset_password/rename_user/update/change_plan/update_branding/suspend/unsuspend/delete/disable_2fa/disable_passkeys);
+      summary: Runs one reseller-account action (create/reset_password/rename_user/update/change_plan/update_branding/update_nameservers/update_theme/suspend/unsuspend/delete/disable_2fa/disable_passkeys);
         create and change_plan accept a reseller plan name in plan; delete moves the reseller's accounts
         to admin, or deletes them too when with_users is true; suspend also suspends the reseller's active
-        accounts and unsuspend wakes only those; a caller with the reseller role can only ever reset their
-        own password through this endpoint regardless of the submitted action/username.
+        accounts and unsuspend wakes only those; update_branding takes brand_name, logo_url, logo_dark_url,
+        favicon_url and support_url, update_nameservers takes ns1 to ns4 and update_zones (true also changes
+        the DNS zones of existing domains), update_theme takes theme (a theme folder, default for the
+        built-in one); values that aren't sent stay as they are and an empty one goes back to the server's;
+        a caller with the reseller role can only reset their own password and change their own branding,
+        nameservers and theme, regardless of the submitted username.
       description: '**Access:** Any authenticated user.'
       operationId: post_settings_resellers
       tags:
@@ -10035,12 +10039,39 @@ paths:
                     - 1
                     - 2
                     - 3
-                  logo_url:
-                    type: string
-                    example: ''
                   reseller_plan:
                     type: string
                     example: reseller_basic
+                  brand_name:
+                    type: string
+                    example: Example Agency
+                  logo_url:
+                    type: string
+                    example: ''
+                  logo_dark_url:
+                    type: string
+                    example: ''
+                  favicon_url:
+                    type: string
+                    example: ''
+                  support_url:
+                    type: string
+                    example: ''
+                  ns1:
+                    type: string
+                    example: ns1.example.com
+                  ns2:
+                    type: string
+                    example: ns2.example.com
+                  ns3:
+                    type: string
+                    example: ''
+                  ns4:
+                    type: string
+                    example: ''
+                  theme:
+                    type: string
+                    example: ''
                 example:
                   username: reseller1
                   is_active: true
@@ -10057,8 +10088,17 @@ paths:
                   - 1
                   - 2
                   - 3
-                  logo_url: ''
                   reseller_plan: reseller_basic
+                  brand_name: Example Agency
+                  logo_url: ''
+                  logo_dark_url: ''
+                  favicon_url: ''
+                  support_url: ''
+                  ns1: ns1.example.com
+                  ns2: ns2.example.com
+                  ns3: ''
+                  ns4: ''
+                  theme: ''
         default:
           $ref: '#/components/responses/Error'
       security:
@@ -12580,9 +12620,8 @@ paths:
   /api/import/{panel_type}:
     get:
       summary: Lists import log files (with derived status) for a given backup panel type. `panel_type`
-        must be one of "cpanel", "cyberpanel" or "directadmin" (unlike the HTML /import/{panel_type} route,
-        "openpanel" restores are not exposed here -- see /user/import instead); any other value returns
-        400.
+        must be one of "openpanel", "cpanel", "cyberpanel" or "directadmin"; any other value returns 400.
+        A reseller only gets the logs of their own imports.
       description: '**Access:** Administrator/user role, or a reseller limited to their own accounts and
         assigned plans.'
       operationId: get_import_panel_type
@@ -12611,7 +12650,8 @@ paths:
         cloning/running the import script for the given backup path and target hosting plan in the background.
         DirectAdmin also takes the optional `username` (import under another name, needed when the DirectAdmin
         one isn't allowed, like admin) and `php_versions` (the old server's PHP versions in DirectAdmin's
-        order, like "8.3,7.4").
+        order, like "8.3,7.4"). For "openpanel" only `path` is needed. A reseller's `path` has to be a backup
+        they uploaded and `plan_name` one of their assigned plans.
       description: '**Access:** Administrator/user role, or a reseller limited to their own accounts and
         assigned plans.'
       operationId: post_import_panel_type
@@ -12872,8 +12912,8 @@ paths:
       - bearerAuth: []
   /api/import/upload:
     post:
-      summary: Uploads an OpenPanel backup (.tar.gz in a multipart 'file' field) to /home/reseller_imports/<username>/;
-        the response has the path to pass to POST /api/import/openpanel.
+      summary: Uploads a backup (.tar.gz, .tar.zst or .tar in a multipart 'file' field) to /home/reseller_imports/<username>/;
+        the response has the path to pass to POST /api/import/{panel_type}.
       description: '**Access:** Administrator/user role, or a reseller limited to their own accounts and
         assigned plans.'
       operationId: import_upload

@@ -23,6 +23,7 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 	mux.HandleFunc("POST /users/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 		serveBulkDispatchOrdered(sessions, mux, w, r, users.bulkActions(r), usersBulkRoute, nil, nil, usersBulkParallel)
 	}))
+	mux.HandleFunc("POST /users/message", auth.RequireLogin(sessions, opts, users.HandleMessage))
 	mux.HandleFunc("GET /bulk-jobs/{id}", auth.RequireLogin(sessions, opts, ServeBulkJob(sessions)))
 	admin := func(pattern string, actions func() []webtemplates.BulkAction, route BulkRoute) {
 		mux.HandleFunc(pattern, auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
@@ -50,8 +51,8 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 	admin("POST /server/processes/bulk", ProcessesBulkActions, processesBulkRoute)
 	admin("POST /tasks/bulk", ProcessesBulkActions, processesBulkRoute)
 	admin("POST /administrators/bulk", func() []webtemplates.BulkAction { return AccountsBulkActions("administrators") }, accountsBulkRoute("/administrators"))
-	mux.HandleFunc("POST /notifications/bulk", auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
-		serveBulkDispatchOrdered(sessions, mux, w, r, NotificationsBulkActions(), notificationsBulkRoute, nil, notificationsBulkBatch, nil)
+	mux.HandleFunc("POST /notifications/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
+		serveBulkDispatchOrdered(sessions, mux, w, r, NotificationsBulkActions(), notificationsBulkRoute, nil, notificationsBulkBatch(notificationsLogFor(r)), nil)
 	}))
 	admin("POST /backups/system/bulk", SystemBackupsBulkActions, systemBackupsBulkRoute)
 	admin("POST /security/waf/rules/bulk", WAFRulesBulkActions, wafRulesBulkRoute)
@@ -155,6 +156,9 @@ func (u *Users) withImunifyScan(r *http.Request, actions []webtemplates.BulkActi
 	}
 	return append(actions, usersImunifyScanAction)
 }
+
+// usersMessageAction opens its own dialog, it posts to /users/message
+var usersMessageAction = webtemplates.BulkAction{Key: "message", Icon: "mail", Label: "Send message", Modal: "open-bulk-message"}
 
 // usersEditFields are the /user/edit form fields the one-value actions fill in
 var usersEditFields = map[string]string{"password": "new_password", "email": "new_email", "ip": "new_ip", "plan": "plan_id"}
@@ -670,11 +674,17 @@ func notificationsBulkRoute(string, string, string) (*BulkCall, BulkResult) {
 const notificationIDPrefix = "id:"
 
 // notificationsBulkBatch changes the log once, items are ids or for old entries without one the line number from the newest
-func notificationsBulkBatch(action, _ string, items []string) ([]BulkResult, bool) {
+func notificationsBulkBatch(logPath string) BulkBatch {
+	return func(action, _ string, items []string) ([]BulkResult, bool) {
+		return changeNotifications(logPath, action, items), true
+	}
+}
+
+func changeNotifications(logPath, action string, items []string) []BulkResult {
 	results := make([]BulkResult, len(items))
-	unlock := lockNotifications()
+	unlock := lockNotifications(logPath)
 	defer unlock()
-	lines, err := readNotificationLines()
+	lines, err := readNotificationLines(logPath)
 	byID := map[string]int{}
 	for i, l := range lines {
 		if id := parseNotification(l).ID; id != "" {
@@ -707,14 +717,14 @@ func notificationsBulkBatch(action, _ string, items []string) ([]BulkResult, boo
 				kept = append(kept, l)
 			}
 		}
-		err = writeNotificationLines(kept)
+		err = writeNotificationLines(logPath, kept)
 	}
 	if err != nil {
 		for i := range results {
 			results[i].OK, results[i].Message = false, "The notifications could not be saved."
 		}
 	}
-	return results, true
+	return results
 }
 
 func SystemBackupsBulkActions() []webtemplates.BulkAction {

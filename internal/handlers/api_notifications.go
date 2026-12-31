@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -29,19 +30,21 @@ type apiNotification struct {
 
 // ServeNotifications handles GET /api/notifications, newest first.
 func (n *APINotifications) ServeNotifications(w http.ResponseWriter, r *http.Request) {
-	lines, err := readRawNotificationLines()
+	logPath := notificationsLogFor(r)
+	lines, err := readRawNotificationLines(logPath)
 	if err != nil && !os.IsNotExist(err) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
-			"error":   "Error loading notifications from " + NotificationsLogPath,
+			"error":   "Error loading notifications from " + logPath,
 			"details": err.Error(),
 		})
 		return
 	}
 	if os.IsNotExist(err) {
-		os.WriteFile(NotificationsLogPath, nil, 0644)
+		os.MkdirAll(filepath.Dir(logPath), 0750)
+		os.WriteFile(logPath, nil, 0644)
 	}
 
 	notifications := []apiNotification{}
@@ -55,8 +58,8 @@ func (n *APINotifications) ServeNotifications(w http.ResponseWriter, r *http.Req
 }
 
 // readRawNotificationLines keeps blank lines but not the empty one after the last newline
-func readRawNotificationLines() ([]string, error) {
-	raw, err := os.ReadFile(NotificationsLogPath)
+func readRawNotificationLines(logPath string) ([]string, error) {
+	raw, err := os.ReadFile(logPath)
 	if err != nil {
 		return nil, err
 	}
@@ -70,12 +73,12 @@ func readRawNotificationLines() ([]string, error) {
 	return lines, nil
 }
 
-func writeRawNotificationLines(lines []string) error {
+func writeRawNotificationLines(logPath string, lines []string) error {
 	content := strings.Join(lines, "\n")
 	if len(lines) > 0 {
 		content += "\n"
 	}
-	return safefile.Write(NotificationsLogPath, []byte(content), 0644)
+	return safefile.Write(logPath, []byte(content), 0644)
 }
 
 // notificationCommandParam is the command query param, else a command field in the JSON body, bad JSON ignored
@@ -102,9 +105,10 @@ func (n *APINotifications) HandleMarkRead(w http.ResponseWriter, r *http.Request
 	}
 	command := notificationCommandParam(r)
 
-	unlock := lockNotifications()
+	logPath := notificationsLogFor(r)
+	unlock := lockNotifications(logPath)
 	defer unlock()
-	lines, err := readRawNotificationLines()
+	lines, err := readRawNotificationLines(logPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			writeJSONError(w, http.StatusNotFound, "Log file not found")
@@ -127,7 +131,7 @@ func (n *APINotifications) HandleMarkRead(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := writeRawNotificationLines(lines); err != nil {
+	if err := writeRawNotificationLines(logPath, lines); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Error marking notification as read: "+err.Error())
 		return
 	}
@@ -143,9 +147,10 @@ func (n *APINotifications) HandleDelete(w http.ResponseWriter, r *http.Request) 
 	}
 	command := notificationCommandParam(r)
 
-	unlock := lockNotifications()
+	logPath := notificationsLogFor(r)
+	unlock := lockNotifications(logPath)
 	defer unlock()
-	lines, err := readRawNotificationLines()
+	lines, err := readRawNotificationLines(logPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			writeJSONError(w, http.StatusNotFound, "Log file not found")
@@ -166,7 +171,7 @@ func (n *APINotifications) HandleDelete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if err := writeRawNotificationLines(lines); err != nil {
+	if err := writeRawNotificationLines(logPath, lines); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "Error deleting notification: "+err.Error())
 		return
 	}

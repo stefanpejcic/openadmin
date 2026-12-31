@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+
+<div>
+    <form method="post" id="notification-settings-form" data-warn-unsaved>
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+        <header>
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div class="grow">
+                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Notification settings</h1>
+                    <p class="text-sm text-gray-500 dark:text-gray-500">Alerts about your accounts and your own limits.</p>
+                </div>
+                <div class="flex flex-none items-center gap-2">
+                <button class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500"
+                    type="submit"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M7 19V13H17V19H19V7.82843L16.1716 5H5V19H7ZM4 3H17L21 7V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V4C3 3.44772 3.44772 3 4 3ZM9 15V19H15V15H9Z"/></svg>Save changes</button>
+                </div>
+            </div>
+        </header>
+    </div>
+
+<div class="px-4 py-6 sm:px-6 lg:px-8">
+<div class="max-w-7xl">
+<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div>
+        <h2 id="email" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Contact email</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Alerts are sent to this address and shown on the Notifications page. Leave it empty to see them only on the page.</p>
+    </div>
+    <div class="lg:col-span-2">
+        <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="contact_email">Email address</label>
+        <input type="email" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2" name="email" id="contact_email" value="{{.Email}}" placeholder="you@example.com">
+        <p class="mt-2 text-xs text-gray-500 dark:text-gray-500">It's also the suggested reply-to address when you send a message to your users.</p>
+    </div>
+</div>
+
+<div class="mx-auto my-6 flex w-full items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-500"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
+
+<div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div>
+        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Alerts</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">An alert that is turned off isn't emailed or shown on the Notifications page.</p>
+    </div>
+    <div class="lg:col-span-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
+        {{range .Choices}}
+            <div class="col-span-full sm:col-span-3">
+                <label for="{{.Key}}" class="inline-flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-50"><input type="checkbox" name="{{.Key}}" id="{{.Key}}" {{if .Checked}}checked{{end}} aria-describedby="{{.Key}}_desc"> {{.Label}}</label>
+                <p id="{{.Key}}_desc" class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">{{.Desc}}</p>
+            </div>
+        {{end}}
+        </div>
+    </div>
+</div>
+</div>
+</div>
+    </form>
+</div>
+
+    </main>
+
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

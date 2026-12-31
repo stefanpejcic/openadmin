@@ -16,6 +16,10 @@ import (
 )
 
 func withScratchModulesPaths(t *testing.T) {
+	origPrepare, origEnv := clamavPrepareRun, GlobalEnvPath
+	clamavPrepareRun, GlobalEnvPath = func() {}, filepath.Join(t.TempDir(), ".env")
+	os.WriteFile(GlobalEnvPath, []byte("CLAMAV_IDLE_STOP=10\n"), 0o644)
+	t.Cleanup(func() { clamavPrepareRun, GlobalEnvPath = origPrepare, origEnv })
 	t.Helper()
 	dir := t.TempDir()
 	origConfig, origFeatures, origCompose, origRndc, origFlag :=
@@ -227,8 +231,8 @@ func TestServeModulesPostUpdatesConfigAndTogglesServices(t *testing.T) {
 	if !strings.Contains(string(compose), "#    - phpmyadmin") {
 		t.Fatalf("expected phpmyadmin to stay out of depends_on, got %q", compose)
 	}
-	if !strings.Contains(string(compose), "- clamav") || strings.Contains(string(compose), "#    - clamav") {
-		t.Fatalf("expected clamav uncommented, got %q", compose)
+	if !strings.Contains(string(compose), "#    - clamav") {
+		t.Fatalf("expected clamav to stay out of depends_on, scans start it, got %q", compose)
 	}
 
 	if rndcCalled {

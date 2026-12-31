@@ -187,6 +187,10 @@ var notifUserActionOrder = []struct{ Key, Label, Tooltip string }{
 
 // ServeSettings handles GET /settings/notifications.
 func (n *NotificationSettings) ServeSettings(w http.ResponseWriter, r *http.Request) {
+	if reseller := actingReseller(r); reseller != "" {
+		n.serveResellerSettings(w, r, reseller)
+		return
+	}
 	mainConfig := config.Load(config.OpenpanelConfigPath)
 	notifConfig := config.Load(NotificationsConfigPath)
 
@@ -438,6 +442,10 @@ func readSSHWhitelist() string {
 
 // HandleUpdate handles POST /settings/notifications.
 func (n *NotificationSettings) HandleUpdate(w http.ResponseWriter, r *http.Request) {
+	if reseller := actingReseller(r); reseller != "" {
+		n.saveResellerSettings(w, r, reseller)
+		return
+	}
 	mainConfig := config.Load(config.OpenpanelConfigPath)
 	notifConfig := config.Load(NotificationsConfigPath)
 

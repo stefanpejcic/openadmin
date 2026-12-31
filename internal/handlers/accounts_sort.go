@@ -141,7 +141,7 @@ func sortBackupRuns(rows []backupRun, col, direction string) {
 	sortBy(rows, direction, less)
 }
 
-// serviceStatusRow is one row of /services, Label is "up", "down" or "unknown"
+// serviceStatusRow is one row of /services, Label is "up", "down", "ondemand" or "unknown"
 type serviceStatusRow struct {
 	Name     string
 	RealName string

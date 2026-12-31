@@ -18,7 +18,7 @@ type APISettingsResellers struct {
 var apiResellerActions = map[string]bool{
 	"create": true, "reset_password": true, "rename_user": true, "update": true,
 	"suspend": true, "unsuspend": true, "delete": true, "disable_2fa": true, "disable_passkeys": true,
-	"update_branding": true, "change_plan": true,
+	"update_branding": true, "update_nameservers": true, "update_theme": true, "change_plan": true,
 }
 
 type apiResellerActionBody struct {
@@ -30,9 +30,29 @@ type apiResellerActionBody struct {
 	AllowedPlans  string `json:"allowed_plans"`
 	MaxAccounts   string `json:"max_accounts"`
 	MaxDiskBlocks string `json:"max_disk_blocks"`
-	LogoURL       string `json:"logo_url"`
-	Plan          string `json:"plan"`
-	WithUsers     bool   `json:"with_users"`
+	// pointers, a value that isn't sent stays as it is
+	BrandName   *string `json:"brand_name"`
+	LogoURL     *string `json:"logo_url"`
+	LogoDarkURL *string `json:"logo_dark_url"`
+	FaviconURL  *string `json:"favicon_url"`
+	SupportURL  *string `json:"support_url"`
+	NS1         *string `json:"ns1"`
+	NS2         *string `json:"ns2"`
+	NS3         *string `json:"ns3"`
+	NS4         *string `json:"ns4"`
+	Theme       *string `json:"theme"`
+	UpdateZones bool    `json:"update_zones"`
+	Plan        string  `json:"plan"`
+	WithUsers   bool    `json:"with_users"`
+}
+
+func (b apiResellerActionBody) setting(key string) (string, bool) {
+	v := map[string]*string{"brand_name": b.BrandName, "logo_url": b.LogoURL, "logo_dark_url": b.LogoDarkURL, "favicon_url": b.FaviconURL, "support_url": b.SupportURL,
+		"ns1": b.NS1, "ns2": b.NS2, "ns3": b.NS3, "ns4": b.NS4, "theme": b.Theme}[key]
+	if v == nil {
+		return "", false
+	}
+	return *v, true
 }
 
 // RequireAPIToken since this resolves the user itself, resellers may call it to change their own password
@@ -86,8 +106,8 @@ func (a *APISettingsResellers) row(u admindb.User, lastLogin map[string]loginInf
 		CurrentDiskBlocks: rd.CurrentDiskBlocks,
 		MaxDiskBlocks:     rd.MaxDiskBlocks,
 		AllowedPlans:      rd.AllowedPlans,
-		LogoURL:           rd.LogoURL,
 		ResellerPlan:      rd.ResellerPlan,
+		resellerSettings:  rd.resellerSettings,
 	}
 }
 
@@ -111,13 +131,11 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 	action := body.Action
 	username := body.Username
 
-	// resellers can only reset their own password or set their own branding, anything else they send is overridden
+	// resellers can only reset their own password or set their own branding, nameservers and theme, anything else they send is overridden
 	if actingUser.Role == "reseller" {
-		if action == "update_branding" {
-			username = actingUser.Username
-		} else {
+		username = actingUser.Username
+		if resellerSettingKeys[action] == nil {
 			action = "reset_password"
-			username = actingUser.Username
 		}
 	}
 
@@ -196,19 +214,8 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 		ok, out = runOpenCLI(adminCommandError, args...)
 		message = opencliResultMessage(ok, out)
 
-	case "update_branding":
-		logoURL := strings.TrimSpace(body.LogoURL)
-		if !validResellerLogoURL(logoURL) {
-			writeJSONFailure(w, http.StatusBadRequest, invalidLogoURLMessage)
-			return
-		}
-		var out string
-		ok, out = runOpenCLI(adminCommandError, "opencli", "admin", "update", username, "--logo_url="+logoURL)
-		if ok {
-			message = "Branding updated for " + username + "."
-		} else {
-			message = opencliResultMessage(ok, out)
-		}
+	case "update_branding", "update_nameservers", "update_theme":
+		ok, message = saveResellerSettings(action, username, body.setting, body.UpdateZones)
 
 	case "suspend":
 		var out string
