@@ -213,7 +213,7 @@ function accessLog() {
             this.mark(row, true);
         },
         copy(text) {
-            navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard.', 'success'), () => showToast('Could not copy, the browser blocked clipboard access.', 'error'));
+            copyToastText(text).then(() => showToast('Copied to clipboard.', 'success'), () => showToast('Could not copy, the browser blocked clipboard access.', 'error'));
         },
     };
 }

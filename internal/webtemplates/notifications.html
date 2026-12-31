@@ -49,8 +49,8 @@ document.addEventListener('click', function (e) {
         return;
     }
     var copy = e.target.closest('[data-copy]');
-    if (copy && navigator.clipboard) {
-        navigator.clipboard.writeText(copy.dataset.copy).then(function () {
+    if (copy) {
+        copyToastText(copy.dataset.copy).then(function () {
             copy.title = 'Copied'; copy.classList.add('text-emerald-600');
             setTimeout(function () { copy.title = 'Copy'; copy.classList.remove('text-emerald-600'); }, 1500);
         });
