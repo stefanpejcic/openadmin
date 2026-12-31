@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"openadmin/internal/activity"
 	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
+	"openadmin/internal/config"
 	"openadmin/internal/safefile"
 	"openadmin/internal/webtemplates"
 )
@@ -160,6 +162,8 @@ var SetupResumeHiddenPath = "/etc/openpanel/openadmin/config/setup_card.dismisse
 
 // setupJob is one thing that runs while the admin is on another step
 type setupJob struct {
+	// a newer job with the same name leaves the result of this one out
+	n     int
 	State string `json:"state"` // run, ok or bad
 	Text  string `json:"text,omitempty"`
 }
@@ -179,19 +183,22 @@ func startSetupJob(name string, f func() (string, error)) {
 		lock = &sync.Mutex{}
 		setupJobs.locks[name] = lock
 	}
-	setupJobs.list[name] = setupJob{State: "run"}
+	n := setupJobs.list[name].n + 1
+	setupJobs.list[name] = setupJob{n: n, State: "run"}
 	setupJobs.Unlock()
 	setupJobs.wg.Go(func() {
 		lock.Lock()
 		defer lock.Unlock()
 		text, err := f()
-		job := setupJob{State: "ok", Text: text}
+		job := setupJob{n: n, State: "ok", Text: text}
 		if err != nil {
 			log.Printf("setup: %s: %v", name, err)
-			job = setupJob{State: "bad", Text: err.Error()}
+			job = setupJob{n: n, State: "bad", Text: err.Error()}
 		}
 		setupJobs.Lock()
-		setupJobs.list[name] = job
+		if setupJobs.list[name].n == n {
+			setupJobs.list[name] = job
+		}
 		setupJobs.Unlock()
 	})
 }
@@ -201,7 +208,9 @@ func setupJobList() map[string]setupJob {
 	defer setupJobs.Unlock()
 	out := make(map[string]setupJob, len(setupJobs.list))
 	for k, v := range setupJobs.list {
-		out[k] = v
+		if v.State != "" {
+			out[k] = v
+		}
 	}
 	return out
 }
@@ -264,6 +273,74 @@ type setupPageData struct {
 	Data interface{}
 }
 
+// HasAccounts is false too when the database doesn't answer
+func (s *Setup) HasAccounts() bool {
+	if s.MySQL == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	var n int
+	return s.MySQL.QueryRowContext(ctx, "SELECT COUNT(*) FROM users").Scan(&n) == nil && n > 0
+}
+
+// setupReady tells if a step was set up before, here or on its own page. What a new server starts with doesn't count.
+func (s *Setup) setupReady(step string, now map[string]string) bool {
+	switch step {
+	case "server":
+		return now["domain"] != ""
+	case "services":
+		return now["mail"]+now["ftp"]+now["gavran"] != ""
+	case "security":
+		return now["crowdsec"]+now["ssh"]+now["scanner"]+now["twofa"] != ""
+	case "notifications":
+		return now["email"]+now["webhook"] != ""
+	case "defaults":
+		return now["webserver"] != "" && now["webserver"] != "apache" || now["database"] != "" && now["database"] != "mariadb"
+	case "look":
+		return now["brand"] == "1" || now["theme"] != "default"
+	case "languages":
+		return strings.Contains(now["installed"], ",")
+	case "backups":
+		return now["mode"] != ""
+	case "accounts":
+		return s.HasAccounts()
+	}
+	return false
+}
+
+// markReady ticks the steps that are set up already and starts at the first one that isn't
+func (s *Setup) markReady(st setupState, now map[string]map[string]string) setupState {
+	var ready []string
+	for _, step := range setupSteps {
+		if st.Done[step] != "done" && !st.Draft[step] && s.setupReady(step, now[step]) {
+			ready = append(ready, step)
+		}
+	}
+	mark := func(st *setupState) {
+		for _, step := range ready {
+			st.Done[step] = "done"
+		}
+	}
+	if len(ready) > 0 {
+		if saved, err := updateSetupState(mark); err == nil {
+			st = saved
+		} else {
+			mark(&st)
+		}
+	}
+	if st.Step == "" {
+		st.Step = "finish"
+		for _, step := range setupSteps[slices.Index(setupSteps, setupFirst()):] {
+			if st.Done[step] != "done" {
+				st.Step = step
+				break
+			}
+		}
+	}
+	return st
+}
+
 // ServePage handles GET /onboarding, resellers go straight to /dashboard
 func (s *Setup) ServePage(w http.ResponseWriter, r *http.Request) {
 	user := auth.CurrentUser(r)
@@ -271,11 +348,8 @@ func (s *Setup) ServePage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 		return
 	}
-	st := loadSetupState()
-	if st.Step == "" {
-		st.Step = setupFirst()
-	}
 	now := s.snapshot(user)
+	st := s.markReady(loadSetupState(), now)
 	_ = webtemplates.Render(w, "onboarding.html", setupPageData{
 		Chrome:  buildChrome(r, "Setup"),
 		Steps:   setupStepNames,
@@ -346,7 +420,12 @@ func (s *Setup) ServeSave(w http.ResponseWriter, r *http.Request) {
 		mark = "skip"
 	case "done":
 		mark = "done"
+		failed := setupFailedJobs(req.Step)
 		complete, err := s.apply(r, req.Step, req.Values)
+		if err == nil {
+			// what failed before and wasn't started again isn't wanted anymore
+			setupForgetJobs(failed)
+		}
 		if err != nil {
 			field := ""
 			var se *setupError
@@ -427,6 +506,46 @@ func (s *Setup) ServeHideCard(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// setupStepJobNames are the background jobs a step can start
+var setupStepJobNames = map[string][]string{"services": {"dns", "mail", "ftp", "gavran"}, "security": {"firewall", "crowdsec", "scanner"}, "look": {"theme"}, "languages": {"languages"}, "accounts": {"account"}}
+
+func setupFailedJobs(step string) map[string]setupJob {
+	setupJobs.Lock()
+	defer setupJobs.Unlock()
+	out := map[string]setupJob{}
+	for _, name := range setupStepJobNames[step] {
+		if j := setupJobs.list[name]; j.State == "bad" {
+			out[name] = j
+		}
+	}
+	return out
+}
+
+func setupForgetJobs(old map[string]setupJob) {
+	setupJobs.Lock()
+	defer setupJobs.Unlock()
+	for name, j := range old {
+		if setupJobs.list[name] == j {
+			setupJobs.list[name] = setupJob{n: j.n}
+		}
+	}
+}
+
+// SetupHasAccounts tells if the server already has an account, set at startup
+var SetupHasAccounts = func() bool { return false }
+
+// setupNeeded opens the setup after a login on a new server. One that was set up from the terminal, with a domain, an address for alerts and an account, goes to the dashboard.
+func setupNeeded() bool {
+	if quickStartDismissed() {
+		return false
+	}
+	if config.Load(config.OpenpanelConfigPath).Get("DEFAULT", "email", "") == "" || !SetupHasAccounts() {
+		return true
+	}
+	d := generalAdminDomain()
+	return !isDomain(d) || d == "example.net"
 }
 
 func dismissQuickStart() error {

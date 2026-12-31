@@ -184,7 +184,12 @@ var setupDomainPoll, setupDomainWait = time.Second, 3 * time.Minute
 func (s *Setup) startDomain(domain string) {
 	setSetupDomain(setupDomain{Name: domain, Stage: "dns"})
 	startSetupJob("domain", func() (string, error) {
+		// another domain was entered in the meantime, this one doesn't matter anymore
+		old := func() bool { return loadSetupState().Domain.Name != domain }
 		fail := func(stage, msg string) (string, error) {
+			if old() {
+				return "", nil
+			}
 			setSetupDomain(setupDomain{Name: domain, Stage: stage, Error: msg})
 			return "", errors.New(msg)
 		}
@@ -194,6 +199,9 @@ func (s *Setup) startDomain(domain string) {
 		}
 		if res.State != "here" && res.State != "cloudflare" {
 			return fail("dns", domain+" does not point to this server yet.")
+		}
+		if old() {
+			return "", nil
 		}
 		setSetupDomain(setupDomain{Name: domain, Stage: "ssl"})
 		started := time.Now()
@@ -206,7 +214,7 @@ func (s *Setup) startDomain(domain string) {
 			})
 		}
 		wait := func(ok func() bool) bool {
-			for end := time.Now().Add(setupDomainWait); time.Now().Before(end); time.Sleep(setupDomainPoll) {
+			for end := time.Now().Add(setupDomainWait); time.Now().Before(end) && !old(); time.Sleep(setupDomainPoll) {
 				if ok() {
 					return true
 				}

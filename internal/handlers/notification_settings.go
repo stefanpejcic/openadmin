@@ -704,7 +704,7 @@ func runOpenCLINotificationUpdate(key, value string) {
 	runOpenCLI("", "opencli", "admin", "notifications", "update", key, value)
 }
 
-var emailRe = regexp.MustCompile(`^[^@]+@[^@]+\.[^@]+$`)
+var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 func isValidPort(v string) bool {
 	n, err := strconv.Atoi(v)

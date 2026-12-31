@@ -272,6 +272,13 @@ func newSetupEnv(t *testing.T, edition string) *setupEnv {
 		return true, ""
 	})
 	swapSetup(t, &setupCommand, func(name string, args ...string) error {
+		if name == "systemctl" && strings.Contains(strings.Join(args, " "), "imunify") {
+			if args[0] == "disable" {
+				e.write("imunify-off", "")
+			} else {
+				_ = os.Remove(e.path("imunify-off"))
+			}
+		}
 		cmd := name + " " + strings.Join(args, " ")
 		if err := e.run(cmd); err != nil {
 			return err
@@ -339,6 +346,7 @@ func newSetupEnv(t *testing.T, edition string) *setupEnv {
 		return nil
 	})
 	swapSetup(t, &imunifyCommandAvailableRun, func(string) bool { return fileExists(e.path("imunify-installed")) })
+	swapSetup(t, &setupImunifyOn, func() bool { return fileExists(e.path("imunify-installed")) && !fileExists(e.path("imunify-off")) })
 	swapSetup(t, &imunifyInstallRun, func() error {
 		if err := e.run("install imunify"); err != nil {
 			e.write("imunify.log", err.Error()+"\n")
@@ -606,6 +614,13 @@ func TestSetupPreview(t *testing.T) {
 	e.slow = 1500 * time.Millisecond
 	setupDomainWait, setupDomainPoll = 4*time.Second, 200*time.Millisecond
 	e.dns = map[string][]string{"panel.example.com": {setupTestIP}, "blocked.example.com": {setupTestIP}, "cloudflare.example.com": {"104.16.1.1"}, "old.example.com": {"198.51.100.7"}, "six.example.com": {setupTestIP, "2001:db8:ffff::1"}}
+	for _, theme := range []string{"modern", "saturn", "minimal"} {
+		e.write("themes/"+theme+"/base.html", "x")
+		e.write("themes/"+theme+"/readme.txt", "Theme Name: "+theme+"\n")
+	}
+	swapSetup(t, &PanelThemesDir, e.path("themes"))
+	e.write("root/user.admin.shop.tar.zst", "x")
+	e.write("root/backup_customer1_2026-12-29.tar.gz", "x")
 	e.write("root/cpmove-shop.tar.gz", "x")
 	e.write("root/backup-12.29.2026_04-12-08_blog.tar.gz", "x")
 	fakeSetupImport(e)

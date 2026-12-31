@@ -207,7 +207,7 @@ func (l *Login) finalizeLogin(w http.ResponseWriter, r *http.Request, user *admi
 	next = safeNextPath(next)
 
 	// onboarding wins over next since nearly every login has one from RequireLogin, next is passed on to /onboarding so it's not lost
-	if !quickStartDismissed() {
+	if setupNeeded() {
 		target := "/onboarding"
 		if next != "" {
 			target += "?next=" + url.QueryEscape(next)
@@ -553,7 +553,7 @@ func (l *Login) HandlePasskeyComplete(w http.ResponseWriter, r *http.Request) {
 	redirect := "/dashboard"
 	if user.Role != "reseller" {
 		switch {
-		case !quickStartDismissed():
+		case setupNeeded():
 			redirect = "/onboarding"
 			if next != "" {
 				redirect += "?next=" + url.QueryEscape(next)

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -77,6 +78,16 @@ func TestSetupIsNotForResellersOrVisitors(t *testing.T) {
 	}
 	if code, _ := e.save("services", "done", map[string]string{"dns": "1"}); code != http.StatusForbidden {
 		t.Fatalf("a reseller can't save, got %d", code)
+	}
+	for _, p := range []string{"close", "hide", "finish", "license", "dns", "domain/retry", "join", "ptr", "2fa", "brand", "test-email", "test-backup", "import", "billing"} {
+		if code, _ := e.post("/onboarding/"+p, url.Values{}); code != http.StatusForbidden {
+			t.Errorf("a reseller got %d from %s", code, p)
+		}
+	}
+	for _, p := range []string{"status", "backups?panel=cpanel"} {
+		if code, _ := e.get("/onboarding/" + p); code != http.StatusForbidden {
+			t.Errorf("a reseller got %d from %s", code, p)
+		}
 	}
 	e.c.Jar = nil
 	if code, _ := e.save("services", "done", nil); code != http.StatusSeeOther {
@@ -181,6 +192,80 @@ func TestSetupStepThatAlreadyWorksIsDone(t *testing.T) {
 				t.Fatal("nothing protects this server")
 			}
 		})
+	}
+}
+
+func TestSetupRefusesTheSameAsTheOtherPages(t *testing.T) {
+	e := newSetupEnv(t, "Enterprise")
+	acc := map[string]string{"mode": "create", "username": "customer1", "email": "customer@example.com", "password": "Good-Pass-123", "plan": "Standard plan"}
+	smtp := map[string]string{"email": "admin@example.com", "via": "smtp", "host": "smtp.example.com", "port": "587", "username": "me", "password": "pw"}
+	for _, c := range []struct {
+		step, field, value string
+		all                map[string]string
+	}{
+		{"accounts", "username", "ab", acc}, {"accounts", "username", strings.Repeat("a", 21), acc}, {"accounts", "username", "1shop", acc}, {"accounts", "username", "a;reboot", acc},
+		{"accounts", "email", "--local", acc}, {"accounts", "email", "a b@example.com", acc}, {"accounts", "email", "x@example.com\ny=1", acc},
+		{"accounts", "password", "", acc}, {"accounts", "password", "--server=192.0.2.1", acc}, {"accounts", "password", "a\nb", acc}, {"accounts", "plan", "--local", acc}, {"accounts", "plan", "", acc},
+		{"notifications", "email", "a@example.com\n[X]", smtp}, {"notifications", "email", "a b@example.com", smtp}, {"notifications", "host", "smtp example.com", smtp}, {"notifications", "port", "70000", smtp},
+		{"notifications", "port", "", smtp}, {"notifications", "username", "a b", smtp}, {"notifications", "password", "a\nb", smtp}, {"notifications", "webhook", "javascript:alert(1)", smtp},
+	} {
+		v := maps.Clone(c.all)
+		v[c.field] = c.value
+		if msg := e.refused(c.step, c.field, v); msg == "" {
+			t.Errorf("%s %s %q has no message", c.step, c.field, c.value)
+		}
+	}
+	if len(e.calls) > 0 {
+		t.Fatalf("nothing may run: %v", e.calls)
+	}
+}
+
+// what is set up on its own page is ticked as soon as the setup opens, a new server starts with nothing ticked
+func TestSetupTicksWhatIsAlreadySetUp(t *testing.T) {
+	ini := func(path, sec, key, val string) func(*setupEnv) {
+		return func(*setupEnv) { _, _ = setIniValues(path, map[string]map[string]string{sec: {key: val}}) }
+	}
+	for step, set := range map[string]func(*setupEnv){
+		"services":      func(*setupEnv) { _, _ = setupModules([]string{"gavran"}, nil) },
+		"security":      func(e *setupEnv) { e.write("imunify-installed", "") },
+		"notifications": ini(config.OpenpanelConfigPath, "DEFAULT", "email", "admin@example.com"),
+		"defaults": func(e *setupEnv) {
+			e.write("defaults.env", strings.Replace(e.read("defaults.env"), "apache", "nginx", 1))
+		},
+		"look":      ini(config.OpenpanelConfigPath, "DEFAULT", "brand_name", "Example Hosting"),
+		"languages": func(e *setupEnv) { e.write("translations/de/LC_MESSAGES/messages.po", "") },
+		"backups":   func(*setupEnv) { _, _ = setupModules([]string{"backups"}, nil) },
+	} {
+		t.Run(step, func(t *testing.T) {
+			e := newSetupEnv(t, "Enterprise")
+			if p := e.page(); len(p.State.Done) != 0 {
+				t.Fatalf("nothing is ticked on a new server: %v", p.State.Done)
+			}
+			_ = os.Remove(SetupStatePath)
+			// the paths belong to this test's server, so the closure is made again
+			switch step {
+			case "notifications":
+				set = ini(config.OpenpanelConfigPath, "DEFAULT", "email", "admin@example.com")
+			case "look":
+				set = ini(config.OpenpanelConfigPath, "DEFAULT", "brand_name", "Example Hosting")
+			}
+			set(e)
+			p := e.page()
+			if len(p.State.Done) != 1 || p.State.Done[step] != "done" || p.State.Step != "server" {
+				t.Fatalf("want only %s ticked: %+v", step, p.State)
+			}
+			// an answer of a later save keeps the tick
+			e.save("server", "skip", nil)
+			if st := loadSetupState(); st.Done[step] != "done" {
+				t.Fatalf("the tick is gone: %v", st.Done)
+			}
+		})
+	}
+	e := newSetupEnv(t, "Enterprise")
+	e.save("notifications", "draft", map[string]string{"email": "new@example.com"})
+	_, _ = setIniValues(config.OpenpanelConfigPath, map[string]map[string]string{"DEFAULT": {"email": "admin@example.com"}})
+	if p := e.page(); p.State.Done["notifications"] == "done" {
+		t.Fatal("not ticked while something typed isn't saved")
 	}
 }
 
@@ -413,6 +498,45 @@ func TestSetupDomainProblems(t *testing.T) {
 	}
 }
 
+// a domain that waits for its certificate gives way at once when another one is entered
+func TestSetupAnotherDomainDoesNotWait(t *testing.T) {
+	e := newSetupEnv(t, "Community")
+	setupDomainWait = 20 * time.Second
+	e.dns = map[string][]string{"blocked.example.com": {setupTestIP}, "panel.example.com": {setupTestIP}}
+	start := time.Now()
+	e.save("server", "done", map[string]string{"domain": "blocked.example.com"})
+	time.Sleep(20 * time.Millisecond)
+	e.done("server", map[string]string{"domain": "panel.example.com"})
+	if d := loadSetupState().Domain; d.Name != "panel.example.com" || d.Stage != "ready" || time.Since(start) > 5*time.Second {
+		t.Fatalf("after %s: %+v", time.Since(start), d)
+	}
+	wantJob(t, "domain", "ok", "")
+}
+
+func TestSetupOpensOnlyOnANewServer(t *testing.T) {
+	e := newSetupEnv(t, "Community")
+	domain, accounts := "server.example.com", true
+	swapSetup(t, &generalAdminDomainRun, func() (string, error) { return domain, nil })
+	swapSetup(t, &SetupHasAccounts, func() bool { return accounts })
+	if !setupNeeded() {
+		t.Fatal("no address for alerts yet")
+	}
+	_, _ = setIniValues(config.OpenpanelConfigPath, map[string]map[string]string{"DEFAULT": {"email": "admin@example.com"}})
+	if setupNeeded() {
+		t.Fatal("everything important was set from the terminal")
+	}
+	if domain = "example.net"; !setupNeeded() {
+		t.Fatal("no domain")
+	}
+	if domain, accounts = "server.example.com", false; !setupNeeded() {
+		t.Fatal("no account")
+	}
+	e.post("/onboarding/close", nil)
+	if setupNeeded() {
+		t.Fatal("closed for good")
+	}
+}
+
 func TestSetupRetryWithoutADomain(t *testing.T) {
 	e := newSetupEnv(t, "Community")
 	if code, _ := e.post("/onboarding/domain/retry", nil); code != http.StatusBadRequest {
@@ -620,7 +744,17 @@ func TestSetupScanners(t *testing.T) {
 	if e.page().Form["security"]["scanner"] != "clamav" {
 		t.Fatal("shown")
 	}
+	if setupImunifyOn() {
+		t.Fatal("ImunifyAV still scans on its schedule")
+	}
+	e.done("security", map[string]string{"scanner": "imunify"})
+	if !setupImunifyOn() || e.page().Form["security"]["scanner"] != "imunify" {
+		t.Fatal("ImunifyAV is back without a new install")
+	}
 	e.done("security", map[string]string{"scanner": "", "realtime": "1"})
+	if setupImunifyOn() || e.page().Form["security"]["scanner"] != "" {
+		t.Fatal("off stays off after a reload")
+	}
 	if hasModule(modulesEnabledList(ModulesConfigFilePath), "malware_scan") || fileExists(e.path("units/openpanel-realtime-scan")) {
 		t.Fatal("no scanner, nothing to watch files with")
 	}
@@ -839,6 +973,9 @@ func TestSetupTheme(t *testing.T) {
 		t.Fatal("still picked for another try")
 	}
 	e.done("look", map[string]string{"theme": "default"})
+	if j, still := setupJobList()["theme"]; still {
+		t.Fatalf("another theme was picked, the old error is gone: %+v", j)
+	}
 	if e.ini("PANEL", "template") != "" {
 		t.Fatal("back to the default")
 	}
@@ -1107,9 +1244,9 @@ func TestSetupImport(t *testing.T) {
 		t.Fatal(code)
 	}
 	for name, v := range map[string]url.Values{
-		"panel": {"panel": {"plesk"}, "file": {file}, "plan": {"Standard plan"}}, "no file": {"panel": {"cpanel"}, "plan": {"Standard plan"}}, "missing": {"panel": {"cpanel"}, "file": {"/nope.tar.gz"}, "plan": {"Standard plan"}},
+		"panel": {"panel": {"plesk"}, "file": {file}, "plan": {"Standard plan"}}, "no file": {"panel": {"cpanel"}, "plan": {"Standard plan"}}, "another file": {"panel": {"cpanel"}, "file": {e.path("root/notes.txt")}, "plan": {"Standard plan"}}, "missing": {"panel": {"cpanel"}, "file": {"/nope.tar.gz"}, "plan": {"Standard plan"}},
 		"relative": {"panel": {"cpanel"}, "file": {"cpmove-shop.tar.gz"}, "plan": {"Standard plan"}}, "plan": {"panel": {"cpanel"}, "file": {file}}, "quote": {"panel": {"cpanel"}, "file": {file}, "plan": {"x'; reboot"}},
-		"username": {"panel": {"directadmin"}, "file": {file}, "plan": {"Standard plan"}, "new_username": {"a b;c"}},
+		"username": {"panel": {"directadmin"}, "file": {e.path("root/user.admin.shop.tar.zst")}, "plan": {"Standard plan"}, "new_username": {"a b;c"}},
 	} {
 		if code, _ := e.post("/onboarding/import", v); code != http.StatusBadRequest {
 			t.Errorf("%s: %d", name, code)

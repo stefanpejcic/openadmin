@@ -61,6 +61,7 @@
 <symbol id="i-vip-crown-line" viewBox="0 0 24 24"><path d="M2.00488 19H22.0049V21H2.00488V19ZM2.00488 5L7.00488 8.5L12.0049 2L17.0049 8.5L22.0049 5V17H2.00488V5ZM4.00488 8.84131V15H20.0049V8.84131L16.5854 11.2349L12.0049 5.28024L7.42435 11.2349L4.00488 8.84131Z"/></symbol>
 <symbol id="i-zoom-in-line" viewBox="0 0 24 24"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748ZM10 10V7H12V10H15V12H12V15H10V12H7V10H10Z"/></symbol>
 </svg>
+<div id="hi" role="dialog" aria-modal="true" aria-labelledby="hit" hidden><svg aria-hidden="true" viewBox="0 0 213 215"><g transform="translate(0 215) scale(.1 -.1)" fill="currentColor"><path pathLength="1" d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"/></g></svg><h2 id="hit">Welcome to OpenPanel</h2><p>Let's get your server ready. Everything you pick starts right away and goes on while you continue.</p><button type="button">Get started</button></div>
 <div class="ob"><section class="ob-box" aria-labelledby="n">
 <button type="button" class="ob-x" id="close" aria-label="Close">{{template "setup_i" "close-line"}}</button>
 
@@ -131,7 +132,7 @@
 {{template "setup_card" (dict "n" "dns" "i" "global-line" "t" "DNS" "d" "Your own nameservers and DNS zones for domains." "a" `data-job="dns"`)}}
 {{template "setup_card" (dict "n" "mail" "i" "mail-line" "t" "Email and webmail" "d" "Mailboxes for users, with Golub webmail and the Rspamd spam filter." "a" `data-job="mail" data-ent`)}}
 {{template "setup_card" (dict "n" "ftp" "i" "folder-transfer-line" "t" "FTP" "d" "FTP accounts for the files of an account." "a" `data-job="ftp" data-ent`)}}
-{{template "setup_card" (dict "n" "gavran" "i" "database-2-line" "t" "Gavran" "d" "A phpMyAdmin alternative, for MySQL, MariaDB and PostgreSQL. You can switch to phpMyAdmin later." "a" `data-job="gavran"`)}}
+{{template "setup_card" (dict "n" "gavran" "i" "database-2-line" "t" "Gavran" "d" "A phpMyAdmin alternative for MySQL, MariaDB and PostgreSQL. You can switch later." "a" `data-job="gavran"`)}}
 </div>
 <div class="ad-warn" data-ptr hidden></div>
 {{template "setup_locked"}}
@@ -341,6 +342,7 @@
 </form>
 
 <form data-step="finish" hidden novalidate>
+<svg class="ad-ok" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><circle cx="32" cy="32" r="29" pathLength="1"/><path d="M21 33l8 8 15-17" pathLength="1"/></svg>
 <h2 class="ob-title">Your server is ready</h2>
 <p class="ob-text" id="fint"></p>
 <p class="ad-dns" id="fina" role="status" hidden><i></i><span></span></p>

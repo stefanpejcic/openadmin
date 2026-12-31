@@ -180,7 +180,7 @@
         all('[data-ptr]').forEach(function (e) {
             e.hidden = !p.bad;
             if (!p.bad) return;
-            e.innerHTML = '<b>Email from this server may end up in spam</b>' + esc(O.ip) + ' has no reverse DNS (PTR) that matches, and Gmail and Outlook refuse or filter such mail. Set it at the company you rent the server from:<div><code>' + esc(O.ip) + '</code>' + ico('arrow-right-line') + '<code>' + esc(domain() || 'panel.example.com') + '</code><button type="button" data-recheck' + (p.checking ? ' disabled>Checking…' : '>Check again') + '</button></div>';
+            e.innerHTML = '<b>Email from this server may end up in spam</b>' + esc(O.ip) + ' has no reverse DNS (PTR) that matches, and Gmail and Outlook refuse or filter such mail. The PTR record of this IP address has to be:<div><code>' + esc(O.ip) + '</code>' + ico('arrow-right-line') + '<code>' + esc(domain() || 'panel.example.com') + '</code><button type="button" data-recheck' + (p.checking ? ' disabled>Checking…' : '>Check again') + '</button></div>';
         });
     }
     function mailOn() { return on('services', 'mail'); }
@@ -321,7 +321,7 @@
     }
 
     // --- accounts ---
-    var BILL = { WHMCS: ['https://github.com/stefanpejcic/openpanel-whmcs', 'whmcs'], FOSSBilling: ['https://github.com/stefanpejcic/FOSSBilling', 'fossbilling'], Blesta: ['', 'blesta'], Clientexec: ['https://github.com/stefanpejcic/openpanel-clientexec', 'clientexec'], WISECP: ['https://github.com/stefanpejcic/openpanel-wisecp', 'wisecp'] };
+    var BILL = { WHMCS: ['https://github.com/stefanpejcic/openpanel-whmcs-module', 'whmcs'], FOSSBilling: ['https://github.com/stefanpejcic/FOSSBilling-OpenPanel', 'fossbilling'], Blesta: ['https://github.com/Equitia/blesta-module-openpanel', 'blesta'], Clientexec: ['https://github.com/stefanpejcic/openpanel-clientexec', 'clientexec'], WISECP: ['https://github.com/stefanpejcic/openpanel-wisecp-module', 'wisecp'] };
     all('[data-plans]').forEach(function (s) { O.plans.forEach(function (p) { s.append(new Option(p.name + ' (' + [(p.disk || '').replace(/^0( GB)?$/, 'unlimited disk'), p.cpu === '0' ? 'all' : p.cpu].filter(Boolean).join(', ') + ' CPU, ' + (/^0/.test(p.ram) ? 'all' : String(p.ram).replace(/g$/i, ' GB')) + ' RAM)', p.name)); }); });
     function pass() { var a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(14)); return [].map.call(r, function (x, k) { return (k === 5 || k === 10 ? '-' : '') + a[x % a.length]; }).join(''); }
     var filesFor = '', files = {};
@@ -564,7 +564,7 @@
     ESC.onclick = function (e) { if (e.target === ESC) ESC.close(); };
     ESC.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) close(); } };
     document.addEventListener('keydown', function (e) {
-        if (ESC.open || BIG.open || e.repeat || e.defaultPrevented) return;
+        if (ESC.open || BIG.open || !$('#hi').hidden || e.repeat || e.defaultPrevented) return;
         if (e.key === 'Escape') { e.preventDefault(); ESC.showModal(); return; }
         // left and right change the step, up and down stay for the cards
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.matches('select,textarea,input:not([type=radio]):not([type=checkbox])')) return;
@@ -598,4 +598,20 @@
     i = Math.max(0, steps.indexOf(S.state.step));
     if (/[?&]resume/.test(location.search)) { var r = steps.findIndex(function (s, k) { return k >= first && k < last && !isDone(s); }); i = r < 0 ? last : r; history.replaceState(null, '', '/onboarding'); }
     show(i);
+
+    // the welcome is for the very first visit, later ones go straight to the step
+    var HI = $('#hi'), BOX = $('.ob');
+    function hello() {
+        HI.classList.add('is-off'); BOX.inert = false;
+        HI.onkeydown = $('button', HI).onclick = null;
+        setTimeout(function () { show(i, true); }, 160);
+        setTimeout(function () { HI.hidden = true; }, 680);
+    }
+    if (i <= first && !localStorage.opSetupHi) {
+        localStorage.opSetupHi = 1;
+        HI.hidden = false; BOX.inert = true;
+        $('button', HI).onclick = hello;
+        HI.tabIndex = -1; HI.focus({ preventScroll: true });
+        HI.onkeydown = function (e) { if (e.key === 'Enter' && e.target === HI) hello(); };
+    }
 })();

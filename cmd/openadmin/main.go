@@ -834,6 +834,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/websites/git/{action}", apiScoped(websites.HandleGit))
 	mux.HandleFunc("POST /api/websites/{check}", apiScoped(websites.HandleCheck))
 	setup := &handlers.Setup{MySQL: d.MySQL, DB: d.AdminDB, Sessions: sessions, PublicIP: d.PublicIP, UseTLS: d.UseTLS}
+	handlers.SetupHasAccounts = setup.HasAccounts
 	mux.HandleFunc("GET /onboarding", auth.RequireLogin(sessions, authOpts, setup.ServePage))
 	// opened on the new address without a login, the token in the link is checked instead
 	mux.HandleFunc("GET /onboarding/login/{token}", setup.ServeLogin)

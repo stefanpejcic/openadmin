@@ -44,7 +44,7 @@ func setupScannerNow(mods []string) string {
 	if hasModule(mods, "malware_scan") {
 		return "clamav"
 	}
-	if imunifyCommandAvailableRun("imunify360-agent") || imunifyInstallRunning() {
+	if setupImunifyOn() || imunifyInstallRunning() {
 		return "imunify"
 	}
 	return ""

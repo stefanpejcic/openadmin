@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -23,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pkg/sftp"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/ssh"
@@ -51,6 +53,12 @@ func (s *Setup) applyAccounts(_ *http.Request, v map[string]string) (complete bo
 		email := strings.TrimSpace(v["email"])
 		if !isValidEmail(email) {
 			return false, setupBad("email", "Enter the email address of the account, like customer@example.com.")
+		}
+		if len(name) < 3 || len(name) > 20 {
+			return false, setupBad("username", "Username has to have 3 to 20 characters.")
+		}
+		if v["password"] == "" {
+			return false, setupBad("password", "Enter a password for the account.")
 		}
 		if v["plan"] == "" {
 			return false, setupBad("plan", "Pick a plan for the account.")
@@ -113,16 +121,15 @@ var setupImportNames = map[string]*regexp.Regexp{
 	"directadmin": regexp.MustCompile(`^(user|reseller|admin)\.[A-Za-z0-9_-]+\.[a-z0-9_-]+\.tar(\.gz|\.zst)?$`),
 }
 
-// ServeBackupFiles handles GET /onboarding/backups?panel=: backups in /, /home and /root and what this admin uploaded, newest first
-func (s *Setup) ServeBackupFiles(w http.ResponseWriter, r *http.Request) {
-	re := setupImportNames[r.URL.Query().Get("panel")]
-	if re == nil {
-		writeJSONError(w, http.StatusBadRequest, "Unknown panel.")
-		return
-	}
+// setupBackupFiles lists what the setup offers for import, nothing else is accepted
+func setupBackupFiles(panel, username string) []setupBackupFile {
+	re := setupImportNames[panel]
 	files := []setupBackupFile{}
+	if re == nil {
+		return files
+	}
 	add := func(p string) {
-		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
+		if info, err := os.Lstat(p); err == nil && info.Mode().IsRegular() {
 			files = append(files, setupBackupFile{p, filepath.Base(p), info.Size(), info.ModTime().Format("2006-01-02")})
 		}
 	}
@@ -135,11 +142,21 @@ func (s *Setup) ServeBackupFiles(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// an uploaded file can have any name, the admin picked the panel for it
-	for _, p := range listUploadedBackups(actingUsername(r)) {
+	for _, p := range listUploadedBackups(username) {
 		add(p)
 	}
 	slices.SortStableFunc(files, func(a, b setupBackupFile) int { return strings.Compare(b.Date, a.Date) })
-	writeJSON(w, files)
+	return files
+}
+
+// ServeBackupFiles handles GET /onboarding/backups?panel=: backups in /, /home and /root and what this admin uploaded, newest first
+func (s *Setup) ServeBackupFiles(w http.ResponseWriter, r *http.Request) {
+	panel := r.URL.Query().Get("panel")
+	if setupImportNames[panel] == nil {
+		writeJSONError(w, http.StatusBadRequest, "Unknown panel.")
+		return
+	}
+	writeJSON(w, setupBackupFiles(panel, actingUsername(r)))
 }
 
 // ServeImport handles POST /onboarding/import, it goes on in the background like one from Import account
@@ -156,7 +173,7 @@ func (s *Setup) ServeImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// the script puts the path in quotes itself, so a quote in it is refused
-	if !filepath.IsAbs(file) || strings.ContainsAny(file, "'\"\r\n") || !fileExists(file) {
+	if strings.ContainsAny(file, "'\"\r\n") || !slices.ContainsFunc(setupBackupFiles(panel, actingUsername(r)), func(f setupBackupFile) bool { return f.Path == file }) {
 		writeJSONError(w, http.StatusBadRequest, "Pick a backup file.")
 		return
 	}
@@ -458,36 +475,34 @@ func testBackupSSH(ctx context.Context, env map[string]string) (string, error) {
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // first contact, see pinBackupSSHHostKey
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "unable to authenticate") {
+		// 51 is the refused password from servers that end the login early
+		if s := err.Error(); strings.Contains(s, "unable to authenticate") || strings.Contains(s, "unexpected message type 51") {
 			return "", errors.New("the username or the password is not right")
 		}
 		return "", errors.New("the SSH login failed: " + err.Error())
 	}
 	client := ssh.NewClient(c, chans, reqs)
 	defer func() { _ = client.Close() }()
-	sess, err := client.NewSession()
+	// the backups are sent over SFTP, so the test file goes the same way
+	files, err := sftp.NewClient(client)
 	if err != nil {
-		return setupBackupSigned, nil
+		return "", errors.New("the login is right, but SFTP is turned off on that server and backups need it")
 	}
-	defer func() { _ = sess.Close() }()
-	dir := env["SSH_REMOTE_PATH"]
-	if dir == "" {
-		dir = "."
-	}
+	defer func() { _ = files.Close() }()
+	dir := cmp.Or(env["SSH_REMOTE_PATH"], ".")
 	file := path.Join(dir, ".openpanel-test")
-	out, err := sess.CombinedOutput("mkdir -p " + shellQuote(dir) + " && touch " + shellQuote(file) + " && rm -f " + shellQuote(file) + " && echo openpanel-ok")
-	if strings.Contains(string(out), "openpanel-ok") {
-		return setupBackupWrote, nil
-	}
-	if strings.Contains(string(out), "ermission denied") || strings.Contains(string(out), "ead-only") {
+	_ = files.MkdirAll(dir)
+	f, err := files.Create(file)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", errors.New("the login is right, but the folder " + dir + " doesn't exist there")
+		}
 		return "", errors.New("the login is right, but " + dir + " can't be written to")
 	}
-	// SFTP only servers have no shell, the login is all that can be checked
-	_ = err
-	return setupBackupSigned, nil
+	_ = f.Close()
+	_ = files.Remove(file)
+	return setupBackupWrote, nil
 }
-
-func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 var setupHTTP = &http.Client{Timeout: 20 * time.Second}
 

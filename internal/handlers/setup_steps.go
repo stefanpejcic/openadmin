@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -426,6 +427,13 @@ func applySetupSecurity(r *http.Request, v map[string]string) error {
 	return applySetupScanner(v, ee)
 }
 
+var setupImunifyUnits = []string{"imunify-antivirus.socket", "imunify-antivirus-user.socket", "imunify-antivirus-sensor.socket", "imunify-antivirus.service"}
+
+// setupImunifyOn is false for one that's installed and turned off
+var setupImunifyOn = func() bool {
+	return imunifyCommandAvailableRun("imunify360-agent") && (setupUnitActive("imunify-antivirus.service") || exec.Command("systemctl", "is-enabled", "--quiet", "imunify-antivirus.service").Run() == nil)
+}
+
 // applySetupScanner leaves one scanner on, the watcher for new files starts after it
 func applySetupScanner(v map[string]string, ee bool) error {
 	scanner, sent := v["scanner"]
@@ -436,7 +444,7 @@ func applySetupScanner(v map[string]string, ee bool) error {
 	if scanner == setupScannerNow(mods) && setupOn(v, "realtime") == setupHasRealtime() && setupJobList()["scanner"].State != "bad" {
 		return nil
 	}
-	hadClam, hadImunify := hasModule(mods, "malware_scan"), imunifyCommandAvailableRun("imunify360-agent")
+	hadClam, hadImunify, installed := hasModule(mods, "malware_scan"), setupImunifyOn(), imunifyCommandAvailableRun("imunify360-agent")
 	realtime := setupOn(v, "realtime") && scanner != ""
 	var on, off []string
 	if scanner == "clamav" {
@@ -452,7 +460,7 @@ func applySetupScanner(v map[string]string, ee bool) error {
 	}
 	startSetupJob("scanner", func() (string, error) {
 		switch {
-		case scanner == "imunify" && !hadImunify:
+		case scanner == "imunify" && !installed:
 			if !imunifyInstallRunning() {
 				if err := imunifyInstallRun(); err != nil {
 					return "", err
@@ -462,11 +470,18 @@ func applySetupScanner(v map[string]string, ee bool) error {
 				return "", err
 			}
 		case scanner == "imunify":
+			if err := setupCommand("systemctl", append([]string{"enable", "--now"}, setupImunifyUnits...)...); err != nil {
+				return "", err
+			}
 			if err := setupCommand("opencli", "imunify", "start"); err != nil {
 				return "", err
 			}
 		case hadImunify:
+			// opencli stops only its page, the units run the scheduled scans
 			if err := setupCommand("opencli", "imunify", "stop"); err != nil {
+				return "", err
+			}
+			if err := setupCommand("systemctl", append([]string{"disable", "--now"}, setupImunifyUnits...)...); err != nil {
 				return "", err
 			}
 		}
@@ -508,7 +523,10 @@ func setupSMTP(v map[string]string) (mailerSMTPConfig, error) {
 		return cfg, setupBad("port", "The port has to be a number, usually 587 or 465.")
 	}
 	cfg.Port, _ = strconv.Atoi(v["port"])
-	if strings.ContainsAny(cfg.Username+cfg.Password, "\r\n") {
+	if cfg.Username != "" && !isValidSMTPUsername(cfg.Username) {
+		return cfg, setupBad("username", "The username can't have spaces.")
+	}
+	if strings.ContainsAny(cfg.Password, "\r\n") {
 		return cfg, setupBad("password", "The password can't have a line break.")
 	}
 	// the port says how the connection is protected, nobody has to know the difference
@@ -693,6 +711,9 @@ func applySetupLook(v map[string]string) error {
 		want["PANEL"]["allow_user_theme"] = onOffToYesNo(map[bool]string{true: "on"}[setupOn(v, "own_theme")])
 	}
 	later := ""
+	if theme != "" {
+		setupThemeWant.Store(theme)
+	}
 	switch {
 	case theme == "default":
 		want["PANEL"]["template"] = ""
@@ -722,6 +743,9 @@ func applySetupLook(v map[string]string) error {
 var brandURLRe = regexp.MustCompile(`^/brand/(logo|logo_dark|favicon)\.(png|jpg|webp|gif|svg)\?v=[0-9a-f]{12}$`)
 
 // setupInstallTheme downloads the theme and turns it on, OpenPanel keeps the old one until it's here
+// setupThemeWant is the theme that was picked last
+var setupThemeWant atomic.Value
+
 func setupInstallTheme(folder string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -734,6 +758,10 @@ func setupInstallTheme(folder string) error {
 				return fmt.Errorf("The %s theme could not be downloaded: %w", t.Name, err) //nolint:staticcheck // shown to the admin as it is
 			}
 			reapplyThemeSettings(folder)
+		}
+		if setupThemeWant.Load() != folder {
+			// another theme was picked while this one was downloaded
+			return nil
 		}
 		if _, err := setIniValues(config.OpenpanelConfigPath, map[string]map[string]string{"PANEL": {"template": folder}}); err != nil {
 			return err
@@ -863,7 +891,8 @@ func setupBackupEnv(v map[string]string) (dest string, values map[string]string,
 	for k, x := range values {
 		if x == "" && backupEnvSecretRe.MatchString(k) {
 			if have[k] == "" {
-				return "", nil, setupBad(map[string]string{"SSH_PASSWORD": "password", "WEBDAV_PASSWORD": "password", "DROPBOX_REFRESH_TOKEN": "token"}[k], "Fill in the password or key too.")
+				return "", nil, setupBad(map[string]string{"SSH_PASSWORD": "password", "WEBDAV_PASSWORD": "password", "DROPBOX_REFRESH_TOKEN": "token",
+					"AWS_SECRET_ACCESS_KEY": "secret", "AZURE_STORAGE_PRIMARY_ACCOUNT_KEY": "secret", "DROPBOX_APP_SECRET": "secret"}[k], "Fill in the password or key too.")
 			}
 			values[k] = have[k]
 		}

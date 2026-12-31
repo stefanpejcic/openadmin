@@ -448,3 +448,47 @@ fieldset{min-width:0;margin:0;padding:0;border:0}
 #fina a{color:#fafafa}
 @media(max-height:760px){.ob-side{padding-block:1.5rem 1rem}.ad-brand{margin-bottom:1.25rem}.ob-steps{margin-top:1rem;gap:0}}
 #legal input{accent-color:#fafafa}
+/* the first seconds, the way a step comes in and the end */
+.ob-box{background:radial-gradient(64rem 26rem at 62% -12%,rgb(255 255 255/.05),transparent) #141414}
+.ob-body h2.ob-title{font-size:1.75rem;line-height:2.125rem;letter-spacing:-.025em}
+.ob-body .ob-text{font-size:.9375rem}
+.ob-body h2.ob-title+.ob-text{margin:.5rem 0 1.75rem;font-size:1rem}
+.ob .op-pick-card{border-radius:10px;transition:box-shadow .2s,background .2s,transform .2s cubic-bezier(.2,.8,.2,1)}
+.ob .op-pick-card:hover{background:#101010}
+.ob .op-pick-card:active{transform:scale(.988)}
+.ob-foot .ob-next{min-width:7.5rem;padding:.625rem 1.25rem;border-radius:.5rem;transition:background .2s,transform .2s cubic-bezier(.2,.8,.2,1)}
+.ob-foot .ob-next:active{transform:scale(.97)}
+.ob-steps .is-done i{animation:ob-pop .45s cubic-bezier(.3,1.6,.5,1)}
+.ob-body form:not([hidden])>*{animation:ob-rise .55s cubic-bezier(.2,.8,.2,1) backwards}
+.ob-body form>:nth-child(2){animation-delay:.04s}
+.ob-body form>:nth-child(3){animation-delay:.08s}
+.ob-body form>:nth-child(4){animation-delay:.12s}
+.ob-body form>:nth-child(n+5){animation-delay:.16s}
+@keyframes ob-rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes ob-pop{from{transform:scale(.4)}}
+@keyframes ob-draw{from{stroke-dashoffset:1}}
+@keyframes ob-fill{from{fill-opacity:0}}
+@keyframes ob-focus{from{opacity:0;filter:blur(14px);transform:translateY(10px)}}
+#hi:not([hidden]){position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem;background:radial-gradient(46rem 30rem at 50% 42%,rgb(255 255 255/.075),transparent) #0a0a0a;color:#fafafa;text-align:center;outline:0;transition:opacity .5s .16s ease}
+#hi svg{width:5.5rem;height:5.5rem;margin-bottom:2.25rem}
+#hi path{stroke:currentColor;stroke-width:24;stroke-dasharray:1;stroke-dashoffset:0;animation:ob-draw 1.3s cubic-bezier(.6,0,.2,1) backwards,ob-fill .6s 1s ease backwards}
+#hi h2{margin:0;font-size:clamp(2rem,5vw,3.25rem);line-height:1.1;font-weight:600;letter-spacing:-.035em;animation:ob-focus .9s 1.1s cubic-bezier(.2,.8,.2,1) backwards}
+#hi p{max-width:30rem;margin:1rem 0 2.5rem;font-size:1.0625rem;line-height:1.65rem;color:#a3a3a3;animation:ob-focus .9s 1.35s cubic-bezier(.2,.8,.2,1) backwards}
+#hi button{height:3rem;padding:0 1.75rem;border:0;border-radius:.625rem;background:#fafafa;color:#171717;font:inherit;font-size:1rem;font-weight:500;cursor:pointer;transition:background .2s,transform .2s,opacity .22s;animation:ob-rise .7s 1.7s cubic-bezier(.2,.8,.2,1) backwards}
+#hi button:hover{background:#e5e5e5}
+#hi button:active{transform:scale(.97)}
+#hi button:focus-visible{outline:2px solid #3b82f6;outline-offset:3px}
+#hi>*{transition:opacity .22s ease,transform .22s ease}
+#hi.is-off>*{opacity:0!important;transform:translateY(-10px)}
+#hi.is-off{opacity:0;pointer-events:none}
+.ad-ok{display:block;width:4.5rem;height:4.5rem;margin:0 0 1.25rem;fill:none;stroke:#2e2e2e;stroke-width:3}
+.ad-ok circle+circle,.ad-ok path{stroke:#34d399;stroke-dasharray:1;stroke-dashoffset:0;animation:ob-draw .9s .1s cubic-bezier(.6,0,.2,1) backwards}
+.ad-ok circle+circle{transform:rotate(-90deg);transform-origin:center}
+.ad-ok path{stroke-width:4;stroke-linecap:round;stroke-linejoin:round;animation:ob-draw .4s .85s ease-out backwards}
+@media(max-width:767px){.ad-ok{width:3rem;height:3rem;margin-bottom:.75rem}}
+@media(max-height:820px){.ad-ok{float:inline-start;width:2.125rem;height:2.125rem;margin:0;margin-inline-end:.75rem;stroke-width:4}.ad-ok path{stroke-width:5}.ad-ok~.ob-text{clear:both}.ob-body{padding-block:2.25rem}}
+@media(max-width:767px){.ob-body h2.ob-title{font-size:1.5rem;line-height:1.875rem}.ob-body h2.ob-title+.ob-text{margin-bottom:1.25rem}}
+@media(prefers-reduced-motion:reduce){#hi,#hi *,.ob-body form>*{transition:none!important;animation:none!important}}
+.ob-php{border-radius:10px}
+.ob-php .op-pick-ring.is-big>span{font-size:1.25rem;line-height:1;font-weight:600;letter-spacing:-.02em}
+.ob .op-pick-draw circle+circle{stroke-dasharray:101}
