@@ -833,7 +833,20 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/websites/detach", apiScoped(websites.HandleDetach))
 	mux.HandleFunc("POST /api/websites/git/{action}", apiScoped(websites.HandleGit))
 	mux.HandleFunc("POST /api/websites/{check}", apiScoped(websites.HandleCheck))
-	mux.HandleFunc("GET /onboarding", auth.RequireLogin(sessions, authOpts, dash.ServeOnboardingPage))
+	setup := &handlers.Setup{MySQL: d.MySQL, DB: d.AdminDB, Sessions: sessions, PublicIP: d.PublicIP, UseTLS: d.UseTLS}
+	mux.HandleFunc("GET /onboarding", auth.RequireLogin(sessions, authOpts, setup.ServePage))
+	// opened on the new address without a login, the token in the link is checked instead
+	mux.HandleFunc("GET /onboarding/login/{token}", setup.ServeLogin)
+	for path, h := range map[string]http.HandlerFunc{
+		"GET /onboarding/status": setup.ServeStatus, "GET /onboarding/backups": setup.ServeBackupFiles,
+		"POST /onboarding/save": setup.ServeSave, "POST /onboarding/close": setup.ServeClose, "POST /onboarding/hide": setup.ServeHideCard, "POST /onboarding/finish": setup.ServeFinish,
+		"POST /onboarding/license": setup.ServeLicense, "POST /onboarding/dns": setup.ServeDNS, "POST /onboarding/domain/retry": setup.ServeDomainRetry, "POST /onboarding/join": setup.ServeJoin,
+		"POST /onboarding/ptr": setup.ServePTR, "POST /onboarding/2fa": setup.ServeTwoFA, "POST /onboarding/brand": setup.ServeBrand,
+		"POST /onboarding/test-email": setup.ServeTestEmail, "POST /onboarding/test-backup": setup.ServeTestBackup,
+		"POST /onboarding/import": setup.ServeImport, "POST /onboarding/billing": setup.ServeBilling,
+	} {
+		mux.HandleFunc(path, auth.RequireAdmin(sessions, authOpts, h))
+	}
 	mux.HandleFunc("GET /json/system", auth.RequireLogin(sessions, authOpts, dash.ServeSystemInfo))
 	mux.HandleFunc("GET /json/os-eol", auth.RequireLogin(sessions, authOpts, dash.ServeOSEOL))
 	mux.HandleFunc("GET /json/{resource}", auth.RequireLogin(sessions, authOpts, dash.ServeResourceUsage))

@@ -136,7 +136,7 @@ var (
 )
 
 // opencli user-add copies the skeleton into each new account, so this file makes new accounts admin-managed while the schedule is Admin Configured, existing ones keep their state
-const adminBackupsSkeletonMarker = "/etc/openpanel/skeleton/admin.backups"
+var adminBackupsSkeletonMarker = "/etc/openpanel/skeleton/admin.backups"
 
 // setAdminBackupsSkeletonMarker creates or removes adminBackupsSkeletonMarker to match adminConfigured, so accounts created after this settings save inherit the right mode
 func setAdminBackupsSkeletonMarker(adminConfigured bool) error {

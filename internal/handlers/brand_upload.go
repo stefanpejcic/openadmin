@@ -20,7 +20,7 @@ var BrandDir = "/etc/openpanel/openpanel/brand"
 const brandUploadMax = 1 << 20
 
 // brandUploadKeys are the config keys that take an upload, the file input is <key>_file
-var brandUploadKeys = []string{"logo", "logo_dark"}
+var brandUploadKeys = []string{"logo", "logo_dark", "favicon"}
 
 var brandExts = []string{".png", ".jpg", ".webp", ".gif", ".svg"}
 
@@ -28,7 +28,7 @@ var brandTypes = map[string]string{
 	".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml",
 }
 
-var brandFileRe = regexp.MustCompile(`^(logo|logo_dark)\.(png|jpg|webp|gif|svg)$`)
+var brandFileRe = regexp.MustCompile(`^(logo|logo_dark|favicon)\.(png|jpg|webp|gif|svg)$`)
 
 var errBrandType = errors.New("only PNG, JPEG, WebP, GIF or SVG images can be uploaded")
 
@@ -151,4 +151,4 @@ func removeBrandUploads(key string) {
 	}
 }
 
-var brandUploadLabels = map[string]string{"logo": "Logo", "logo_dark": "Logo for dark backgrounds"}
+var brandUploadLabels = map[string]string{"logo": "Logo", "logo_dark": "Logo for dark backgrounds", "favicon": "Favicon"}

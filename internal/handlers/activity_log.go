@@ -56,7 +56,19 @@ var activityIgnored = map[string]bool{
 	"POST /settings/notifications/test-webhook": true,
 	"POST /api/tour/complete":                   true,
 	"POST /api/quickstart/dismiss":              true,
+	"POST /onboarding/close":                    true,
+	"POST /onboarding/hide":                     true,
+	"POST /onboarding/finish":                   true,
+	"POST /onboarding/dns":                      true,
+	"POST /onboarding/domain/retry":             true,
+	"POST /onboarding/ptr":                      true,
+	"POST /onboarding/brand":                    true,
+	"POST /onboarding/test-email":               true,
+	"POST /onboarding/test-backup":              true,
 }
+
+// activityNothing is the description of a request that turned out to change nothing
+const activityNothing = "-"
 
 // ActivityMiddleware writes one line to the acting account's activity log for every request that changes something
 func ActivityMiddleware(next http.Handler) http.Handler {
@@ -72,7 +84,7 @@ func ActivityMiddleware(next http.Handler) http.Handler {
 		next.ServeHTTP(rec, r)
 
 		apiUser, described, failed := activity.Result(r.Context())
-		if r.Pattern == "" || activityIgnored[r.Pattern] {
+		if r.Pattern == "" || activityIgnored[r.Pattern] || described == activityNothing {
 			return
 		}
 		// auth failures and unknown routes aren't something the admin did

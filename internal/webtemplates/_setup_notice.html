@@ -1,0 +1,25 @@
+{{/* the steps of the setup that are left, until they're done or an administrator closes it */}}
+{{define "setup_notice"}}
+{{with .Setup}}
+<div id="setup-notice" class="px-4 py-3 sm:px-6 lg:px-8">
+    <div role="note" class="group relative flex flex-wrap items-center gap-3 rounded-lg bg-gray-100 py-3 pl-3 pr-3 text-sm text-gray-600 sm:py-1.5 sm:pr-2 dark:bg-gray-900 dark:text-gray-400">
+        <div class="flex min-w-0 flex-1 basis-64 items-center gap-3">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke-width="3" class="size-5 shrink-0" style="transform:rotate(-90deg)"><circle cx="12" cy="12" r="9" class="stroke-gray-300 dark:stroke-gray-700"/><circle cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="{{.Percent}} 100" class="stroke-gray-900 dark:stroke-gray-50"/></svg>
+            <p class="min-w-0"><span class="font-medium text-gray-900 dark:text-gray-50">Server setup</span> {{.Done}} of {{.All}} steps are done.</p>
+        </div>
+        <a href="/onboarding?resume" class="inline-flex h-8 w-full shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-black px-3 text-sm font-medium text-white transition hover:bg-gray-800 sm:w-auto dark:bg-gray-50 dark:text-gray-900 dark:hover:bg-gray-200 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Continue setup</a>
+        <button type="button" id="setup-notice-hide" aria-label="Don't offer this again" title="Don't offer this again" class="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-900 transition hover:bg-gray-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 pointer-coarse:opacity-100 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"/></svg></button>
+    </div>
+</div>
+<script>
+document.getElementById('setup-notice-hide').addEventListener('click', async () => {
+    const box = document.getElementById('setup-notice');
+    box.hidden = true;
+    const res = await fetch('/onboarding/hide', { method: 'POST', headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || '' } }).catch(() => null);
+    if (res && res.ok) { box.remove(); return; }
+    box.hidden = false;
+    showToast('Could not save that, try again.', 'error');
+});
+</script>
+{{end}}
+{{end}}

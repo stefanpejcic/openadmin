@@ -1,207 +1,364 @@
-{{define "onboarding_card"}}
-<a href="{{.Href}}" class="onb-card relative flex w-full items-start gap-3 rounded-md border bg-white p-4 text-left shadow-xs transition-all dark:bg-raised outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if .Done}}border-gray-200 dark:border-gray-800{{else}}onb-card-hover border-gray-300 dark:border-gray-800{{end}}">
-    {{if .Done}}
-    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18" class="remixicon mt-0.5 shrink-0 text-emerald-500 dark:text-emerald-400" viewBox="0 0 24 24" fill="currentColor"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg>
-    {{else}}
-    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18" class="remixicon mt-0.5 shrink-0 text-gray-400 dark:text-gray-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20Z"/></svg>
-    {{end}}
-    <div>
-        <p class="text-sm font-semibold {{if .Done}}onb-done text-gray-400 dark:text-gray-600{{else}}text-gray-900 dark:text-gray-50{{end}}">{{.Label}}</p>
-        <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-500">{{.Description}}</p>
-        <div class="mt-2 flex flex-wrap gap-1.5">
-            {{range .Offer}}
-            <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20">{{.}}</span>
-            {{end}}
-        </div>
-    </div>
-</a>
-{{end}}
-
+{{/* full screen setup, setup.js fills it from the JSON at the end and saves one step at a time */}}
+{{define "setup_i"}}<i class="ri" aria-hidden="true"><svg><use href="#i-{{.}}"/></svg></i>{{end}}
+{{define "setup_ring"}}<svg class="op-pick-draw" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100"/></svg>{{end}}
+{{/* n name, v value, r radio, i icon or img picture, t title, d text, a more attributes, g tag */}}
+{{define "setup_card"}}<label class="op-pick-card"{{with .a}} {{attrs .}}{{end}}><input type="{{if .r}}radio{{else}}checkbox{{end}}" name="{{.n}}" value="{{if .v}}{{.v}}{{else if .r}}{{else}}1{{end}}"><span class="op-pick-ring">{{template "setup_ring"}}{{if .img}}<span class="op-pick-logo"><img src="{{asset (printf "/static/images/setup/%s.svg" .img)}}" alt=""></span>{{else}}{{template "setup_i" .i}}{{end}}</span><span class="op-pick-text"><strong>{{.t}}</strong><small>{{.d}}</small></span><span class="op-pick-tag">{{.g}}</span></label>{{end}}
+{{define "setup_field"}}<label class="ad-field"><span>{{.l}}</span><input type="{{or .type "text"}}" name="{{.n}}" placeholder="{{.p}}" autocomplete="{{or .auto "off"}}"{{with .a}} {{attrs .}}{{end}}></label>{{end}}
+{{define "setup_check"}}<label class="ad-check"{{with .a}} {{attrs .}}{{end}}><input type="checkbox" name="{{.n}}" value="1"><span>{{.t}}<small>{{.d}}</small></span></label>{{end}}
+{{define "setup_locked"}}<div class="ad-up"><span><b><u data-what></u> needs Enterprise</b>It also has no limit on accounts and domains.</span><button type="button" data-lic="trial">Try 30 days free</button><button type="button" data-lic="key">I have a key</button></div>{{end}}
 <!doctype html>
-<html lang="en" class="h-full" style="color-scheme: ">
-{{template "chrome_head" .}}
-<style>
-/* page-only layout bits */
-.onb-main { max-width: 40rem; margin-left: auto; margin-right: auto; padding-left: 1rem; padding-right: 1rem; padding-top: 6.5rem; padding-bottom: 5rem; }
-.onb-logo { width: 1.5rem; height: 1.5rem; }
-.onb-divider { margin-left: .75rem; margin-right: .75rem; }
-.onb-offer-row { margin-left: 1.75rem; }
-.onb-heading { font-size: 1.125rem; line-height: 1.75rem; }
-.onb-done { text-decoration: line-through; }
-.onb-card-hover:hover { border-color: var(--color-blue-500); }
-.onb-step-mobile { display: block; }
-@media (min-width: 768px) {
-    .onb-step-mobile { display: none; }
-}
-.onb-progress { width: 6rem; }
-@media (min-width: 768px) {
-    .onb-progress { width: -moz-fit-content; width: fit-content; }
-}
-</style>
-<body class="h-full bg-gray-50 antialiased dark:bg-gray-950" x-data="onboardingWizard()" x-init="init()">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Set up OpenPanel</title>
+<link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg">
+<meta name="robots" content="noindex,nofollow">
+<meta name="csrf-token" content="{{.CSRFToken}}">
+<link rel="preload" href="/static/dist/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{asset "/static/dist/css/setup.css"}}">
+</head>
+<body>
+<svg hidden id="setup-icons">
+<symbol id="i-arrow-left-s-line" viewBox="0 0 24 24"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></symbol>
+<symbol id="i-arrow-right-line" viewBox="0 0 24 24"><path d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z"/></symbol>
+<symbol id="i-arrow-right-s-line" viewBox="0 0 24 24"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"/></symbol>
+<symbol id="i-bank-card-line" viewBox="0 0 24 24"><path d="M3.00488 2.99979H21.0049C21.5572 2.99979 22.0049 3.4475 22.0049 3.99979V19.9998C22.0049 20.5521 21.5572 20.9998 21.0049 20.9998H3.00488C2.4526 20.9998 2.00488 20.5521 2.00488 19.9998V3.99979C2.00488 3.4475 2.4526 2.99979 3.00488 2.99979ZM20.0049 10.9998H4.00488V18.9998H20.0049V10.9998ZM20.0049 8.99979V4.99979H4.00488V8.99979H20.0049ZM14.0049 14.9998H18.0049V16.9998H14.0049V14.9998Z"/></symbol>
+<symbol id="i-book-open-line" viewBox="0 0 24 24"><path d="M13 21V23H11V21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H9C10.1947 3 11.2671 3.52375 12 4.35418C12.7329 3.52375 13.8053 3 15 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H13ZM20 19V5H15C13.8954 5 13 5.89543 13 7V19H20ZM11 19V7C11 5.89543 10.1046 5 9 5H4V19H11Z"/></symbol>
+<symbol id="i-bug-line" viewBox="0 0 24 24"><path d="M13 19.9C15.2822 19.4367 17 17.419 17 15V12C17 11.299 16.8564 10.6219 16.5846 10H7.41538C7.14358 10.6219 7 11.299 7 12V15C7 17.419 8.71776 19.4367 11 19.9V14H13V19.9ZM5.5358 17.6907C5.19061 16.8623 5 15.9534 5 15H2V13H5V12C5 11.3573 5.08661 10.7348 5.2488 10.1436L3.0359 8.86602L4.0359 7.13397L6.05636 8.30049C6.11995 8.19854 6.18609 8.09835 6.25469 8H17.7453C17.8139 8.09835 17.88 8.19854 17.9436 8.30049L19.9641 7.13397L20.9641 8.86602L18.7512 10.1436C18.9134 10.7348 19 11.3573 19 12V13H22V15H19C19 15.9534 18.8094 16.8623 18.4642 17.6907L20.9641 19.134L19.9641 20.866L17.4383 19.4077C16.1549 20.9893 14.1955 22 12 22C9.80453 22 7.84512 20.9893 6.56171 19.4077L4.0359 20.866L3.0359 19.134L5.5358 17.6907ZM8 6C8 3.79086 9.79086 2 12 2C14.2091 2 16 3.79086 16 6H8Z"/></symbol>
+<symbol id="i-check-line" viewBox="0 0 24 24"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></symbol>
+<symbol id="i-close-line" viewBox="0 0 24 24"><path d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"/></symbol>
+<symbol id="i-community-line" viewBox="0 0 24 24"><path d="M21 21H3C2.44772 21 2 20.5523 2 20V12.4868C2 12.1978 2.12501 11.9229 2.34282 11.733L6 8.54435V4C6 3.44772 6.44772 3 7 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM9 19H12V12.9416L8 9.45402L4 12.9416V19H7V15H9V19ZM14 19H20V5H8V7.12729C8.23444 7.12729 8.46888 7.20938 8.65718 7.37355L13.6572 11.733C13.875 11.9229 14 12.1978 14 12.4868V19ZM16 11H18V13H16V11ZM16 15H18V17H16V15ZM16 7H18V9H16V7ZM12 7H14V9H12V7Z"/></symbol>
+<symbol id="i-compass-3-line" viewBox="0 0 24 24"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM16.5 7.5L14 14L7.5 16.5L10 10L16.5 7.5ZM12 13C12.5523 13 13 12.5523 13 12C13 11.4477 12.5523 11 12 11C11.4477 11 11 11.4477 11 12C11 12.5523 11.4477 13 12 13Z"/></symbol>
+<symbol id="i-database-2-line" viewBox="0 0 24 24"><path d="M5 12.5C5 12.8134 5.46101 13.3584 6.53047 13.8931C7.91405 14.5849 9.87677 15 12 15C14.1232 15 16.0859 14.5849 17.4695 13.8931C18.539 13.3584 19 12.8134 19 12.5V10.3287C17.35 11.3482 14.8273 12 12 12C9.17273 12 6.64996 11.3482 5 10.3287V12.5ZM19 15.3287C17.35 16.3482 14.8273 17 12 17C9.17273 17 6.64996 16.3482 5 15.3287V17.5C5 17.8134 5.46101 18.3584 6.53047 18.8931C7.91405 19.5849 9.87677 20 12 20C14.1232 20 16.0859 19.5849 17.4695 18.8931C18.539 18.3584 19 17.8134 19 17.5V15.3287ZM3 17.5V7.5C3 5.01472 7.02944 3 12 3C16.9706 3 21 5.01472 21 7.5V17.5C21 19.9853 16.9706 22 12 22C7.02944 22 3 19.9853 3 17.5ZM12 10C14.1232 10 16.0859 9.58492 17.4695 8.89313C18.539 8.3584 19 7.81342 19 7.5C19 7.18658 18.539 6.6416 17.4695 6.10687C16.0859 5.41508 14.1232 5 12 5C9.87677 5 7.91405 5.41508 6.53047 6.10687C5.46101 6.6416 5 7.18658 5 7.5C5 7.81342 5.46101 8.3584 6.53047 8.89313C7.91405 9.58492 9.87677 10 12 10Z"/></symbol>
+<symbol id="i-door-lock-line" viewBox="0 0 24 24"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 12.792C10.117 12.4062 9.5 11.5252 9.5 10.5C9.5 9.11929 10.6193 8 12 8C13.3807 8 14.5 9.11929 14.5 10.5C14.5 11.5252 13.883 12.4062 13 12.792V16H11V12.792Z"/></symbol>
+<symbol id="i-download-2-line" viewBox="0 0 24 24"><path d="M13 10H18L12 16L6 10H11V3H13V10ZM4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19Z"/></symbol>
+<symbol id="i-download-line" viewBox="0 0 24 24"><path d="M3 19H21V21H3V19ZM13 13.1716L19.0711 7.1005L20.4853 8.51472L12 17L3.51472 8.51472L4.92893 7.1005L11 13.1716V2H13V13.1716Z"/></symbol>
+<symbol id="i-external-link-line" viewBox="0 0 24 24"><path d="M10 6V8H5V19H16V14H18V20C18 20.5523 17.5523 21 17 21H4C3.44772 21 3 20.5523 3 20V7C3 6.44772 3.44772 6 4 6H10ZM21 3V11H19L18.9999 6.413L11.2071 14.2071L9.79289 12.7929L17.5849 5H13V3H21Z"/></symbol>
+<symbol id="i-fingerprint-line" viewBox="0 0 24 24"><path d="M17.0003 13V14C17.0003 16.7696 16.3364 19.445 15.0853 21.8455L14.8585 22.2663L13.1116 21.2924C14.2716 19.2115 14.9211 16.8817 14.9935 14.4559L15.0003 14V13H17.0003ZM11.0003 10H13.0003V14L12.9948 14.3787C12.9153 17.1495 11.9645 19.7731 10.3038 21.928L10.073 22.2189L8.52406 20.9536C10.0408 19.0969 10.9145 16.8017 10.9943 14.3663L11.0003 14V10ZM12.0003 6C14.7617 6 17.0003 8.23858 17.0003 11H15.0003C15.0003 9.34315 13.6571 8 12.0003 8C10.3434 8 9.00025 9.34315 9.00025 11V14C9.00025 16.2354 8.1806 18.3444 6.72928 19.9768L6.51767 20.2067L5.06955 18.8273C6.23328 17.6056 6.92099 16.0118 6.99381 14.3027L7.00025 14V11C7.00025 8.23858 9.23883 6 12.0003 6ZM12.0003 2C16.9708 2 21.0003 6.02944 21.0003 11V14C21.0003 15.6979 20.7985 17.3699 20.4035 18.9903L20.2647 19.5285L18.3349 19.0032C18.726 17.5662 18.9475 16.0808 18.9919 14.5684L19.0003 14V11C19.0003 7.13401 15.8662 4 12.0003 4C10.4279 4 8.97663 4.51841 7.80805 5.39364L6.38308 3.96769C7.92267 2.73631 9.87547 2 12.0003 2ZM4.96794 5.38282L6.39389 6.8078C5.5635 7.91652 5.0543 9.27971 5.00431 10.7593L4.99961 10.999L5.00378 13C5.00378 14.1195 4.73991 15.2026 4.24263 16.1772L4.08648 16.4663L2.34961 15.4747C2.72889 14.8103 2.95077 14.0681 2.99539 13.2924L3.00378 13L3.00361 11C3.00025 8.87522 3.73656 6.92242 4.96794 5.38282Z"/></symbol>
+<symbol id="i-folder-transfer-line" viewBox="0 0 24 24"><path d="M12.4142 5H21C21.5523 5 22 5.44772 22 6V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H10.4142L12.4142 5ZM4 5V19H20V7H11.5858L9.58579 5H4ZM12 12V9L16 13L12 17V14H8V12H12Z"/></symbol>
+<symbol id="i-global-line" viewBox="0 0 24 24"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM9.71002 19.6674C8.74743 17.6259 8.15732 15.3742 8.02731 13H4.06189C4.458 16.1765 6.71639 18.7747 9.71002 19.6674ZM10.0307 13C10.1811 15.4388 10.8778 17.7297 12 19.752C13.1222 17.7297 13.8189 15.4388 13.9693 13H10.0307ZM19.9381 13H15.9727C15.8427 15.3742 15.2526 17.6259 14.29 19.6674C17.2836 18.7747 19.542 16.1765 19.9381 13ZM4.06189 11H8.02731C8.15732 8.62577 8.74743 6.37407 9.71002 4.33256C6.71639 5.22533 4.458 7.8235 4.06189 11ZM10.0307 11H13.9693C13.8189 8.56122 13.1222 6.27025 12 4.24799C10.8778 6.27025 10.1811 8.56122 10.0307 11ZM14.29 4.33256C15.2526 6.37407 15.8427 8.62577 15.9727 11H19.9381C19.542 7.8235 17.2836 5.22533 14.29 4.33256Z"/></symbol>
+<symbol id="i-group-line" viewBox="0 0 24 24"><path d="M2 22C2 17.5817 5.58172 14 10 14C14.4183 14 18 17.5817 18 22H16C16 18.6863 13.3137 16 10 16C6.68629 16 4 18.6863 4 22H2ZM10 13C6.685 13 4 10.315 4 7C4 3.685 6.685 1 10 1C13.315 1 16 3.685 16 7C16 10.315 13.315 13 10 13ZM10 11C12.21 11 14 9.21 14 7C14 4.79 12.21 3 10 3C7.79 3 6 4.79 6 7C6 9.21 7.79 11 10 11ZM18.2837 14.7028C21.0644 15.9561 23 18.752 23 22H21C21 19.564 19.5483 17.4671 17.4628 16.5271L18.2837 14.7028ZM17.5962 3.41321C19.5944 4.23703 21 6.20361 21 8.5C21 11.3702 18.8042 13.7252 16 13.9776V11.9646C17.6967 11.7222 19 10.264 19 8.5C19 7.11935 18.2016 5.92603 17.041 5.35635L17.5962 3.41321Z"/></symbol>
+<symbol id="i-key-2-line" viewBox="0 0 24 24"><path d="M10.7577 11.8281L18.6066 3.97919L20.0208 5.3934L18.6066 6.80761L21.0815 9.28249L19.6673 10.6967L17.1924 8.22183L15.7782 9.63604L17.8995 11.7574L16.4853 13.1716L14.364 11.0503L12.1719 13.2423C13.4581 15.1837 13.246 17.8251 11.5355 19.5355C9.58291 21.4882 6.41709 21.4882 4.46447 19.5355C2.51184 17.5829 2.51184 14.4171 4.46447 12.4645C6.17493 10.754 8.81633 10.5419 10.7577 11.8281ZM10.1213 18.1213C11.2929 16.9497 11.2929 15.0503 10.1213 13.8787C8.94975 12.7071 7.05025 12.7071 5.87868 13.8787C4.70711 15.0503 4.70711 16.9497 5.87868 18.1213C7.05025 19.2929 8.94975 19.2929 10.1213 18.1213Z"/></symbol>
+<symbol id="i-lock-2-line" viewBox="0 0 24 24"><path d="M6 8V7C6 3.68629 8.68629 1 12 1C15.3137 1 18 3.68629 18 7V8H20C20.5523 8 21 8.44772 21 9V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V9C3 8.44772 3.44772 8 4 8H6ZM19 10H5V20H19V10ZM11 15.7324C10.4022 15.3866 10 14.7403 10 14C10 12.8954 10.8954 12 12 12C13.1046 12 14 12.8954 14 14C14 14.7403 13.5978 15.3866 13 15.7324V18H11V15.7324ZM8 8H16V7C16 4.79086 14.2091 3 12 3C9.79086 3 8 4.79086 8 7V8Z"/></symbol>
+<symbol id="i-login-box-line" viewBox="0 0 24 24"><path d="M4 15H6V20H18V4H6V9H4V3C4 2.44772 4.44772 2 5 2H19C19.5523 2 20 2.44772 20 3V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V15ZM10 11V8L15 12L10 16V13H2V11H10Z"/></symbol>
+<symbol id="i-mail-line" viewBox="0 0 24 24"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM20 7.23792L12.0718 14.338L4 7.21594V19H20V7.23792ZM4.51146 5L12.0619 11.662L19.501 5H4.51146Z"/></symbol>
+<symbol id="i-mail-send-line" viewBox="0 0 24 24"><path d="M21 3C21.5523 3 22 3.44772 22 4V20.0066C22 20.5552 21.5447 21 21.0082 21H2.9918C2.44405 21 2 20.5551 2 20.0066V19H20V7.3L12 14.5L2 5.5V4C2 3.44772 2.44772 3 3 3H21ZM8 15V17H0V15H8ZM5 10V12H0V10H5ZM19.5659 5H4.43414L12 11.8093L19.5659 5Z"/></symbol>
+<symbol id="i-node-tree" viewBox="0 0 24 24"><path d="M10 2C10.5523 2 11 2.44772 11 3V7C11 7.55228 10.5523 8 10 8H8V10H13V9C13 8.44772 13.4477 8 14 8H20C20.5523 8 21 8.44772 21 9V13C21 13.5523 20.5523 14 20 14H14C13.4477 14 13 13.5523 13 13V12H8V18H13V17C13 16.4477 13.4477 16 14 16H20C20.5523 16 21 16.4477 21 17V21C21 21.5523 20.5523 22 20 22H14C13.4477 22 13 21.5523 13 21V20H7C6.44772 20 6 19.5523 6 19V8H4C3.44772 8 3 7.55228 3 7V3C3 2.44772 3.44772 2 4 2H10ZM19 18H15V20H19V18ZM19 10H15V12H19V10ZM9 4H5V6H9V4Z"/></symbol>
+<symbol id="i-price-tag-3-line" viewBox="0 0 24 24"><path d="M10.9042 2.10025L20.8037 3.51446L22.2179 13.414L13.0255 22.6063C12.635 22.9969 12.0019 22.9969 11.6113 22.6063L1.71184 12.7069C1.32131 12.3163 1.32131 11.6832 1.71184 11.2926L10.9042 2.10025ZM11.6113 4.22157L3.83316 11.9997L12.3184 20.485L20.0966 12.7069L19.036 5.28223L11.6113 4.22157ZM13.7327 10.5855C12.9516 9.80448 12.9516 8.53815 13.7327 7.7571C14.5137 6.97606 15.78 6.97606 16.5611 7.7571C17.3421 8.53815 17.3421 9.80448 16.5611 10.5855C15.78 11.3666 14.5137 11.3666 13.7327 10.5855Z"/></symbol>
+<symbol id="i-search-eye-line" viewBox="0 0 24 24"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748ZM12.1779 7.17624C11.4834 7.48982 11 8.18846 11 9C11 10.1046 11.8954 11 13 11C13.8115 11 14.5102 10.5166 14.8238 9.82212C14.9383 10.1945 15 10.59 15 11C15 13.2091 13.2091 15 11 15C8.79086 15 7 13.2091 7 11C7 8.79086 8.79086 7 11 7C11.41 7 11.8055 7.06167 12.1779 7.17624Z"/></symbol>
+<symbol id="i-server-line" viewBox="0 0 24 24"><path d="M5 11H19V5H5V11ZM21 4V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V4C3 3.44772 3.44772 3 4 3H20C20.5523 3 21 3.44772 21 4ZM19 13H5V19H19V13ZM7 15H10V17H7V15ZM7 7H10V9H7V7Z"/></symbol>
+<symbol id="i-shield-check-line" viewBox="0 0 24 24"><path d="M12 1L20.2169 2.82598C20.6745 2.92766 21 3.33347 21 3.80217V13.7889C21 15.795 19.9974 17.6684 18.3282 18.7812L12 23L5.6718 18.7812C4.00261 17.6684 3 15.795 3 13.7889V3.80217C3 3.33347 3.32553 2.92766 3.78307 2.82598L12 1ZM12 3.04879L5 4.60434V13.7889C5 15.1263 5.6684 16.3752 6.7812 17.1171L12 20.5963L17.2188 17.1171C18.3316 16.3752 19 15.1263 19 13.7889V4.60434L12 3.04879ZM16.4524 8.22183L17.8666 9.63604L11.5026 16L7.25999 11.7574L8.67421 10.3431L11.5019 13.1709L16.4524 8.22183Z"/></symbol>
+<symbol id="i-shield-flash-line" viewBox="0 0 24 24"><path d="M3.78307 2.82598L12 1L20.2169 2.82598C20.6745 2.92766 21 3.33347 21 3.80217V13.7889C21 15.795 19.9974 17.6684 18.3282 18.7812L12 23L5.6718 18.7812C4.00261 17.6684 3 15.795 3 13.7889V3.80217C3 3.33347 3.32553 2.92766 3.78307 2.82598ZM5 4.60434V13.7889C5 15.1263 5.6684 16.3752 6.7812 17.1171L12 20.5963L17.2188 17.1171C18.3316 16.3752 19 15.1263 19 13.7889V4.60434L12 3.04879L5 4.60434ZM13 10H16L11 17V12H8L13 5V10Z"/></symbol>
+<symbol id="i-shield-user-line" viewBox="0 0 24 24"><path d="M3.78307 2.82598L12 1L20.2169 2.82598C20.6745 2.92766 21 3.33347 21 3.80217V13.7889C21 15.795 19.9974 17.6684 18.3282 18.7812L12 23L5.6718 18.7812C4.00261 17.6684 3 15.795 3 13.7889V3.80217C3 3.33347 3.32553 2.92766 3.78307 2.82598ZM5 4.60434V13.7889C5 15.1263 5.6684 16.3752 6.7812 17.1171L12 20.5963L17.2188 17.1171C18.3316 16.3752 19 15.1263 19 13.7889V4.60434L12 3.04879L5 4.60434ZM12 11C10.6193 11 9.5 9.88071 9.5 8.5C9.5 7.11929 10.6193 6 12 6C13.3807 6 14.5 7.11929 14.5 8.5C14.5 9.88071 13.3807 11 12 11ZM7.52746 16C7.77619 13.75 9.68372 12 12 12C14.3163 12 16.2238 13.75 16.4725 16H7.52746Z"/></symbol>
+<symbol id="i-smartphone-line" viewBox="0 0 24 24"><path d="M7 4V20H17V4H7ZM6 2H18C18.5523 2 19 2.44772 19 3V21C19 21.5523 18.5523 22 18 22H6C5.44772 22 5 21.5523 5 21V3C5 2.44772 5.44772 2 6 2ZM12 17C12.5523 17 13 17.4477 13 18C13 18.5523 12.5523 19 12 19C11.4477 19 11 18.5523 11 18C11 17.4477 11.4477 17 12 17Z"/></symbol>
+<symbol id="i-sparkling-line" viewBox="0 0 24 24"><path d="M14 4.4375C15.3462 4.4375 16.4375 3.34619 16.4375 2H17.5625C17.5625 3.34619 18.6538 4.4375 20 4.4375V5.5625C18.6538 5.5625 17.5625 6.65381 17.5625 8H16.4375C16.4375 6.65381 15.3462 5.5625 14 5.5625V4.4375ZM1 11C4.31371 11 7 8.31371 7 5H9C9 8.31371 11.6863 11 15 11V13C11.6863 13 9 15.6863 9 19H7C7 15.6863 4.31371 13 1 13V11ZM4.87601 12C6.18717 12.7276 7.27243 13.8128 8 15.124 8.72757 13.8128 9.81283 12.7276 11.124 12 9.81283 11.2724 8.72757 10.1872 8 8.87601 7.27243 10.1872 6.18717 11.2724 4.87601 12ZM17.25 14C17.25 15.7949 15.7949 17.25 14 17.25V18.75C15.7949 18.75 17.25 20.2051 17.25 22H18.75C18.75 20.2051 20.2051 18.75 22 18.75V17.25C20.2051 17.25 18.75 15.7949 18.75 14H17.25Z"/></symbol>
+<symbol id="i-stack-line" viewBox="0 0 24 24"><path d="M20.0833 15.1999L21.2854 15.9212C21.5221 16.0633 21.5989 16.3704 21.4569 16.6072C21.4146 16.6776 21.3557 16.7365 21.2854 16.7787L12.5144 22.0412C12.1977 22.2313 11.8021 22.2313 11.4854 22.0412L2.71451 16.7787C2.47772 16.6366 2.40093 16.3295 2.54301 16.0927C2.58523 16.0223 2.64413 15.9634 2.71451 15.9212L3.9166 15.1999L11.9999 20.0499L20.0833 15.1999ZM20.0833 10.4999L21.2854 11.2212C21.5221 11.3633 21.5989 11.6704 21.4569 11.9072C21.4146 11.9776 21.3557 12.0365 21.2854 12.0787L11.9999 17.6499L2.71451 12.0787C2.47772 11.9366 2.40093 11.6295 2.54301 11.3927C2.58523 11.3223 2.64413 11.2634 2.71451 11.2212L3.9166 10.4999L11.9999 15.3499L20.0833 10.4999ZM12.5144 1.30864L21.2854 6.5712C21.5221 6.71327 21.5989 7.0204 21.4569 7.25719C21.4146 7.32757 21.3557 7.38647 21.2854 7.42869L11.9999 12.9999L2.71451 7.42869C2.47772 7.28662 2.40093 6.97949 2.54301 6.7427C2.58523 6.67232 2.64413 6.61343 2.71451 6.5712L11.4854 1.30864C11.8021 1.11864 12.1977 1.11864 12.5144 1.30864ZM11.9999 3.33233L5.88723 6.99995L11.9999 10.6676L18.1126 6.99995L11.9999 3.33233Z"/></symbol>
+<symbol id="i-upload-2-line" viewBox="0 0 24 24"><path d="M4 19H20V12H22V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V12H4V19ZM13 9V16H11V9H6L12 3L18 9H13Z"/></symbol>
+<symbol id="i-upload-cloud-2-line" viewBox="0 0 24 24"><path d="M12 12.5858L16.2426 16.8284L14.8284 18.2426L13 16.415V22H11V16.413L9.17157 18.2426L7.75736 16.8284L12 12.5858ZM12 2C15.5934 2 18.5544 4.70761 18.9541 8.19395C21.2858 8.83154 23 10.9656 23 13.5C23 16.3688 20.8036 18.7246 18.0006 18.9776L18.0009 16.9644C19.6966 16.7214 21 15.2629 21 13.5C21 11.567 19.433 10 17.5 10C17.2912 10 17.0867 10.0183 16.8887 10.054C16.9616 9.7142 17 9.36158 17 9C17 6.23858 14.7614 4 12 4C9.23858 4 7 6.23858 7 9C7 9.36158 7.03838 9.7142 7.11205 10.0533C6.91331 10.0183 6.70879 10 6.5 10C4.567 10 3 11.567 3 13.5C3 15.2003 4.21241 16.6174 5.81986 16.934L6.00005 16.9646L6.00039 18.9776C3.19696 18.7252 1 16.3692 1 13.5C1 10.9656 2.71424 8.83154 5.04648 8.19411C5.44561 4.70761 8.40661 2 12 2Z"/></symbol>
+<symbol id="i-user-add-line" viewBox="0 0 24 24"><path d="M14 14.252V16.3414C13.3744 16.1203 12.7013 16 12 16C8.68629 16 6 18.6863 6 22H4C4 17.5817 7.58172 14 12 14C12.6906 14 13.3608 14.0875 14 14.252ZM12 13C8.685 13 6 10.315 6 7C6 3.685 8.685 1 12 1C15.315 1 18 3.685 18 7C18 10.315 15.315 13 12 13ZM12 11C14.21 11 16 9.21 16 7C16 4.79 14.21 3 12 3C9.79 3 8 4.79 8 7C8 9.21 9.79 11 12 11ZM18 17V14H20V17H23V19H20V22H18V19H15V17H18Z"/></symbol>
+<symbol id="i-user-line" viewBox="0 0 24 24"><path d="M4 22C4 17.5817 7.58172 14 12 14C16.4183 14 20 17.5817 20 22H18C18 18.6863 15.3137 16 12 16C8.68629 16 6 18.6863 6 22H4ZM12 13C8.685 13 6 10.315 6 7C6 3.685 8.685 1 12 1C15.315 1 18 3.685 18 7C18 10.315 15.315 13 12 13ZM12 11C14.21 11 16 9.21 16 7C16 4.79 14.21 3 12 3C9.79 3 8 4.79 8 7C8 9.21 9.79 11 12 11Z"/></symbol>
+<symbol id="i-vip-crown-line" viewBox="0 0 24 24"><path d="M2.00488 19H22.0049V21H2.00488V19ZM2.00488 5L7.00488 8.5L12.0049 2L17.0049 8.5L22.0049 5V17H2.00488V5ZM4.00488 8.84131V15H20.0049V8.84131L16.5854 11.2349L12.0049 5.28024L7.42435 11.2349L4.00488 8.84131Z"/></symbol>
+<symbol id="i-zoom-in-line" viewBox="0 0 24 24"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748ZM10 10V7H12V10H15V12H12V15H10V12H7V10H10Z"/></symbol>
+</svg>
+<div class="ob"><section class="ob-box" aria-labelledby="n">
+<button type="button" class="ob-x" id="close" aria-label="Close">{{template "setup_i" "close-line"}}</button>
 
-<header class="fixed inset-x-0 top-0 z-50 flex h-16 items-center justify-between border-b border-gray-200 bg-gray-50 px-4 dark:border-gray-900 dark:bg-gray-900 sm:px-6">
-    <div class="flex items-center gap-2.5">
-        <svg aria-hidden="true" version="1.0" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 213.000000 215.000000" preserveAspectRatio="xMidYMid meet" class="onb-logo text-blue-500 align-middle"><g transform="translate(0.000000,215.000000) scale(0.100000,-0.100000)" fill="currentColor" stroke="none"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"></path></g></svg>
-        <span class="font-medium text-gray-900 dark:text-gray-50">OpenAdmin</span>
-    </div>
-    <div x-show="step > 0" x-cloak>
-        <ol aria-label="Onboarding progress" class="onb-progress mx-auto flex flex-nowrap gap-1">
-            <li class="h-1 w-12 rounded-full" :class="step >= 1 ? 'bg-blue-500' : 'bg-gray-200 dark:bg-gray-800'">
-                <span class="sr-only" x-text="step === 1 ? 'Modules &amp; services, current' : 'Modules &amp; services'"></span>
-            </li>
-            <li class="h-1 w-12 rounded-full" :class="step >= 2 ? 'bg-blue-500' : 'bg-gray-200 dark:bg-gray-800'">
-                <span class="sr-only" x-text="step === 2 ? 'Configuration, current' : 'Configuration'"></span>
-            </li>
-            <li class="h-1 w-12 rounded-full" :class="step >= 3 ? 'bg-blue-500' : 'bg-gray-200 dark:bg-gray-800'">
-                <span class="sr-only" x-text="step === 3 ? 'Users &amp; plans, current' : 'Users &amp; plans'"></span>
-            </li>
-        </ol>
-    </div>
-    <a href="{{if .Next}}{{.Next}}{{else}}/dashboard{{end}}" class="rounded text-sm text-gray-500 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Skip to dashboard</a>
-</header>
+<div class="ob-side">
+<div class="ad-brand"><svg aria-hidden="true" viewBox="0 0 213 215"><g transform="translate(0 215) scale(.1 -.1)" fill="currentColor"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"/></g></svg><span>OpenPanel</span></div>
+<h1 class="ob-name" id="n">Let's get your server ready</h1>
+<p><b id="c"></b><span id="cn"></span><span id="lm"></span></p>
+<ol class="ob-steps">
+{{range $i, $s := .Steps}}<li><button type="button" data-go="{{$i}}"><i><svg viewBox="0 0 24 24"><path d="M10 15.17L19.19 5.98L20.61 7.39L10 18L3.64 11.64L5.05 10.22L10 15.17Z"/></svg></i><span>{{$s}}<small></small></span></button></li>
+{{end}}</ol>
+</div>
 
-<main class="onb-main">
+<div class="ob-main"><div class="ob-body" id="body">
 
-    <!-- Mobile-only step indicator (the header's numbered nav is desktop-only) -->
-    <p x-show="step > 0" x-cloak class="onb-step-mobile mb-4 text-xs font-medium text-gray-500 dark:text-gray-500">Step <span x-text="step"></span> of 3</p>
+<form data-step="license" hidden novalidate>
+<div data-ce>
+<h2 class="ob-title">Start with the edition you need</h2>
+<p class="ob-text">You can change it at any time, accounts and settings stay as they are.</p>
+<div class="op-pick op-pick-dark" role="radiogroup" aria-label="Edition">
+{{template "setup_card" (dict "n" "edition" "v" "community" "r" true "i" "community-line" "t" "Community" "d" "Free. Up to 3 accounts and 50 domains.")}}
+{{template "setup_card" (dict "n" "edition" "v" "enterprise" "r" true "i" "vip-crown-line" "t" "Enterprise" "d" "No limits, with email, FTP, billing and imports. €14.95 a month per server.")}}
+</div>
+<div class="ad-more" id="key" hidden>
+<label class="ad-field"><span>License key</span><span class="ad-row"><input type="text" id="keyi" placeholder="Enterprise-xxxxxxxxxx" autocomplete="off" spellcheck="false"><button type="button" class="ob-next" id="act" disabled>Activate</button></span></label>
+<p class="ad-msg" id="keyr" role="status"></p>
+<p class="ad-or"><span>No key yet?</span><a href="https://openpanel.com/trial" target="_blank" rel="noopener">Start a 30-day free trial {{template "setup_i" "external-link-line"}}</a><small>No credit card. This setup stays open.</small></p>
+</div>
+<h3 class="ad-gap">What Enterprise adds</h3>
+<ul class="ad-adds"><li>Unlimited accounts and domains</li><li>Email, webmail and FTP</li><li>Imports from other panels</li><li>API, WHMCS and other billing</li><li>Malware scanning, WAF, backups</li><li>Clustering and hands-on support</li></ul>
+</div>
+<div data-ee>
+<h2 class="ob-title">Enterprise is active</h2>
+<p class="ob-text">Everything on the next steps is unlocked, there is nothing to do here.</p>
+<div class="op-pick op-pick-dark"><div class="op-pick-card is-good"><span class="op-pick-ring">{{template "setup_ring"}}{{template "setup_i" "vip-crown-line"}}</span><span class="op-pick-text"><strong>Enterprise</strong><small>Key <span id="lick"></span>. You can change it under License.</small></span><span class="op-pick-tag">Active</span></div></div>
+</div>
+</form>
 
-    <div x-show="step === 0" x-cloak>
-        <h1 class="onb-heading font-semibold text-gray-900 dark:text-gray-50">Let's get your server ready</h1>
-        <p class="mt-3 text-sm/6 text-gray-600 dark:text-gray-400">This onboarding guide will walk you through enabling services, configuring the basics, and preparing this server for production use. It takes a few minutes, and you can always pick up where you left off.</p>
+<form data-step="server" hidden novalidate>
+<h2 class="ob-title">Open the panel on your own domain</h2>
+<p class="ob-text">Instead of the server's IP address, with a free SSL certificate.</p>
+{{template "setup_field" (dict "l" "Domain" "n" "domain" "p" "panel.example.com" "a" `inputmode="url" spellcheck="false" autocapitalize="none"`)}}
+<p class="ad-dns" id="dns" role="status" hidden><i></i><span></span></p>
+<div class="ad-more ad-rec" id="rec" hidden><p id="recp"></p><div><b>A</b><code data-dom></code><code data-ip></code><button type="button" data-copy="ip">Copy</button><button type="button" id="again">Check again</button></div></div>
+<div class="ad-more" id="cf" hidden><p class="ob-text">Better set this record to <b>DNS only</b> (grey cloud) in Cloudflare. Through the proxy the panel works only on its default ports, and Cloudflare limits large uploads. You can go on either way.</p></div>
+<p class="ob-text ad-urls">OpenPanel will be on <b>https://<u data-dom></u>:<u data-pp></u></b>, OpenAdmin on <b>https://<u data-dom></u>:<u data-ap></u></b>. The domain and SSL are set up while you go on, this page stays on its current address until the end.</p>
+<div id="live" class="op-pick op-pick-dark" hidden></div>
+<div data-ee id="other">
+<h3 class="ad-gap">Do you have other OpenPanel servers?</h3>
+<div class="op-pick op-pick-dark" role="radiogroup" aria-label="Other servers">
+{{template "setup_card" (dict "n" "cluster" "r" true "i" "server-line" "t" "No, only this one" "d" "You can connect servers later under Multi-server.")}}
+{{template "setup_card" (dict "n" "cluster" "v" "join" "r" true "i" "node-tree" "t" "Yes, connect this one to them" "d" "Manage all of them from one OpenAdmin, settings come from your main server.")}}
+</div>
+<div class="ad-more" id="join" hidden>
+<p class="ad-msg" id="joinr" role="status"></p>
+<div id="joinc" hidden><p class="ob-text">On the main server open <b>Dashboard &gt; Multi-server</b> and fill in <b>Add server</b>:</p>
+<div class="ad-kv"><span>Address</span><code id="joinu"></code></div>
+<div class="ad-cmd"><code id="joink"></code><button type="button" data-copy="joink">Copy</button></div>
+<p class="ad-dns" id="joinw" role="status"><i></i><span>Waiting for the main server…</span></p>
+<p class="ob-text">The code works once, for 30 minutes. You can go on while you wait.</p></div>
+</div>
+</div>
+</form>
 
-        <div class="mt-8 flex flex-col gap-3">
-            <button type="button" @click="step = 1" class="w-full relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">
-                Start
-            </button>
-            <button type="button" @click="skipForNow()" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 w-full">
-                Skip for now
-            </button>
-            <button type="button" id="onboarding-dismiss-intro-btn" @click="finish()" class="rounded text-center text-sm text-gray-500 hover:text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-500 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-                Dismiss and don't show this again
-            </button>
-        </div>
-    </div>
+<form data-step="services" hidden novalidate>
+<h2 class="ob-title">Choose what this server runs</h2>
+<p class="ob-text">They start while you go on. You can turn each one on or off later under Services.</p>
+<div class="op-pick op-pick-dark">
+{{template "setup_card" (dict "n" "dns" "i" "global-line" "t" "DNS" "d" "Your own nameservers and DNS zones for domains." "a" `data-job="dns"`)}}
+{{template "setup_card" (dict "n" "mail" "i" "mail-line" "t" "Email and webmail" "d" "Mailboxes for users, with Golub webmail and the Rspamd spam filter." "a" `data-job="mail" data-ent`)}}
+{{template "setup_card" (dict "n" "ftp" "i" "folder-transfer-line" "t" "FTP" "d" "FTP accounts for the files of an account." "a" `data-job="ftp" data-ent`)}}
+{{template "setup_card" (dict "n" "gavran" "i" "database-2-line" "t" "Gavran" "d" "A phpMyAdmin alternative, for MySQL, MariaDB and PostgreSQL. You can switch to phpMyAdmin later." "a" `data-job="gavran"`)}}
+</div>
+<div class="ad-warn" data-ptr hidden></div>
+{{template "setup_locked"}}
+</form>
 
-    <div x-show="step === 1" x-cloak>
-        <p class="onb-step-eyebrow text-xs font-medium text-gray-500 dark:text-gray-500">Step 1 of 3</p>
-        <h1 class="onb-heading mt-1 font-semibold text-gray-900 dark:text-gray-50">Enable modules &amp; services</h1>
-        <p class="mt-2 text-sm/6 text-gray-600 dark:text-gray-400">Choose which services to run on this server. Services that are already running are checked. Anything you check now starts in the background when you continue.</p>
+<form data-step="security" hidden novalidate>
+<h2 class="ob-title">Protect the server</h2>
+<p class="ob-text">Each one works for all accounts on the server.</p>
+<h3>Attacks</h3>
+<div class="op-pick op-pick-dark">
+{{template "setup_card" (dict "n" "firewall" "i" "shield-check-line" "t" "Firewall" "d" "Blocks brute-force attacks and closes ports nobody uses." "a" `data-job="firewall"`)}}
+{{template "setup_card" (dict "n" "crowdsec" "i" "global-line" "t" "CrowdSec" "d" "Also blocks about 15,000 addresses known for attacking other servers." "a" `data-job="crowdsec"`)}}
+</div>
+<h3>SSH</h3>
+<div class="op-pick op-pick-dark">
+{{template "setup_card" (dict "n" "ssh" "v" "key" "i" "key-2-line" "t" "Log in only with a key" "d" "Turns off passwords, so nobody can guess them." "a" "data-one")}}
+{{template "setup_card" (dict "n" "ssh" "v" "close" "i" "door-lock-line" "t" "Close SSH" "d" "Nobody can connect. You still have the Terminal in OpenAdmin." "a" "data-one")}}
+</div>
+<div class="ad-more" id="sshk" hidden><label class="ad-field"><span>Your public key</span><textarea name="ssh_key" rows="3" spellcheck="false" placeholder="ssh-ed25519 AAAA... you@laptop"></textarea></label><p class="ad-msg" id="sshr" role="status"></p><p class="ob-text">On your computer it is in <b>~/.ssh/id_ed25519.pub</b>. If there is no such file, make one with <b>ssh-keygen -t ed25519</b>.</p></div>
+<div class="ad-warn" id="sshc" hidden><b>If OpenAdmin ever stops working, SSH won't be there to fix it</b>You then get in only through the console at the company you rent the server from. You can open SSH again under Server &gt; SSH Access.</div>
+<h3>Malware in websites</h3>
+<p class="ob-text">One scanner is enough, turning one on turns the other off.</p>
+<div class="op-pick op-pick-dark">
+{{template "setup_card" (dict "n" "scanner" "v" "imunify" "i" "bug-line" "t" "ImunifyAV" "d" "Scans on a schedule and shows infected files in OpenAdmin." "a" `data-one data-job="scanner"`)}}
+{{template "setup_card" (dict "n" "scanner" "v" "clamav" "i" "search-eye-line" "t" "ClamAV" "d" "Users scan their own files in OpenPanel. Runs only during a scan." "a" `data-one data-job="scanner" data-ent`)}}
+</div>
+<label class="ad-check" id="rt" hidden><input type="checkbox" name="realtime" value="1"><span>Scan files as they change<small>Infected uploads go to quarantine within seconds.<span id="rtn" hidden> ClamAV then runs all the time and uses about 1 GB of memory.</span></small></span></label>
+{{template "setup_locked"}}
+<h3>Your login</h3>
+<div class="op-pick op-pick-dark">
+{{template "setup_card" (dict "n" "twofa" "i" "smartphone-line" "t" "Two-factor authentication" "d" "A code from an app on your phone at every login.")}}
+{{template "setup_card" (dict "n" "passkey" "i" "fingerprint-line" "t" "Passkey" "d" "Sign in with a fingerprint, your face or a security key." "a" "hidden")}}
+</div>
+<div class="ad-more" id="twofa" hidden><img class="ad-qr" id="qr" alt="QR code"><div><label class="ad-field"><span>6-digit code</span><input type="text" name="twofa_code" inputmode="numeric" maxlength="7" placeholder="000000" autocomplete="one-time-code"></label><p class="ad-msg" id="twofar" role="status">Scan it with Google Authenticator, Authy or a similar app.</p><p class="ob-text">Can't scan? Enter <code id="qrs"></code></p></div></div>
+<p class="ob-text" id="pkt" hidden>A passkey belongs to one address, so you add it at the end, as soon as OpenAdmin opens on <b data-dom></b>.</p>
+<h3 class="ad-gap">Automatic updates</h3>
+<div class="op-pick op-pick-dark">
+{{template "setup_card" (dict "n" "fixes" "i" "shield-flash-line" "t" "Fixes and security patches" "d" "Installed as soon as they are out, websites keep working.")}}
+{{template "setup_card" (dict "n" "features" "i" "sparkling-line" "t" "New features" "d" "Bigger versions of OpenPanel are installed too.")}}
+</div>
+<p class="ob-text" id="upn" hidden></p>
+</form>
 
-        <div id="onboarding-services" class="mt-6 grid grid-cols-1 gap-3">
-            {{range $i, $svc := .OnboardingServices}}
-            <label class="onb-service-card relative flex cursor-pointer items-start gap-3 rounded-md border border-gray-300 bg-white p-4 shadow-xs transition hover:bg-gray-50 has-[:checked]:border-blue-500 has-[:checked]:ring-2 has-[:checked]:ring-blue-200 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 dark:border-gray-800 dark:bg-gray-950 dark:hover:bg-gray-900/60 dark:has-[:checked]:border-blue-500 dark:has-[:checked]:ring-blue-700/30 w-full flex-col gap-2">
-                <div class="flex items-start gap-3">
-                    <span class="relative mt-0.5 flex"><input type="checkbox" autocomplete="off" class="peer size-4 shrink-0 cursor-pointer appearance-none rounded border border-gray-300 bg-white shadow-xs transition checked:border-blue-500 checked:bg-blue-500 indeterminate:border-blue-500 indeterminate:bg-blue-500 disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:shadow-none dark:border-gray-800 dark:bg-gray-950 dark:checked:border-blue-500 dark:checked:bg-blue-500 dark:indeterminate:border-blue-500 dark:indeterminate:bg-blue-500 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" data-services="{{toJSON $svc.Services}}" data-was-active="{{if $svc.Active}}true{{else}}false{{end}}" {{if $svc.Active}}checked{{end}}><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="pointer-events-none absolute inset-0 hidden size-4 p-0.5 text-white peer-checked:block peer-disabled:text-gray-400 dark:peer-disabled:text-gray-500"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg></span>
-                    <div>
-                        <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$svc.Label}}</p>
-                        <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-500">{{$svc.Description}}</p>
-                    </div>
-                </div>
-                <div class="onb-offer-row flex flex-wrap gap-1.5">
-                    {{range $svc.Offer}}
-                    <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20">{{.}}</span>
-                    {{end}}
-                </div>
-            </label>
-            {{end}}
-        </div>
-    </div>
+<form data-step="notifications" hidden novalidate>
+<h2 class="ob-title">Get an email when something is wrong</h2>
+<p class="ob-text">A full disk, a service that stopped or a new version.</p>
+<p class="ad-dns ok" id="syn" hidden><i></i><span></span></p>
+{{template "setup_field" (dict "l" "Send alerts to" "n" "email" "p" "admin@example.com" "auto" "email" "a" `inputmode="email" autocapitalize="none"`)}}
+<div class="op-pick op-pick-dark" data-nosyn role="radiogroup" aria-label="How to send">
+{{template "setup_card" (dict "n" "via" "v" "local" "r" true "i" "server-line" "t" "Send from this server" "d" "Through its own mail server, no other service needed." "a" "id=local")}}
+{{template "setup_card" (dict "n" "via" "v" "smtp" "r" true "i" "mail-send-line" "t" "Send through SMTP" "d" "Your own mail server or a service such as SES or Mailgun.")}}
+</div>
+<div class="ad-more ad-grid" id="smtp" data-nosyn>
+{{template "setup_field" (dict "l" "Host" "n" "host" "p" "smtp.example.com" "a" `autocapitalize="none"`)}}
+{{template "setup_field" (dict "l" "Port" "n" "port" "p" "587" "a" `inputmode="numeric"`)}}
+{{template "setup_field" (dict "l" "Username" "n" "username" "p" "" "a" `autocapitalize="none"`)}}
+{{template "setup_field" (dict "l" "Password" "n" "password" "p" "" "type" "password" "auto" "new-password")}}
+</div>
+<div class="ad-warn" data-ptr hidden></div>
+<p class="ad-test"><button type="button" class="ad-try" id="mailt">Send a test email</button><span class="ad-msg" id="mailr" role="status"></span></p>
+<h3 class="ad-gap">What to tell you about</h3>
+<p class="ob-text">Always when a service stops and doesn't start again by itself.</p>
+<div class="ad-tell">
+{{template "setup_check" (dict "n" "resources" "t" "Running out of space or memory" "d" "Disk over 85%, memory over 85%, CPU over 90%.")}}
+{{template "setup_check" (dict "n" "logins" "t" "Logins from a new address" "d" "To OpenAdmin, or to the server over SSH.")}}
+{{template "setup_check" (dict "n" "attacks" "t" "Attacks and unusual traffic" "d" "Many more visitors than usual.")}}
+{{template "setup_check" (dict "n" "version" "t" "New version" "d" "And if an update fails.")}}
+{{template "setup_check" (dict "n" "backups" "t" "Failed backups" "d" "Which accounts were not backed up.")}}
+{{template "setup_check" (dict "n" "changes" "t" "Changes by administrators" "d" "Accounts added, deleted or suspended.")}}
+{{template "setup_check" (dict "n" "mail" "t" "Email problems" "d" "Many messages come back, or the server is on a blocklist." "a" "id=nmail")}}
+</div>
+<h3 class="ad-gap">Also send to Slack or Discord</h3>
+<div class="ad-hook"><input type="url" name="webhook" placeholder="https://hooks.slack.com/services/..." aria-label="Webhook address" autocomplete="off"><button type="button" class="ad-try" id="hookt">Test</button></div>
+<p class="ad-msg" id="hookr" role="status">Optional. Any address that accepts a JSON POST works.</p>
+</form>
 
-    <div x-show="step === 2" x-cloak>
-        <p class="onb-step-eyebrow text-xs font-medium text-gray-500 dark:text-gray-500">Step 2 of 3</p>
-        <h1 class="onb-heading mt-1 font-semibold text-gray-900 dark:text-gray-50">Server configuration</h1>
-        <p class="mt-2 text-sm/6 text-gray-600 dark:text-gray-400">Recommended settings to review before you go live. Select a card to go straight to it.</p>
+<form data-step="defaults" hidden novalidate>
+<h2 class="ob-title">What new accounts start with</h2>
+<p class="ob-text">Users can change it later if their plan allows it.</p>
+<h3>Webserver</h3>
+<div class="op-pick op-pick-dark" role="radiogroup" aria-label="Webserver">
+{{template "setup_card" (dict "n" "webserver" "v" "nginx" "r" true "img" "nginx" "t" "Nginx" "d" "Static websites, Node.js and Python, high traffic.")}}
+{{template "setup_card" (dict "n" "webserver" "v" "apache" "r" true "img" "apache" "t" "Apache" "d" "Websites that use .htaccess." "g" "Default")}}
+{{template "setup_card" (dict "n" "webserver" "v" "openresty" "r" true "img" "openresty" "t" "OpenResty" "d" "Nginx with Lua, for Java and Ruby apps.")}}
+{{template "setup_card" (dict "n" "webserver" "v" "openlitespeed" "r" true "img" "openlitespeed" "t" "OpenLiteSpeed" "d" "WordPress with built-in caching, one PHP version.")}}
+</div>
+<h3>Database</h3>
+<div class="op-pick op-pick-dark" role="radiogroup" aria-label="Database">
+{{template "setup_card" (dict "n" "database" "v" "mysql" "r" true "img" "mysql" "t" "MySQL" "d" "Can be fine-tuned for any application.")}}
+{{template "setup_card" (dict "n" "database" "v" "mariadb" "r" true "img" "mariadb" "t" "MariaDB" "d" "Smaller and faster for WordPress." "g" "Default")}}
+{{template "setup_card" (dict "n" "database" "v" "percona" "r" true "img" "percona" "t" "Percona" "d" "Works like MySQL, tuned for websites with high traffic.")}}
+</div>
+<h3>PHP version</h3>
+<div class="ob-php op-pick-dark"><div class="ob-php-row"><span class="op-pick-ring is-big" id="phpr">{{template "setup_ring"}}<span></span></span><div class="ob-php-now"><small id="phps"></small><strong><span id="phpv"></span><span class="ob-bars" id="phpb" aria-hidden="true"><i></i><i></i><i></i></span></strong><small id="phpu"></small></div><select name="php" aria-label="Default PHP version"></select></div><p class="ob-php-old" id="phpo" role="status" hidden>This version no longer gets security fixes. Pick it only if a website needs it.</p></div>
+{{template "setup_check" (dict "n" "wizard" "t" "Show the setup wizard to new users" "d" "On their first login they pick a webserver, PHP version and database, or skip it." "a" "id=wiz")}}
+</form>
 
-        <div class="mt-6 grid grid-cols-1 gap-3">
-            {{range .ConfigSteps}}{{template "onboarding_card" .}}{{end}}
-        </div>
-    </div>
+<form data-step="look" hidden novalidate>
+<h2 class="ob-title">How OpenPanel looks to your users</h2>
+<p class="ob-text">You can change it later under Settings &gt; OpenPanel.</p>
+<div class="op-pick op-pick-dark">
+{{template "setup_card" (dict "n" "brand" "i" "price-tag-3-line" "t" "Your brand" "d" "Your name and logo instead of OpenPanel, in the panel and on the login page.")}}
+</div>
+<div class="ad-more" id="brand" hidden>
+{{template "setup_field" (dict "l" "Brand name" "n" "name" "p" "Your company name" "a" `maxlength="60"`)}}
+<input type="hidden" name="logo"><input type="hidden" name="favicon"><input type="hidden" name="logo_dark">
+<div class="ad-grid ad-logs"><label class="ad-up2"><input type="file" accept="image/*" data-logo="logo">{{template "setup_i" "upload-2-line"}}<span>Upload a logo</span></label><label class="ad-up2"><input type="file" accept="image/*" data-logo="favicon">{{template "setup_i" "upload-2-line"}}<span>Upload a favicon</span></label></div>
+<p class="ob-text">PNG, JPEG, WebP, GIF or SVG, up to 1 MB. Best 200 x 36 px for the logo, 32 x 32 px for the favicon.</p>
+{{template "setup_check" (dict "n" "dark" "t" "Use another logo in dark mode" "d" "Only if this one is hard to see on the dark background below." "a" "id=dk")}}
+<div class="ad-logs" id="dkf" hidden><label class="ad-up2"><input type="file" accept="image/*" data-logo="logo_dark">{{template "setup_i" "upload-2-line"}}<span>Upload a logo for dark mode</span></label></div>
+<div class="ad-pv"><span class="is-l" id="pvl"></span><span class="is-d" id="pvd"></span></div>
+<div class="ad-tab"><span id="pvi">{{template "setup_i" "global-line"}}</span><span id="pvt"></span>{{template "setup_i" "close-line"}}</div>
+</div>
+<h3 class="ad-gap">Theme</h3>
+<div class="ad-th" role="radiogroup" aria-label="Theme">
+{{range .Themes}}<div><label><input type="radio" name="theme" value="{{.Folder}}"><img src="{{asset (printf "/static/images/setup/%s.jpg" .Folder)}}" alt="" loading="lazy" width="336" height="132"><span>{{.Name}}</span></label><button type="button" data-big="{{.Folder}}" data-src="{{asset (printf "/static/images/setup/%s-big.jpg" .Folder)}}" aria-label="View {{.Name}} larger" title="View larger">{{template "setup_i" "zoom-in-line"}}</button></div>
+{{end}}</div>
+{{template "setup_check" (dict "n" "own_theme" "t" "Users can pick another theme for themselves" "d" "Off: everyone sees the theme picked here.")}}
+</form>
 
-    <div x-show="step === 3" x-cloak>
-        <p class="onb-step-eyebrow text-xs font-medium text-gray-500 dark:text-gray-500">Step 3 of 3</p>
-        <h1 class="onb-heading mt-1 font-semibold text-gray-900 dark:text-gray-50">Users and plans</h1>
-        <p class="mt-2 text-sm/6 text-gray-600 dark:text-gray-400">Set up the hosting plans and defaults new accounts will use, then create your first one.</p>
+<form data-step="languages" hidden novalidate>
+<h2 class="ob-title">Languages for your users</h2>
+<p class="ob-text">OpenPanel follows the language of each user's browser, if it is installed here.</p>
+<div class="ad-hd"><h3>Installed on this server</h3><button type="button" id="langall">Select all</button></div>
+<div class="ad-lang" id="lang"></div>
+<label class="ad-field" id="langd" hidden><span>For everyone else</span><select name="default"></select></label>
+</form>
 
-        <div class="mt-6 grid grid-cols-1 gap-3">
-            {{range .UserPlanSteps}}{{template "onboarding_card" .}}{{end}}
-        </div>
-    </div>
+<form data-step="backups" hidden novalidate>
+<h2 class="ob-title">Who makes the backups of accounts?</h2>
+<p class="ob-text">Users can restore their own backups in both cases.</p>
+<div class="op-pick op-pick-dark" role="radiogroup" aria-label="Who makes the backups">
+{{template "setup_card" (dict "n" "mode" "v" "admin" "r" true "i" "shield-user-line" "t" "You, for all accounts" "d" "One schedule and one place for everybody. Users see the backups, but not where they are.")}}
+{{template "setup_card" (dict "n" "mode" "v" "users" "r" true "i" "group-line" "t" "Each user for themselves" "d" "Users pick what, when and where to back up. You don't have access to it." "a" "data-ent")}}
+</div>
+<div class="ad-more" id="bk" hidden>
+<h3>Where to</h3>
+<div class="ad-logos ad-names" role="radiogroup" aria-label="Where to">
+<label><input type="radio" name="to" value="ssh">SSH / SFTP</label><label><input type="radio" name="to" value="s3">S3 storage</label><label><input type="radio" name="to" value="webdav">WebDAV</label><label><input type="radio" name="to" value="azure">Azure</label><label><input type="radio" name="to" value="dropbox">Dropbox</label><label><input type="radio" name="to" value="later">Set up later</label>
+</div>
+<p class="ob-text" id="bkl" hidden>Accounts are not backed up until you do. We remind you on the dashboard, and it is under Backups &gt; Users.</p>
+<fieldset class="ad-grid" data-to="ssh">
+{{template "setup_field" (dict "l" "Host" "n" "host" "p" "backup.example.com")}}{{template "setup_field" (dict "l" "Port" "n" "port" "p" "22" "a" `inputmode="numeric"`)}}{{template "setup_field" (dict "l" "Username" "n" "user" "p" "backups")}}{{template "setup_field" (dict "l" "Password" "n" "password" "p" "" "type" "password" "auto" "new-password")}}{{template "setup_field" (dict "l" "Folder" "n" "folder" "p" "/backups")}}
+</fieldset>
+<fieldset class="ad-grid" data-to="s3">
+{{template "setup_field" (dict "l" "Endpoint" "n" "endpoint" "p" "s3.example.com")}}{{template "setup_field" (dict "l" "Bucket" "n" "bucket" "p" "openpanel-backups")}}{{template "setup_field" (dict "l" "Access key" "n" "access_key" "p" "")}}{{template "setup_field" (dict "l" "Secret key" "n" "secret" "p" "" "type" "password" "auto" "new-password")}}
+</fieldset>
+<fieldset class="ad-grid" data-to="webdav">
+{{template "setup_field" (dict "l" "Address" "n" "url" "p" "https://dav.example.com")}}{{template "setup_field" (dict "l" "Folder" "n" "folder" "p" "/backups")}}{{template "setup_field" (dict "l" "Username" "n" "user" "p" "")}}{{template "setup_field" (dict "l" "Password" "n" "password" "p" "" "type" "password" "auto" "new-password")}}
+</fieldset>
+<fieldset class="ad-grid" data-to="azure">
+{{template "setup_field" (dict "l" "Account name" "n" "account" "p" "")}}{{template "setup_field" (dict "l" "Account key" "n" "secret" "p" "" "type" "password" "auto" "new-password")}}{{template "setup_field" (dict "l" "Container" "n" "container" "p" "backups")}}
+</fieldset>
+<fieldset class="ad-grid" data-to="dropbox">
+{{template "setup_field" (dict "l" "App key" "n" "access_key" "p" "")}}{{template "setup_field" (dict "l" "App secret" "n" "secret" "p" "" "type" "password" "auto" "new-password")}}{{template "setup_field" (dict "l" "Refresh token" "n" "token" "p" "" "type" "password" "auto" "new-password")}}{{template "setup_field" (dict "l" "Folder" "n" "folder" "p" "/backups")}}
+</fieldset>
+<div id="bkw"><div class="ad-grid ad-when"><label class="ad-field"><span>How often</span><select name="often"><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label><label class="ad-field"><span>Keep for</span><select name="keep"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label></div>
+<button type="button" class="ad-try" id="bkt">Test connection</button> <span class="ad-msg" id="bkr" role="status"></span></div>
+</div>
+<p class="ob-text" id="bku" hidden>Turns on the Backups page for users. It is part of a plan, so you can leave it out of some.</p>
+{{template "setup_locked"}}
+<p class="ob-text ad-note">Users can always download a full backup of their account by themselves.</p>
+</form>
 
-    <div x-show="step > 0" x-cloak class="mt-8 flex items-center justify-between">
-        <button type="button" x-show="step > 1" x-cloak @click="step--" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-transparent text-gray-900 hover:bg-gray-100 disabled:text-gray-400 dark:text-gray-50 dark:hover:bg-gray-800/80 dark:disabled:text-gray-600">
-            Back
-        </button>
-        <div class="ml-auto flex gap-3">
-            <button type="button" x-show="step > 0 && step < 3" x-cloak @click="nextStep()" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">
-                Continue
-            </button>
-            <button type="button" x-show="step === 3" x-cloak id="onboarding-dismiss-btn" @click="finish()" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">
-                Got it, take me to the dashboard
-            </button>
-        </div>
-    </div>
-</main>
+<form data-step="accounts" hidden novalidate>
+<h2 class="ob-title">How will you add accounts?</h2>
+<p class="ob-text">Everything on this server lives in an account: websites, databases and mailboxes.</p>
+<div class="op-pick op-pick-dark" role="radiogroup" aria-label="How to add accounts">
+{{template "setup_card" (dict "n" "mode" "v" "create" "r" true "i" "user-add-line" "t" "Create an account" "d" "For you or your first customer.")}}
+{{template "setup_card" (dict "n" "mode" "v" "import" "r" true "i" "upload-cloud-2-line" "t" "Import a backup" "d" "Websites, databases and mailboxes from cPanel, CyberPanel, DirectAdmin or OpenPanel." "a" "data-ent")}}
+{{template "setup_card" (dict "n" "mode" "v" "billing" "r" true "i" "bank-card-line" "t" "Connect your billing" "d" "Orders and payments create and suspend accounts by themselves." "a" "data-ent")}}
+</div>
+<div class="ad-more ad-grid" id="new" hidden>
+{{template "setup_field" (dict "l" "Username" "n" "username" "p" "customer1" "a" `autocapitalize="none" spellcheck="false" maxlength="20"`)}}
+{{template "setup_field" (dict "l" "Email" "n" "email" "p" "customer@example.com" "a" `inputmode="email" autocapitalize="none"`)}}
+{{template "setup_field" (dict "l" "Password" "n" "password" "p" "" "a" `spellcheck="false" autocapitalize="none"`)}}
+<label class="ad-field"><span>Plan</span><select name="plan" data-plans></select></label>
+</div>
+<div class="ad-more" id="imp" hidden>
+<h3>Made with</h3>
+<div class="ad-logos" role="radiogroup" aria-label="Made with">
+<label class="ad-op"><input type="radio" name="panel" value="openpanel"><svg aria-hidden="true" viewBox="0 0 213 215"><g transform="translate(0 215) scale(.1 -.1)" fill="currentColor"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"/></g></svg>OpenPanel</label><label><input type="radio" name="panel" value="cpanel">cPanel</label><label><input type="radio" name="panel" value="cyberpanel">CyberPanel</label><label><input type="radio" name="panel" value="directadmin">DirectAdmin</label>
+</div>
+<h3>Backup file</h3>
+<div id="files"></div>
+<label class="ad-up2"><input type="file" id="upl" accept=".gz,.zst,.tar">{{template "setup_i" "upload-2-line"}}<span>Upload one from your computer</span></label>
+<div id="impda" hidden>{{template "setup_field" (dict "l" "New username (optional)" "n" "new_username" "p" "Same as in the backup" "a" `autocapitalize="none" spellcheck="false"`)}}</div>
+<label class="ad-field" id="impp"><span>Plan for the account</span><select name="plan" data-plans></select></label>
+<p class="ob-text" id="impn" hidden>The username and the plan come from the backup.</p>
+<button type="button" class="ob-next" id="impgo" disabled>Start import</button>
+<p class="ad-msg" id="impr" role="alert"></p>
+</div>
+<div id="impj" class="op-pick op-pick-dark" hidden></div>
+<div class="ad-more" id="bill" hidden>
+<h3>Your billing system</h3>
+<div class="ad-logos ad-names" role="radiogroup" aria-label="Your billing system">
+{{range $i, $b := .Billing}}<label><input type="radio" name="billing" value="{{$b}}"{{if not $i}} checked{{end}}>{{$b}}</label>{{end}}
+</div>
+<div id="bill0"><p class="ob-text"><span data-bill></span> needs its own administrator on this server and API access.</p><button type="button" class="ob-next" id="billgo">Create the login and turn on API</button><p class="ad-msg" id="billr" role="alert"></p></div>
+<div id="bill1" hidden><p class="ad-dns ok"><i></i><span>Administrator <b data-bu></b> is created and API access is on.</span></p>
+<h3>Enter this in <span data-bill></span></h3>
+<div class="ad-kv"><span>Hostname</span><code data-bh></code><span>Port</span><code data-bp></code><span>Username</span><code data-bu></code><span>Password</span><code data-bw></code></div>
+<p class="ob-text" id="billn">Copy the password now, it is not shown again.</p>
+<p class="ad-links"><a id="billd" href="#" target="_blank" rel="noopener">{{template "setup_i" "download-line"}}<span></span></a><a id="billg" href="#" target="_blank" rel="noopener">{{template "setup_i" "book-open-line"}}Setup guide</a></p></div>
+</div>
+{{template "setup_locked"}}
+</form>
 
-<script>
-function onboardingWizard() {
-    return {
-        step: 0,
-        csrf: '',
-        finishHref: {{if .Next}}"{{.Next}}"{{else}}"/dashboard"{{end}},
+<form data-step="finish" hidden novalidate>
+<h2 class="ob-title">Your server is ready</h2>
+<p class="ob-text" id="fint"></p>
+<p class="ad-dns" id="fina" role="status" hidden><i></i><span></span></p>
+<div class="ad-warn" id="finb" hidden></div>
+<div class="ad-warn" data-ptr hidden></div>
+<h3 class="ad-gap" id="finh" hidden>Skipped, set up now or later</h3>
+<div id="fins"></div>
+<h3 class="ad-gap">What next</h3>
+<div class="ad-next"><a id="finl" href="#" target="_blank" rel="noopener" hidden>{{template "setup_i" "login-box-line"}}<span></span></a><a href="/dashboard?tour=1" data-to="tour">{{template "setup_i" "compass-3-line"}}Take a guided tour</a><a href="/plans" data-to="plans">{{template "setup_i" "stack-line"}}Edit plans</a><a href="/server/cluster" data-to="servers" data-ee>{{template "setup_i" "node-tree"}}Add another server</a></div>
+<div id="legal"><label><input type="checkbox" name="share" value="1"><span>Share anonymous usage totals<small>Once a week: number of accounts and websites, versions and modules. No names, domains or IP addresses.</small></span></label><p>By opening the dashboard you accept the <a href="https://openpanel.com/LICENSE" target="_blank" rel="noopener">License</a> and the <a href="https://openpanel.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p></div>
+</form>
 
-        init() {
-            this.csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-        },
+</div><div class="ob-foot"><button type="button" id="skip">Skip</button><span id="keys"><kbd>←</kbd><kbd>→</kbd> to move between steps</span><button type="button" class="ob-next" id="next">Continue</button></div></div>
+</section></div>
 
-        // Skip for now sets no dismiss flag so this shows again next login, finish() dismisses it for good
-        skipForNow() {
-            window.location.href = this.finishHref;
-        },
-
-        nextStep() {
-            if (this.step === 1) {
-                this.startCheckedServices();
-            }
-            this.step++;
-        },
-
-        startCheckedServices() {
-            var csrf = this.csrf;
-            document.querySelectorAll('#onboarding-services input[type=checkbox]:checked').forEach(function (cb) {
-                if (cb.dataset.wasActive === 'true') return;
-                var services;
-                try { services = JSON.parse(cb.dataset.services); } catch (e) { return; }
-                services.forEach(function (svc) {
-                    fetch('/services', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded',
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRFToken': csrf,
-                        },
-                        body: new URLSearchParams({ real_name: svc.RealName, action: 'start', container: svc.ServiceType }),
-                    }).catch(function () {});
-                });
-            });
-        },
-
-        finish() {
-            ['onboarding-dismiss-btn', 'onboarding-dismiss-intro-btn'].forEach(function (id) {
-                var btn = document.getElementById(id);
-                if (btn) btn.disabled = true;
-            });
-            var target = this.finishHref;
-            fetch('/api/quickstart/dismiss', {
-                method: 'POST',
-                headers: { 'X-CSRFToken': this.csrf },
-            }).catch(function () {}).finally(function () {
-                window.location.href = target;
-            });
-        },
-    };
-}
-</script>
-
+<dialog id="esc" aria-labelledby="esct"><h3 id="esct">Leave the setup?</h3><p>What you picked is saved. You can go on from the dashboard at any time.</p><div><button type="button" id="escs" autofocus>Keep going</button><button type="button" id="escl">Leave <kbd>Esc</kbd></button></div></dialog>
+<dialog id="big" aria-label="Theme"><img alt=""><div><strong></strong><button type="button" data-mv="-1" aria-label="Previous theme">{{template "setup_i" "arrow-left-s-line"}}</button><button type="button" data-mv="1" aria-label="Next theme">{{template "setup_i" "arrow-right-s-line"}}</button><button type="button" id="bigu">Use this theme</button><button type="button" id="bigx" aria-label="Close">{{template "setup_i" "close-line"}}</button></div></dialog>
+<script type="application/json" id="setup-data">{{toJSON .Data}}</script>
+<script src="{{asset "/static/dist/js/setup.js"}}"></script>
 </body>
 </html>

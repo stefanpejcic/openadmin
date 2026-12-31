@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -96,18 +95,8 @@ type dashboardPageData struct {
 	UsageNotice *usageNotice
 	// Enterprise is offered on the Community edition after a week of uptime, until an administrator closes it
 	UpgradeNotice bool
-}
-
-// onboardingPageData is the 3-step wizard shown after login until it's dismissed
-type onboardingPageData struct {
-	webtemplates.Chrome
-	Flashes []auth.Flash
-	// where Skip and the final dismiss go when onboarding came from a deep-link login, empty means /dashboard
-	Next string
-
-	OnboardingServices []onboardingServiceItem
-	ConfigSteps        []quickStartStep
-	UserPlanSteps      []quickStartStep
+	// Setup offers the steps of the setup that are left
+	Setup *setupResume
 }
 
 // blocksToGB turns 1024-byte blocks into GiB with 2 decimals, N/A if it's not a number
@@ -203,6 +192,10 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	chrome := buildChrome(r, "Dashboard")
+	var setupCard *setupResume
+	if !chrome.IsReseller {
+		setupCard = setupResumeCard()
+	}
 	webtemplates.Render(w, "dashboard.html", dashboardPageData{
 		Chrome:             chrome,
 		dashboardAdminData: data,
@@ -212,6 +205,7 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		OSMoveHint:         osMoveHint,
 		Urgent:             urgentNotification(time.Now()),
 		BusiestDomains:     busiestDomains(d.MySQL, 5, time.Now()),
+		Setup:              setupCard,
 		UsageNotice:        usageNoticeFor(!chrome.IsReseller && !chrome.TourShow),
 		// TODO: upgrade nag, not used yet, uncomment this and POST /dashboard/upgrade-dismiss in main.go to offer Enterprise on Community
 		// UpgradeNotice: !chrome.IsReseller && !chrome.TourShow && showUpgradeNotice(),
@@ -439,42 +433,6 @@ func safeNextPath(next string) string {
 	return next
 }
 
-// the 3-step wizard that's the landing page after login until dismissed, resellers go straight to /dashboard
-func (d *Dashboard) ServeOnboardingPage(w http.ResponseWriter, r *http.Request) {
-	user := auth.CurrentUser(r)
-	if user == nil || user.Role == "reseller" {
-		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
-		return
-	}
-
-	data := dashboardAdminData{}
-	if counts, err := paneldb.GetCounts(d.MySQL); err == nil {
-		data.UserCount = counts.UserCount
-		data.DomainCount = counts.DomainCount
-	}
-
-	// each list shells out to podman, systemctl or the db on its own, so build them side by side
-	lt := licenseType()
-	var (
-		services               []onboardingServiceItem
-		configSteps, planSteps []quickStartStep
-		wg                     sync.WaitGroup
-	)
-	wg.Go(func() { services = onboardingServiceItems(lt, data.UserCount) })
-	wg.Go(func() { configSteps = onboardingConfigSteps(lt, user.TOTPEnabled) })
-	wg.Go(func() { planSteps = onboardingUserPlanSteps(lt, data, d.MySQL) })
-	wg.Wait()
-
-	webtemplates.Render(w, "onboarding.html", onboardingPageData{
-		Chrome:             buildChrome(r, "Onboarding"),
-		Flashes:            auth.PopFlashes(w, r, d.Sessions),
-		Next:               safeNextPath(r.URL.Query().Get("next")),
-		OnboardingServices: services,
-		ConfigSteps:        configSteps,
-		UserPlanSteps:      planSteps,
-	})
-}
-
 func (d *Dashboard) serveResellerDashboard(w http.ResponseWriter, r *http.Request, user *admindb.User, wantJSON bool) {
 	resellerFile := "/etc/openpanel/openadmin/resellers/" + user.Username + ".json"
 	maxAccounts, currentAccounts, allowedPlans := "unlimited", "0", []string{}
@@ -647,15 +605,9 @@ func emailCount() int {
 
 // creates ChromeQuickStartSkipFilePath so Quick Start never shows again
 func (d *Dashboard) HandleQuickStartDismiss(w http.ResponseWriter, r *http.Request) {
-	if _, err := os.Stat(ChromeQuickStartSkipFilePath); os.IsNotExist(err) {
-		if err := os.MkdirAll(filepath.Dir(ChromeQuickStartSkipFilePath), 0755); err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "Could not save quick start state.")
-			return
-		}
-		if err := os.WriteFile(ChromeQuickStartSkipFilePath, nil, 0644); err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "Could not save quick start state.")
-			return
-		}
+	if err := dismissQuickStart(); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "Could not save quick start state.")
+		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }

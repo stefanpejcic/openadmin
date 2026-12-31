@@ -49,7 +49,6 @@ func dashboardTestServer(t *testing.T, dash *Dashboard, role string) (*httptest.
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/dashboard", dash.ServeDashboard)
-	mux.HandleFunc("/onboarding", dash.ServeOnboardingPage)
 	mux.HandleFunc("/json/system", dash.ServeSystemInfo)
 	mux.HandleFunc("/json/os-eol", dash.ServeOSEOL)
 	mux.HandleFunc("/json/{resource}", dash.ServeResourceUsage)
@@ -459,56 +458,6 @@ func TestHandleQuickStartDismissCreatesSkipFile(t *testing.T) {
 	dash.HandleQuickStartDismiss(rec2, req)
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("expected 200 on second call, got %d", rec2.Code)
-	}
-}
-
-func TestServeOnboardingPageRendersForAdmin(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows(
-		[]string{"user_count", "plan_count", "site_count", "domain_count"}).AddRow(1, 2, 3, 4))
-
-	dash := &Dashboard{MySQL: db}
-	srv, client := dashboardTestServer(t, dash, "admin")
-
-	resp, err := client.Get(srv.URL + "/onboarding")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200, got %d", resp.StatusCode)
-	}
-	body, _ := io.ReadAll(resp.Body)
-	// intro and all 3 steps are rendered server side and Alpine only toggles them, so every heading is in the raw HTML
-	for _, want := range []string{"Let's get your server ready", "Enable modules", "Server configuration", "Users and plans"} {
-		if !strings.Contains(string(body), want) {
-			t.Fatalf("expected onboarding page to contain %q, got %q", want, truncate(string(body)))
-		}
-	}
-}
-
-func TestServeOnboardingPageRedirectsResellerToDashboard(t *testing.T) {
-	dash := &Dashboard{}
-	srv, client := dashboardTestServer(t, dash, "reseller")
-
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		return http.ErrUseLastResponse
-	}
-
-	resp, err := client.Get(srv.URL + "/onboarding")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusSeeOther {
-		t.Fatalf("expected 303 redirect, got %d", resp.StatusCode)
-	}
-	if loc := resp.Header.Get("Location"); loc != "/dashboard" {
-		t.Fatalf("expected redirect to /dashboard, got %q", loc)
 	}
 }
 

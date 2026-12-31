@@ -133,7 +133,7 @@ func TestNewHandlerEndToEnd(t *testing.T) {
 	if resp.Request.URL.Path != "/onboarding" {
 		t.Fatalf("expected successful login to land on onboarding, ended at %q (body: %s)", resp.Request.URL.Path, truncateBody(string(body)))
 	}
-	if !strings.Contains(string(body), "Enable modules") {
+	if !strings.Contains(string(body), "Start with the edition you need") {
 		t.Fatalf("expected onboarding content, got %s", truncateBody(string(body)))
 	}
 
