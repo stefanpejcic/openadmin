@@ -571,8 +571,9 @@ document.addEventListener('submit', function (e) {
         open = null;
     }
     function place(btn, menu) {
-        const r = btn.getBoundingClientRect();
+        // out of the row first, else it pushes the button down and the menu opens too low
         menu.style.position = 'fixed';
+        const r = btn.getBoundingClientRect();
         menu.style.zIndex = '50';
         menu.style.margin = '0';
         // full height when it fits, otherwise capped to the bigger side of the button and scrolled
