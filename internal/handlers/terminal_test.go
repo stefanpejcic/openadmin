@@ -546,3 +546,30 @@ func termTokenQS(t *testing.T, srv *httptest.Server, client *http.Client) string
 	}
 	return "?token=" + string(b)
 }
+
+func TestTerminalOffPage(t *testing.T) {
+	srv, client := newTerminalTestServer(t, &Terminal{}, "admin")
+	get := func(path string) string {
+		t.Helper()
+		resp, err := client.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != http.StatusForbidden || !strings.Contains(string(body), "</html>") {
+			t.Fatalf("%s: expected the page with 403, got %d", path, resp.StatusCode)
+		}
+		return string(body)
+	}
+	writeDisableFlag(t)
+	if body := get("/terminal"); !strings.Contains(body, "rm "+TerminalDisableFlagPath) {
+		t.Error("the page doesn't say how to turn the terminal on")
+	}
+	if err := os.WriteFile(TerminalDisableFlagPath, []byte("Off <b>today</b>\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if body := get("/terminal/bob/bobs_container"); !strings.Contains(body, "Off &lt;b&gt;today&lt;/b&gt;") {
+		t.Error("the reason from the file is missing")
+	}
+}

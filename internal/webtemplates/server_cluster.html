@@ -294,7 +294,7 @@
                     <td class="{{$td}} font-medium whitespace-nowrap text-gray-900 dark:text-gray-50">{{.Name}}</td>
                     <td class="{{$td}} whitespace-nowrap">{{if eq .Mode "follow"}}Follow{{else if .Online}}Manual{{else}}<span class="text-gray-400 dark:text-gray-600">–</span>{{end}}</td>
                     <td class="{{$td}}">{{if .LastSyncAt}}<span class="whitespace-nowrap">{{.LastSyncAt}}</span><span class="block text-xs text-gray-500 dark:text-gray-500">{{.LastSync}}</span>{{else}}Never{{end}}</td>
-                    <td class="{{$td}} whitespace-nowrap"><button type="button" class="{{$btnSm}}" data-diff="{{.ID}}" aria-expanded="false" aria-controls="diff-row-{{.ID}}">Loading…</button></td>
+                    <td class="{{$td}} whitespace-nowrap">{{if .Online}}<button type="button" class="{{$btnSm}}" data-diff="{{.ID}}" aria-expanded="false" aria-controls="diff-row-{{.ID}}">Loading…</button>{{else}}<span title="Settings are compared when the server is back online">Offline</span>{{end}}</td>
                 </tr>
                 <tr id="diff-row-{{.ID}}" class="hidden"><td colspan="5" class="pb-2"><div id="diff-{{.ID}}" class="overflow-x-auto divide-y divide-gray-200 rounded-md border border-gray-200 text-sm dark:divide-gray-800 dark:border-gray-800"></div></td></tr>
                 {{end}}{{end}}

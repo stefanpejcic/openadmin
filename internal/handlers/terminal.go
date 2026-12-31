@@ -80,7 +80,7 @@ func terminalSetCSP(w http.ResponseWriter) {
 // terminalNameRe guards the username/container path segments before they reach podman exec, so a value like "-flag" can't be read as an option
 var terminalNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// terminalDisabled is for both the host and the container terminal
+// terminalDisabled is for the websockets and the password check, the pages use terminalOffPage
 func (t *Terminal) terminalDisabled(w http.ResponseWriter, r *http.Request) bool {
 	if _, err := os.Stat(TerminalDisableFlagPath); err == nil {
 		http.Error(w, "Web Terminal access is disabled.", http.StatusForbidden)
@@ -89,9 +89,33 @@ func (t *Terminal) terminalDisabled(w http.ResponseWriter, r *http.Request) bool
 	return false
 }
 
+// terminalOffPage shows why there is no terminal, false when it's on
+func (t *Terminal) terminalOffPage(w http.ResponseWriter, r *http.Request) bool {
+	if _, err := os.Stat(TerminalDisableFlagPath); err != nil {
+		return false
+	}
+	raw, _ := os.ReadFile(TerminalDisableFlagPath)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
+	_ = webtemplates.Render(w, "terminal_off.html", mergeChrome(map[string]interface{}{
+		"Reason":   terminalOffReason(raw),
+		"FlagPath": TerminalDisableFlagPath,
+	}, r, "Web Terminal"))
+	return true
+}
+
+// terminalOffReason is the text in the flag file, whoever turned the terminal off can write there why
+func terminalOffReason(raw []byte) string {
+	reason := []rune(strings.Join(strings.Fields(strings.ToValidUTF8(string(raw), "")), " "))
+	if len(reason) > 300 {
+		reason = append(reason[:300], '…')
+	}
+	return string(reason)
+}
+
 // RequireAdmin in main.go already keeps resellers out, admin and user roles are panel staff, not customers, so nothing more to check
 func (t *Terminal) ServeHostTerminalPage(w http.ResponseWriter, r *http.Request) {
-	if t.terminalDisabled(w, r) {
+	if t.terminalOffPage(w, r) {
 		return
 	}
 	terminalSetCSP(w)
@@ -107,7 +131,7 @@ func (t *Terminal) ServeHostTerminalPage(w http.ResponseWriter, r *http.Request)
 
 // same access rule as ServeHostTerminalPage
 func (t *Terminal) ServeUserTerminalPage(w http.ResponseWriter, r *http.Request) {
-	if t.terminalDisabled(w, r) {
+	if t.terminalOffPage(w, r) {
 		return
 	}
 	terminalSetCSP(w)
