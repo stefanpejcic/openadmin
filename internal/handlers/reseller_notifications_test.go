@@ -150,16 +150,16 @@ func TestMonthlyUsage(t *testing.T) {
 
 func TestUsageCSV(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeUsageCSV(rec, "2026-11", []usageReportRow{{Account: `=cmd|"x",1`, Owner: "@al,fa", Disk: -1, Traffic: 5}, {Account: "acca", Disk: 10}}, true)
+	writeUsageCSV(rec, "2026-11", []usageReportRow{{Account: `=cmd|"x",1`, Disk: -1, Traffic: 5}, {Account: "acca", Disk: 10}})
 	recs, err := csv.NewReader(rec.Body).ReadAll()
 	if err != nil || len(recs) != 3 {
 		t.Fatalf("%v %v", recs, err)
 	}
-	if recs[1][1] != `'=cmd|"x",1` || recs[1][2] != "'@al,fa" || recs[1][3] != "" || recs[2][1] != "acca" || recs[2][3] != "10" {
+	if recs[1][1] != `'=cmd|"x",1` || recs[1][2] != "" || recs[2][1] != "acca" || recs[2][2] != "10" {
 		t.Errorf("%q", recs)
 	}
 	rec = httptest.NewRecorder()
-	writeUsageCSV(rec, "2026-11", nil, false)
+	writeUsageCSV(rec, "2026-11", nil)
 	if s := rec.Body.String(); strings.Count(s, "\n") != 1 || strings.Contains(s, "owner") {
 		t.Errorf("empty report: %q", s)
 	}
@@ -194,6 +194,11 @@ func TestUsageReportAsksForOwnAccounts(t *testing.T) {
 	u = usersMock(t, "beta")
 	if s := asUser(t, "beta", "reseller", u.ServeUsageReport, "GET", "/reports/usage", "", "").Body.String(); !strings.Contains(s, "No accounts yet") {
 		t.Error("a reseller without accounts needs an empty table")
+	}
+	for _, role := range []string{"admin", "user"} {
+		if rec := asUser(t, "root", role, u.ServeUsageReport, "GET", "/reports/usage?output=csv", "", ""); rec.Code != http.StatusForbidden {
+			t.Errorf("%s got %d, the report is for resellers", role, rec.Code)
+		}
 	}
 }
 

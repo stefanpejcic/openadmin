@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	coresearch "openadmin/core/search"
@@ -13,6 +14,9 @@ import (
 	"openadmin/internal/paneldb"
 	"openadmin/internal/webtemplates"
 )
+
+// in the search file, but administrators have nothing to do there
+const resellerOnlyPage = "/reports/usage"
 
 // Search bundles /search/*, /domains/{domain_name} handlers.
 type Search struct {
@@ -49,30 +53,25 @@ func (s *Search) ServeSearchFilter(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "Error loading JSON data")
 		return
 	}
-	if u := auth.CurrentUser(r); u == nil || u.Role != "admin" {
-		var allowed map[string]bool
-		if IsReseller(r) {
-			chrome := buildChrome(r, "")
-			allowed = webtemplates.ResellerPages(&chrome)
-			// the index has no entry for the reseller's own account page
-			data = append(data, json.RawMessage(`{"name":"My account","link":"/account","description":"Change your password","keywords":["password","profile","account"]}`))
-		}
-		kept := data[:0]
-		for _, e := range data {
-			var entry struct {
-				Link string `json:"link"`
-			}
-			bad := json.Unmarshal(e, &entry) != nil
-			if !bad && webtemplates.SuperAdminOnly(entry.Link) {
-				continue
-			}
-			if allowed != nil && (bad || !allowed[strings.TrimSuffix(entry.Link, "/")]) {
-				continue
-			}
-			kept = append(kept, e)
-		}
-		data = kept
+	u := auth.CurrentUser(r)
+	superAdmin := u != nil && u.Role == "admin"
+	var allowed map[string]bool
+	if IsReseller(r) {
+		chrome := buildChrome(r, "")
+		allowed = webtemplates.ResellerPages(&chrome)
+		// the index has no entry for the reseller's own account page
+		data = append(data, json.RawMessage(`{"name":"My account","link":"/account","description":"Change your password","keywords":["password","profile","account"]}`))
 	}
+	data = slices.DeleteFunc(data, func(e json.RawMessage) bool {
+		var entry struct {
+			Link string `json:"link"`
+		}
+		bad := json.Unmarshal(e, &entry) != nil
+		if allowed != nil {
+			return bad || !allowed[strings.TrimSuffix(entry.Link, "/")] || webtemplates.SuperAdminOnly(entry.Link)
+		}
+		return !bad && (entry.Link == resellerOnlyPage || !superAdmin && webtemplates.SuperAdminOnly(entry.Link))
+	})
 	if len(data) > limitResults {
 		data = data[:limitResults]
 	}

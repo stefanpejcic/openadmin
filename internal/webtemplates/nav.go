@@ -109,7 +109,7 @@ var modernAreas = []navArea{
 				tabSpec{true, "/users", "Users", (strings.HasPrefix(path, "/user") && !strings.HasPrefix(path, "/user/import")) || hasAnyPrefix(path, "/containers/", "/php/")},
 				tabSpec{isEnterprise(c) && !c.IsReseller, "/resellers", "Resellers", strings.HasPrefix(path, "/resellers")},
 				tabSpec{!c.IsReseller, "/administrators", "Administrators", strings.HasPrefix(path, "/administrators")},
-				tabSpec{true, "/reports/usage", "Usage report", strings.HasPrefix(path, "/reports/usage")},
+				tabSpec{c.IsReseller, "/reports/usage", "Usage report", strings.HasPrefix(path, "/reports/usage")},
 				tabSpec{c.IsReseller, "/account", "Reseller account", strings.HasPrefix(path, "/account")},
 				tabSpec{c.IsReseller, "/security/2fa", "Two-factor authentication", strings.HasPrefix(path, "/security/2fa")},
 				tabSpec{c.IsReseller, "/security/passkeys", "Passkeys", strings.HasPrefix(path, "/security/passkeys")},

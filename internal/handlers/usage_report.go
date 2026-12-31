@@ -77,7 +77,7 @@ func parseHumanSize(s string) int64 {
 }
 
 type usageReportRow struct {
-	Account, Owner string
+	Account string
 	// -1 when it isn't known
 	Disk     int64
 	Traffic  int64
@@ -142,14 +142,11 @@ func csvCell(s string) string {
 	return s
 }
 
-func writeUsageCSV(w http.ResponseWriter, month string, rows []usageReportRow, withOwner bool) {
+func writeUsageCSV(w http.ResponseWriter, month string, rows []usageReportRow) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="usage-`+month+`.csv"`)
 	out := csv.NewWriter(w)
 	head := []string{"month", "account", "disk_bytes", "traffic_bytes", "requests", "websites", "days_with_data"}
-	if withOwner {
-		head = slices.Insert(head, 2, "owner")
-	}
 	_ = out.Write(head)
 	for _, r := range rows {
 		disk := ""
@@ -157,9 +154,6 @@ func writeUsageCSV(w http.ResponseWriter, month string, rows []usageReportRow, w
 			disk = strconv.FormatInt(r.Disk, 10)
 		}
 		rec := []string{month, csvCell(r.Account), disk, strconv.FormatInt(r.Traffic, 10), strconv.Itoa(r.Requests), strconv.Itoa(r.Websites), strconv.Itoa(r.Days)}
-		if withOwner {
-			rec = slices.Insert(rec, 2, csvCell(r.Owner))
-		}
 		_ = out.Write(rec)
 	}
 	out.Flush()
@@ -200,9 +194,13 @@ func usageMonths(dates []string, now time.Time) []usageMonth {
 	return out
 }
 
-// ServeUsageReport handles GET /reports/usage, ?month=2026-12 and ?output=csv
+// ServeUsageReport handles GET /reports/usage, ?month=2026-12 and ?output=csv, for resellers only
 func (u *Users) ServeUsageReport(w http.ResponseWriter, r *http.Request) {
 	reseller := u.resellerScope(r)
+	if reseller == "" {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
 	users, err := paneldb.GetAllUsers(u.MySQL, reseller)
 	now := time.Now()
 	month := r.URL.Query().Get("month")
@@ -218,8 +216,7 @@ func (u *Users) ServeUsageReport(w http.ResponseWriter, r *http.Request) {
 	for _, row := range users {
 		name, _ := row["username"].(string)
 		name = stripSuspendedPrefix(name)
-		owner, _ := row["owner"].(string)
-		accounts = append(accounts, usageReportRow{Account: name, Owner: owner})
+		accounts = append(accounts, usageReportRow{Account: name})
 		names = append(names, name)
 		context, _ := row["server"].(string)
 		if context == "" {
@@ -237,7 +234,7 @@ func (u *Users) ServeUsageReport(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "The accounts could not be read, try again.", http.StatusInternalServerError)
 			return
 		}
-		writeUsageCSV(w, month, rows, reseller == "")
+		writeUsageCSV(w, month, rows)
 		return
 	}
 
