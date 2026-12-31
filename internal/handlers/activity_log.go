@@ -345,8 +345,12 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /services/podman/images/{action}/{id...}": func(r *http.Request) string {
 		return actJoin(titleWord(actPath(r, "action")), "container image", quoted(actPath(r, "id")))
 	},
-	"POST /services/limits":              func(r *http.Request) string { return "Changed service resource limits" },
-	"POST /services/limits/recreate":     func(r *http.Request) string { return "Restarted " + r.FormValue("container") + " to apply its limits" },
+	"POST /services/limits":          func(r *http.Request) string { return "Changed service resource limits" },
+	"POST /services/limits/recreate": func(r *http.Request) string { return "Restarted " + r.FormValue("container") + " to apply its limits" },
+	"POST /services/limits/dismiss": func(r *http.Request) string {
+		return "Closed the " + r.FormValue("name") + " suggestion on Service limits"
+	},
+	"POST /services/limits/caddy-gogc":   func(r *http.Request) string { return "Set GOGC=50 for Caddy and restarted it" },
 	"POST /services/logs/edit":           func(r *http.Request) string { return "Changed log settings" },
 	"POST /services/logs/raw":            func(r *http.Request) string { return "Edited a log file" },
 	"DELETE /services/logs/raw":          func(r *http.Request) string { return "Emptied a log file" },

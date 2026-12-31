@@ -148,6 +148,7 @@ func main() {
 	bootstrap.RunStartupHousekeeping(appLog)
 	webtemplates.LoadEmailOverrides(appLog)
 	go handlers.DomainTrafficLoop()
+	go handlers.LimitsSuggestionsLoop()
 
 	hostname := bootstrap.ReadHostnameBlock(appLog)
 	host := hostname.Domain
@@ -1051,6 +1052,8 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /services/limits", auth.RequireAdmin(sessions, authOpts, limits.ServeLimits))
 	mux.HandleFunc("POST /services/limits", auth.RequireAdmin(sessions, authOpts, limits.ServeLimits))
 	mux.HandleFunc("POST /services/limits/recreate", auth.RequireAdmin(sessions, authOpts, limits.ServeRecreate))
+	mux.HandleFunc("POST /services/limits/dismiss", auth.RequireAdmin(sessions, authOpts, limits.ServeSuggestionDismiss))
+	mux.HandleFunc("POST /services/limits/caddy-gogc", auth.RequireAdmin(sessions, authOpts, limits.ServeCaddyGOGC))
 	mux.HandleFunc("GET /services/limits/usage", auth.RequireAdmin(sessions, authOpts, limits.ServeUsage))
 	mux.HandleFunc("GET /services/limits/tags", auth.RequireAdmin(sessions, authOpts, limits.ServeTags))
 	mux.HandleFunc("GET /services/logs", auth.RequireAdmin(sessions, authOpts, logs.ServeIndex))

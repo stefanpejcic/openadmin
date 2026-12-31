@@ -30,6 +30,35 @@
 </div>
 {{end}}
 
+{{range .Suggestions}}
+<div data-suggestion="{{.Name}}" class="px-4 pt-6 sm:px-6 lg:px-8">
+    <div role="note" class="group relative flex flex-wrap items-center gap-3 rounded-lg bg-gray-100 p-3 pr-8 text-sm text-gray-600 dark:bg-gray-900 dark:text-gray-400">
+        <div class="min-w-0 flex-1 basis-64">
+            <p class="font-medium text-gray-900 dark:text-gray-50">{{.Title}}</p>
+            <p class="mt-1">{{.Text}}</p>
+        </div>
+        {{if .Link}}<a href="{{.Link}}" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">{{.Button}}</a>
+        {{else}}<form method="POST" action="{{.Action}}">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+            <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">{{.Button}}</button>
+        </form>{{end}}
+        <button type="button" data-suggestion-dismiss aria-label="Don't show this again" title="Don't show this again" class="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-900 transition hover:bg-gray-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 pointer-coarse:opacity-100 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"/></svg></button>
+    </div>
+</div>
+{{end}}
+{{if .Suggestions}}
+<script>
+document.querySelectorAll('[data-suggestion-dismiss]').forEach((btn) => btn.addEventListener('click', async () => {
+    const box = btn.closest('[data-suggestion]');
+    box.hidden = true;
+    const res = await fetch('/services/limits/dismiss', { method: 'POST', body: new URLSearchParams({ name: box.dataset.suggestion }), headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || '' } }).catch(() => null);
+    if (res && res.ok) { box.remove(); return; }
+    box.hidden = false;
+    showToast('Could not save that, try again.', 'error');
+}));
+</script>
+{{end}}
+
 <div>
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>

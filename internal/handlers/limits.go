@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/gorilla/csrf"
 
@@ -196,7 +197,8 @@ func (l *Limits) ServeLimits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view := adviseLimits(buildLimitsView(groups), groups, limitsHostRun(l.MySQL))
+	host := limitsHostRun(l.MySQL)
+	view := adviseLimits(buildLimitsView(groups), groups, host)
 	var containers map[string]string
 	if raw, err := os.ReadFile(LimitsComposePath); err == nil {
 		containers = groupContainers(string(raw))
@@ -219,11 +221,12 @@ func (l *Limits) ServeLimits(w http.ResponseWriter, r *http.Request) {
 	}
 
 	webtemplates.Render(w, "services_limits.html", mergeChrome(map[string]interface{}{
-		"Groups":    view,
-		"Services":  limitsServiceRows(view, containers),
-		"CSRFToken": csrf.Token(r),
-		"Recreate":  recreate,
-		"Flashes":   auth.PopFlashes(w, r, l.Sessions),
+		"Groups":      view,
+		"Services":    limitsServiceRows(view, containers),
+		"CSRFToken":   csrf.Token(r),
+		"Recreate":    recreate,
+		"Suggestions": limitsSuggestions(host.Modules, time.Now()),
+		"Flashes":     auth.PopFlashes(w, r, l.Sessions),
 	}, r, "Service limits"))
 }
 
