@@ -371,7 +371,7 @@ func (rs *Resellers) ServeEditForm(w http.ResponseWriter, r *http.Request) {
 		if rs.MySQL != nil {
 			plans, _ = paneldb.GetAllPlans(rs.MySQL, nil)
 		}
-		webtemplates.Render(w, "users_update_reseller.html", mergeChrome(resellerSettingsForm(map[string]interface{}{
+		_ = webtemplates.Render(w, "users_update_reseller.html", mergeChrome(resellerSettingsForm(map[string]interface{}{
 			"Username":      user.Username,
 			"ResellerData":  rd,
 			"Plans":         plans,
@@ -390,7 +390,7 @@ func (rs *Resellers) ServeAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rd := readResellerData(currentUser.Username)
-	webtemplates.Render(w, "users_password_reseller.html", mergeChrome(resellerSettingsForm(map[string]interface{}{
+	_ = webtemplates.Render(w, "users_password_reseller.html", mergeChrome(resellerSettingsForm(map[string]interface{}{
 		"Username":     "",
 		"SelfService":  true,
 		"Self":         currentUser.Username,

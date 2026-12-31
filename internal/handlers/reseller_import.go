@@ -62,14 +62,14 @@ func checkResellerImport(db *sql.DB, reseller, path, planName string) (string, e
 	}
 	plans, err := paneldb.GetAllPlans(db, resellerPlanScope(reseller))
 	if err != nil {
-		return "", errors.New("Can't check your plans, try again.")
+		return "", errors.New("Can't check your plans, try again.") //nolint:staticcheck // shown to the user as it is
 	}
 	for _, p := range plans {
 		if name, _ := p["name"].(string); name == planName {
 			return resolved, nil
 		}
 	}
-	return "", errors.New("The plan isn't one of yours.")
+	return "", errors.New("The plan isn't one of yours.") //nolint:staticcheck // shown to the user as it is
 }
 
 var importScriptResellerRe = regexp.MustCompile(`(?m)^RESELLER_IMPORT=1$`)
@@ -159,7 +159,7 @@ func saveImportUpload(r *http.Request, username string) (string, error) {
 		name := filepath.Base(part.FileName())
 		if !importBackupNameRe.MatchString(name) {
 			part.Close()
-			return "", errors.New("The backup has to be a .tar.gz, .tar.zst or .tar file, with only letters, numbers, dots, dashes and underscores in its name.")
+			return "", errors.New("The backup has to be a .tar.gz, .tar.zst or .tar file, with only letters, numbers, dots, dashes and underscores in its name.") //nolint:staticcheck // shown to the user as it is
 		}
 		dir := importUploadDirFor(username)
 		if err := os.MkdirAll(dir, 0700); err != nil {

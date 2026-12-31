@@ -235,15 +235,15 @@ var importerCloneAndRunImportScriptRun = func(displayName, backupPath, planName 
 			// git never ran, like when it's not installed, so stderr is empty and we use the exec error
 			msg = err.Error()
 		}
-		os.RemoveAll(tempDir)
+		_ = os.RemoveAll(tempDir)
 		return true, errors.New(msg)
 	}
 
 	// an older script has no checks for resellers
 	for _, arg := range extraArgs {
 		if strings.HasPrefix(arg, importResellerFlag) && !importScriptTakesResellers(importScript) {
-			os.RemoveAll(tempDir)
-			return false, fmt.Errorf("The %s import isn't available to resellers yet.", displayName)
+			_ = os.RemoveAll(tempDir)
+			return false, fmt.Errorf("The %s import isn't available to resellers yet.", displayName) //nolint:staticcheck // shown to the user as it is
 		}
 	}
 
@@ -268,7 +268,7 @@ func removeOldImportScripts() {
 			continue
 		}
 		// RemoveAll unlinks a symlink instead of following it
-		os.RemoveAll(filepath.Join(ImporterScriptsDir, e.Name()))
+		_ = os.RemoveAll(filepath.Join(ImporterScriptsDir, e.Name()))
 	}
 }
 

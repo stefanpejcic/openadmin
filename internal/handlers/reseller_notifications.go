@@ -82,7 +82,7 @@ type resellerNotifPage struct {
 
 func (n *NotificationSettings) serveResellerSettings(w http.ResponseWriter, r *http.Request, reseller string) {
 	data := config.Load(resellerSettingsPath(reseller))
-	webtemplates.Render(w, "notification_settings_reseller.html", resellerNotifPage{
+	_ = webtemplates.Render(w, "notification_settings_reseller.html", resellerNotifPage{
 		Chrome:  buildChrome(r, "Notification settings"),
 		Email:   data.Get("DEFAULT", "email", ""),
 		Choices: resellerNotifChoices(data),
@@ -100,12 +100,12 @@ func (n *NotificationSettings) saveResellerSettings(w http.ResponseWriter, r *ht
 		for _, c := range resellerNotifChoices(config.Data{}) {
 			values[c.Key] = map[bool]string{true: "yes", false: "no"}[r.FormValue(c.Key) != ""]
 		}
-		os.MkdirAll(ResellerSettingsDir, 0755)
+		_ = os.MkdirAll(ResellerSettingsDir, 0755)
 		if err := config.Save(resellerSettingsPath(reseller), config.Data{"DEFAULT": values}); err != nil {
 			log.Printf("notification settings of %s: %v", reseller, err)
 			msg, category = "The settings could not be saved.", "error"
 		}
 	}
-	auth.AddFlash(w, r, n.Sessions, msg, category)
+	_ = auth.AddFlash(w, r, n.Sessions, msg, category)
 	http.Redirect(w, r, "/settings/notifications", http.StatusSeeOther)
 }

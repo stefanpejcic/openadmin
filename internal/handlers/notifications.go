@@ -680,8 +680,8 @@ func readNotificationLines(logPath string) ([]string, error) {
 	raw, err := os.ReadFile(logPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			os.MkdirAll(filepath.Dir(logPath), 0750)
-			os.WriteFile(logPath, nil, 0644)
+			_ = os.MkdirAll(filepath.Dir(logPath), 0750)
+			_ = os.WriteFile(logPath, nil, 0644)
 			return nil, nil
 		}
 		return nil, err

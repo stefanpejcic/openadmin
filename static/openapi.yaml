@@ -7861,8 +7861,10 @@ paths:
   /api/notifications:
     get:
       summary: Returns all notification log lines, newest first, with blank lines skipped; creates an
-        empty log file if none exists yet.
-      description: '**Access:** Administrator or user role (the reseller role is blocked).'
+        empty log file if none exists yet. A reseller only gets the notifications about their own accounts
+        and limits.
+      description: '**Access:** Administrator/user role, or a reseller limited to their own accounts and
+        assigned plans.'
       operationId: notifications
       tags:
       - Notifications
@@ -7898,8 +7900,10 @@ paths:
     post:
       summary: Marks one notification as read, identified by its 1-indexed line_number counted from the
         newest (bottom-of-file) entry; if a 'command=mark_all_as_read' query param or JSON body field
-        is given instead, marks every notification as read.
-      description: '**Access:** Administrator or user role (the reseller role is blocked).'
+        is given instead, marks every notification as read. A reseller only gets the notifications about
+        their own accounts and limits.
+      description: '**Access:** Administrator/user role, or a reseller limited to their own accounts and
+        assigned plans.'
       operationId: notifications_line_number_read
       tags:
       - Notifications
@@ -7935,8 +7939,9 @@ paths:
     delete:
       summary: Deletes one notification, identified by its 1-indexed line_number counted from the newest
         entry; if a 'command=delete_all' query param or JSON body field is given instead, deletes every
-        notification.
-      description: '**Access:** Administrator or user role (the reseller role is blocked).'
+        notification. A reseller only gets the notifications about their own accounts and limits.
+      description: '**Access:** Administrator/user role, or a reseller limited to their own accounts and
+        assigned plans.'
       operationId: notifications_line_number
       tags:
       - Notifications
@@ -12650,8 +12655,8 @@ paths:
         cloning/running the import script for the given backup path and target hosting plan in the background.
         DirectAdmin also takes the optional `username` (import under another name, needed when the DirectAdmin
         one isn't allowed, like admin) and `php_versions` (the old server's PHP versions in DirectAdmin's
-        order, like "8.3,7.4"). For "openpanel" only `path` is needed. A reseller's `path` has to be a backup
-        they uploaded and `plan_name` one of their assigned plans.
+        order, like "8.3,7.4"). For "openpanel" only `path` is needed. A reseller's `path` has to be a
+        backup they uploaded and `plan_name` one of their assigned plans.
       description: '**Access:** Administrator/user role, or a reseller limited to their own accounts and
         assigned plans.'
       operationId: post_import_panel_type

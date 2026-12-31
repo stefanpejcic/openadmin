@@ -150,7 +150,7 @@ func writeUsageCSV(w http.ResponseWriter, month string, rows []usageReportRow, w
 	if withOwner {
 		head = slices.Insert(head, 2, "owner")
 	}
-	out.Write(head)
+	_ = out.Write(head)
 	for _, r := range rows {
 		disk := ""
 		if r.Disk >= 0 {
@@ -160,7 +160,7 @@ func writeUsageCSV(w http.ResponseWriter, month string, rows []usageReportRow, w
 		if withOwner {
 			rec = slices.Insert(rec, 2, csvCell(r.Owner))
 		}
-		out.Write(rec)
+		_ = out.Write(rec)
 	}
 	out.Flush()
 }
@@ -247,7 +247,7 @@ func (u *Users) ServeUsageReport(w http.ResponseWriter, r *http.Request) {
 	if len(dates) > 0 {
 		oldest = slices.Min(dates)
 	}
-	webtemplates.Render(w, "usage_report.html", usageReportPage{
+	_ = webtemplates.Render(w, "usage_report.html", usageReportPage{
 		Chrome: buildChrome(r, "Usage report"), Month: month, Months: usageMonths(dates, now), Rows: rows, Total: total,
 		MonthDays: first.AddDate(0, 1, -1).Day(), Current: current, SummaryEnabled: summaryEnabled(), OldestDay: oldest,
 		Failed: err != nil, Flashes: auth.PopFlashes(w, r, u.Sessions),

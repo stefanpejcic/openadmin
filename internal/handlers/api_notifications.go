@@ -43,8 +43,8 @@ func (n *APINotifications) ServeNotifications(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if os.IsNotExist(err) {
-		os.MkdirAll(filepath.Dir(logPath), 0750)
-		os.WriteFile(logPath, nil, 0644)
+		_ = os.MkdirAll(filepath.Dir(logPath), 0750)
+		_ = os.WriteFile(logPath, nil, 0644)
 	}
 
 	notifications := []apiNotification{}
