@@ -32,6 +32,7 @@ const setupTestIP = "203.0.113.10"
 
 // setupEnv is a whole fake server for the setup: files in a temp folder and commands that only write down that they ran
 type setupEnv struct {
+	shop *licenseShop
 	*testing.T
 	dir      string
 	db       *admindb.DB
@@ -473,6 +474,15 @@ func newSetupEnv(t *testing.T, edition string) *setupEnv {
 		"POST /onboarding/join": e.setup.ServeJoin, "POST /onboarding/ptr": e.setup.ServePTR, "POST /onboarding/2fa": e.setup.ServeTwoFA,
 		"POST /onboarding/brand": e.setup.ServeBrand, "POST /onboarding/test-email": e.setup.ServeTestEmail, "POST /onboarding/test-backup": e.setup.ServeTestBackup,
 		"POST /onboarding/import": e.setup.ServeImport, "POST /onboarding/billing": e.setup.ServeBilling, "GET /brand/{file}": ServeBrandFile,
+	} {
+		mux.HandleFunc(path, auth.RequireAdmin(e.setup.Sessions, opts, h))
+	}
+	fakeLicenseShop(t, e)
+	order := &LicenseOrder{Restart: func() { e.restarts.Add(1) }}
+	for path, h := range map[string]http.HandlerFunc{
+		"GET /license/order": order.ServeState, "POST /license/order/start": order.ServeStart, "POST /license/order/confirm": order.ServeConfirm,
+		"POST /license/order/check": order.ServeCheck, "POST /license/order/pay": order.ServePay, "POST /license/order/forget": order.ServeForget,
+		"GET /license": (&LicensePage{Sessions: e.setup.Sessions}).ServeLicense,
 	} {
 		mux.HandleFunc(path, auth.RequireAdmin(e.setup.Sessions, opts, h))
 	}
