@@ -13,6 +13,11 @@
     const langOf = name => /\.(html?|xml)$/i.test(name) || /^New page$/.test(name) ? 'html' : /zone/i.test(name) ? 'zone' : /\.(txt|log)$/i.test(name) ? '' : 'conf';
 
     function setup(root) {
+        // the browser styles every line of the field again with each change around it, seconds for a file of a megabyte, so a big one is shown when the page is done
+        if (root.classList.contains('fe-wait')) {
+            if (document.readyState !== 'complete') return addEventListener('load', () => setTimeout(setup, 50, root), { once: true });
+            root.classList.remove('fe-wait');
+        }
         // the editor takes the whole width, as a class because :has() over thousands of coloured words froze the page
         const col = root.classList.contains('fe-wide') && root.closest('[class~="lg:col-span-2"]'), grid = col && col.parentElement;
         if (grid && grid.classList.contains('grid') && !grid.querySelector(':scope > div > #dashboard')) { grid.classList.add('fe-grid'); col.classList.add('fe-col'); }

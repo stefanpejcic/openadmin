@@ -123,7 +123,7 @@ main .pg-pair+.pg-list{margin-top:2.5rem}
 /* a version is a dot with its color, the three little bars are for the old look */
 .op-bold :not(.op-level)>.h-3\.5.w-1.rounded-sm{width:.5rem;height:.5rem;border-radius:50%}.op-bold :not(.op-level)>.h-3\.5.w-1.rounded-sm~.h-3\.5.w-1.rounded-sm{display:none}
 /* links that open a new window say it */
-.op-bold main a[target=_blank]:not(:has(svg,img,.absolute),[class*="after:"],tr:has(.pg-open) *,.op-news-list *,[role=menuitem])::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:.25em;vertical-align:-.03em;background:currentColor;opacity:.75;-webkit-mask:var(--op-out) center/contain no-repeat;mask:var(--op-out) center/contain no-repeat}
+.op-bold main a.op-ext::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:.25em;vertical-align:-.03em;background:currentColor;opacity:.75;-webkit-mask:var(--op-out) center/contain no-repeat;mask:var(--op-out) center/contain no-repeat}
 :root{--op-out:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 8.4 7.4 17 6 15.6 14.6 7H7V5h11v11h-2V8.4Z'/%3E%3C/svg%3E")}[dir=rtl] main a[target=_blank]::after{transform:scaleX(-1)}
 /* the tour */
 .op-bold .driver-popover{min-width:19rem;max-width:22rem;border-radius:1rem;padding:1.25rem;background:#262626;color:#fafafa;box-shadow:inset 0 0 0 1px rgb(255 255 255/.1),0 24px 60px rgb(0 0 0/.5)}
@@ -278,11 +278,11 @@ main section .lic-links{display:grid;grid-template-columns:repeat(auto-fill,minm
 /* light theme, text that was too pale */
 html.op-bold:not(.dark) .side-count{color:#6b6b6b}html.op-bold:not(.dark) .ul-head #truncate-btn{color:#b91c1c!important}
 /* a table without rows is just its message, no column titles, no pinned column and nothing to scroll */
-.op-bold main table:has(>tbody>tr>td[colspan]:only-child):not(:has(>tbody>tr>:nth-child(2))){display:block;min-width:0!important;width:100%!important}
-.op-bold main table:has(>tbody>tr>td[colspan]:only-child):not(:has(>tbody>tr>:nth-child(2)))>thead{display:none}
-.op-bold main table:has(>tbody>tr>td[colspan]:only-child):not(:has(>tbody>tr>:nth-child(2)))>tbody{display:block}
-.op-bold main table:has(>tbody>tr>td[colspan]:only-child):not(:has(>tbody>tr>:nth-child(2)))>tbody>tr:not([style*="none"]):not(.hidden):not([hidden]){display:block}
-.op-bold main table:has(>tbody>tr>td[colspan]:only-child):not(:has(>tbody>tr>:nth-child(2)))>tbody>tr>td{display:block;padding-block:2.5rem;white-space:normal}
+.op-bold main table.op-none{display:block;min-width:0!important;width:100%!important}
+.op-bold main table.op-none>thead{display:none}
+.op-bold main table.op-none>tbody{display:block}
+.op-bold main table.op-none>tbody>tr:not([style*="none"]):not(.hidden):not([hidden]){display:block}
+.op-bold main table.op-none>tbody>tr>td{display:block;padding-block:2.5rem;white-space:normal}
 
 /* daily summary: the day stands in the header, the parts below are big and short */
 .op-day .op-hero-art{inset-block:-1rem 1rem;width:min(58%,48rem);inset-inline-end:-2rem}.op-day .day{width:100%;max-height:30rem;overflow:visible}

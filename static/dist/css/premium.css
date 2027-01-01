@@ -96,7 +96,7 @@ main :is([role=alert],[role=status],.p-4).rounded-md:is([class*="bg-red-50"],[cl
 main div[class*="overflow-"]:has(>table.caption-bottom>thead :is(tr[class*="pl-8"],th.lg\:px-8),>div>table.caption-bottom>thead :is(tr[class*="pl-8"],th.lg\:px-8)){width:auto;margin-inline:.25rem;border:0}
 @media(min-width:640px){main div[class*="overflow-"]:has(>table.caption-bottom>thead :is(tr[class*="pl-8"],th.lg\:px-8),>div>table.caption-bottom>thead :is(tr[class*="pl-8"],th.lg\:px-8)){margin-inline:.75rem}}
 @media(min-width:1024px){main div[class*="overflow-"]:has(>table.caption-bottom>thead :is(tr[class*="pl-8"],th.lg\:px-8),>div>table.caption-bottom>thead :is(tr[class*="pl-8"],th.lg\:px-8)){margin-inline:1.25rem}}
-main div[class*="overflow-"]:has(>div>table.caption-bottom)>div{margin-inline:0!important}
+main div[class*="overflow-"]>div:has(>table.caption-bottom){margin-inline:0!important}
 main .space-y-3>div[class*="overflow-"]:first-child:has(>div>table.caption-bottom,>table.caption-bottom){margin-top:1rem}
 /* hidden labels of sort buttons made phones scroll sideways */
 main div[class*="overflow-"]:has(>table,>div>table){position:relative}
@@ -118,10 +118,10 @@ table.caption-bottom>thead.op-head.is-stuck th{background:var(--pg);box-shadow:i
 table.caption-bottom>thead.op-head:not(.is-stuck) th{background:none}
 table.caption-bottom>tbody>tr:hover{background:none}
 table.caption-bottom>tbody>tr>td{transition:background .15s}
-table.caption-bottom>tbody>tr:hover:not(:has(>td[colspan]))>td{background:var(--hov)}
-table.caption-bottom>tbody>tr:has(.bulk-select-box:checked)>td{background:var(--sel)!important}
-table.caption-bottom>tbody>tr:is(:hover,:has(.bulk-select-box:checked))>:nth-child(1 of :not([style*="display: none"])){border-start-start-radius:.625rem;border-end-start-radius:.625rem}
-table.caption-bottom>tbody>tr:is(:hover,:has(.bulk-select-box:checked))>:nth-last-child(1 of :not([style*="display: none"])){border-start-end-radius:.625rem;border-end-end-radius:.625rem}
+table.caption-bottom>tbody>tr:hover>td:not([colspan]){background:var(--hov)}
+table.caption-bottom>tbody>tr.is-sel>td{background:var(--sel)!important}
+table.caption-bottom>tbody>tr:is(:hover,.is-sel)>td:nth-child(1 of :not([style*="display: none"])){border-start-start-radius:.625rem;border-end-start-radius:.625rem}
+table.caption-bottom>tbody>tr:is(:hover,.is-sel)>td:nth-last-child(1 of :not([style*="display: none"])){border-start-end-radius:.625rem;border-end-end-radius:.625rem}
 :root{--row:rgb(20 20 15/.06);--hov:rgb(20 20 15/.045);--sel:rgb(20 20 15/.09)}
 .dark{--row:rgb(255 255 255/.05);--hov:rgb(255 255 255/.045);--sel:rgb(255 255 255/.1)}
 
@@ -165,8 +165,8 @@ table.caption-bottom td [class*="bg-gray-50"].ring-inset:not(:has(>:is(svg,span[
 table.op-acted tr>:last-child [class*="group-hover:opacity-100"]{opacity:1}
 table.op-pinned tr>:last-child:not([colspan]){position:sticky;inset-inline-end:0;z-index:3;background:var(--pg);box-shadow:-1px 0 var(--line)}
 table.caption-bottom.op-pinned>thead tr>:last-child{background:var(--pg)}
-table.caption-bottom.op-pinned>tbody>tr:hover:not(:has(>td[colspan]))>:last-child{background:linear-gradient(var(--hov),var(--hov)) var(--pg);border-radius:0}
-table.caption-bottom.op-pinned>tbody>tr:has(.bulk-select-box:checked)>:last-child{background:linear-gradient(var(--sel),var(--sel)) var(--pg)!important;border-radius:0}
+table.caption-bottom.op-pinned>tbody>tr:hover>td:last-child:not([colspan]){background:linear-gradient(var(--hov),var(--hov)) var(--pg);border-radius:0}
+table.caption-bottom.op-pinned>tbody>tr.is-sel>td:last-child{background:linear-gradient(var(--sel),var(--sel)) var(--pg)!important;border-radius:0}
 main .gap-x-14 table.op-pinned tr>:last-child,main .rounded-md.border:not([class*="bg-"]) table.op-pinned tr>:last-child{--pg:var(--card)}
 @media(max-width:639px){table.op-pinned tr>:last-child:not([colspan]){padding-inline:.625rem}table.op-pinned td:last-child .gap-2{gap:.25rem}}
 
@@ -208,7 +208,7 @@ main div:is(.h-px,.h-\[1px\],:has(>.h-\[1px\]:only-child)):is(.gap-x-14+*,:has(+
 main .grid.gap-x-14>[class*="col-span-2"]{grid-column:2}main .grid.gap-x-14>:is([class*="col-span-3"],.col-span-full){grid-column:1/-1}}
 main .gap-x-14 [role=radiogroup].gap-3{grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))}
 @media(max-width:639px){main .grid.gap-x-14{padding:1rem}main .op-page-header header>.flex>.flex{flex-wrap:wrap}}
-main [class*="space-y-"]:has(>section>.gap-x-14)>*{margin-block:0!important}
+main .op-secs>*{margin-block:0!important}
 /* fields keep a width that fits what they hold, editors and lists fill the card */
 .swagger-ui .wrapper{max-width:none}
 body.bg-white-50{padding-inline:max(0px,(100vw - 104rem)/2)}body.bg-white-50>.container{max-width:none;padding-inline:1rem}

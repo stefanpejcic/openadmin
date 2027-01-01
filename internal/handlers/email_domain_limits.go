@@ -261,9 +261,15 @@ func (e *Emails) ServeDomainLimits(w http.ResponseWriter, r *http.Request) {
 	sortCol, sortDirection := readSort(r, domainLimitSortKeys)
 	sortDomainLimits(rules, sortCol, sortDirection)
 
+	owner := r.URL.Query().Get("user")
+	rules, pager := pageRows(r, rules, func(rule postfwdRule) string { return rule.Domain + " " + rule.Username }, func(rule postfwdRule) bool {
+		return owner == "" || rule.Username == owner
+	})
+
 	webtemplates.Render(w, "emails_domain_limits.html", mergeChrome(map[string]interface{}{
 		"Mode":          mode,
 		"Rules":         rules,
+		"Pager":         pager,
 		"Usernames":     usernames,
 		"RawContent":    rawContent,
 		"PostfwdCF":     PostfwdConfigPath,

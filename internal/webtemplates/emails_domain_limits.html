@@ -94,7 +94,7 @@
       </div>
     </div>
 
-    {{if .Rules}}
+    {{if or .Rules .Pager}}
     {{template "bulk_open" (dict "Table" "#domain_limits_table" "Endpoint" "/emails/domain-limits/bulk")}}
     <div class="relative overflow-x-auto">
       <table id="domain_limits_table" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
@@ -178,8 +178,9 @@
     </div>
     {{template "bulk_bar" .}}
     </div>
+    {{template "list_pager" .Pager}}
     <div class="flex items-center justify-end px-4 py-3 sm:px-6 lg:px-8">
-      <p class="text-sm tabular-nums text-gray-500 dark:text-gray-500">Showing <span class="font-medium text-gray-900 dark:text-gray-50" x-text="filteredCount"></span> of <span data-refresh="limits-total">{{len .Rules}}</span></p>
+      <p data-list-count class="text-sm tabular-nums text-gray-500 dark:text-gray-500">Showing <span class="font-medium text-gray-900 dark:text-gray-50" x-text="filteredCount"></span> of <span data-refresh="limits-total">{{len .Rules}}</span></p>
     </div>
 
     {{else}}

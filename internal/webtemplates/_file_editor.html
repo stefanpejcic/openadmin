@@ -1,5 +1,5 @@
 {{/* file_editor is a textarea with a bar, line numbers and find around it, file_editor_js goes once at the end of the page */}}
-{{define "file_editor"}}<div class="fe{{if not .Inner}} fe-wide{{end}}" data-file-editor{{if .Fill}} data-fe-fill{{end}}>
+{{define "file_editor"}}<div class="fe{{if not .Inner}} fe-wide{{end}}{{if .Value}}{{if gt (len .Value) 300000}} fe-big fe-wait{{end}}{{end}}" data-file-editor{{if .Fill}} data-fe-fill{{end}}>
     <div class="fe-bar"{{if .Save}} data-save-row{{end}}>
         <span class="fe-file" dir="ltr">{{if .Dir}}<span class="fe-dir">{{.Dir}}</span>{{end}}<b>{{if .Puny}}<span class="punycode">{{.Puny}}</span>{{end}}{{.File}}</b></span>
         <span class="fe-dirty" data-fe-dirty hidden><i aria-hidden="true"></i>Unsaved</span>

@@ -28,6 +28,24 @@
     drawArt(drawn);
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+    // empty tables and links that leave the panel get a class from here: as :has() rules in the styles every change
+    // on a page with a long table made the browser work out the whole page again, 440 ms instead of 2
+    const classes = () => {
+        for (const t of document.querySelectorAll('main table')) {
+            const rows = [...t.tBodies].flatMap(b => [...b.rows]);
+            t.classList.toggle('op-none', rows.some(r => r.cells.length === 1 && r.cells[0].hasAttribute('colspan')) && !rows.some(r => r.cells.length > 1));
+        }
+        for (const b of document.querySelectorAll('main section > .gap-x-14')) { const p = b.parentElement.parentElement; if (/space-y-/.test(p.className)) p.classList.add('op-secs'); }
+        for (const b of document.querySelectorAll('.bulk-select-box')) b.closest('tr')?.classList.toggle('is-sel', b.checked);
+        for (const a of document.querySelectorAll('main a[target=_blank]')) a.classList.toggle('op-ext', !a.querySelector('svg, img, .absolute') && !/after:/.test(a.className) && a.getAttribute('role') !== 'menuitem' && !a.closest('.op-news-list') && !a.closest('tr')?.querySelector('.pg-open'));
+    };
+    let soon = 0;
+    const later = () => { if (!soon) soon = requestAnimationFrame(() => { soon = 0; classes(); }); };
+    new MutationObserver(all => { if (all.some(m => m.addedNodes.length || m.removedNodes.length)) later(); }).observe(root, { childList: true, subtree: true });
+    // a box can also be ticked by Select all or cleared from the bar
+    ['change', 'click', 'keyup'].forEach(t => document.addEventListener(t, later));
+    document.addEventListener('DOMContentLoaded', classes);
+
     // where the last click was, dialogs grow out of it, the keyboard opens them in the middle
     addEventListener('pointerdown', e => { root.style.setProperty('--cx', e.clientX + 'px'); root.style.setProperty('--cy', e.clientY + 'px'); }, true);
     addEventListener('keydown', () => { root.style.removeProperty('--cx'); root.style.removeProperty('--cy'); }, true);
