@@ -105,9 +105,18 @@ func applyGavran(enabled bool) error {
 	if err := ensureGavranEnv(); err != nil {
 		return fmt.Errorf("writing %s: %w", GavranEnvPath, err)
 	}
+	rebrand, err := brandGavranEnv(raw)
+	if err != nil {
+		return fmt.Errorf("writing %s: %w", GavranEnvPath, err)
+	}
 	// podman-compose up recreates a running container, that would cut off someone's import
 	if out, err := gavranRun("podman", "inspect", "--type", "container", "--format", "{{.State.Running}}", "gavran"); err == nil && strings.TrimSpace(out) == "true" {
-		return nil
+		if !rebrand {
+			return nil
+		}
+		if out, err := gavranRun("podman", "rm", "-f", "--ignore", "gavran"); err != nil {
+			return fmt.Errorf("stopping failed: %s", strings.TrimSpace(out))
+		}
 	}
 	if out, err := gavranRun("podman-compose", "up", "-d", "--no-deps", "gavran"); err != nil {
 		return fmt.Errorf("starting failed: %s", strings.TrimSpace(out))

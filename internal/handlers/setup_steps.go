@@ -116,6 +116,9 @@ func setupModules(on, off []string) (changed []string, err error) {
 }
 
 // setupReloadPanel loads the saved settings into OpenPanel without a wait, users aren't interrupted, swapped in tests
+// setupBrandApps is in the background, a logo behind a slow link must not hold the setup
+var setupBrandApps = func() { go syncBrandApps(config.Load(config.OpenpanelConfigPath)) }
+
 var setupReloadPanel = func() { go applyPanelSettings(OpenpanelSettingsRestartFlagPath) }
 
 var setupEmailModules = []string{"emails", "webmail", "email_deliverability", "email_filters", "email_aliases", "email_import", "email_migrate", "email_export", "email_default"}
@@ -736,6 +739,7 @@ func applySetupLook(v map[string]string) error {
 				removeBrandUploads(k)
 			}
 		}
+		setupBrandApps()
 		setupReloadPanel()
 	}
 	if later != "" {

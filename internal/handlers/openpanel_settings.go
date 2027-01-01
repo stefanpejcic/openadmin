@@ -332,6 +332,7 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 		r.ParseForm()
 
 		configData := config.Load(OpenpanelSettingsConfigPath)
+		brandBefore := brandKey(configData)
 		var successMessages, errorMessages []string
 		restartNeeded := false
 
@@ -415,6 +416,10 @@ func (o *OpenpanelSettings) ServeOpenpanelSettings(w http.ResponseWriter, r *htt
 				if !strings.HasPrefix(configData.Get(openpanelSectionForKey(key), key, ""), "/brand/"+key+".") {
 					removeBrandUploads(key)
 				}
+			}
+			// a logo behind a link is downloaded, so not on every save of this page
+			if brandKey(configData) != brandBefore {
+				errorMessages = append(errorMessages, syncBrandApps(configData)...)
 			}
 			// menu_style also switches OpenAdmin's own menu, apply it right away
 			SetMenuStyleFromConfig(OpenpanelSettingsConfigPath)
