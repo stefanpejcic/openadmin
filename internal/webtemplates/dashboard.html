@@ -48,8 +48,7 @@
                     <span x-show="!tourDismissed" id="tour-prompt-row">
                         Want a quick guided tour of OpenPanel?
                         <a href="#" id="tour-prompt-start" @click.prevent="OPTour.start(true)" class="text-blue-500 hover:underline hover:underline-offset-4">Take the tour</a>
-                        <span class="px-1.5 text-gray-300 dark:text-gray-700" aria-hidden="true">·</span>
-                        <a href="#" id="tour-prompt-skip" @click.prevent="tourDismissed = true; OPTour.markComplete()" class="hover:underline hover:underline-offset-4">Skip</a>
+                        <a href="#" id="tour-prompt-skip" style="margin-inline-start:.5rem" @click.prevent="tourDismissed = true; OPTour.markComplete()" class="hover:underline hover:underline-offset-4">Skip</a>
                     </span>
                     <span x-show="tourDismissed" x-text="message"></span>
                 </p>
