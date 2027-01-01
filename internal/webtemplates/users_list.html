@@ -18,8 +18,8 @@
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">User accounts</h1>
                     <p class="text-sm text-gray-500 dark:text-gray-500">
-                        {{if .Users}}
-                            <b>{{if .Pager}}{{.Pager.Total}}{{else}}{{len .Users}}{{end}}</b> {{if gt (len .Users) 1}}user accounts{{else}}user account{{end}} on this server.
+                        {{if or .Users .Pager}}
+                            <b>{{if .Pager}}{{.Pager.Total}}{{else}}{{len .Users}}{{end}}</b> {{if or .Pager (gt (len .Users) 1)}}user accounts{{else}}user account{{end}} on this server.
                         {{else if .MySQLIsDown}}
                             Unable to check users count from database.
                         {{else}}
@@ -398,7 +398,7 @@
 
 <tr>
     <td colspan="20" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
-        No users yet. <a href="/user/new" class="text-blue-500 hover:underline hover:underline-offset-4">Create your first user</a>
+        {{if .Pager}}No users match "{{.Pager.Query}}". <a href="/users" class="text-blue-500 hover:underline hover:underline-offset-4">Show all</a>{{else}}No users yet. <a href="/user/new" class="text-blue-500 hover:underline hover:underline-offset-4">Create your first user</a>{{end}}
     </td>
 </tr>
 

@@ -31,8 +31,8 @@
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Websites</h1>
                     <p class="text-sm text-gray-500 dark:text-gray-500">
-                        {{if .Sites}}
-                            <b>{{if .Pager}}{{.Pager.Total}}{{else}}{{len .Sites}}{{end}}</b> {{if gt (len .Sites) 1}}websites{{else}}website{{end}} in Site Manager across {{if .IsReseller}}your{{else}}all{{end}} users.
+                        {{if or .Sites .Pager}}
+                            <b>{{if .Pager}}{{.Pager.Total}}{{else}}{{len .Sites}}{{end}}</b> {{if or .Pager (gt (len .Sites) 1)}}websites{{else}}website{{end}} in Site Manager across {{if .IsReseller}}your{{else}}all{{end}} users.
                         {{else if .MySQLIsDown}}
                             Unable to read websites from the database.
                         {{else}}
@@ -301,7 +301,7 @@
 {{else if .MySQLIsDown}}
                     <tr><td colspan="10" class="px-4 py-8 text-center">{{template "partial_mysql_error" .}}</td></tr>
 {{else}}
-                    <tr><td colspan="10" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No websites yet. <button type="button" @click="showScan = true" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Scan for websites</button> to find sites users installed outside Site Manager.</td></tr>
+                    <tr><td colspan="10" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">{{if .Pager}}No websites match "{{.Pager.Query}}". <a href="/websites" class="text-blue-500 hover:underline hover:underline-offset-4">Show all</a>{{else}}No websites yet. <button type="button" @click="showScan = true" class="text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Scan for websites</button> to find sites users installed outside Site Manager.{{end}}</td></tr>
 {{end}}
                 </tbody>
             </table>
