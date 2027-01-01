@@ -657,3 +657,24 @@ func TestServeManageContainerStopFailureReturns500JSON(t *testing.T) {
 		t.Fatalf("unexpected body: %s", body)
 	}
 }
+
+func TestContainerStates(t *testing.T) {
+	orig := containerStatesRun
+	t.Cleanup(func() { containerStatesRun = orig })
+	containerStatesRun = func(string) (string, error) {
+		return "nginx\trunning\t0\tUp 2 hours (healthy)\nmysql\trunning\t0\tUp 2 hours (unhealthy)\nredis\texited\t1\tExited (1) 2 minutes ago\ncron\texited\t137\tExited (137) 3 days ago\nphp-fpm-8.5\trestarting\t255\tRestarting\nbroken line\n", nil
+	}
+	got := containerStates("user")
+	for name, want := range map[string]string{"nginx": "on", "mysql": "unhealthy", "redis": "failed", "cron": "off", "php-fpm-8.5": "restarting"} {
+		if got[name] != want {
+			t.Errorf("%s is %q, want %q", name, got[name], want)
+		}
+	}
+	if len(got) != 5 {
+		t.Errorf("states %v", got)
+	}
+	containerStatesRun = func(string) (string, error) { return "", errors.New("no podman") }
+	if len(containerStates("user")) != 0 {
+		t.Error("states without an answer from podman")
+	}
+}

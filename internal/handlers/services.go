@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -216,23 +217,129 @@ func loadMonitoredServices() []map[string]interface{} {
 
 func fetchAllDockerStatuses() map[string]bool {
 	statuses := map[string]bool{}
-	cmd, err := podman.Command("default", "ps", "-a", "--format", "{{.Names}}\t{{.Status}}")
+	for name, c := range serviceContainersRun() {
+		statuses[name] = c.Up
+	}
+	return statuses
+}
+
+// serviceContainer is what one podman ps line says about a container
+type serviceContainer struct {
+	Up, Unhealthy bool
+	// "for 7 hours", or "stopped 3 minutes ago"
+	Since, Version string
+}
+
+// swapped in tests
+var serviceContainersRun = func() map[string]serviceContainer {
+	cmd, err := podman.Command("default", "ps", "-a", "--format", "{{.Names}}\t{{.Status}}\t{{.Image}}")
 	if err != nil {
-		return statuses
+		return nil
 	}
 	out, err := cmd.Output()
 	if err != nil {
-		return statuses
+		return nil
 	}
-	for _, line := range strings.Split(string(out), "\n") {
-		parts := strings.SplitN(line, "\t", 2)
-		if len(parts) == 2 {
-			name := strings.TrimSpace(parts[0])
-			status := strings.ToLower(strings.TrimSpace(parts[1]))
-			statuses[name] = strings.HasPrefix(status, "up")
+	return parseServiceContainers(string(out))
+}
+
+var exitedStatusRe = regexp.MustCompile(`^exited \((\d+)\) (.+ ago)$`)
+
+func parseServiceContainers(out string) map[string]serviceContainer {
+	all := map[string]serviceContainer{}
+	for _, line := range strings.Split(out, "\n") {
+		parts := strings.SplitN(line, "\t", 3)
+		if len(parts) < 2 {
+			continue
+		}
+		status := strings.ToLower(strings.TrimSpace(parts[1]))
+		c := serviceContainer{Up: strings.HasPrefix(status, "up"), Unhealthy: strings.Contains(status, "(unhealthy)")}
+		if c.Up {
+			since, _, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(status, "up")), " (")
+			if since != "" {
+				c.Since = "for " + since
+			}
+		} else if m := exitedStatusRe.FindStringSubmatch(status); m != nil {
+			c.Since = "stopped " + m[2]
+			// 137 and 143 are what a normal stop leaves
+			if m[1] != "0" && m[1] != "137" && m[1] != "143" {
+				c.Since += ", exit code " + m[1]
+			}
+		}
+		if len(parts) == 3 {
+			image := strings.TrimSpace(parts[2])
+			if i := strings.LastIndex(image, ":"); i > strings.LastIndex(image, "/") && image[i+1:] != "latest" {
+				c.Version = image[i+1:]
+			}
+		}
+		all[strings.TrimSpace(parts[0])] = c
+	}
+	return all
+}
+
+// systemdSinceRun is how long each running unit is up, one call for all of them, swapped in tests
+var systemdSinceRun = func(names []string) map[string]string {
+	since := map[string]string{}
+	if len(names) == 0 {
+		return since
+	}
+	args := []string{"show", "-p", "ActiveState,ActiveEnterTimestampMonotonic"}
+	for _, name := range names {
+		if name == "podman" {
+			name = "podman.socket"
+		}
+		args = append(args, name)
+	}
+	out, err := exec.Command("systemctl", args...).Output()
+	if err != nil {
+		return since
+	}
+	raw, err := os.ReadFile("/proc/uptime")
+	if err != nil {
+		return since
+	}
+	up, _, _ := strings.Cut(string(raw), " ")
+	seconds, _ := strconv.ParseFloat(up, 64)
+	for i, block := range strings.Split(strings.TrimSpace(string(out)), "\n\n") {
+		if i >= len(names) || !strings.Contains(block, "ActiveState=active") {
+			continue
+		}
+		_, v, _ := strings.Cut(block, "ActiveEnterTimestampMonotonic=")
+		v, _, _ = strings.Cut(v, "\n")
+		if us, err := strconv.ParseFloat(v, 64); err == nil && us > 0 && seconds > us/1e6 {
+			since[names[i]] = "for " + uptimeText(time.Duration((seconds-us/1e6)*float64(time.Second)))
 		}
 	}
-	return statuses
+	return since
+}
+
+// serviceGroups is the order of the groups on /services and what is in them
+var serviceGroups = []struct {
+	Name  string
+	Names []string
+}{
+	{"Panel", []string{"admin", "openpanel", "openpanel_mysql", "openpanel_redis"}},
+	{"Websites and DNS", []string{"caddy", "openpanel_dns"}},
+	{"Databases and files", []string{"phpmyadmin", "gavran", "openadmin_ftp"}},
+	{"Email", []string{"openadmin_mailserver", "openadmin_roundcube", "openadmin_golub"}},
+	{"Security", []string{"clamav", "crowdsec", "csf", "lfd", "imunify-antivirus", "fail2ban", "firewalld", "nftables"}},
+	{"System", []string{"podman", "docker", "cron", "crond", "ssh", "sshd"}},
+}
+
+func serviceGroup(realName string) int {
+	for i, g := range serviceGroups {
+		if slices.Contains(g.Names, realName) {
+			return i
+		}
+	}
+	return len(serviceGroups)
+}
+
+// serviceRowView is a row of /services with what is known about it at no extra cost
+type serviceRowView struct {
+	serviceStatusRow
+	Group, Since, Version, LogName string
+	Monitored, Unhealthy           bool
 }
 
 // podman is socket activated so podman.service is idle most of the time, podman.socket is what really shows it's up (#1055)
@@ -363,11 +470,21 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var dockerCache, systemdCache map[string]bool
+	asJSON := r.URL.Query().Has("json")
+	var systemdCache map[string]bool
+	var containers map[string]serviceContainer
+	var systemdSince map[string]string
 	var wg sync.WaitGroup
-	wg.Go(func() { dockerCache = fetchAllDockerStatuses() })
+	wg.Go(func() { containers = serviceContainersRun() })
 	wg.Go(func() { systemdCache = systemdStatusesByName(systemdNames) })
+	if !asJSON {
+		wg.Go(func() { systemdSince = systemdSinceRun(systemdNames) })
+	}
 	wg.Wait()
+	dockerCache := map[string]bool{}
+	for name, c := range containers {
+		dockerCache[name] = c.Up
+	}
 	userCount, _, _ := paneldb.GetUserAndPlanCount(s.MySQL)
 
 	statuses := map[string]serviceStatusEntry{}
@@ -387,7 +504,7 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 		statuses[displayName] = serviceStatusEntry{RealName: realName, Type: serviceType, Status: status, OnDemand: onDemand}
 	}
 
-	if r.URL.Query().Has("json") {
+	if asJSON {
 		writeJSON(w, statuses)
 		return
 	}
@@ -413,8 +530,33 @@ func (s *Services) ServeStatus(w http.ResponseWriter, r *http.Request) {
 	sortCol, sortDirection := readSort(r, serviceSortKeys)
 	sortServiceStatuses(views, sortCol, sortDirection)
 
+	containerLogs := map[string]string{}
+	for name, path := range loadLogPaths() {
+		containerLogs[path] = name
+	}
+	monitored, _ := monitoredServices()
+	rows := make([]serviceRowView, 0, len(views))
+	for _, v := range views {
+		row := serviceRowView{serviceStatusRow: v, Since: systemdSince[v.RealName], Monitored: isServiceMonitored(v.RealName, monitored)}
+		if v.Type == "docker" {
+			c := containers[v.RealName]
+			row.Since, row.Version, row.Unhealthy, row.LogName = c.Since, c.Version, c.Unhealthy, containerLogs[v.RealName]
+		}
+		// a sort the admin asked for is one plain list
+		if !r.URL.Query().Has("sort") {
+			row.Group = "Other"
+			if i := serviceGroup(v.RealName); i < len(serviceGroups) {
+				row.Group = serviceGroups[i].Name
+			}
+		}
+		rows = append(rows, row)
+	}
+	if !r.URL.Query().Has("sort") {
+		slices.SortStableFunc(rows, func(a, b serviceRowView) int { return serviceGroup(a.RealName) - serviceGroup(b.RealName) })
+	}
+
 	webtemplates.Render(w, "services_status.html", mergeChrome(map[string]interface{}{
-		"Statuses":      views,
+		"Statuses":      rows,
 		"SortCol":       sortCol,
 		"SortDirection": sortDirection,
 		"CSRFToken":     csrf.Token(r),
@@ -617,23 +759,34 @@ func (s *Services) ServeAdminStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"status": "up"})
 }
 
+// monitoredServices is the services= line of notifications.ini, shared with notification_settings.go
+func monitoredServices() ([]string, error) {
+	raw, err := os.ReadFile(NotificationsConfigPath)
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if list, ok := strings.CutPrefix(strings.TrimSpace(line), "services="); ok {
+			return strings.Split(list, ","), nil
+		}
+	}
+	return nil, nil
+}
+
+// isServiceMonitored knows the short names notifications.ini uses for three of the containers
+func isServiceMonitored(realName string, monitored []string) bool {
+	short := map[string]string{"openpanel": "panel", "openpanel_dns": "named", "openpanel_mysql": "mysql"}[realName]
+	return slices.ContainsFunc(monitored, func(m string) bool {
+		return m == realName || short != "" && strings.Contains(m, short)
+	})
+}
+
 // ServeMonitored handles GET /services/monitored.
 func (s *Services) ServeMonitored(w http.ResponseWriter, r *http.Request) {
-	cfg := NotificationsConfigPath // /etc/openpanel/openadmin/config/notifications.ini, shared with notification_settings.go
-
-	raw, err := os.ReadFile(cfg)
+	monitored, err := monitoredServices()
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "Config file "+cfg+" does not exist")
+		writeJSONError(w, http.StatusNotFound, "Config file "+NotificationsConfigPath+" does not exist")
 		return
-	}
-
-	var monitored []string
-	for _, line := range strings.Split(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "services=") {
-			monitored = strings.Split(strings.TrimPrefix(line, "services="), ",")
-			break
-		}
 	}
 	writeJSON(w, map[string]interface{}{"monitored_services": monitored})
 }

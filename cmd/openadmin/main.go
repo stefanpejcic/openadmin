@@ -373,6 +373,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	databases := &handlers.Databases{MySQL: d.MySQL, Sessions: sessions}
 	handlers.WarmWebsitesCaches()
 	handlers.WarmPHPWatch()
+	handlers.WatchHeroDates(d.MySQL)
 	dnsZoneEditor := &handlers.DNSZoneEditor{MySQL: d.MySQL, Sessions: sessions}
 	caddyFileEditor := &handlers.CaddyFileEditor{MySQL: d.MySQL, Sessions: sessions}
 	vhostFileEditor := &handlers.VHostFileEditor{MySQL: d.MySQL, Sessions: sessions}
@@ -1143,7 +1144,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/open-panel", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeOpenpanelSettings))
 	mux.HandleFunc("GET /brand/{file}", auth.RequireAdmin(sessions, authOpts, handlers.ServeBrandFile))
 	mux.HandleFunc("GET /settings/open-panel/country", auth.RequireAdmin(sessions, authOpts, handlers.ServeServerCountry))
-	mux.HandleFunc("GET /settings/open-panel/theme-screenshot/{theme}", auth.RequireAdmin(sessions, authOpts, handlers.ServeThemeScreenshot))
+	mux.HandleFunc("GET /settings/open-panel/theme-screenshot/{theme}", auth.RequireLogin(sessions, authOpts, handlers.ServeThemeScreenshot))
 	mux.HandleFunc("POST /settings/open-panel/themes/install", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeInstallTheme))
 	mux.HandleFunc("POST /settings/open-panel/themes/uninstall", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeUninstallTheme))
 	mux.HandleFunc("POST /settings/open-panel/themes/update", auth.RequireAdmin(sessions, authOpts, openpanelSettings.ServeUpdateTheme))
@@ -1388,6 +1389,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	var handler http.Handler = handlers.NotFoundHandler(mux)
 	handler = handlers.SecurityRecheckMiddleware(handler)
 	handler = handlers.ActivityMiddleware(handler)
+	handler = handlers.ErrorPageMiddleware(handler)
 	handler = handlers.RecoverMiddleware(handler)
 	handler = auth.ValidateSessionIPMiddleware(sessions, authOpts)(handler)
 	handler = auth.WithUserLoader(sessions, d.AdminDB)(handler)

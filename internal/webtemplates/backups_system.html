@@ -101,44 +101,19 @@ async function backupsDelete(url, confirmMessage) {
 }
 </script>
 
-<div
+<div id="views" data-tab="{{.Tab}}" @op-view.window="tab = $event.detail"
     x-url="{ q: 'searchBackups', runs: 'searchRuns' }" x-data="{
-        tab: window.location.hash.replace('#', '') || 'backups',
+        tab: $el.dataset.tab,
         searchBackups: '',
-        searchRuns: '',
-
-        init() {
-            this.$watch('tab', value => { window.location.hash = value; });
-            window.addEventListener('hashchange', () => {
-                this.tab = window.location.hash.replace('#', '') || 'backups';
-            });
-        }
+        searchRuns: ''
     }">
-	<nav aria-label="Tabs" data-orientation="horizontal" dir="ltr">
-		<div style="position: relative;">
-			<ul role="tablist" data-orientation="horizontal" class="flex items-center justify-start overflow-x-auto overflow-y-hidden whitespace-nowrap border-b border-gray-200 dark:border-gray-800 pt-3 gap-x-4 px-4 sm:px-6 lg:px-8" dir="ltr">
-
-			<li class="flex">
-				<button type="button" role="tab" @click="tab = 'backups'" :aria-selected="(tab === 'backups').toString()" class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-gray-500 transition hover:border-gray-300 hover:text-gray-700 aria-selected:border-blue-500 aria-selected:text-blue-500 dark:hover:border-gray-400 dark:hover:text-gray-400 dark:aria-selected:border-blue-500 dark:aria-selected:text-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Backups</button>
-			</li>
-
-			<li class="flex">
-				<button type="button" role="tab" @click="tab = 'runs'" :aria-selected="(tab === 'runs').toString()" class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-gray-500 transition hover:border-gray-300 hover:text-gray-700 aria-selected:border-blue-500 aria-selected:text-blue-500 dark:hover:border-gray-400 dark:hover:text-gray-400 dark:aria-selected:border-blue-500 dark:aria-selected:text-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Runs</button>
-			</li>
-
-			<li class="flex">
-				<button type="button" role="tab" @click="tab = 'settings'" :aria-selected="(tab === 'settings').toString()" class="-mb-px inline-flex items-center whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-gray-500 transition hover:border-gray-300 hover:text-gray-700 aria-selected:border-blue-500 aria-selected:text-blue-500 dark:hover:border-gray-400 dark:hover:text-gray-400 dark:aria-selected:border-blue-500 dark:aria-selected:text-blue-500 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Settings</button>
-			</li>
-
-			</ul>
-		</div>
-	</nav>
+{{template "page_views" .}}
 
 <div class="px-4 py-6 sm:px-6 lg:px-8">
 <div class="max-w-7xl">
 
     <!-- BACKUPS -->
-    <div x-show="tab === 'backups'" role="tabpanel">
+    <div x-show="tab === 'backups'"{{if ne .Tab "backups"}} x-cloak{{end}} data-panel="backups">
         <div class="flex px-0 pb-4 flex-wrap items-center justify-between gap-2 sm:gap-x-6">
             <div class="relative w-full sm:max-w-[250px] sm:[&amp;>input]:h-[30px]">
                 <input x-model="searchBackups" class="relative block w-full appearance-none rounded-md border px-2.5 py-1.5 outline-none transition sm:text-sm border-gray-300 dark:border-gray-800 text-gray-900 dark:text-gray-50 placeholder-gray-400 dark:placeholder-gray-500 bg-white dark:bg-gray-950 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-700/30 focus:border-blue-500 dark:focus:border-blue-700 [&amp;::-webkit-search-cancel-button]:hidden [&amp;::-webkit-search-decoration]:hidden pl-8 shadow-xs" placeholder="Search backups…" type="search">
@@ -152,7 +127,7 @@ async function backupsDelete(url, confirmMessage) {
         </div>
 
         {{if not .Destination}}
-        <div class="mb-4 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><p>No backup destination is configured yet. Set one on the Settings tab first.</p></div>
+        <div class="mb-4 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><p>No backup destination is configured yet. Set one under <a href="/backups/system?tab=settings" data-view="settings" class="font-medium underline underline-offset-4">Settings</a> first.</p></div>
         {{end}}
 
         <div class="overflow-x-auto">
@@ -163,9 +138,9 @@ async function backupsDelete(url, confirmMessage) {
                     <thead>
                         <tr class="whitespace-nowrap border-b px-4 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 bg-gray-50 py-3 pl-4 sm:pl-6 dark:bg-gray-900">
 {{template "bulk_head_checkbox" .}}
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Name" "Key" "name" "Base" "/backups/system" "SortCol" $.SortCol "SortDirection" $.SortDirection "Hash" "backups")}}</th>
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Size" "Key" "size" "Base" "/backups/system" "SortCol" $.SortCol "SortDirection" $.SortDirection "Hash" "backups")}}</th>
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Created" "Key" "created" "Base" "/backups/system" "SortCol" $.SortCol "SortDirection" $.SortDirection "Hash" "backups")}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Name" "Key" "name" "Base" "/backups/system" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Size" "Key" "size" "Base" "/backups/system" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Created" "Key" "created" "Base" "/backups/system" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>
                             <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-right text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -197,7 +172,7 @@ async function backupsDelete(url, confirmMessage) {
 </div>
 
     <!-- RUNS -->
-    <div x-show="tab === 'runs'" x-cloak role="tabpanel">
+    <div x-show="tab === 'runs'"{{if ne .Tab "runs"}} x-cloak{{end}} data-panel="runs">
         <div class="flex px-0 pb-4 flex-wrap items-center justify-between gap-2 sm:gap-x-6">
             <div class="relative w-full sm:max-w-[250px] sm:[&amp;>input]:h-[30px]">
                 <input x-model="searchRuns" class="relative block w-full appearance-none rounded-md border px-2.5 py-1.5 outline-none transition sm:text-sm border-gray-300 dark:border-gray-800 text-gray-900 dark:text-gray-50 placeholder-gray-400 dark:placeholder-gray-500 bg-white dark:bg-gray-950 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-700/30 focus:border-blue-500 dark:focus:border-blue-700 [&amp;::-webkit-search-cancel-button]:hidden [&amp;::-webkit-search-decoration]:hidden pl-8 shadow-xs" placeholder="Search runs…" type="search">
@@ -213,12 +188,12 @@ async function backupsDelete(url, confirmMessage) {
                 <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                     <thead>
                         <tr class="whitespace-nowrap border-b px-4 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 bg-gray-50 py-3 pl-4 sm:pl-6 dark:bg-gray-900">
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Timestamp" "Key" "timestamp" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Hash" "runs")}}</th>
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Action" "Key" "action" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Hash" "runs")}}</th>
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Status" "Key" "status" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Hash" "runs")}}</th>
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Archive" "Key" "archive" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Hash" "runs")}}</th>
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Duration" "Key" "duration" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Hash" "runs")}}</th>
-                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Detail" "Key" "detail" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Hash" "runs")}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Timestamp" "Key" "timestamp" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Extra" $.RunsTab)}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Action" "Key" "action" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Extra" $.RunsTab)}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Status" "Key" "status" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Extra" $.RunsTab)}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Archive" "Key" "archive" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Extra" $.RunsTab)}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Duration" "Key" "duration" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Extra" $.RunsTab)}}</th>
+                            <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">{{template "sort_header" (dict "Label" "Detail" "Key" "detail" "Base" "/backups/system" "SortCol" $.RunsSortCol "SortDirection" $.RunsSortDirection "Param" "runs_sort" "DirParam" "runs_direction" "Extra" $.RunsTab)}}</th>
                         </tr>
                     </thead>
                     <tbody data-refresh="runs" class="divide-y divide-gray-200 dark:divide-gray-800">
@@ -248,10 +223,10 @@ async function backupsDelete(url, confirmMessage) {
     </div>
 
     <!-- SETTINGS -->
-    <div x-show="tab === 'settings'" x-cloak role="tabpanel">
+    <div x-show="tab === 'settings'"{{if ne .Tab "settings"}} x-cloak{{end}} data-panel="settings">
         <div>
             <div class="mb-8 flex gap-3 rounded-md bg-blue-50 p-4 text-sm text-blue-900 dark:bg-blue-950/70 dark:text-blue-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 11V17H13V11H11ZM11 7V9H13V7H11Z"></path></svg>
-                <p>Backups aren't run automatically, so use "Run backup now" on the Backups tab, or schedule <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">opencli backup</code> to run on its own (e.g. weekly) as a <a href="/server/crons" class="font-medium underline underline-offset-4">system cron job</a>.</p>
+                <p>Backups aren't run automatically, so use "Run backup now" under Backups, or schedule <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">opencli backup</code> to run on its own (e.g. weekly) as a <a href="/server/crons" class="font-medium underline underline-offset-4">system cron job</a>.</p>
             </div>
             <form data-warn-unsaved method="POST" action="/backups/system">
                 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
@@ -292,6 +267,7 @@ async function backupsDelete(url, confirmMessage) {
 </div>
 </div>
 
+<script src="{{asset "/static/dist/js/views.js"}}"></script>
     </main>
 
     {{template "chrome_after_main" .}}

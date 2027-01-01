@@ -10,6 +10,7 @@
         {{template "chrome_topbar" .}}
 
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+{{if bold}}{{template "device_defs"}}{{end}}
         {{template "chrome_flashes" .}}
 
 <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
@@ -317,6 +318,7 @@ document.addEventListener('keydown', function (e) {
 
 
 
+{{if bold}}{{template "notif_objects"}}{{end}}
 		<div id="tour-notifications-table" class="nt-split border-y border-gray-200 lg:flex dark:border-gray-800">
 			<div data-bulk-box class="nt-list max-lg:hidden lg:w-96 lg:shrink-0 lg:border-r lg:border-gray-200 lg:dark:border-gray-800">
 				{{template "bulk_open" (dict "Table" "#notifications_table" "Endpoint" "/notifications/bulk")}}
@@ -332,9 +334,9 @@ document.addEventListener('keydown', function (e) {
 {{if .Notifications}}{{range .Notifications}}
 {{$skip := "mark_as_read"}}{{if .Unread}}{{$skip = ""}}{{end}}
 {{$bar := ""}}{{if .Unread}}{{$bar = "bg-gray-300 dark:bg-gray-700"}}{{if eq .Severity "critical"}}{{$bar = "bg-red-500"}}{{end}}{{end}}
-						<tr data-n="{{.Index}}" data-id="{{.ID}}" {{if .Unread}}data-ack{{end}} class="group cursor-pointer *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 aria-selected:bg-gray-100 dark:aria-selected:bg-gray-900">
+						<tr data-n="{{.Index}}" data-tone="{{if .ResolvedAt}}ok{{else}}{{.Severity}}{{end}}" data-id="{{.ID}}" {{if .Unread}}data-ack{{end}} class="group cursor-pointer *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 aria-selected:bg-gray-100 dark:aria-selected:bg-gray-900">
 {{template "bulk_row_checkbox" (dict "Key" (or (and .ID (printf "id:%s" .ID)) (printf "%v" .Index)) "Label" .Title "Skip" $skip "Bar" $bar "Top" true)}}
-							<td class="py-2.5 pr-4 pl-2 text-sm">
+							<td class="nt-cell relative py-2.5 pr-4 pl-2 text-sm">{{if bold}}{{template "notif_object" .View}}{{end}}
 								<div class="flex items-baseline gap-3">
 									{{/* the cluster merge swaps these two marks for the server */}}<i data-server-dot hidden></i>
 									<button type="button" class="nt-title min-w-0 flex-1 cursor-pointer truncate rounded text-left outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 {{if .Unread}}font-semibold text-gray-900 dark:text-gray-50{{else}}text-gray-600 dark:text-gray-400{{end}}" title="{{.DisplayTitle}}">{{.DisplayTitle}}</button>
@@ -354,7 +356,7 @@ document.addEventListener('keydown', function (e) {
 
 			<div class="nt-panes min-w-0 flex-1 divide-y divide-gray-200 dark:divide-gray-800">
 {{range .Notifications}}
-				<article data-n="{{.Index}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" style="scroll-margin-top:-1.5rem" class="p-4 sm:px-6 lg:px-8 {{if .View.Small}}nt-small{{else}}lg:py-6{{end}}">
+				<article data-n="{{.Index}}" data-tone="{{if .ResolvedAt}}ok{{else}}{{.Severity}}{{end}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" style="scroll-margin-top:-1.5rem" class="p-4 sm:px-6 lg:px-8 {{if .View.Small}}nt-small{{else}}lg:py-6{{end}}">
 					<div class="flex items-start gap-4">
 						{{template "notif_tile" .View}}
 						<div class="min-w-0 flex-1">
@@ -458,7 +460,7 @@ document.addEventListener('keydown', function (e) {
             {{with .Links}}<p class="mt-1 flex flex-wrap gap-x-3">{{range .}}<a href="{{.Href}}" class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Text}}</a>{{end}}</p>{{end}}
         </div>{{end}}
 
-{{define "notif_tile"}}<span class="inline-grid size-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-600 dark:bg-gray-900 dark:text-gray-400" aria-hidden="true"><svg class="remixicon size-[1.125rem]" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span>{{end}}
+{{define "notif_tile"}}{{if bold}}{{template "notif_object" .}}{{else}}<span class="inline-grid size-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-600 dark:bg-gray-900 dark:text-gray-400" aria-hidden="true"><svg class="remixicon size-[1.125rem]" viewBox="0 0 24 24" fill="currentColor"><path d="{{.IconPath}}"/></svg></span>{{end}}{{end}}
 
 {{define "notif_view"}}
 {{if .Art.HasData}}<div class="nd-row">{{template "notif_art" .Art}}{{end}}<div class="nt-toggle min-w-0 max-w-2xl{{if .Art.HasData}} flex-1{{end}}">

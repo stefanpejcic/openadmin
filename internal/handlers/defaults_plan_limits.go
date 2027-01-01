@@ -71,10 +71,10 @@ func applyPlanMinimums(groups []defaultsGroupView, m planMinimums) []defaultsGro
 			switch {
 			case strings.HasSuffix(r.Label, "CPU") && m.CPU > 0:
 				r.MinRec = m.CPU
-				r.MinRecText = fmt.Sprintf("Users on the %s plan get %s CPU, below that this service can't use all of it. Recommended: at least %s.", m.CPUPlan, formatLimit(m.CPU), formatLimit(m.CPU))
+				r.MinRecText = fmt.Sprintf("Users on the %s get %s CPU, below that this service can't use all of it. Recommended: at least %s.", planWords(m.CPUPlan), formatLimit(m.CPU), formatLimit(m.CPU))
 			case strings.HasSuffix(r.Label, "RAM") && m.RAMGB > 0:
 				r.MinRec = m.RAMGB
-				r.MinRecText = fmt.Sprintf("Users on the %s plan get %s GB RAM, below that this service can't use all of it. Recommended: at least %s.", m.RAMPlan, formatLimit(m.RAMGB), formatLimit(m.RAMGB))
+				r.MinRecText = fmt.Sprintf("Users on the %s get %s GB RAM, below that this service can't use all of it. Recommended: at least %s.", planWords(m.RAMPlan), formatLimit(m.RAMGB), formatLimit(m.RAMGB))
 			}
 		}
 	}
@@ -111,4 +111,12 @@ var defaultsPlanMinimumsRun = func(db *sql.DB) planMinimums {
 		plans = query(`SELECT name, cpu, ram FROM plans`)
 	}
 	return minPlanLimits(plans)
+}
+
+// planWords is for the middle of a sentence, many plans already have the word in their name
+func planWords(name string) string {
+	if strings.HasSuffix(strings.ToLower(name), "plan") {
+		return name
+	}
+	return name + " plan"
 }

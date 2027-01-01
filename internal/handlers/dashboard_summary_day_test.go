@@ -261,3 +261,18 @@ func TestSummaryLoadCounts(t *testing.T) {
 		}
 	}
 }
+
+// resellers have no terminal on the server, so the empty page shows them no command
+func TestEmptySummaryShowsNoCommandToResellers(t *testing.T) {
+	for _, reseller := range []bool{false, true} {
+		data := dashboardPageData{}
+		data.IsReseller = reseller
+		out, err := webtemplates.RenderToString("dashboard_summary.html", data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, "No daily summary yet.") || strings.Contains(out, "openadmin-amd64") == reseller {
+			t.Errorf("reseller %v: wrong text on the empty page", reseller)
+		}
+	}
+}

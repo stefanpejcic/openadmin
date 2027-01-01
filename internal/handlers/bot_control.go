@@ -1130,7 +1130,6 @@ func (bc *BotControl) ServeBotControl(w http.ResponseWriter, r *http.Request) {
 	webtemplates.Render(w, "security_bot_control.html", mergeChrome(map[string]any{
 		"Pager":          pager,
 		"ModuleEnabled":  state["module_enabled"],
-		"Intro":          showIntro(r, "bot-control", state["module_enabled"] != true, state["module_enabled"] == true),
 		"RateLimit":      state["rate_limit"],
 		"Domains":        rows,
 		"TotalDomains":   total,

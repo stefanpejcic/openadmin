@@ -659,8 +659,12 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 	json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
-// creates ChromeTourSkipFilePath so the tour never shows again
+// creates ChromeTourSkipFilePath so the tour never shows again, it's one file for the server so a reseller who took the tour doesn't end it for the administrators
 func (l *Login) HandleTourComplete(w http.ResponseWriter, r *http.Request) {
+	if u := auth.CurrentUser(r); u != nil && u.Role == "reseller" {
+		writeJSON(w, map[string]bool{"ok": true})
+		return
+	}
 	if _, err := os.Stat(ChromeTourSkipFilePath); os.IsNotExist(err) {
 		if err := os.MkdirAll(filepath.Dir(ChromeTourSkipFilePath), 0755); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "Could not save tour state.")

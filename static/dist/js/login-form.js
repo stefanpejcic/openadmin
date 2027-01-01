@@ -18,18 +18,28 @@
         };
     };
 
+    // the server lights up with what is typed and is on when the form is sent
+    const art = document.querySelector('.login-art');
+    const lit = function (v) { art?.style.setProperty('--pw', v); };
+    const code = document.querySelector('input[data-otp]');
+    document.getElementById('password')?.addEventListener('input', function () { lit(Math.min(this.value.length, 8) / 8 * .4); });
+    if (code) { lit(.45); code.addEventListener('input', function () { lit(.45 + code.value.replace(/\D/g, '').length * .07); }); }
+
     document.querySelectorAll('form[method="POST" i]').forEach(function (form) {
         let done = null;
         form.addEventListener('submit', function (e) {
             if (done) { e.preventDefault(); return; }
             // after the other handlers, one of them may stop the form
             setTimeout(function () {
-                if (!e.defaultPrevented && !done) done = window.loginBusy(form.querySelector('[type="submit"]'));
+                if (e.defaultPrevented || done) return;
+                done = window.loginBusy(form.querySelector('[type="submit"]'));
+                art?.classList.add('on');
+                lit(code ? 1 : .6);
             });
         });
         // back button brings the page as it was left
         window.addEventListener('pageshow', function (e) {
-            if (e.persisted && done) { done(); done = null; }
+            if (e.persisted && done) { done(); done = null; art?.classList.remove('on'); }
         });
     });
 

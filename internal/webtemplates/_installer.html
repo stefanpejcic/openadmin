@@ -7,7 +7,7 @@
     <p class="mt-1 max-w-sm text-sm text-gray-500 dark:text-gray-500">{{.Name}} isn't installed on this server yet, ask your administrator to install it.</p>
 </div>
 {{else}}
-<div data-intro-off id="{{.ID}}" class="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center" x-data="installerWidget({{if .Installing}}true{{else}}false{{end}}, '{{.Status}}')" x-init="resume()">
+<div id="{{.ID}}" class="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center" x-data="installerWidget({{if .Installing}}true{{else}}false{{end}}, '{{.Status}}')" x-init="resume()">
     <div class="flex w-full max-w-2xl flex-col items-center">
         <span class="flex size-10 items-center justify-center rounded-md bg-white shadow-xs ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800"><svg class="remixicon size-5 text-gray-400 dark:text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M4 3H20C20.5523 3 21 3.44772 21 4V11C21 11.5523 20.5523 12 20 12H4C3.44772 12 3 11.5523 3 11V4C3 3.44772 3.44772 3 4 3ZM4 13H20C20.5523 13 21 13.4477 21 14V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V14C3 13.4477 3.44772 13 4 13ZM7 9H10V7H7V9ZM7 18H10V16H7V18ZM5 5V10H19V5H5ZM5 15V20H19V15H5Z"/></svg></span>
         <h3 class="mt-4 text-sm font-semibold text-gray-900 dark:text-gray-50">{{.Name}} isn't installed</h3>

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorilla/csrf"
 
@@ -156,6 +157,44 @@ func getDockerLog(container, lines string) string {
 
 type logEntry struct{ Name, Path string }
 
+// logCard is one log on the start screen of the viewer
+type logCard struct {
+	// Value is what the select has
+	Name, Value, Path, Note, Href string
+	Empty                         bool
+}
+
+func fileLogCard(name, value, path string) logCard {
+	c := logCard{Name: name, Value: value, Path: path}
+	if !strings.Contains(path, "/") {
+		c.Note = "Container"
+		return c
+	}
+	info, err := os.Stat(path)
+	switch {
+	case err != nil:
+		c.Note, c.Empty = "No file yet", true
+	case info.Size() == 0:
+		c.Note, c.Empty = "Empty", true
+	default:
+		c.Note = humanFileSize(info.Size()) + ", " + info.ModTime().Format("Jan 2 15:04")
+	}
+	return c
+}
+
+func logCards(entries []logEntry) []logCard {
+	cards := make([]logCard, 0, len(entries))
+	for _, e := range entries {
+		cards = append(cards, fileLogCard(e.Name, e.Name, e.Path))
+	}
+	return cards
+}
+
+type logCardGroup struct {
+	Name  string
+	Cards []logCard
+}
+
 func sortedLogEntries(logFiles map[string]string, prefixes ...string) []logEntry {
 	names := make([]string, 0, len(logFiles))
 	for name := range logFiles {
@@ -188,12 +227,21 @@ func (l *Logs) ServeIndex(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	admin, panel, other := sortedLogEntries(logFiles, "OpenAdmin"), sortedLogEntries(logFiles, "OpenPanel"), []logEntry{}
+	if len(allNames) > 0 {
+		other = sortedLogEntries(logFiles, allNames...)
+	}
 	webtemplates.Render(w, "services_logs.html", mergeChrome(map[string]interface{}{
-		"OpenAdminLogs": sortedLogEntries(logFiles, "OpenAdmin"),
-		"OpenPanelLogs": sortedLogEntries(logFiles, "OpenPanel"),
-		"OtherLogs":     sortedLogEntries(logFiles, allNames...),
-		"CSRFToken":     csrf.Token(r),
-		"Flashes":       auth.PopFlashes(w, r, l.Sessions),
+		"OpenAdminLogs": admin,
+		"OpenPanelLogs": panel,
+		"OtherLogs":     other,
+		"Cards": []logCardGroup{
+			{"OpenAdmin", append(logCards(admin), logCard{Name: "OpenAdmin crash logs", Path: CrashLogsDir + "/", Note: "Folder", Href: "/services/crashlogs/log/"})},
+			{"OpenPanel", append(logCards(panel), logCard{Name: "OpenPanel update logs", Path: UpdateLogsDir + "/", Note: "Folder", Href: "/settings/updates/log/"})},
+			{"Services and system", logCards(other)},
+		},
+		"CSRFToken": csrf.Token(r),
+		"Flashes":   auth.PopFlashes(w, r, l.Sessions),
 	}, r, "Log viewer"))
 }
 
@@ -375,13 +423,33 @@ func loadGlobLogFiles(dir, pattern string) []string {
 	return matches
 }
 
-// ServeUpdateLogsSettings handles GET/POST /settings/updates/log/.
+// ServeUpdateLogsSettings handles GET/POST /settings/updates/log/, the newest log when log_name isn't one of them
 func (l *Logs) ServeUpdateLogsSettings(w http.ResponseWriter, r *http.Request) {
-	webtemplates.Render(w, "services_update_logs.html", mergeChrome(map[string]interface{}{
-		"LogFiles":  loadGlobLogFiles(UpdateLogsDir, "*.log"),
+	var logs []updateLogEntry
+	for _, e := range updateLogsIn(UpdateLogsDir) {
+		if strings.HasSuffix(e.File, ".log") {
+			logs = append(logs, e)
+		}
+	}
+	runs, open := updateHistory(logs, time.Now()), 0
+	for i, run := range runs {
+		if run.File == r.URL.Query().Get("log_name") {
+			open = i
+		}
+	}
+	data := map[string]interface{}{
+		"Runs":      runs,
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, l.Sessions),
-	}, r, "Update logs viewer"))
+	}
+	if len(runs) > 0 {
+		raw, err := os.ReadFile(filepath.Join(UpdateLogsDir, runs[open].File))
+		if err != nil {
+			data["Error"] = "Couldn't read the log: " + err.Error()
+		}
+		data["Run"], data["Raw"], data["Steps"] = runs[open], string(raw), updateSteps(string(raw))
+	}
+	webtemplates.Render(w, "services_update_logs.html", mergeChrome(data, r, "Update logs viewer"))
 }
 
 // ServeCrashlogsSettings handles GET/POST /services/crashlogs/log/.

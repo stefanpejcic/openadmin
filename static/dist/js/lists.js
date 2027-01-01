@@ -9,7 +9,8 @@ thead.op-head { position: sticky; top: var(--op-head-top, 0px); z-index: 5; }
 thead.op-head th { background-color: var(--color-white); }
 .dark thead.op-head th { background-color: var(--color-gray-950); }
 thead.op-head.is-stuck th { box-shadow: inset 0 -1px var(--color-gray-200); }
-.dark thead.op-head.is-stuck th { box-shadow: inset 0 -1px var(--color-gray-800); }`;
+.dark thead.op-head.is-stuck th { box-shadow: inset 0 -1px var(--color-gray-800); }
+main:has([x-url]) [data-list-pager] form, main:has([data-list-pager]) [data-list-count] { display: none; }`;
     document.head.appendChild(style);
 
     // the boxes around the table that can scroll sideways, null when one of them scrolls by itself
@@ -39,7 +40,10 @@ thead.op-head.is-stuck th { box-shadow: inset 0 -1px var(--color-gray-200); }
         if (!state.boxes) return;
         const fits = state.boxes.every(b => table.offsetWidth <= b.clientWidth + 1);
         state.boxes.forEach(b => { b.style.overflow = fits ? 'visible' : ''; });
+        const had = table.tHead.classList.contains('op-head');
         table.tHead.classList.toggle('op-head', fits);
+        // the observer reports a head only when it crosses the bar, a head that starts sticking there is asked for again
+        if (fits !== had && stuck) { stuck.unobserve(table.tHead); stuck.observe(table.tHead); }
         if (!fits) table.tHead.classList.remove('is-stuck');
     }
 
@@ -104,7 +108,9 @@ thead.op-head.is-stuck th { box-shadow: inset 0 -1px var(--color-gray-200); }
         const url = new URL(location.href);
         pending.forEach((value, key) => { if (value === null) url.searchParams.delete(key); else url.searchParams.set(key, value); });
         pending = null;
-        if (url.href !== location.href) history.replaceState(history.state, '', url);
+        if (url.href === location.href) return;
+        history.replaceState(history.state, '', url);
+        document.dispatchEvent(new Event('op-filter'));
     }
 
     function text(value) { return typeof value === 'boolean' ? (value ? '1' : '0') : Array.isArray(value) ? value.join(',') : String(value ?? ''); }
@@ -175,4 +181,50 @@ thead.op-head.is-stuck th { box-shadow: inset 0 -1px var(--color-gray-200); }
     }
     ['pointerdown', 'click'].forEach(name => document.addEventListener(name, carry, true));
     window.addEventListener('pagehide', flush);
+})();
+
+// a list with more rows than the page has: its search and filters are in the address, so the page loads again and the server looks at every row
+(function () {
+    const box = () => [...document.querySelectorAll('main [x-url] input[type=search]')].find(i => /^(q|searchQuery)$/.test(i.getAttribute('x-model') || '')) || [...document.querySelectorAll('main input[type=search][name=q]')].find(asks);
+    // a search the server does, in a form without a button of its own
+    const asks = i => i.form && i.form.method === 'get' && !i.hasAttribute('x-model') && !i.closest('[data-list-pager]');
+    let later = null, going = false;
+    document.addEventListener('op-filter', () => {
+        if (!document.querySelector('[data-list-pager]')) return;
+        clearTimeout(later);
+        later = setTimeout(() => {
+            going = true;
+            const url = new URL(location.href);
+            url.searchParams.delete('page');
+            history.replaceState(history.state, '', url);
+            location.reload();
+        }, 450);
+    });
+    document.addEventListener('input', e => {
+        const input = e.target;
+        if (e.isComposing || !input.matches('main input[type=search][name=q]') || !asks(input)) return;
+        clearTimeout(later);
+        later = setTimeout(() => {
+            const url = new URL(input.form.action), was = new URLSearchParams(location.search);
+            url.search = new URLSearchParams([...new FormData(input.form)].filter(([, v]) => v !== ''));
+            if ((was.get('q') || '') === input.value.trim()) return;
+            going = true;
+            window.opSearching?.(input, new Promise(() => { }));
+            location.replace(url);
+        }, 450);
+    });
+    // what was typed while the page was loading isn't lost
+    addEventListener('pagehide', () => {
+        const input = box();
+        if (going && input && document.activeElement === input) sessionStorage.setItem('op-typing', location.pathname + '\n' + input.value);
+    });
+    addEventListener('load', () => {
+        const [path, ...rest] = (sessionStorage.getItem('op-typing') || '').split('\n'), input = box();
+        sessionStorage.removeItem('op-typing');
+        if (!input || path !== location.pathname) return;
+        const value = rest.join('\n');
+        input.focus({ preventScroll: true });
+        if (input.value !== value) { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }
+        input.setSelectionRange(value.length, value.length);
+    });
 })();

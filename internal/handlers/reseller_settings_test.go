@@ -132,7 +132,7 @@ func TestResellerAccountShowsAllSections(t *testing.T) {
 	}
 	b, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	for _, want := range []string{`name="brand_name"`, `name="logo_dark_url"`, `name="favicon_url"`, `name="support_url"`, `name="ns4"`, `name="update_zones"`, `<option value="modern">Modern look</option>`, "every account you own"} {
+	for _, want := range []string{`name="brand_name"`, `name="logo_dark_url"`, `name="favicon_url"`, `name="support_url"`, `name="ns4"`, `name="update_zones"`, `name="theme" value="modern"`, `data-theme-card="Modern look"`, `id="theme-big"`, "every account you own"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("missing %s", want)
 		}

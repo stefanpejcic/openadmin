@@ -134,7 +134,7 @@ func TestNotifDrawingOnlyWithData(t *testing.T) {
 		}
 		body, _ := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
-		if got := strings.Contains(string(body), `<div class="nd-row">`); got != want || !strings.Contains(string(body), "<article data-n=") || !strings.Contains(string(body), "size-10 shrink-0 place-items-center") {
+		if got := strings.Contains(string(body), `<div class="nd-row">`); got != want || !strings.Contains(string(body), "<article data-n=") || !strings.Contains(string(body), `<use href="#no-`) {
 			t.Errorf("drawing %v, want %v: %s", got, want, line)
 		}
 	}

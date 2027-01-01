@@ -108,42 +108,18 @@ document.getElementById("CreateUserButton").addEventListener("click", function()
 
 
 // Create alert element
-const helpBtn = document.getElementById('helpButton');
-helpBtn.style.display = 'none';
+const actions = document.getElementById('user-actions');
+actions.replaceChildren();
 
 
 // Create new login button/link
 const newLink = document.createElement('div');
 newLink.classList.add('flex', 'items-center');
 
+newLink.classList.add('gap-2');
 newLink.innerHTML = `
-  <a
-    href="/login/token/${encodeURIComponent(username)}"
-    target="_blank"
-    class="ml-2 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"
-    x-data="{ spinning: false }"
-    @click="spinning = true; setTimeout(() => spinning = false, 3000)"
-  >
-    <svg
-      version="1.0"
-      style="vertical-align: middle;"
-      xmlns="http://www.w3.org/2000/svg"
-      width="16"
-      height="18"
-      viewBox="0 0 213.000000 215.000000"
-      preserveAspectRatio="xMidYMid meet"
-      :class="{'animate-spin': spinning}"
-      class="shrink-0"
-      aria-hidden="true"
-    >
-      <g transform="translate(0.000000,215.000000) scale(0.100000,-0.100000)" fill="currentColor" stroke="none">
-        <path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"></path>
-      </g>
-    </svg>
-    <span>Impersonate user</span>
-  </a>
-  <span class="mx-2 text-sm text-gray-500 dark:text-gray-500">or</span>
-  <a href="/user/new" class="text-sm text-blue-500 hover:underline hover:underline-offset-4">Create another</a>
+  <a href="/login/token/${encodeURIComponent(username)}" target="_blank" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-black bg-black text-white hover:bg-gray-800 dark:border-gray-50 dark:bg-gray-50 dark:text-gray-900">Log in as user</a>
+  <a href="/user/new" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Create another</a>
 `;
 
 
@@ -201,8 +177,9 @@ document.getElementById('subtitle').textContent = `Creating user: '${username}',
                                 showToast(`Success, user ${username} was created successfully.`, 'success');
 
 document.getElementById('title').textContent = `User created successfully`;
-document.getElementById('subtitle').textContent = `Username: ${username} Password: ${password}`;
-helpBtn.parentElement.appendChild(newLink);
+document.getElementById('subtitle').textContent = `Username: ${username} · Password: ${password}`;
+actions.replaceChildren(newLink);
+createUserForm.classList.add("hidden");
 
                             } else if (text.toLowerCase().includes("error")) {
                                 showToast("Error, please check the log below the form.", 'error');
@@ -249,8 +226,9 @@ document.getElementById('subtitle').textContent = `Error creating user: '${usern
                 showToast(`Success, user ${username} was created successfully.`, 'success');
 
 document.getElementById('title').textContent = `User created successfully`;
-document.getElementById('subtitle').textContent = `Username: ${username} \nPassword: ${password}`;
-helpBtn.parentElement.appendChild(newLink);
+document.getElementById('subtitle').textContent = `Username: ${username} · Password: ${password}`;
+actions.replaceChildren(newLink);
+createUserForm.classList.add("hidden");
 
 
 

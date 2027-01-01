@@ -274,8 +274,10 @@ type updateLogEntry struct {
 }
 
 // update log files, times cut to whole seconds which is fine for sorting and display
-func getOpUpdateLogs() []updateLogEntry {
-	entries, err := os.ReadDir(UpdatesLogDir)
+func getOpUpdateLogs() []updateLogEntry { return updateLogsIn(UpdatesLogDir) }
+
+func updateLogsIn(dir string) []updateLogEntry {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil
 	}
@@ -290,7 +292,7 @@ func getOpUpdateLogs() []updateLogEntry {
 		}
 		logs = append(logs, updateLogEntry{
 			File:                   e.Name(),
-			LogDir:                 UpdatesLogDir,
+			LogDir:                 dir,
 			Timestamp:              info.ModTime().Unix(),
 			HumanReadableTimestamp: info.ModTime().Format("2006-01-02 15:04:05"),
 		})

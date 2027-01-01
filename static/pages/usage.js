@@ -59,7 +59,10 @@ function updateHomeUsage(data) {
 }
 
 // --- Disk drawing ---
-const partColors = ['#2b7fff', '#5c9dff', '#8dbbff', '#b5d3ff'];
+const partColors = ['var(--p0)', 'var(--p1)', 'var(--p2)', 'var(--p3)'];
+// the same limits as the circles at the top
+const usageTone = percent => percent >= 90 ? 'full' : percent >= 70 ? 'warm' : '';
+function setTone(el, percent) { ['full', 'warm'].forEach(c => el.classList.toggle(c, c === usageTone(percent))); }
 let rootDisk = null, diskFolders = [];
 function sizeText(bytes) {
     return bytes >= 1024 ** 4 ? (bytes / 1024 ** 4).toFixed(1) + ' TB' : bytes >= 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(1) + ' GB' : Math.round(bytes / 1024 ** 2) + ' MB';
@@ -70,7 +73,7 @@ function diskParts() {
     const used = rootDisk.total - rootDisk.free > 0 ? Math.min(rootDisk.used, rootDisk.total) : 0;
     const parts = diskFolders.slice(0, partColors.length).map((f, i) => ({ key: 'f' + i, name: f.path, bytes: f.bytes, color: partColors[i] }));
     const rest = Math.max(0, used - parts.reduce((sum, p) => sum + p.bytes, 0));
-    parts.push(parts.length ? { key: 'else', name: 'Everything else', bytes: rest, color: '#a3a3a3' } : { key: 'else', bytes: rest, color: partColors[0] });
+    parts.push(parts.length ? { key: 'else', name: 'Everything else', bytes: rest, color: 'var(--rest)' } : { key: 'else', bytes: rest, color: partColors[0] });
     parts.push({ key: 'free', bytes: Math.max(0, rootDisk.total - used), color: 'var(--fr)' });
     return parts;
 }
@@ -87,7 +90,8 @@ function drawDisk() {
         const own = disk && !disk.root ? [{ key: 'own', bytes: disk.used, color: 'var(--g2)' }, { key: 'free', bytes: disk.total ? disk.total - disk.used : 1, color: 'var(--fr)' }] : parts;
         fillDisk(svg, own);
         const at = disk && !disk.root ? disk : rootDisk;
-        svg.classList.toggle('full', at.total > 0 && at.used / (at.used + (at.free ?? at.total - at.used)) >= 0.9);
+        setTone(svg, at.total > 0 ? at.used / (at.used + (at.free ?? at.total - at.used)) * 100 : 0);
+        svg.style.setProperty('--use', at.total ? Math.min(1, at.used / at.total) : 0);
         svg.setAttribute('aria-label', `Disk ${disk ? disk.name : ''}, ${formatDiskSize(at.used)} of ${formatDiskSize(at.total)} used`);
     });
 }
@@ -152,7 +156,7 @@ function diskTip(e) {
     const space = disk && !disk.root ? disk : rootDisk, h = disk?.health, rows = [];
     const add = (name, value, color = 'transparent') => rows.push({ name, value, color, bar: true });
     const part = space === rootDisk && diskParts().find(p => p.name && p.key === e.target.dataset.p);
-    if (part) add(part.name, sizeText(part.bytes), part.color);
+    if (part) add(part.name, sizeText(part.bytes), getComputedStyle(e.target).fill);
     if (space.total) {
         add('Used', formatDiskSize(space.used));
         add('Free', formatDiskSize(space.free ?? space.total - space.used));
@@ -178,20 +182,14 @@ function showDisks() {
         box.classList.add(...[diskState(serverDisks[0])].filter(Boolean));
         return;
     }
-    // NVMe disks are narrow, only among themselves they stand in a row and are drawn without the empty sides
-    const narrow = serverDisks.every(d => d.type === 'NVMe'), view = narrow ? 92 : 190;
-    const cols = narrow ? (n <= 4 ? n : Math.ceil(n / Math.ceil(n / 6))) : n <= 4 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : 6, rows = Math.ceil(n / cols);
-    const fits = (262 - 12 * (rows - 1)) / rows - 20;
-    const height = Math.min(fits, narrow ? (250 - 12 * (cols - 1)) / cols * 262 / view : 152), width = height * view / 262;
     box.classList.add('many');
-    box.style.setProperty('--dw', width.toFixed(1) + 'px');
-    // room for the name under a small one
-    box.style.setProperty('--dm', Math.max(width, narrow ? 52 : 0).toFixed(1) + 'px');
-    box.style.setProperty('--dn', cols);
+    box.style.setProperty('--dn', n <= 4 ? 2 : n <= 9 ? 3 : 4);
     // several disks are drawn as what they are, so there is nothing to choose
     const ssd = document.getElementById('v-ssd'), hdd = document.getElementById('v-hdd');
-    const drawing = { SSD: ssd.innerHTML, HDD: hdd.innerHTML, NVMe: document.getElementById('v-nvme').innerHTML.replace('0 0 190 262', narrow ? '49 0 92 262' : '0 0 190 262') };
+    const drawing = { SSD: ssd.innerHTML, HDD: hdd.innerHTML, NVMe: document.getElementById('v-nvme').innerHTML };
     ssd.innerHTML = serverDisks.map(d => `<figure data-disk="${escapeHtml(d.name)}" class="${diskState(d)}">${drawing[d.type] || drawing.SSD}<figcaption>${escapeHtml(d.name)}</figcaption></figure>`).join('');
+    // without the cage, so a small one is still easy to read
+    ssd.querySelectorAll('.dv').forEach(svg => svg.setAttribute('viewBox', svg.dataset.small));
     ssd.hidden = false;
     hdd.remove();
     document.getElementById('dsw').hidden = true;
@@ -272,23 +270,38 @@ function ramSquares() {
     return [used, Math.max(used, upTo(ramNow.info.used + ramNow.info.cache))];
 }
 
-// a stick for each module and an outline for each free slot, the memory is spread over all of them so they fill together
+// isometric planes, everything on them is drawn as plain rectangles
+const iso = {
+    top: z => `matrix(.866 .5 -.866 .5 0 ${-z})`,
+    front: (x, y, z) => `matrix(.866 .5 0 1 ${((x - y) * .866).toFixed(2)} ${((x + y) * .5 - z).toFixed(2)})`,
+    side: (x, y, z) => `matrix(.866 -.5 0 1 ${((x - y) * .866).toFixed(2)} ${((x + y) * .5 - z).toFixed(2)})`,
+    // a box at x,y on height z, with drawings on its top and front
+    box: (x, y, w, d, h, z, top = '', front = '', rx = 0) => `<g transform="${iso.front(x, y + d, z + h)}"><rect width="${w}" height="${h}" class="b"/><path d="M0 .5H${w}" class="e"/>${front}</g><g transform="${iso.side(x + w, y + d, z + h)}"><rect width="${d}" height="${h}" class="c"/><path d="M0 .5H${d}" class="e2"/></g><g transform="${iso.top(z + h)}"><rect x="${x}" y="${y}" width="${w}" height="${d}" rx="${rx}" class="a"/>${top}</g>`,
+    svg: (w, d, up, inner, attrs = '') => `<svg class="dv" fill="none" viewBox="${[-d * .866 - 8, -up - 6, (w + d) * .866 + 16, (w + d) * .5 + up + 26].map(v => v.toFixed(1)).join(' ')}" ${attrs}><ellipse cx="${((w - d) * .433).toFixed(1)}" cy="${((w + d) * .25 + 26).toFixed(1)}" rx="${((w + d) * .43).toFixed(1)}" ry="${((w + d) * .24).toFixed(1)}" fill="url(#dv-sh)"/>${inner}</svg>`
+};
+
+// a stick for each module and an empty socket for each free slot, the memory is spread over all of them so they fill together
 function drawRam() {
     const box = document.getElementById('ram_sticks');
     if (!ramNow || !box) return;
     const modules = ramModules.modules.length ? ramModules.modules : [{}];
-    const empty = Math.max(0, ramModules.slots - modules.length), n = modules.length + empty;
-    const cols = n <= 4 ? n : n <= 12 ? Math.ceil(n / 2) : 8, rows = Math.ceil(n / cols);
-    box.style.setProperty('--rn', cols);
-    box.style.setProperty('--rh', Math.floor((262 - 12 * (rows - 1)) / rows) + 'px');
-    box.classList.toggle('two', rows > 1);
-    document.getElementById('rk').classList.toggle('full', ramNow.percent >= 90);
-    // 16 rows of 3, a row at a time from the bottom
+    const n = Math.max(modules.length, ramModules.slots), banks = n > 8 ? 2 : 1, rows = Math.ceil(n / banks);
+    const step = rows <= 2 ? 66 : rows <= 4 ? 48 : rows <= 8 ? 34 : 24, width = banks * 270 + 10, depth = rows * step + 24;
+    setTone(document.getElementById('rk'), ramNow.percent);
+    // 16 columns of 3 on 8 chips, a column at a time from the left
     const [on, cached] = ramSquares();
-    const squares = Array.from({ length: 48 }, (_, i) => `<rect class="sd-c${i < on ? ' on ru' : i < cached ? ' on rc' : ''}" x="${8 + i % 3 * 12.5}" y="${239 - Math.floor(i / 3) * 12.5}" width="10" height="10" rx="2"/>`).join('');
-    const stick = i => `<svg viewBox="0 0 60 262" class="rs" role="img" data-m="${i}" aria-label="RAM ${escapeHtml(modules[i].slot || '')}, ${ramNow.percent}% used"><path d="M48 10H59V120H48ZM48 128H59V252H48Z" class="sd-con"/><path d="M55 13V118M55 131V250" class="sd-pin"/><path d="M7 1H45A6 6 0 0 1 51 7V255A6 6 0 0 1 45 261H7A6 6 0 0 1 1 255V198A4 4 0 0 0 1 190V72A4 4 0 0 0 1 64V7A6 6 0 0 1 7 1Z" class="sd-case"/><path d="M8 13H27M8 20H22M8 27H25" class="sd-ink"/><path d="M8 38V43M14 38V43M20 38V43M26 38V43" class="sd-cap"/><path d="M31 15H45M31 21H45M31 27H45" class="sd-leg"/><rect x="33" y="12" width="10" height="18" rx="1.5" class="sd-chip"/>${squares}</svg>`;
-    const slot = '<svg viewBox="0 0 60 262" class="rs rs-e" role="img" data-m="-1" aria-label="Empty slot"><rect x="1" y="1" width="50" height="260" rx="6"/></svg>';
-    box.innerHTML = modules.map((m, i) => stick(i)).join('') + slot.repeat(empty);
+    const squares = Array.from({ length: 48 }, (_, i) => { const col = Math.floor(i / 3); return `<rect class="sd-c${i < on ? ' on ru' : i < cached ? ' on rc' : ''}" x="${11.5 + Math.floor(col / 2) * 28 + col % 2 * 10}" y="${36 - i % 3 * 10}" width="8" height="8" rx="1.5"/>`; }).join('');
+    const chips = Array.from({ length: 8 }, (_, i) => `<rect x="${8 + i * 28}" y="12" width="25" height="36" rx="2" class="pit"/>`).join('');
+    const pins = `<path d="M8 56H98M108 56H226" class="pins"/>`, edge = `<rect x="4" width="${(on / 48 * 224).toFixed(1)}" height="2" class="ru"/>`;
+    const slots = Array.from({ length: n }, (_, i) => {
+        const x = 14 + Math.floor(i / rows) * 270, y = 16 + i % rows * step, m = modules[i];
+        const socket = iso.box(x - 8, y, 250, 14, 8, 10, `<rect x="${x}" y="${y + 5}" width="234" height="4" class="pit"/>`);
+        // every stick is its own picture inside the board, the box over it asks which one is under the pointer
+        return m ? `<svg class="rs" overflow="visible" data-m="${i}" role="img" aria-label="RAM ${escapeHtml(m.slot || '')}, ${ramNow.percent}% used">${socket}${iso.box(x, y + 4, 234, 6, 62, 16, '', chips + squares + pins + edge)}</svg>`
+            : `<svg class="rs rs-e" overflow="visible" data-m="-1" role="img" aria-label="Empty slot">${socket}</svg>`;
+    }).join('');
+    const lanes = Array.from({ length: banks * 9 }, (_, i) => `M${24 + i * 28} 4V${depth - 4}`).join('');
+    box.innerHTML = iso.svg(width, depth, 74, iso.box(0, 0, width, depth, 10, 0, `<path class="tr" d="${lanes}"/>`, '', 5) + slots);
 }
 
 function showRamModules() {
@@ -333,7 +346,7 @@ function updateRamInfo() {
     $.get("/json/memory", data => {
         const ram = data.human_readable.ram, swap = data.human_readable.swap;
         const ramPercent = parseInt(ram.percent);
-        $("#human-readable-info").html(`${ram.used} / ${ram.total} (${ram.percent})`);
+        $("#human-readable-info").html(`<b>${ramPercent}%</b><small>${ram.used} / ${ram.total}</small>`);
         $('.ram_usage').text(ramPercent + '%');
         const before = ramNow && ramSquares().join();
         ramNow = { percent: ramPercent, used: ram.used, cache: ram.cache, free: ram.free, info: data.ram_info };
@@ -341,11 +354,12 @@ function updateRamInfo() {
         $('#ram_cache').text(ram.cache);
         $('#ram_free').text(ram.free);
         $('#ram_total').text(ram.total);
-        if (before !== ramSquares().join() || document.getElementById('rk').classList.contains('full') !== ramPercent >= 90) drawRam();
+        if (before !== ramSquares().join()) drawRam();
+        else setTone(document.getElementById('rk'), ramPercent);
         const swapPercent = parseInt(swap.percent);
         setUsageWarning('ram', ramPercent >= 90 ? `RAM is ${ramPercent}% used. Find what's using it on Processes, or add RAM before processes get killed.` : '');
         setUsageWarning('swap', swapPercent >= 90 ? `Swap is ${swapPercent}% used, so the server is short on memory. Add RAM, lower memory usage or increase swap.` : '');
-        $("#swap-human-readable-info").html(`${swap.used} / ${swap.total} (${swap.percent})`);
+        $("#swap-human-readable-info").html(`<b>${swapPercent || 0}%</b><small>${toGB(swap.total) ? `${swap.used} / ${swap.total}` : 'No swap'}</small>`);
         updateRamChart(data.human_readable);
         updateTile('ram', ramPercent, `${ram.used} / ${ram.total}`);
         updateTile('swap', swapPercent || 0, swapPercent || toGB(swap.total) ? `${swap.used} / ${swap.total}` : 'No swap');
@@ -364,8 +378,9 @@ const recentUsage = (window.recentUsage || []).filter(s => Date.now() + serverCl
 // past gives the values of a saved snapshot, disk and network speed aren't saved so they start empty
 function liveChart(id, series, unit, y, past) {
     const start = past ? recentUsage : [];
-    const th = opChart.theme();
-    const ink = () => opChart.ink(), gray = () => opChart.rgb('gray');
+    const dark = () => document.documentElement.classList.contains('dark');
+    const th = { ...opChart.theme(), tick: dark() ? '#b3b3b3' : '#525252' };
+    const ink = () => opChart.ink(), gray = () => opChart.rgb(dark() ? '163,163,163' : '115,115,115');
     const tooltip = opChart.tooltip();
     tooltip.callbacks = { label: c => c.dataset.label + ': ' + formatDecimal(c.parsed.y) + unit };
     return new Chart(document.getElementById(id), {
@@ -375,7 +390,7 @@ function liveChart(id, series, unit, y, past) {
             datasets: series.map((s, i) => ({
                 label: s.label, data: start.map(s => past(s)[i]),
                 borderColor: i ? gray : ink, pointHoverBackgroundColor: i ? gray : ink, borderDash: s.dash || [],
-                borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: 'monotone',
+                borderWidth: i ? 2 : 2.5, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: 'monotone',
                 fill: s.area ? 'start' : false, backgroundColor: s.area ? opChart.fade : (i ? gray : ink)
             }))
         },
@@ -407,6 +422,7 @@ function updateTile(key, percent, note) {
     tile.querySelector('[data-usage-note]').textContent = note;
     ring.setAttribute('stroke-dasharray', Math.min(100, percent) + ' 100');
     // full swap is normal on many servers, so it never goes red
+    tile.dataset.tone = key === 'swap' && percent >= 90 ? 'warm' : usageTone(percent);
     ring.setAttribute('class', percent >= 90 && key !== 'swap' ? 'stroke-red-500' : percent >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
 }
 
@@ -567,7 +583,8 @@ function fetchCpuUsage() {
         if (cpuReadings.length > 30) cpuReadings.shift();
         if (count !== before) drawCpu();
         else shadeCpu();
-        document.getElementById('ck').classList.toggle('full', avg >= 90);
+        setTone(document.getElementById('ck'), avg);
+        document.getElementById('ck').style.setProperty('--use', Math.min(1, avg / 100));
         const top = cpuNow.indexOf(Math.max(...cpuNow));
         cpuRow('cpu_busy', count > 1 && `#${top + 1}, ${cpuNow[top].toFixed(0)}%`);
         setUsageWarning('cpu', avg >= 90 ? `CPU is ${avg}% used. Check Processes for what's using it.` : '');
@@ -594,26 +611,29 @@ function cpuCores() {
     return [...cores.values()];
 }
 
-// a chip for each processor, a frame for each core and a square in it for each thread
+// the board with a chip for each processor, a frame for each core and a square in it for each thread
 function drawCpu() {
     const all = cpuCores(), chips = [...new Set(all.map(c => c.socket))].map(s => all.filter(c => c.socket === s));
-    const box = document.getElementById('cpu_chips');
-    box.style.setProperty('--cn', chips.length > 2 ? 2 : 1);
-    box.style.setProperty('--cw', chips.length > 2 ? '88px' : chips.length > 1 ? '136px' : '190px');
-    box.innerHTML = chips.map(cores => {
+    const across = Math.ceil(Math.sqrt(chips.length)), down = Math.ceil(chips.length / across), width = across * 206 + 44, depth = down * 206 + 44;
+    const parts = chips.map((cores, at) => {
+        const cx = 40 + at % across * 206, cy = 40 + Math.floor(at / across) * 206;
         const n = cores.length, start = Math.ceil(Math.sqrt(n));
         let cols = start;
         while (n % cols && cols <= start * 1.5) cols++;
         if (n % cols) cols = start;
-        const rows = Math.ceil(n / cols), w = 124 / cols, h = Math.min(124 / rows, w * 1.5), gap = Math.min(6, w * .2), top = 95 - rows * h / 2;
+        const rows = Math.ceil(n / cols), w = 124 / cols, h = Math.min(124 / rows, w * 1.5), gap = Math.min(8, w * .16), top = cy + 85 - rows * h / 2;
         const squares = cores.map(({ threads }, i) => {
-            const x = 33 + i % cols * w + gap / 2, y = top + Math.floor(i / cols) * h + gap / 2, cw = w - gap, ch = h - gap;
-            const pad = threads.length > 1 && w > 20 ? 4 : 0, tg = pad ? 3 : Math.min(1, gap / 2), tw = (cw - 2 * pad - tg * (threads.length - 1)) / threads.length;
+            const x = cx + 23 + i % cols * w + gap / 2, y = top + Math.floor(i / cols) * h + gap / 2, cw = w - gap, ch = h - gap;
+            const pad = threads.length > 1 && w > 20 ? 3 : 0, tg = pad ? 3 : Math.min(1, gap / 2), tw = (cw - 2 * pad - tg * (threads.length - 1)) / threads.length;
             return (pad ? `<rect class="cc-c" x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4"/>` : '') +
-                threads.map((t, k) => `<rect data-t="${t}" data-c="${i}" class="cc-t" x="${x + pad + k * (tw + tg)}" y="${y + pad}" width="${tw}" height="${ch - 2 * pad}" rx="${Math.min(2, tw / 4)}"/>`).join('');
+                threads.map((t, k) => `<rect data-t="${t}" data-c="${i}" class="cc-t" x="${x + pad + k * (tw + tg)}" y="${y + pad}" width="${tw}" height="${ch - 2 * pad}" rx="${Math.min(4, tw / 5)}"/>`).join('');
         }).join('');
-        return `<svg viewBox="0 0 190 190" class="cc" role="img" aria-label="Processor, ${n} cores"><path d="M34 9H156M34 181H156M9 34V156M181 34V156" class="na-pv"/><rect x="17" y="17" width="156" height="156" rx="10" class="sd-case"/><rect x="27" y="27" width="136" height="136" rx="6" class="sd-in"/>${squares}</svg>`;
+        const pins = Array.from({ length: 13 }, (_, i) => `M${cx + 13 + i * 12} ${cy - 22}V${cy + 192}M${cx - 22} ${cy + 13 + i * 12}H${cx + 192}`).join('');
+        return `<g class="cc" role="img" aria-label="Processor, ${n} cores"><g transform="${iso.top(10)}"><path class="tr" d="${pins}"/><circle cx="${cx + 85}" cy="${cy + 85}" r="135" fill="url(#dv-gl)" class="glow"/></g>${iso.box(cx, cy, 170, 170, 8, 10, '', '', 4)}${iso.box(cx + 12, cy + 12, 146, 146, 14, 18, `<rect x="${cx + 18}" y="${cy + 18}" width="134" height="134" rx="5" class="pit"/>${squares}`, '', 5)}</g>`;
     }).join('');
+    // coils along the back edge like on a real board
+    const coils = Array.from({ length: across * 7 }, (_, i) => iso.box(16 + i * 30, 4, 18, 10, 12, 10)).join('');
+    document.getElementById('cpu_chips').innerHTML = iso.svg(width, depth, 34, iso.box(0, 0, width, depth, 10, 0, '', '', 6) + coils + parts);
     shadeCpu();
     cpuRow('cpu_model', cpuInfo?.model);
     cpuRow('cpu_sockets', chips.length > 1 && chips.length);
@@ -637,6 +657,7 @@ function setupCpu() {
 }
 
 // --- IO + Network ---
+const grouped = n => (+n).toLocaleString('en-US');
 let ioReadings = 0, netReadings = 0;
 // the squares get every reading, the table and the graph every third
 const everyThird = n => n < 2 || n % 3 === 1;
@@ -646,15 +667,15 @@ function fetchIO() {
         if (!everyThird(ioReadings++)) return;
         const tbody = $('#io-table-body').empty();
         $.each(data, (disk, stats) => {
-            tbody.append(`<tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50">${escapeHtml(disk)}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.read_count}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.write_count}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${formatBytes(stats.read_bytes)}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${formatBytes(stats.write_bytes)}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.read_time} ms</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.write_time} ms</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.busy_time !== null ? stats.busy_time + ' ms' : '<span class="text-gray-400 dark:text-gray-600">–</span>'}</td>
+            tbody.append(`<tr>
+                <td>${escapeHtml(disk)}</td>
+                <td>${grouped(stats.read_count)}</td>
+                <td>${grouped(stats.write_count)}</td>
+                <td>${formatBytes(stats.read_bytes)}</td>
+                <td>${formatBytes(stats.write_bytes)}</td>
+                <td>${grouped(stats.read_time)} ms</td>
+                <td>${grouped(stats.write_time)} ms</td>
+                <td>${stats.busy_time !== null ? grouped(stats.busy_time) + ' ms' : '–'}</td>
             </tr>`);
         });
         updateIOChart(data);
@@ -667,16 +688,16 @@ function fetchNetwork() {
         if (!everyThird(netReadings++)) return;
         const tbody = $('#network-table-body').empty();
         $.each(data, (nic, stats) => {
-            tbody.append(`<tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50">${escapeHtml(nic)}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${formatBytes(stats.bytes_sent)}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${formatBytes(stats.bytes_recv)}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.packets_sent}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.packets_recv}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.errin}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.errout}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.dropin}</td>
-                <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">${stats.dropout}</td>
+            tbody.append(`<tr>
+                <td>${escapeHtml(nic)}</td>
+                <td>${formatBytes(stats.bytes_sent)}</td>
+                <td>${formatBytes(stats.bytes_recv)}</td>
+                <td>${grouped(stats.packets_sent)}</td>
+                <td>${grouped(stats.packets_recv)}</td>
+                <td>${grouped(stats.errin)}</td>
+                <td>${grouped(stats.errout)}</td>
+                <td>${grouped(stats.dropin)}</td>
+                <td>${grouped(stats.dropout)}</td>
             </tr>`);
         });
         updateNetChart(data);

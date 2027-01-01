@@ -163,9 +163,9 @@
                     {{template "plan_column_toggle" (dict "Col" "context" "Label" "Docker context")}}
                     {{template "plan_column_toggle" (dict "Col" "date" "Label" "Created date")}}
                     {{template "plan_column_toggle" (dict "Col" "owner" "Label" "Owner/Reseller")}}
-                    {{template "plan_column_toggle" (dict "Col" "login" "Label" "Auto-Login")}}
+                    {{template "plan_column_toggle" (dict "Col" "login" "Label" "Log in under the name")}}
                     {{template "plan_column_toggle" (dict "Col" "notes" "Label" "Private notes")}}
-                    {{template "plan_column_toggle" (dict "Col" "actions" "Label" "Quick actions")}}
+                    {{template "plan_column_toggle" (dict "Col" "actions" "Label" "Actions under the name")}}
                 </ul>
             </div>
         </div>
@@ -174,8 +174,7 @@
             </div>
             <div class="relative overflow-y-auto">
                 {{template "bulk_open" (dict "Table" "#exiting_users" "Endpoint" "/users/bulk")}}
-                {{template "list_pager" .Pager}}
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users">
+                <table class="op-rows w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users">
                     <thead class="">
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -211,16 +210,16 @@
                                 {{if and (eq .SortCol "domains") (eq .SortDirection "asc")}}<a href="/users?sort=domains&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Domains<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "domains") (eq .SortDirection "desc")}}<a href="/users?sort=domains&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Domains<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/users?sort=domains&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Domains<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
                             </th>
 
-                            <th scope="col" x-show="columns.memory_limit" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left w-10">
+                            <th scope="col" x-show="columns.memory_limit" class="op-right border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left w-10">
                                 {{if and (eq .SortCol "memory") (eq .SortDirection "asc")}}<a href="/users?sort=memory&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Memory %<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "memory") (eq .SortDirection "desc")}}<a href="/users?sort=memory&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Memory %<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/users?sort=memory&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Memory %<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
                             </th>
-                            <th scope="col" x-show="columns.cpu_limit" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left w-10">
+                            <th scope="col" x-show="columns.cpu_limit" class="op-right border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left w-10">
                                 {{if and (eq .SortCol "cpu") (eq .SortDirection "asc")}}<a href="/users?sort=cpu&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">CPU %<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "cpu") (eq .SortDirection "desc")}}<a href="/users?sort=cpu&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">CPU %<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/users?sort=cpu&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">CPU %<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
                             </th>
-                            <th scope="col" x-show="columns.disk_limit" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left w-10">
+                            <th scope="col" x-show="columns.disk_limit" class="op-right border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left w-10">
                                 {{if and (eq .SortCol "disk") (eq .SortDirection "asc")}}<a href="/users?sort=disk&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Disk %<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "disk") (eq .SortDirection "desc")}}<a href="/users?sort=disk&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Disk %<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/users?sort=disk&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Disk %<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
                             </th>
-                            <th scope="col" x-show="columns.inodes_limit" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left w-10">
+                            <th scope="col" x-show="columns.inodes_limit" class="op-right border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left w-10">
                                 {{if and (eq .SortCol "inodes") (eq .SortDirection "asc")}}<a href="/users?sort=inodes&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Inodes %<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "inodes") (eq .SortDirection "desc")}}<a href="/users?sort=inodes&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Inodes %<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/users?sort=inodes&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Inodes %<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
                             </th>
 
@@ -237,9 +236,7 @@
                             </th>
 
                             <th scope="col" x-show="columns.notes" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left"><div class="">Private notes</div></th>
-
-                            <th scope="col" data-login-col x-show="columns.login" :class="columns.actions ? '' : 'sm:pr-6 lg:pr-8'" class="border-b pl-12 pr-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-center">Log in</th>
-                            <th scope="col" x-show="columns.actions" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="op-act"><span class="sr-only">Actions</span></th>
 
                         </tr>
                     </thead>
@@ -280,10 +277,13 @@
                            class="user-row *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
 {{$skip := "unsuspend"}}{{if $suspended}}{{$skip = "suspend"}}{{end}}{{if not $twofa}}{{$skip = printf "%s,twofa" $skip}}{{end}}{{if not $passkeys}}{{$skip = printf "%s,passkeys" $skip}}{{end}}
 {{template "bulk_row_checkbox" (dict "Key" $plain "Label" $username "Skip" $skip "Bar" (and $suspended "bg-red-500"))}}
-                            <td x-show="columns.username" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">
-
-
-                                <a href="/users/{{$username}}" class="select-text hover:underline hover:underline-offset-4 rounded outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2{{if $suspended}} text-red-600 dark:text-red-500{{end}}" data-tip="{{if $suspended}}Suspended {{suspendedLabel $username}}{{else}}Manage account{{end}}" data-tip-placement="right">{{$plain}}</a>
+                            <td x-show="columns.username" class="op-name relative px-4 py-2.5 text-sm whitespace-nowrap text-left">
+                                <span class="us-av" data-l="{{upper (slice $plain 0 1)}}" aria-hidden="true">{{if $root.Gravatars}}{{with gravatar $email}}<img src="{{.}}" width="36" height="36" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">{{end}}{{end}}</span>
+                                <a href="/users/{{$username}}" data-open class="select-text{{if $suspended}} is-off{{end}}"{{if $suspended}} data-tip="Suspended {{suspendedLabel $username}}" data-tip-placement="right"{{end}}>{{$plain}}</a>
+                                {{if $suspended}}<span class="op-bad" x-show="!columns.status">Suspended</span>{{else}}<i class="op-ok" x-show="!columns.status" title="Active"></i>{{end}}
+                                <div class="op-under">
+                                    <p class="op-sub"><span x-show="!columns.plan">{{$planName}}</span><span x-show="!columns.domains">{{$domains}} domain{{if ne (printf "%v" $domains) "1"}}s{{end}}</span></p>
+                                </div>
                             </td>
 
                             <td x-show="columns.email" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-600 dark:text-gray-400 first:w-10 text-left select-text">{{$email}}</td>
@@ -312,84 +312,50 @@
 
                             <td x-show="columns.domains" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left select-text"><a class="hover:text-gray-900 hover:underline hover:underline-offset-4 dark:hover:text-gray-50" href="/domains?owner={{$plain}}">{{$domains}}</a></td>
 
-                            <td x-show="columns.memory_limit" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
+                            <td x-show="columns.memory_limit" data-use="ram" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
 
                 <a class="hover:text-gray-900 dark:hover:text-gray-50" {{if not $.IsReseller}}href="/server/processes?sort=memory&owner={{$plain}}"{{end}}>
-                    <div class="relative" data-tip="{{$widget.MemTooltip}}" role="meter" aria-label="Memory usage" aria-valuenow="{{$widget.MemPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.MemPercent}}">
-                        <svg width="28" height="28" viewBox="0 0 28 28" class="-rotate-90 transform" aria-hidden="true">
-                            <circle r="12.5" cx="14" cy="14" stroke-width="3" fill="transparent" stroke="" stroke-linecap="round" class="stroke-gray-200 dark:stroke-gray-800"></circle>
-                            <circle r="12.5" cx="14" cy="14" stroke-width="3" stroke-dasharray="78.53981633974483 78.53981633974483" stroke-dashoffset="{{$widget.MemOffset}}" fill="transparent" stroke="" stroke-linecap="round" class="{{$widget.MemColor}} transform-gpu transition-all duration-150 ease-out"></circle>
-                        </svg>
-                        <div class="absolute inset-0 flex items-center justify-center">
-                            <span class="text-[11px] font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{$widget.MemPercent}}</span>
-                        </div>
+                    <div class="op-use relative" data-tip="{{$widget.MemTooltip}}" role="meter" aria-label="Memory usage" aria-valuenow="{{$widget.MemPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.MemPercent}}">
+                        <i class="op-bar{{if ge $widget.MemPercent 95}} is-hot{{else if ge $widget.MemPercent 80}} is-warn{{end}}"><b style="width:{{if gt $widget.MemPercent 100}}100{{else}}{{$widget.MemPercent}}{{end}}%"></b></i><span class="op-num{{if not $widget.MemPercent}} is-idle{{end}}">{{$widget.MemPercent}}%</span>
                     </div>
                 </a>
 </div></td>
 
-                            <td x-show="columns.cpu_limit" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
+                            <td x-show="columns.cpu_limit" data-use="cpu" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
 
                 <a class="hover:text-gray-900 dark:hover:text-gray-50" {{if not $.IsReseller}}href="/server/processes?sort=cpu&owner={{$plain}}"{{end}}>
-                    <div class="relative" data-tip="{{$widget.CPUTooltip}}" role="meter" aria-label="CPU usage" aria-valuenow="{{$widget.CPUPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.CPUPercent}}">
-                        <svg width="28" height="28" viewBox="0 0 28 28" class="-rotate-90 transform" aria-hidden="true">
-                            <circle r="12.5" cx="14" cy="14" stroke-width="3" fill="transparent" stroke="" stroke-linecap="round" class="stroke-gray-200 dark:stroke-gray-800"></circle>
-                            <circle r="12.5" cx="14" cy="14" stroke-width="3" stroke-dasharray="78.53981633974483 78.53981633974483" stroke-dashoffset="{{$widget.CPUOffset}}" fill="transparent" stroke="" stroke-linecap="round" class="{{$widget.CPUColor}} transform-gpu transition-all duration-150 ease-out"></circle>
-                        </svg>
-                        <div class="absolute inset-0 flex items-center justify-center">
-                            <span class="text-[11px] font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{$widget.CPUPercent}}</span>
-                        </div>
+                    <div class="op-use relative" data-tip="{{$widget.CPUTooltip}}" role="meter" aria-label="CPU usage" aria-valuenow="{{$widget.CPUPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.CPUPercent}}">
+                        <i class="op-bar{{if ge $widget.CPUPercent 95}} is-hot{{else if ge $widget.CPUPercent 80}} is-warn{{end}}"><b style="width:{{if gt $widget.CPUPercent 100}}100{{else}}{{$widget.CPUPercent}}{{end}}%"></b></i><span class="op-num{{if not $widget.CPUPercent}} is-idle{{end}}">{{$widget.CPUPercent}}%</span>
                     </div>
                 </a>
 </div></td>
 
-                            <td x-show="columns.disk_limit" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
+                            <td x-show="columns.disk_limit" data-use="disk" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
 {{if $widget.HasDiskData}}
 
             <a class="hover:text-gray-900 dark:hover:text-gray-50" href="/users/{{$username}}#storage">
-                <div class="relative" data-tip="{{$widget.DiskTooltip}}" role="meter" aria-label="Disk usage" aria-valuenow="{{$widget.DiskPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.DiskPercent}}">
-                    <svg width="28" height="28" viewBox="0 0 28 28" class="-rotate-90 transform" aria-hidden="true">
-                        <circle r="12.5" cx="14" cy="14" stroke-width="3" fill="transparent" stroke="" stroke-linecap="round" class="stroke-gray-200 dark:stroke-gray-800"></circle>
-                        <circle r="12.5" cx="14" cy="14" stroke-width="3" stroke-dasharray="78.53981633974483 78.53981633974483" stroke-dashoffset="{{$widget.DiskOffset}}" fill="transparent" stroke="" stroke-linecap="round" class="{{$widget.DiskColor}} transform-gpu transition-all duration-150 ease-out"></circle>
-                    </svg>
-                    <div class="absolute inset-0 flex items-center justify-center">
-                        <span class="text-[11px] font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{$widget.DiskPercent}}</span>
-                    </div>
+                <div class="op-use relative" data-tip="{{$widget.DiskTooltip}}" role="meter" aria-label="Disk usage" aria-valuenow="{{$widget.DiskPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.DiskPercent}}">
+                    <i class="op-bar{{if ge $widget.DiskPercent 95}} is-hot{{else if ge $widget.DiskPercent 80}} is-warn{{end}}"><b style="width:{{if gt $widget.DiskPercent 100}}100{{else}}{{$widget.DiskPercent}}{{end}}%"></b></i><span class="op-num{{if not $widget.DiskPercent}} is-idle{{end}}">{{$widget.DiskPercent}}%</span>
                 </div>
             </a>
 {{else}}
 
-            <div class="relative" data-tip="No disk usage data yet." role="img" aria-label="No usage data yet" data-max="100" data-value="0">
-                <svg width="28" height="28" viewBox="0 0 28 28" class="-rotate-90 transform" aria-hidden="true">
-                    <circle r="12.5" cx="14" cy="14" stroke-width="3" fill="transparent" stroke="" stroke-linecap="round" class="stroke-gray-200 dark:stroke-gray-800"></circle>
-                </svg>
-                <div class="absolute inset-0 flex items-center justify-center">
-                    <span class="text-[11px] font-semibold text-gray-400 dark:text-gray-600">?</span>
-                </div>
+            <div class="op-use relative" data-tip="No disk usage data yet." role="img" aria-label="No usage data yet" data-max="100" data-value="0">
+                <i class="op-bar"></i><span class="op-num is-idle">–</span>
             </div>
 {{end}}
 </div></td>
 
-                            <td x-show="columns.inodes_limit" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
+                            <td x-show="columns.inodes_limit" data-use="inodes" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><div class="flex">
 {{if $widget.HasDiskData}}
 
-            <div class="relative" data-tip="{{$widget.InodesTooltip}}" role="meter" aria-label="Inode usage" aria-valuenow="{{$widget.InodesPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.InodesPercent}}">
-                <svg width="28" height="28" viewBox="0 0 28 28" class="-rotate-90 transform" aria-hidden="true">
-                    <circle r="12.5" cx="14" cy="14" stroke-width="3" fill="transparent" stroke="" stroke-linecap="round" class="stroke-gray-200 dark:stroke-gray-800"></circle>
-                    <circle r="12.5" cx="14" cy="14" stroke-width="3" stroke-dasharray="78.53981633974483 78.53981633974483" stroke-dashoffset="{{$widget.InodesOffset}}" fill="transparent" stroke="" stroke-linecap="round" class="{{$widget.InodesColor}} transform-gpu transition-all duration-150 ease-out" ></circle>
-                </svg>
-                <div class="absolute inset-0 flex items-center justify-center">
-                    <span class="text-[11px] font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{$widget.InodesPercent}}</span>
-                </div>
+            <div class="op-use relative" data-tip="{{$widget.InodesTooltip}}" role="meter" aria-label="Inode usage" aria-valuenow="{{$widget.InodesPercent}}" aria-valuemin="0" aria-valuemax="100" data-max="100" data-value="{{$widget.InodesPercent}}">
+                <i class="op-bar{{if ge $widget.InodesPercent 95}} is-hot{{else if ge $widget.InodesPercent 80}} is-warn{{end}}"><b style="width:{{if gt $widget.InodesPercent 100}}100{{else}}{{$widget.InodesPercent}}{{end}}%"></b></i><span class="op-num{{if not $widget.InodesPercent}} is-idle{{end}}">{{$widget.InodesPercent}}%</span>
             </div>
 {{else}}
 
-            <div class="relative" data-tip="No inode usage data yet." role="img" aria-label="No usage data yet" data-max="100" data-value="0">
-                <svg width="28" height="28" viewBox="0 0 28 28" class="-rotate-90 transform" aria-hidden="true">
-                    <circle r="12.5" cx="14" cy="14" stroke-width="3" fill="transparent" stroke="" stroke-linecap="round" class="stroke-gray-200 dark:stroke-gray-800"></circle>
-                </svg>
-                <div class="absolute inset-0 flex items-center justify-center">
-                    <span class="text-[11px] font-semibold text-gray-400 dark:text-gray-600">?</span>
-                </div>
+            <div class="op-use relative" data-tip="No inode usage data yet." role="img" aria-label="No usage data yet" data-max="100" data-value="0">
+                <i class="op-bar"></i><span class="op-num is-idle">–</span>
             </div>
 {{end}}
 </div></td>
@@ -413,45 +379,16 @@
                                 </div>
                             </td>
 
-                            <td data-login-col x-show="columns.login" :class="columns.actions ? '' : 'sm:pr-6 lg:pr-8'" class="relative pl-12 pr-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-center">
-                           <div class="flex flex-nowrap justify-center gap-2">
-    {{if $suspended}}
-
-<button title="" data-tip="Login is disabled for suspended user" disabled aria-label="Login is disabled for suspended users" class="hidden" x-data="{ spinning: false }" @click="spinning = true; setTimeout(() => spinning = false, 500)"><svg aria-hidden="true" version="1.0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 213.000000 215.000000" preserveAspectRatio="xMidYMid meet" :class="{'animate-spin': spinning}" class="size-4 shrink-0"><g transform="translate(0.000000,215.000000) scale(0.100000,-0.100000)" fill="currentColor" stroke="none"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"></path></g></svg> Log in as user</button>
-
-    {{else}}
-
-
-<a href="/login/token/{{$username}}" data-tip="Login as {{$username}} into OpenPanel" data-tip-placement="left" target="_blank" aria-label="Log in to OpenPanel as {{$plain}}" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 px-2.5 py-1.5 text-xs" x-data="{ spinning: false }" @click="spinning = true; setTimeout(() => spinning = false, 500)"><svg aria-hidden="true" version="1.0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 213.000000 215.000000" preserveAspectRatio="xMidYMid meet" :class="{'animate-spin': spinning}" class="size-4 shrink-0"><g transform="translate(0.000000,215.000000) scale(0.100000,-0.100000)" fill="currentColor" stroke="none"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"></path></g></svg> Log in as user</a>
-
-    {{end}}
-                            </div>
-
+                            <td class="op-act">
+                                    <div class="op-acts">
+                                        {{if not $suspended}}<a href="/login/token/{{$username}}" x-show="columns.login" target="_blank" aria-label="Log in to OpenPanel as {{$plain}}">Log in</a>{{end}}
+                                        <a href="/users/{{$username}}" x-show="columns.actions" aria-label="Manage {{$plain}}">Edit</a>
+                                        {{if $suspended}}<form method="POST" action="/user/unsuspend/{{$plain}}" x-show="columns.actions"><input type="hidden" name="csrf_token" value="{{$root.CSRFToken}}"><button type="submit" aria-label="Unsuspend {{$plain}}">Unsuspend</button></form>
+                                        {{else}}<form method="POST" action="/user/suspend/{{$plain}}" x-show="columns.actions"><input type="hidden" name="csrf_token" value="{{$root.CSRFToken}}"><button type="submit" aria-label="Suspend {{$plain}}">Suspend</button></form>{{end}}
+                                        <a href="/users/{{$username}}#delete" x-show="columns.actions" class="is-bad" aria-label="Delete {{$plain}}">Delete</a>
+                                    </div>
                             </td>
 
-                            <td x-show="columns.actions" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-right">                           <div class="flex flex-nowrap justify-end gap-1">
-
-
-<a href="/users/{{$username}}" data-tip="Manage account" data-tip-placement="left" aria-label="Manage {{$plain}}" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6.41421 15.89L16.5563 5.74785L15.1421 4.33363L5 14.4758V15.89H6.41421ZM7.24264 17.89H3V13.6473L14.435 2.21231C14.8256 1.82179 15.4587 1.82179 15.8492 2.21231L18.6777 5.04074C19.0682 5.43126 19.0682 6.06443 18.6777 6.45495L7.24264 17.89ZM3 19.89H21V21.89H3V19.89Z"/></svg></a>
-
-    {{if $suspended}}
-
-<form method="POST" action="/user/unsuspend/{{$plain}}">
-    <input type="hidden" name="csrf_token" value="{{$root.CSRFToken}}">
-    <button class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8" data-tip="Unsuspend {{$plain}}" data-tip-placement="left" aria-label="Unsuspend {{$plain}}" type="submit"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" viewBox="0 0 24 24" fill="currentColor"><path d="M16.3944 12.0001L10 7.7371V16.263L16.3944 12.0001ZM19.376 12.4161L8.77735 19.4818C8.54759 19.635 8.23715 19.5729 8.08397 19.3432C8.02922 19.261 8 19.1645 8 19.0658V4.93433C8 4.65818 8.22386 4.43433 8.5 4.43433C8.59871 4.43433 8.69522 4.46355 8.77735 4.5183L19.376 11.584C19.6057 11.7372 19.6678 12.0477 19.5146 12.2774C19.478 12.3323 19.4309 12.3795 19.376 12.4161Z"/></svg></button>
-</form>
-
-    {{else}}
-<form method="POST" action="/user/suspend/{{$plain}}">
-    <input type="hidden" name="csrf_token" value="{{$root.CSRFToken}}">
-    <button class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8" data-tip="Suspend {{$plain}}" data-tip-placement="left" aria-label="Suspend {{$plain}}" type="submit"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5H8V19H6V5ZM16 5H18V19H16V5Z"/></svg></button>
-</form>
-    {{end}}
-<a href="/users/{{$username}}#delete" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8 hover:text-red-600 dark:hover:text-red-500" data-tip="Delete {{$plain}}" data-tip-placement="left" aria-label="Delete {{$plain}}"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" viewBox="0 0 24 24" fill="currentColor"><path d="M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 11H11V17H9V11ZM13 11H15V17H13V11ZM9 4V6H15V4H9Z"/></svg></a>
-
-                            </div>
-
-                            </td>
 
                         </tr>
 
@@ -468,7 +405,8 @@
 {{end}}
 
                     </tbody>
-                </table>
+                </table><i id="op-moves" hidden></i>
+                {{template "list_pager" .Pager}}
 {{template "bulk_bar" .}}
 </div>
 
@@ -629,7 +567,7 @@ function bulkTransferModal() {
 
                 <div class="fixed inset-x-0 bottom-8 mx-auto flex w-fit items-center"></div>
             </div>
-            <div class="flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+            <div data-list-count class="flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
                 <div></div>
                 <div class="flex items-center gap-x-6 lg:gap-x-8">
 <p class="text-sm tabular-nums text-gray-500 sm:block dark:text-gray-500">
@@ -654,13 +592,13 @@ function userTable() {
         },
         columns: {
             username: true,
-            email: false,
+            email: innerWidth > 1700,
             online: false,
             twofa: false,
             passkeys: false,
-            status: true,
+            status: false,
             ip: false,
-            plan: true,
+            plan: false,
             domains: false,
             memory_limit: true,
             cpu_limit: true,
@@ -671,7 +609,7 @@ function userTable() {
             owner: false,
             notes: false,
             login: true,
-            actions: false
+            actions: true
         },
         count: document.querySelectorAll('tr.user-row').length,
 
@@ -709,6 +647,7 @@ function userTable() {
                 else url.searchParams.delete(key);
             }
             history.replaceState(null, '', url);
+            document.dispatchEvent(new Event('op-filter'));
         },
 
         initWatchers() {

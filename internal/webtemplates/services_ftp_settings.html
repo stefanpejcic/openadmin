@@ -44,19 +44,14 @@
 
 
 
-            <form data-warn-unsaved method="POST" class="max-w-5xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
+            <form data-warn-unsaved method="POST" class="fe-stack px-4 py-6 sm:px-6 lg:px-8">
                 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-                <p class="mt-1.5 text-sm text-gray-500 dark:text-gray-500">Saving reloads the FTP server.</p>
 
-                <div class="overflow-hidden rounded-md border border-gray-300 shadow-xs focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-200 dark:border-gray-800 dark:focus-within:border-blue-700 dark:focus-within:ring-blue-700/30">
-                    <div class="flex items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900"><label for="config_content" class="truncate font-mono text-xs text-gray-600 dark:text-gray-400">/etc/openpanel/ftp/vsftpd.conf</label></div>
-                    <textarea id="config_content" name="config_content" rows="30" class="block w-full resize-y bg-white p-3 font-mono text-xs leading-5 text-gray-900 outline-hidden whitespace-pre [tab-size:4] dark:bg-gray-950 dark:text-gray-100" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off">{{.FTPContent}}</textarea>
-                </div>
-
-                <button class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500" type="submit">Save configuration</button>
+                {{template "file_editor" (dict "ID" "config_content" "Name" "config_content" "Rows" "30" "Dir" "/etc/openpanel/ftp/" "File" "vsftpd.conf" "Label" "FTP server configuration" "Note" "Saving reloads the FTP server." "Save" "Save configuration" "Fill" true "Value" .FTPContent)}}
             </form>
 </div>
 
+{{template "file_editor_js"}}
     </main>
 
     {{template "chrome_after_main" .}}

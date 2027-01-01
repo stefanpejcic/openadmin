@@ -659,6 +659,9 @@ func TestOpenpanelSettingsFormFieldsMatchHandler(t *testing.T) {
 			posted = append(posted, m[1])
 		}
 	}
+	for _, m := range regexp.MustCompile(`template "file_editor" \(dict [^)]*"Name" "([^"]+)"`).FindAllStringSubmatch(string(raw), -1) {
+		posted = append(posted, m[1])
+	}
 	// the address fields of the services under Privacy
 	posted = slices.DeleteFunc(posted, func(k string) bool { return k == "{{.Key}}" })
 	for _, s := range privacyServices {

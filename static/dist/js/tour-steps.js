@@ -17,11 +17,20 @@ window.TOUR_HOOKS = {
 window.TOUR_ENTERPRISE_PATHS = ['/resellers', '/user/import', '/domains/dns-cluster', '/services/ftp'];
 
 // the only pages of the tour a reseller can open
-window.TOUR_RESELLER_PATHS = ['/dashboard', '/plans', '/features', '/users', '/user/new', '/user/import', '/domains', '/domains/dns', '/services/ftp', '/security/2fa', '/security/passkeys', '/server/resource-usage', '/settings/locales'];
+window.TOUR_RESELLER_PATHS = ['/dashboard', '/account', '/plans', '/features', '/users', '/user/new', '/user/import', '/domains', '/domains/dns', '/services/ftp', '/security/2fa', '/security/passkeys', '/server/resource-usage', '/settings/locales'];
 
 // reseller is the text resellers get instead, false leaves the step out for them
+// resellerOnly is a page administrators don't have
 // element can list several targets, the first one that shows on the page is used
 window.TOUR_STEPS = [
+    {
+        path: '/dashboard',
+        element: '.op-hero-say',
+        title: 'What needs you first',
+        description: 'The most urgent thing on this server right now, with a button that takes you to it. If more is waiting, it is listed under the button.',
+        side: 'bottom',
+        align: 'start'
+    },
     {
         path: '/dashboard',
         element: '#tour-resource-usage',
@@ -42,14 +51,15 @@ window.TOUR_STEPS = [
     {
         path: '/dashboard',
         element: '#page-tabs',
-        title: 'Dashboard tabs',
-        description: 'Notifications, the daily summary of all accounts and your license are tabs next to the dashboard. An orange mark on Daily summary means something needs attention.',
+        title: 'Other pages of an area',
+        description: 'Click the name of the page for the other pages of the same area, here the daily summary and your other servers. Every page has this.',
+        reseller: 'Click the name of the page for the other pages of the same area. Every page has this.',
         side: 'bottom',
         align: 'start'
     },
     {
         path: '/dashboard',
-        element: '#page-tabs a[href="/server/cluster"]',
+        element: '#page-tabs a[href="/server/cluster"], .op-pages a[href="/server/cluster"]',
         title: 'Multi-server',
         description: 'Add your other servers here and manage all of them from this panel.',
         side: 'bottom',
@@ -59,7 +69,8 @@ window.TOUR_STEPS = [
         path: '/dashboard',
         element: '#tour-usage-graphs',
         title: 'Widgets',
-        description: 'Hover over a widget to drag it to another place or change its size, and use the arrow to collapse it. Your layout is saved on your account. On a multi-server master, each server gets its own line in Resource usage, click a server name to show only that one.',
+        description: 'Use the arrow to collapse a widget, it stays that way on your account. On a multi-server master, each server gets its own line in Resource usage, click a server name to show only that one.',
+        reseller: 'Use the arrow to collapse a widget, it stays that way on your account.',
         side: 'bottom',
         align: 'start'
     },
@@ -84,6 +95,7 @@ window.TOUR_STEPS = [
         element: '#tour-user-activity',
         title: 'User activity',
         description: 'The combined activity log for all users. OpenPanel records 260+ actions across the panel for full transparency.',
+        reseller: 'What your users did in their panels, newest first.',
         side: 'top',
         align: 'start'
     },
@@ -99,17 +111,26 @@ window.TOUR_STEPS = [
         path: '/dashboard',
         element: '#tour-system-info',
         title: 'System information',
-        description: 'General info about your server: uptime, hostname, OS and more.',
+        description: 'Your server in layers: OpenPanel, the operating system, the kernel and the hardware. A layer that needs an update or a restart gets a button.',
+        reseller: 'How long the server has been up, its hostname and hardware.',
         side: 'top',
         align: 'start'
     },
     {
         path: '/dashboard',
-        element: '#searchInput',
+        element: '#op-find, #searchInput',
         title: 'Search',
-        description: 'Quickly find any page, user or website. Click a username to view their profile, or the OpenPanel icon next to it to log in as them.',
+        description: 'Press Ctrl and K on any page to find a page, user, domain or website, and open it with Enter.',
         side: 'right',
         align: 'start'
+    },
+    {
+        path: '/dashboard',
+        element: '#op-messages-btn',
+        title: 'Recent messages',
+        description: 'Messages that already disappeared from the corner of the screen are kept here.',
+        side: 'bottom',
+        align: 'end'
     },
     {
         path: '/dashboard',
@@ -121,17 +142,10 @@ window.TOUR_STEPS = [
     },
     {
         path: '/dashboard',
-        element: '#tour-recent-menu',
-        title: 'Recent',
-        description: 'Shows the last 5 pages you visited in the UI. Pin any of them to keep it on top.',
-        side: 'right',
-        align: 'start'
-    },
-    {
-        path: '/dashboard',
         element: '#tour-main-menu, #sidebar_toggle_button',
         title: 'Main menu',
-        description: 'Accounts, hosting plans, domains, settings and the rest of OpenPanel’s features live here. With the Modern menu style, each area’s pages are tabs at the top of the page.',
+        description: 'Accounts, hosting plans, domains, settings and the rest of OpenPanel’s features live here. The button next to the page name hides it.',
+        reseller: 'Your accounts, plans, domains, websites, emails and settings are here.',
         side: 'right',
         align: 'start'
     },
@@ -140,6 +154,7 @@ window.TOUR_STEPS = [
         element: '#server-menu',
         title: 'Server',
         description: 'Everything about the server itself: resource usage, processes, swap, SSH access, root password, server time, reboot and migration.',
+        reseller: 'How much of the server is in use. Everything else on the server is up to your administrator.',
         side: 'right',
         align: 'start'
     },
@@ -189,8 +204,8 @@ window.TOUR_STEPS = [
     {
         path: '/settings/general',
         element: '#page-tabs',
-        title: 'Page tabs',
-        description: 'With the Modern menu style, related pages are tabs up here: General, OpenPanel, User defaults, Modules and more. Every area of the menu works the same way.',
+        title: 'Settings',
+        description: 'Click the name of the page for the other settings: OpenPanel, user defaults, modules and more. Pages with many sections also have their own menu on the left.',
         side: 'bottom',
         align: 'start'
     },
@@ -350,9 +365,27 @@ window.TOUR_STEPS = [
         path: '/settings/notifications',
         element: '#tour-save-changes-btn',
         title: 'Save changes',
-        description: 'Click Save changes in the top right whenever you want to save.',
+        description: 'Click Save changes when you’re done.',
         side: 'bottom',
         align: 'end'
+    },
+    {
+        path: '/account',
+        element: '#brandingSection',
+        title: 'Your branding',
+        description: 'Your name, logo, favicon and support link, shown to your users instead of the server’s.',
+        resellerOnly: true,
+        side: 'top',
+        align: 'start'
+    },
+    {
+        path: '/account',
+        element: '#themeSection',
+        title: 'Theme for your users',
+        description: 'Choose how OpenPanel looks for your accounts. Click the magnifier to see a theme in full size.',
+        resellerOnly: true,
+        side: 'top',
+        align: 'start'
     },
     {
         path: '/plans',
@@ -366,7 +399,7 @@ window.TOUR_STEPS = [
         path: '/plans',
         element: '.plan-menu-btn, #tour-plans-edit',
         title: 'Edit',
-        description: 'Open this menu to edit or delete a package.',
+        description: 'Edit or delete a package here.',
         side: 'left',
         align: 'start'
     },
@@ -549,8 +582,9 @@ window.TOUR_STEPS = [
     {
         path: '/user/new',
         element: '#tour-user-advanced',
-        title: 'Advanced',
-        description: 'Optionally click Advanced to choose the webserver, database type and Varnish. On Enterprise, you can also set a reseller for this user.',
+        title: 'Server options',
+        description: 'Choose the webserver, database type and Varnish. On Enterprise, you can also set a reseller for this user.',
+        reseller: 'Choose the webserver, database type and Varnish.',
         side: 'right',
         align: 'start'
     },
@@ -564,7 +598,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/resellers',
-        element: '#exiting_users, [data-intro]',
+        element: '#exiting_users',
         title: 'Resellers',
         description: 'Resellers create and manage their own customers, within the limits you set. Once enabled, they are listed here with their usage.',
         side: 'top',
@@ -660,7 +694,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/domains/dns-cluster',
-        element: '#tour-dns-cluster-toggle, [data-intro]',
+        element: '#tour-dns-cluster-toggle',
         title: 'DNS cluster',
         description: 'Copies the DNS records to other BIND9 servers, so domains keep resolving when this server is down. Enable clustering, then add the servers.',
         side: 'bottom',
@@ -756,9 +790,10 @@ window.TOUR_STEPS = [
     },
     {
         path: '/services/ftp',
-        element: '#tour-ftp-status, [data-intro]',
+        element: '#tour-ftp-status',
         title: 'FTP',
         description: 'Install the FTP service if needed. Once it’s running, FTP accounts are listed here.',
+        reseller: 'FTP accounts of your users are listed here.',
         side: 'bottom',
         align: 'end'
     },
@@ -819,8 +854,16 @@ window.TOUR_STEPS = [
         align: 'start'
     },
     {
+        path: '/security/center',
+        element: '.sc-main',
+        title: 'Security center',
+        description: 'Every protection of this server with its state. Open one to see why it matters, what we recommend and what it did lately.',
+        side: 'top',
+        align: 'start'
+    },
+    {
         path: '/security/firewall',
-        element: '#myiframe, #csf-not-installed, [data-intro]',
+        element: '#myiframe, #csf-not-installed',
         title: 'Firewall',
         description: 'Open ports, allow or block IPs and more with Sentinel Firewall, a fork of ConfigServer Firewall (CSF). It shows here once it’s installed.',
         side: 'top',
@@ -828,7 +871,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/security/waf',
-        element: '#enable, [data-intro]',
+        element: '#enable',
         title: 'Web firewall (Coraza)',
         description: 'Blocks common attacks like SQL injection and XSS before they reach websites. Turn it on or off for the server and all domains.',
         side: 'right',
@@ -852,7 +895,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/security/imunify',
-        element: '#myiframe, #tour-imunify-install, [data-intro]',
+        element: '#myiframe, #tour-imunify-install',
         title: 'ImunifyAV',
         description: 'Scans the files of all websites for malware. Install it here if it isn’t yet, then start scans and view their results.',
         side: 'top',
@@ -1026,9 +1069,9 @@ window.TOUR_STEPS = [
     },
     {
         path: '/server/timezone',
-        element: '#timezone',
+        element: '#tz, #timezone',
         title: 'Server time',
-        description: 'Set the timezone of the server and the user panel.',
+        description: 'Click your place on the map or search for a city to set the timezone of the server and the user panel.',
         side: 'bottom',
         align: 'start'
     },
@@ -1042,7 +1085,7 @@ window.TOUR_STEPS = [
     },
     {
         path: '/server/migrate',
-        element: '#tour-migrate-host, [data-intro]',
+        element: '#tour-migrate-host',
         title: 'Server migration',
         description: 'Moves everything, with all accounts and data, to a new server with a clean OS. You only need its SSH login.',
         side: 'bottom',
@@ -1060,7 +1103,7 @@ window.TOUR_STEPS = [
         path: '/settings/updates',
         element: '#logs',
         title: 'Update history',
-        description: 'Every update that ran on this server.',
+        description: 'Every update that ran on this server. Open one to see each step of it.',
         side: 'right',
         align: 'start'
     },

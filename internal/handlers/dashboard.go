@@ -83,6 +83,8 @@ type dashboardPageData struct {
 	BusiestDomains []busyDomain
 	// Urgent takes the place of the message under Welcome, nil when nothing is wrong
 	Urgent *urgentProblem
+	// Hero is the state of the server in one sentence, admins only
+	Hero *heroState
 	// day picker: the shown day, previous/next and the days that have a summary
 	Nav *summaryNav
 	// the admin's saved widget order, sizes, collapsed widgets and header buttons, "null" when never changed
@@ -196,6 +198,11 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 	if !chrome.IsReseller {
 		setupCard = setupResumeCard()
 	}
+	urgent := urgentNotification(time.Now())
+	var hero *heroState
+	if webtemplates.Bold && !chrome.IsReseller {
+		hero = dashboardHero(urgent, time.Now())
+	}
 	webtemplates.Render(w, "dashboard.html", dashboardPageData{
 		Chrome:             chrome,
 		dashboardAdminData: data,
@@ -203,7 +210,8 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 		Layout:             d.layout(r),
 		UsageStale:         resourceUsageStale(time.Now()),
 		OSMoveHint:         osMoveHint,
-		Urgent:             urgentNotification(time.Now()),
+		Urgent:             urgent,
+		Hero:               hero,
 		BusiestDomains:     busiestDomains(d.MySQL, 5, time.Now()),
 		Setup:              setupCard,
 		UsageNotice:        usageNoticeFor(!chrome.IsReseller && !chrome.TourShow),

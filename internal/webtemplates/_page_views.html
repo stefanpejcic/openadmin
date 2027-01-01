@@ -1,0 +1,7 @@
+{{/* the views of a page at its left side like the sections on other pages, a row above it where there's no room. Goes first in #views */}}
+{{define "page_views"}}
+<nav class="op-side side-nav" aria-label="Views"><div class="side-nav-in">
+    {{range .Views}}<a class="side-link" href="{{.Href}}" data-view="{{.Tab}}"{{if .Active}} aria-current="page"{{end}}><svg class="remixicon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="{{.Icon}}"/></svg>{{.Label}}</a>
+    {{end}}
+</div></nav>
+{{end}}

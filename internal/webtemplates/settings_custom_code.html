@@ -56,7 +56,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4">
-                            <textarea id="custom_css" name="custom_css" aria-labelledby="custom-css" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-2 text-sm min-h-24 font-mono" rows="10" cols="50">{{.CustomCSS}}</textarea>
+                            {{template "file_editor" (dict "ID" "custom_css" "Name" "custom_css" "LabelledBy" "custom-css" "Rows" "10" "Dir" "/etc/openpanel/openpanel/custom_code/" "File" "custom.css" "Value" .CustomCSS)}}
                         </div>
                     </div>
                 </div>
@@ -83,7 +83,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4">
-                            <textarea id="custom_js" name="custom_js" aria-labelledby="custom-js" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-2 text-sm min-h-24 font-mono" rows="10" cols="50">{{.CustomJS}}</textarea>
+                            {{template "file_editor" (dict "ID" "custom_js" "Name" "custom_js" "LabelledBy" "custom-js" "Rows" "10" "Dir" "/etc/openpanel/openpanel/custom_code/" "File" "custom.js" "Value" .CustomJS)}}
                         </div>
                     </div>
                 </div>
@@ -110,7 +110,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4">
-                            <textarea id="in_header" name="in_header" aria-labelledby="code-in-header" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-2 text-sm min-h-24 font-mono" rows="10" cols="50">{{.InHeader}}</textarea>
+                            {{template "file_editor" (dict "ID" "in_header" "Name" "in_header" "LabelledBy" "code-in-header" "Rows" "10" "Dir" "/etc/openpanel/openpanel/custom_code/" "File" "in_header.html" "Value" .InHeader)}}
                         </div>
                     </div>
                 </div>
@@ -137,7 +137,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4">
-                            <textarea id="in_footer" name="in_footer" aria-labelledby="code-in-footer" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-2 text-sm min-h-24 font-mono" rows="10" cols="50">{{.InFooter}}</textarea>
+                            {{template "file_editor" (dict "ID" "in_footer" "Name" "in_footer" "LabelledBy" "code-in-footer" "Rows" "10" "Dir" "/etc/openpanel/openpanel/custom_code/" "File" "in_footer.html" "Value" .InFooter)}}
                         </div>
                     </div>
                 </div>
@@ -170,7 +170,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4">
-                            <textarea id="custom_section" name="custom_section" aria-labelledby="custom-section" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-2 text-sm min-h-24 font-mono" rows="10" cols="50">{{.CustomSection}}</textarea>
+                            {{template "file_editor" (dict "ID" "custom_section" "Name" "custom_section" "LabelledBy" "custom-section" "Rows" "10" "Dir" "/etc/openpanel/openpanel/conf/" "File" "custom_dashboard_section.json" "Value" .CustomSection)}}
                         </div>
                     </div>
                 </div>
@@ -204,7 +204,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                            <textarea id="welcome_email" name="welcome_email" aria-labelledby="welcome-email" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full min-h-24 p-3 font-mono text-xs leading-5 whitespace-pre [tab-size:4]" rows="14" cols="50" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off">{{.WelcomeEmail}}</textarea>
+                            {{template "file_editor" (dict "ID" "welcome_email" "Name" "welcome_email" "LabelledBy" "welcome-email" "Rows" "14" "Dir" "/etc/openpanel/openpanel/custom_code/" "File" "welcome.html" "Value" .WelcomeEmail)}}
                             <iframe id="preview_welcome_email" sandbox="" title="Welcome email preview" class="min-h-[72rem] w-full rounded-md border border-gray-200 bg-white dark:border-gray-800"></iframe>
                         </div>
                     </div>
@@ -243,7 +243,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4">
-                            <textarea id="post_update" name="post_update" aria-labelledby="after_update" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-2 text-sm min-h-24 font-mono" rows="10" cols="50">{{.PostUpdate}}</textarea>
+                            {{template "file_editor" (dict "ID" "post_update" "Name" "post_update" "LabelledBy" "after_update" "Rows" "10" "Dir" "/root/" "File" "openpanel_run_after_update" "Value" .PostUpdate)}}
                         </div>
                     </div>
                 </div>
@@ -278,7 +278,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4">
-                            <textarea id="pre_startup" name="pre_startup" aria-labelledby="before-startup" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-2 text-sm min-h-24 font-mono" rows="10" cols="50">{{.PreStartup}}</textarea>
+                            {{template "file_editor" (dict "ID" "pre_startup" "Name" "pre_startup" "LabelledBy" "before-startup" "Rows" "10" "Dir" "/etc/openpanel/openpanel/custom_code/" "File" "run_on_startup" "Value" .PreStartup)}}
                         </div>
                     </div>
                 </div>
@@ -292,33 +292,6 @@
 </div>
 </div>
 
-
-<script>
-function restoreComponentFor(id, githubFile) {
-  return {
-    loading: false,
-    async restoreDefault() {
-      this.loading = true;
-      try {
-        const res = await fetch(githubFile);
-        if (!res.ok) throw new Error('Failed to fetch default configuration from GitHub');
-        const text = await res.text();
-        const textarea = document.getElementById(id);
-        if (textarea) {
-          textarea.value = text;
-          textarea.dispatchEvent(new Event('input', { bubbles: true }));
-          // refreshes the live preview
-          textarea.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      } catch (e) {
-        showToast(e.message, 'error');
-      } finally {
-        this.loading = false;
-      }
-    }
-  }
-}
-</script>
 
 <script>
 // sandboxed so scripts in the email HTML never run in OpenAdmin
@@ -336,6 +309,7 @@ function restoreComponentFor(id, githubFile) {
 </div>
 </form>
 
+{{template "file_editor_js"}}
     </main>
 
     {{template "chrome_after_main" .}}

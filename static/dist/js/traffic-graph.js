@@ -14,17 +14,18 @@
         if (!svg) return clear();
         shown = svg;
         const box = svg.getBoundingClientRect(), hours = svg.dataset.traffic.split(',').map(h => h.split('/'));
-        const last = hours.length - 1, i = Math.max(0, Math.min(last, Math.round((e.clientX - box.left) / box.width * last)));
+        const last = hours.length - 1, bar = 'bar' in svg.dataset, at = (e.clientX - box.left) / box.width;
+        const i = Math.max(0, Math.min(last, bar ? Math.floor(at * hours.length) : Math.round(at * last)));
         const [all, bad] = hours[i];
         // same place as the point of the line, see trafficCurve
-        const height = svg.viewBox.baseVal.height, x = i / last * 96;
+        const height = svg.viewBox.baseVal.height, x = bar ? (i + .5) * 96 / hours.length : i / last * 96;
         const y = height - 1 - all / Math.max(1, ...hours.map(h => +h[0])) * (height - 3);
         if (!mark) {
             mark = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             Object.entries({ stroke: 'currentColor', 'stroke-width': 6, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }).forEach(a => mark.setAttribute(...a));
         }
         mark.setAttribute('d', `M${x} ${y}h.01`);
-        if (mark.parentNode !== svg) svg.append(mark);
+        if (bar) mark.remove(); else if (mark.parentNode !== svg) svg.append(mark);
         const day = 'start' in svg.dataset;
         const from = (day ? 0 : new Date(svg.dataset.from * 1000).getUTCHours()) + i;
         const rows = [{ name: 'Requests', value: number(all), color: opChart.ink() }];

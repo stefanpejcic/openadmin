@@ -114,3 +114,11 @@ func applyGavran(enabled bool) error {
 	}
 	return nil
 }
+
+// gavranDatabasePath is the panel address under which Gavran opens one database, it has no MongoDB
+func gavranDatabasePath(engine string, modules []string) string {
+	if (engine != "mysql" && engine != "postgresql") || !hasModule(modules, "gavran") {
+		return ""
+	}
+	return "/gavran/" + engine + "/db/"
+}

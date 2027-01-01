@@ -679,7 +679,12 @@ func (ws *Websites) ServeList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sites, pager := pageRows(r, sites, func(s websiteRow) string { return s.SiteName + " " + s.Owner + " " + s.Domain + " " + s.AdminEmail }, nil)
+	kind := r.URL.Query().Get("type")
+	sites, pager := pageRows(r, sites, func(s websiteRow) string {
+		return s.SiteName + " " + s.Owner + " " + s.Domain + " " + s.AdminEmail + " " + s.Type
+	}, func(s websiteRow) bool {
+		return kind == "" || strings.EqualFold(s.Type, kind)
+	})
 	chrome := buildChrome(r, "Websites")
 	gitEnabled := gitModuleEnabled()
 	chrome.BulkActions = WebsitesBulkActions(imunify, gitEnabled)

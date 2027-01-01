@@ -112,6 +112,7 @@ type summaryTrafficView struct {
 	QuietHour  string
 	Failing    []summaryTrafficSite
 	SiteGraphs map[string]*trafficSpark
+	hours      [][2]int
 }
 
 // combinedTraffic is worked out from the saved day when the page opens, date is that day
@@ -142,7 +143,7 @@ func combinedTraffic(days []summaryServerDay, date string, now time.Time) *summa
 	if len(sites) == 0 {
 		return nil
 	}
-	v := &summaryTrafficView{Graph: newTrafficSpark(hours, 0, 96), SiteGraphs: map[string]*trafficSpark{}}
+	v := &summaryTrafficView{Graph: newTrafficSpark(hours, 0, 96), SiteGraphs: map[string]*trafficSpark{}, hours: hours}
 	peak, quiet := 0, 0
 	for i, c := range hours {
 		if c[0] > hours[peak][0] {

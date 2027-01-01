@@ -125,7 +125,7 @@ func TestServeDomainTemplatesRendersHTML(t *testing.T) {
 	if n := strings.Count(got, "Changed from the default"); n != 5 {
 		t.Fatalf("expected the changed-from-default note on all 5 config editors, got %d", n)
 	}
-	for _, want := range []string{"caddy content", "Edit VirtualHost templates", "function restoreComponentFor", "</html>"} {
+	for _, want := range []string{"caddy content", "Edit VirtualHost templates", "js/file-editor.js", "</html>"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected page to contain %q (page may have been truncated by a template execution error), got %s", want, truncate(got))
 		}

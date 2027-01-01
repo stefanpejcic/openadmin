@@ -47,14 +47,24 @@ func renderErrorPage(w http.ResponseWriter, r *http.Request, errorMessage string
 		return
 	}
 	w.WriteHeader(errorCode)
-	title := "Error"
-	if errorCode == http.StatusNotFound {
+	title := "Something went wrong"
+	switch errorCode {
+	case http.StatusNotFound:
 		title = "Page not found"
+		if errorMessage == title {
+			errorMessage = "The address is wrong, or the page was moved."
+		}
+	case http.StatusForbidden:
+		title = "No access"
+		if errorMessage == "Forbidden" {
+			errorMessage = "Your account isn't allowed to open this. Ask the main administrator of the server."
+		}
 	}
 	webtemplates.Render(w, "system_error.html", mergeChrome(map[string]interface{}{
 		"ErrorMessage": errorMessage,
 		"ErrorCode":    errorCode,
-		"NotFound":     errorCode == http.StatusNotFound,
+		"Title":        title,
+		"NotFound":     errorCode < http.StatusInternalServerError,
 	}, r, title))
 }
 
@@ -82,6 +92,61 @@ func NotFoundHandler(mux *http.ServeMux) http.Handler {
 		}
 
 		renderErrorPage(w, r, "Page not found", http.StatusNotFound)
+	})
+}
+
+// plainError holds back the text of http.Error, so a person who opened the page gets it with the menu around
+type plainError struct {
+	http.ResponseWriter
+	code int
+	text strings.Builder
+	sent bool
+}
+
+func (p *plainError) WriteHeader(code int) {
+	if p.code != 0 {
+		return
+	}
+	if !p.sent && code >= 400 && strings.HasPrefix(p.Header().Get("Content-Type"), "text/plain") {
+		p.code = code
+		return
+	}
+	p.sent = true
+	p.ResponseWriter.WriteHeader(code)
+}
+
+func (p *plainError) Write(b []byte) (int, error) {
+	if p.code != 0 {
+		return p.text.Write(b)
+	}
+	p.sent = true
+	return p.ResponseWriter.Write(b)
+}
+
+func (p *plainError) Flush() {
+	if f, ok := p.ResponseWriter.(http.Flusher); ok && p.code == 0 {
+		p.sent = true
+		f.Flush()
+	}
+}
+
+func (p *plainError) Unwrap() http.ResponseWriter { return p.ResponseWriter }
+
+// ErrorPageMiddleware shows plain text errors as a page of the panel when the browser opened the address itself
+func ErrorPageMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Sec-Fetch-Mode") != "navigate" || r.Header.Get("Sec-Fetch-Dest") != "document" || !auth.IsAuthenticated(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		p := &plainError{ResponseWriter: w}
+		next.ServeHTTP(p, r)
+		if p.code == 0 {
+			return
+		}
+		w.Header().Del("Content-Type")
+		w.Header().Del("Content-Length")
+		renderErrorPage(w, r, strings.TrimSpace(p.text.String()), p.code)
 	})
 }
 

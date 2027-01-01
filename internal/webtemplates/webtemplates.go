@@ -42,14 +42,18 @@ func codeCommands(s string) template.HTML {
 }
 
 var funcMap = template.FuncMap{
+	"bold": func() bool { return Bold },
 	// serviceOff is true when the admin turned an outside service off in Settings > OpenPanel > Privacy
 	"serviceOff": func(key string) bool {
 		return iplookup.Off(config.Load(config.OpenpanelConfigPath).Get("PANEL", key, ""))
 	},
-	"asset":    assetURL,
-	"attrs":    func(s string) template.HTMLAttr { return template.HTMLAttr(s) }, // only for text written in a template
-	"contains": strings.Contains,
-	"join":     strings.Join,
+	"asset":       assetURL,
+	"attrs":       func(s string) template.HTMLAttr { return template.HTMLAttr(s) }, // only for text written in a template
+	"contains":    strings.Contains,
+	"pagesInMenu": pagesInMenu,
+	"openPages":   openPages,
+	"currentPage": currentPage,
+	"join":        strings.Join,
 	// html/template doesn't JS-escape custom attributes like x-show, so a title with a quote like "User account 'bob' created" would break the expression
 	"jsStr": template.JSEscapeString,
 	// jsStr for any type, so a non-string value interpolated into a JS string (an id, a path) is escaped too
@@ -132,6 +136,14 @@ var funcMap = template.FuncMap{
 		return parts[0]
 	},
 	"hasPrefix": strings.HasPrefix,
+	"gravatar": func(email interface{}) string {
+		e, _ := email.(string)
+		if e = strings.ToLower(strings.TrimSpace(e)); !strings.Contains(e, "@") {
+			return ""
+		}
+		sum := sha256.Sum256([]byte(e))
+		return "https://www.gravatar.com/avatar/" + hex.EncodeToString(sum[:]) + "?s=72&d=404"
+	},
 	"hasSuffix": strings.HasSuffix,
 	"lower":     strings.ToLower,
 	"upper":     strings.ToUpper,
@@ -424,7 +436,27 @@ func assetURL(p string) string {
 	return p + "?v=" + h
 }
 
-var templates = template.Must(template.New("").Funcs(funcMap).ParseFS(files, "*.html"))
+var templates = parseTemplates()
+
+// parseTemplates reads the pages, in the bold look every page header is dark like the hero of the dashboard
+func parseTemplates() *template.Template {
+	root := template.New("").Funcs(funcMap)
+	if !Bold {
+		return template.Must(root.ParseFS(files, "*.html"))
+	}
+	names, err := fs.Glob(files, "*.html")
+	if err != nil {
+		panic(err)
+	}
+	for _, name := range names {
+		raw, err := fs.ReadFile(files, name)
+		if err != nil {
+			panic(err)
+		}
+		template.Must(root.New(name).Parse(strings.ReplaceAll(string(raw), `class="op-page-header`, `class="op-page-header dark`)))
+	}
+	return root
+}
 
 // Render writes the named template to w, the caller logs errors
 func Render(w http.ResponseWriter, name string, data interface{}) error {

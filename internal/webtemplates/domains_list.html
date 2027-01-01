@@ -501,8 +501,7 @@ function userSearch() {
         }
     }" @open-bulk-suspend.window="openBulkSuspend($event.detail.items)" class="relative overflow-y-auto min-h-screen" id="domains">
                 {{template "bulk_open" (dict "Table" "#domains_table" "Endpoint" "/domains/bulk")}}
-                {{template "list_pager" .Pager}}
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="domains_table">
+                <table class="op-rows w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="domains_table">
                     <thead class="">
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -553,8 +552,7 @@ function userSearch() {
                                 {{if and (eq .SortCol "owner") (eq .SortDirection "asc")}}<a href="/domains?sort=owner&direction=desc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Owner<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><span class="sr-only">, sorted ascending</span></a>{{else if and (eq .SortCol "owner") (eq .SortDirection "desc")}}<a href="/domains?sort=owner&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Owner<svg class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><span class="sr-only">, sorted descending</span></a>{{else}}<a href="/domains?sort=owner&direction=asc" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Owner<svg class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg></a>{{end}}
                             </th>
 
-                            <th scope="col" id="tour-domains-actions" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-right"><span class="sr-only">Actions</span></th>
-
+                            <th scope="col" id="tour-domains-actions" class="op-act"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody x-ref="tbody" class="divide-y divide-gray-200 dark:divide-gray-800">
@@ -568,12 +566,17 @@ function userSearch() {
 {{$row := .}}
                         <tr{{if isSuspended $username}} title="The account is suspended"{{else if eq $status "suspended"}} title="Suspended{{with index . "suspended_by"}} by {{.}}{{end}}{{with index . "suspend_reason"}}: {{.}}{{end}}"{{end}} data-domain="{{$domainURL}}" data-owner="{{lastSegment $username "_"}}" data-ssl="{{index . "ssl"}}" data-ssl-problem="{{index . "ssl_problem"}}" x-show="domainRowMatches($el, searchQuery) && sslRowMatches($el, sslFilter)" class="user-row [&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
 {{$locked := index . "suspended_services"}}
+{{$webserver := index . "webserver"}}
 {{$skip := "unsuspend"}}{{if eq $status "suspended"}}{{$skip = "suspend"}}{{else if $locked}}{{$skip = ""}}{{end}}
 {{template "bulk_row_checkbox" (dict "Key" $domainURL "Label" $domainURL "Skip" $skip "Bar" (and (or (isSuspended $username) (eq $status "suspended")) "bg-red-500"))}}
 
                         <td x-show="columns.id" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">{{index . "domain_id"}}</td>
 
-                        <td x-show="columns.domain" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left"><a href="http://{{$domainURL}}" class="domain_name_in_table font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50" title="Open {{if hasSuffix $domainURL ".onion"}}http{{else}}https{{end}}://{{$domainURL}}" target="_blank"><span class="punycode">{{$domainURL}}</span></a>{{if or (isSuspended $username) (eq $status "suspended")}}<span class="sr-only">, suspended</span>{{end}}{{if index . "cloudflare"}} <span title="Restricted to Cloudflare IPs only" class="inline-flex align-middle"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#F38020" aria-label="Cloudflare" class="size-4"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span>{{end}}</td>
+                        <td x-show="columns.domain" class="op-name relative px-4 py-2.5 text-sm whitespace-nowrap text-left"><a href="http://{{$domainURL}}" class="domain_name_in_table " title="Open {{if hasSuffix $domainURL ".onion"}}http{{else}}https{{end}}://{{$domainURL}}" target="_blank"><span class="punycode">{{$domainURL}}</span></a>{{if or (isSuspended $username) (eq $status "suspended")}}<span class="sr-only">, suspended</span>{{end}}{{if index . "cloudflare"}} <span title="Restricted to Cloudflare IPs only" class="inline-flex align-middle"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#F38020" aria-label="Cloudflare" class="size-4"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span>{{end}}
+                            {{if eq $status "suspended"}}<span class="op-bad" x-show="!columns.status">Suspended</span>{{else if and (eq $status "active") (not (isSuspended $username))}}<i class="op-ok" x-show="!columns.status" title="Active"></i>{{end}}
+                            <div class="op-under">
+                                <p class="op-sub"><span x-show="!columns.owner">{{lastSegment $username "_"}}{{if isSuspended $username}} <span class="op-bad">account suspended</span>{{end}}</span><span x-show="columns.owner">{{index . "docroot"}}</span></p>
+                            </div></td>
 
                         <td x-show="columns.docroot" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">{{index . "docroot"}}</td>
 
@@ -610,7 +613,7 @@ function userSearch() {
                                         {{if $phpData}}
                                         {{if or (index $phpData "isLatestVersion") (index $phpData "isFutureVersion") (index $phpData "isNextVersion")}}
                                         <div>
-                                            <dd class="flex items-center gap-2">
+                                            <dd title="Supported version" class="flex items-center gap-2">
                                                 <div class="flex gap-0.5">
                                                     <div class="h-3.5 w-1 rounded-sm bg-emerald-500 dark:bg-emerald-500"></div>
                                                     <div class="h-3.5 w-1 rounded-sm bg-emerald-500 dark:bg-emerald-500"></div>
@@ -621,10 +624,10 @@ function userSearch() {
                                         </div>
                                             {{else if index $phpData "isSecureVersion"}}
                                         <div>
-                                            <dd class="flex items-center gap-2">
+                                            <dd title="Gets only security fixes" class="flex items-center gap-2">
                                                 <div class="flex gap-0.5">
-                                                    <div class="h-3.5 w-1 rounded-sm bg-orange-500 dark:bg-orange-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-orange-500 dark:bg-orange-500"></div>
+                                                    <div class="h-3.5 w-1 rounded-sm bg-yellow-500 dark:bg-yellow-500"></div>
+                                                    <div class="h-3.5 w-1 rounded-sm bg-yellow-500 dark:bg-yellow-500"></div>
                                                     <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
                                                 </div>
                                                 <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$phpVer}}</p>
@@ -632,13 +635,13 @@ function userSearch() {
                                         </div>
                                             {{else}}
                                         <div>
-                                            <dd class="flex items-center gap-2">
+                                            <dd title="No longer gets security fixes" class="flex items-center gap-2">
                                                 <div class="flex gap-0.5">
                                                     <div class="h-3.5 w-1 rounded-sm bg-red-500 dark:bg-red-500"></div>
                                                     <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
                                                     <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
                                                 </div>
-                                                <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$phpVer}}</p>
+                                                <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$phpVer}}</p><span class="text-xs text-red-600 dark:text-red-500">Outdated</span>
                                             </dd>
                                         </div>
                                         {{end}}
@@ -660,7 +663,7 @@ function userSearch() {
 
             <td x-show="columns.webserver" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left">
                 <div class="flex items-center gap-1.5">
-                    {{$webserver := index . "webserver"}}
+                    
                     {{if eq $webserver "apache"}}
                     <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" aria-label="Apache"><title>Apache</title><path fill="#D22128" d="M17.805 2.197v.066h.156v.44h.072v-.44h.156v-.066zm.9 0l-.175.353-.172-.353h-.087v.506h.067V2.3l.172.35h.045l.172-.35v.404h.066v-.506zm-4.257 1c-.204.31-.424.66-.66 1.06l-.04.062a44.457 44.457 0 00-1.265 2.29c-.187.36-.38.742-.577 1.146l2.267-.25c.66-.302.955-.578 1.242-.976a15.5 15.5 0 00.23-.342c.23-.363.46-.763.663-1.16.197-.386.37-.767.505-1.11.083-.22.15-.422.198-.6.042-.158.074-.307.1-.45-.884.15-1.965.295-2.668.33zM11.894 7.78l-.077.16c-.078.16-.157.32-.236.488-.086.18-.172.364-.26.552l-.132.287a75.265 75.265 0 00-1.427 3.3c-.163.397-.327.807-.493 1.23-.15.38-.297.765-.45 1.164l-.02.06c-.15.396-.3.802-.453 1.22l-.01.027.72-.08a.213.213 0 01-.042-.006c.863-.106 2.01-.75 2.75-1.547.342-.367.652-.8.94-1.306.213-.377.413-.795.604-1.258.168-.405.328-.843.48-1.318-.196.105-.423.18-.673.235a2.184 2.184 0 01-.273.046c.806-.31 1.314-.905 1.683-1.64a2.816 2.816 0 01-.968.428c-.06.012-.116.022-.174.03l-.043.006h.002c.278-.118.514-.248.718-.403a2.571 2.571 0 00.637-.698l.063-.104.077-.154a8.107 8.107 0 00.367-.85l.03-.088a3.04 3.04 0 00.123-.463.733.733 0 01-.094.065c-.243.145-.66.277-.996.34l.663-.074-.664.073h-.017l-.1.017c.006-.003.01-.006.017-.008l-2.265.25-.013.022zM8.27 16.45c-.117.323-.236.654-.355.992l-.005.015c-.016.046-.032.094-.05.142-.08.227-.15.432-.31.9.264.12.475.435.675.793a1.44 1.44 0 00-.466-.99c1.293.06 2.41-.27 2.99-1.217.05-.084.096-.173.14-.268-.26.333-.59.474-1.2.44 0 0-.004 0-.005.002l.004-.002c.9-.404 1.354-.79 1.754-1.433.094-.153.186-.32.28-.503-.788.81-1.702 1.04-2.664.865l-.72.078a6.43 6.43 0 00-.067.183zM15.42.112c-.376.222-1 .85-1.748 1.763l.686 1.294c.48-.687.97-1.307 1.462-1.836l.058-.062c-.02.02-.04.04-.057.062-.16.176-.644.74-1.375 1.863.703-.035 1.784-.18 2.666-.33.262-1.47-.258-2.142-.258-2.142s-.66-1.07-1.436-.61zm-3.084 6.402a40.253 40.253 0 011.306-2.26l.04-.064c.224-.352.45-.693.677-1.02l-.685-1.293-.157.192c-.197.245-.403.51-.613.79a39.853 39.853 0 00-2.016 2.97l-.022.038.893 1.763c.19-.378.38-.752.575-1.118zm-3.73 8.32c.158-.406.319-.81.483-1.225.156-.394.32-.79.484-1.19a91.133 91.133 0 011.6-3.604l.205-.424c.12-.243.237-.485.36-.724a.125.125 0 01.02-.04l-.895-1.763-.044.07c-.207.34-.414.687-.617 1.042a38.056 38.056 0 00-1.092 2.04l-.094.193a24.573 24.573 0 00-1.258 3.087 18.492 18.492 0 00-.52 1.997l.896 1.77c.117-.317.24-.638.364-.963zm-1.376-.476a13.38 13.38 0 00-.234 1.692c0 .02-.004.04-.005.06-.28-.45-1.03-.888-1.026-.884.537.778.944 1.55 1.005 2.31-.29.058-.684-.027-1.14-.195.475.436.83.556.97.588-.434.03-.89.328-1.346.67.668-.27 1.21-.38 1.596-.29-.61 1.74-1.23 3.655-1.843 5.69a.538.538 0 00.364-.354c.11-.368.84-2.786 1.978-5.965l.097-.27.028-.078c.12-.332.246-.672.374-1.02l.09-.237v-.004L7.24 14.3c-.003.02-.01.04-.012.06z"></path></svg>
                     <span class="whitespace-nowrap text-xs text-gray-500 dark:text-gray-500">Apache</span>
@@ -785,14 +788,14 @@ function userSearch() {
 
             <td x-show="columns.owner" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">{{template "user_link" (dict "Href" (printf "/users/%s" $username) "Name" $username "Class" "font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50")}}{{if contains $username "SUSPENDED_"}} <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Suspended</span>{{end}}</td>
 
-            <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-right">
-
-                <button type="button" class="domain-menu-btn inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8" aria-label="Actions for {{$domainURL}}" aria-expanded="false" data-domain="{{$domainURL}}" data-owner="{{$username}}" data-status="{{$status}}"{{if $locked}} data-locked{{end}}{{if index . "cloudflare"}} data-cloudflare{{end}} data-webserver="{{if eq $webserver "apache"}}Apache{{else if eq $webserver "nginx"}}NGINX{{else if eq $webserver "openresty"}}OpenResty{{else if or (eq $webserver "openlitespeed") (eq $webserver "litespeed")}}OpenLiteSpeed{{else}}Main{{end}}" aria-haspopup="menu">
-                <svg class="remixicon size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M4.5 10.5C3.675 10.5 3 11.175 3 12C3 12.825 3.675 13.5 4.5 13.5C5.325 13.5 6 12.825 6 12C6 11.175 5.325 10.5 4.5 10.5ZM19.5 10.5C18.675 10.5 18 11.175 18 12C18 12.825 18.675 13.5 19.5 13.5C20.325 13.5 21 12.825 21 12C21 11.175 20.325 10.5 19.5 10.5ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg>
-                </button>
-
-            </td>
-
+                            <td class="op-act">
+                                <div class="op-acts">
+                                    <a href="{{if hasSuffix $domainURL ".onion"}}http{{else}}https{{end}}://{{$domainURL}}" target="_blank" rel="noopener" aria-label="Open {{$domainURL}}">Open site</a>
+                                    {{if hasModule $root.EnabledModules "dns"}}<a href="/domains/dns/{{$domainURL}}" aria-label="DNS records of {{$domainURL}}">DNS</a>{{end}}
+                                    <a href="/users/{{$username}}" aria-label="Account of {{$domainURL}}">Account</a>
+                                    <button type="button" class="domain-menu-btn" aria-label="Actions for {{$domainURL}}" aria-expanded="false" data-domain="{{$domainURL}}" data-owner="{{$username}}" data-status="{{$status}}"{{if $locked}} data-locked{{end}}{{if index . "cloudflare"}} data-cloudflare{{end}} data-webserver="{{if eq $webserver "apache"}}Apache{{else if eq $webserver "nginx"}}NGINX{{else if eq $webserver "openresty"}}OpenResty{{else if or (eq $webserver "openlitespeed") (eq $webserver "litespeed")}}OpenLiteSpeed{{else}}Main{{end}}" aria-haspopup="menu">More</button>
+                                </div>
+                            </td>
                         </tr>
 {{end}}
 
@@ -812,6 +815,7 @@ function userSearch() {
 
                     </tbody>
                 </table>
+                {{template "list_pager" .Pager}}
 {{template "bulk_bar" .}}
 
 <!-- one actions menu shared by all rows, filled in from the clicked row's button -->
@@ -939,7 +943,7 @@ function userSearch() {
 
                 <div class="fixed inset-x-0 bottom-8 mx-auto flex w-fit items-center"></div>
             </div>
-            <div class="px-4 py-3 sm:px-6 lg:px-8 flex items-center justify-between">
+            <div data-list-count class="px-4 py-3 sm:px-6 lg:px-8 flex items-center justify-between">
                 <div></div>
                 <div class="flex items-center gap-x-6 lg:gap-x-8">
                     <p class="text-sm tabular-nums text-gray-500 dark:text-gray-500">Showing <span class="font-medium text-gray-900 dark:text-gray-50" x-text="count"></span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{len .Domains}}</span></p>
@@ -1139,7 +1143,7 @@ function domainsTable() {
             hsts: false,
             ratelimit: false,
             waf: true,
-            owner: true
+            owner: false
         },
         count: document.querySelectorAll('#domains_table tr.user-row').length,
 

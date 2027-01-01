@@ -12,8 +12,10 @@
         {{template "chrome_flashes" .}}
 
 <div id="error-page" class="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
-    <h1 id="error-code" class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.ErrorCode}}</h1>
+    {{if bold}}{{template "notif_objects"}}<svg class="op-err" data-tone="{{if .NotFound}}info{{else}}bad{{end}}" aria-hidden="true"><use href="#no-{{if eq .ErrorCode 403}}lock{{else if eq .ErrorCode 404}}globe{{else}}lamp{{end}}"/></svg>{{end}}
+    <h1 id="error-code" class="text-lg font-semibold text-gray-900 dark:text-gray-50">{{.Title}}</h1>
     <p class="mt-1 max-w-md text-sm text-gray-500 dark:text-gray-500" style="overflow-wrap:anywhere">{{.ErrorMessage}}</p>
+    <p class="op-err-no mt-1 text-xs tabular-nums text-gray-500">Error {{.ErrorCode}}</p>
     <div class="mt-6 flex flex-wrap justify-center gap-3">
         {{if .NotFound}}<a href="/dashboard" class="relative inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-black bg-black text-white hover:bg-gray-800 dark:border-gray-50 dark:bg-gray-50 dark:text-gray-900">Open dashboard</a>
         <button type="button" id="error-back" hidden onclick="history.back()" class="relative inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium shadow-xs border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900">Go back</button>

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gorilla/csrf"
 
@@ -215,10 +216,13 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 	if domainConfMissingOrEmpty(domainName) {
 		if setting, k, found := caddyfileDomainSSLInfo(domainName); found {
 			currentSetting, keys = setting, k
+			files, leaf := splitCertFiles(keys)
 			webtemplates.Render(w, "domains_ssl.html", mergeChrome(map[string]interface{}{
 				"DomainName":     domainName,
 				"CurrentSetting": currentSetting,
 				"Keys":           keys,
+				"Files":          files,
+				"Cert":           describeCert(leaf, time.Now()),
 				"CSRFToken":      csrf.Token(r),
 				"Flashes":        auth.PopFlashes(w, r, h.Sessions),
 			}, r, "SSL for "+domainName))
@@ -243,10 +247,13 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 		auth.AddFlash(w, r, h.Sessions, strings.TrimSpace(statusStderr), "error")
 	}
 
+	files, leaf := splitCertFiles(keys)
 	webtemplates.Render(w, "domains_ssl.html", mergeChrome(map[string]interface{}{
 		"DomainName":     domainName,
 		"CurrentSetting": currentSetting,
 		"Keys":           keys,
+		"Files":          files,
+		"Cert":           describeCert(leaf, time.Now()),
 		"CSRFToken":      csrf.Token(r),
 		"Flashes":        auth.PopFlashes(w, r, h.Sessions),
 	}, r, "SSL for "+domainName))

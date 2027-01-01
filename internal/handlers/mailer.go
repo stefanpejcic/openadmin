@@ -387,7 +387,7 @@ var emailSeverityStyle = map[string][2]string{
 	"critical": {"Critical", "#dc2626"},
 	"warning":  {"Warning", "#ca8a04"},
 	"resolved": {"Resolved", "#059669"},
-	"info":     {"Info", "#2563eb"},
+	"info":     {"Info", "#737373"},
 }
 
 func parseEmailNotificationItems(raw string) []emailNotificationItem {
@@ -541,7 +541,12 @@ func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
 		counts := getCountsFromDBForMailer(m.MySQL)
 		cpuUsage, _ := mailerCPUUsageRun()
 		summary, days := dailyReportSummary(m.MySQL, serverHostname)
+		var traffic *summaryTrafficView
+		if summary != nil {
+			traffic = combinedTraffic(days, summary.Date, time.Now())
+		}
 		emailTemplate, renderErr = webtemplates.RenderToString("email_daily_system_report.html", map[string]interface{}{
+			"Traffic":                  traffic,
 			"Title":                    subject,
 			"Message":                  messageContent,
 			"Hostname":                 serverHostname,
@@ -559,8 +564,9 @@ func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
 			"APIRequestsReceivedToday": countAPIRequestsReceivedToday(),
 		})
 	case strings.Contains(messageContent, "OpenPanel URL"):
+		login, loginURL := parseEmailLogin(messageContent)
 		emailTemplate, renderErr = webtemplates.RenderToString("email_new_user.html", map[string]interface{}{
-			"Title": subject, "Message": messageContent, "Hostname": serverHostname,
+			"Title": subject, "Message": messageContent, "Hostname": serverHostname, "Login": login, "LoginURL": loginURL,
 		})
 	// type=user comes from OpenPanel and opencli for emails meant for the panel user, the text match is for older senders
 	case r.PostFormValue("type") == "user" || strings.Contains(messageContent, "changed for account") || strings.Contains(messageContent, "login from"):

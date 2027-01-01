@@ -5,12 +5,12 @@
 
     const root = document.documentElement;
     const dark = root.classList.contains('dark');
-    const menuColor = dark || localStorage.getItem('color-theme') === 'split' ? 'var(--color-gray-950)' : menu;
-    const formColor = dark ? '#121212' : '#fff';
+    const menuColor = '#0b0b0b';
+    const formColor = dark ? '#0b0b0b' : '#f7f7f5';
     const onLogin = page === 'login';
     const isLogin = url => /^\/(login|reset_password)(\/|$)/.test(new URL(url).pathname);
     const time = share => Math.round(ms * share) + 'ms';
-    const LOGIN_HALF = 'clip-path: inset(0 0 0 50%);'; // only the side with the cubes
+    const LOGIN_HALF = 'clip-path: inset(0 0 0 42%);'; // only the side with the server
 
     const style = document.createElement('style');
     style.textContent = `
@@ -18,7 +18,7 @@
       @view-transition { navigation: auto; }
       ${onLogin ? '.login' : '#sidebar'} { view-transition-name: panel-left; }
       ${onLogin ? '.login-head > *' : '#logo_section .brand, #logo_section img, #rail-logo'} { view-transition-name: panel-logo; }
-      ::view-transition { background: ${dark ? '#1d1d1d' : '#f2f2f2'}; }
+      ::view-transition { background: ${dark ? '#0b0b0b' : '#f7f7f5'}; }
       ::view-transition-old(*), ::view-transition-new(*) { mix-blend-mode: normal; }
       ::view-transition-old(root) { ${onLogin ? '' : LOGIN_HALF} animation: move-out ${time(.6)} ease both; }
       ::view-transition-new(root) { ${onLogin ? LOGIN_HALF : ''} animation: move-in ${time(.6)} ${time(.3)} ease both; }

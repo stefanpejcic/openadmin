@@ -5,7 +5,8 @@
     const past = (window.recentUsage || []).filter(s => Date.now() + clock - Date.parse(s.ts.replace(' ', 'T')) < 6 * 36e5).slice(-POINTS);
 
     function chart(id, lines, unit, y) {
-        const th = opChart.theme(), ink = () => opChart.ink(), gray = () => opChart.rgb('gray');
+        const dark = () => document.documentElement.classList.contains('dark');
+        const th = { ...opChart.theme(), tick: dark() ? '#b3b3b3' : '#525252' }, ink = () => opChart.ink(), gray = () => opChart.rgb(dark() ? '163,163,163' : '115,115,115');
         const tooltip = opChart.tooltip();
         tooltip.callbacks = { label: c => c.dataset.label + ': ' + +c.parsed.y.toFixed(2) + unit };
         return new Chart(document.getElementById(id), {
@@ -14,7 +15,7 @@
                 labels: past.map(s => s.ts.slice(11, 16)),
                 datasets: lines.map(([label, pick, dash], i) => ({
                     label, data: past.map(pick), borderColor: i ? gray : ink, pointHoverBackgroundColor: i ? gray : ink, borderDash: dash || [],
-                    borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: 'monotone',
+                    borderWidth: i ? 2 : 2.5, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: 'monotone',
                     fill: lines.length === 1 ? 'start' : false, backgroundColor: lines.length === 1 ? opChart.fade : (i ? gray : ink)
                 }))
             },
@@ -42,6 +43,7 @@
         const box = document.querySelector(`[data-tile="${key}"]`), ring = box.querySelector('[data-usage-ring]');
         box.querySelector('[data-usage-value]').textContent = Math.round(percent) + '%';
         ring.setAttribute('stroke-dasharray', Math.min(100, percent) + ' 100');
+        box.dataset.tone = percent >= 90 ? 'full' : percent >= 70 ? 'warm' : '';
         ring.setAttribute('class', percent >= 90 ? 'stroke-red-500' : percent >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
     }
 

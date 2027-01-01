@@ -18,13 +18,16 @@
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Log viewer</h1>
                     <p class="text-sm text-gray-500 dark:text-gray-500">View, download or empty system log files.</p>
                 </div>
-                <div class="flex flex-none flex-wrap items-center gap-2 sm:justify-end">
+            </div>
+    </header>
+    </div>
 
 
 
-        <div class="flex flex-wrap items-center gap-2">
-            <div>
-                <select id="log-select" aria-label="Log file" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full truncate">
+<div class="log-page">
+    <div class="log-term" id="log-term" data-state="start">
+        <div class="log-bar">
+            <select id="log-select" aria-label="Log file" class="log-sel">
                     <option disabled selected value>Select a log file</option>
                     <optgroup label="OpenAdmin logs">
                         {{range .OpenAdminLogs}}<option value="{{.Name}}">{{.Name}} ({{.Path}})</option>{{end}}
@@ -38,9 +41,7 @@
                         {{range .OtherLogs}}<option value="{{.Name}}">{{.Name}} ({{.Path}})</option>{{end}}
                     </optgroup>
                 </select>
-            </div>
-            <div>
-                <select id="lines-select" aria-label="Lines" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] w-full truncate">
+            <label class="log-lines"><span>Lines</span> <select id="lines-select" aria-label="Lines" class="log-sel">
                     <option disabled selected value>Lines</option>
                     <option value="20">20</option>
                     <option value="100">100</option>
@@ -48,38 +49,42 @@
                     <option selected value="1000">1000</option>
                     <option value="2000">2000</option>
                     <option value="999999">All</option>
-                </select>
+                </select></label>
+            <span class="log-grow"></span>
+            <div class="log-has">
+                <input type="search" id="log-filter" aria-label="Filter lines" placeholder="Filter lines">
+                <button type="button" data-level="error" aria-pressed="false" hidden></button>
+                <button type="button" data-level="warn" aria-pressed="false" hidden></button>
+                <button type="button" id="log-wrap" aria-pressed="true">Wrap</button>
+                <button type="button" id="log-copy">Copy</button>
             </div>
         </div>
-
-
-
-                </div>
-            </div>
-    </header>
-    </div>
-
-
-
-<div>
-
-    <div class="px-4 pt-6 sm:px-6 lg:px-8">
-        <pre id="log-content" class="max-h-[70vh] overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 font-mono text-xs leading-5 text-gray-700 dark:border-gray-800 dark:bg-gray-900/40 dark:text-gray-300">Select a log file to view its content here.</pre>
-    </div>
-
-    <div id="tour-log-actions" class="flex flex-wrap items-center justify-end gap-2 px-4 py-4 sm:px-6 lg:px-8">
-        <div id="logs-tip" class="hidden flex gap-3 rounded-md bg-blue-50 p-4 text-sm text-blue-900 dark:bg-blue-950/70 dark:text-blue-500 sm:mr-auto" role="status"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 11V17H13V11H11ZM11 7V9H13V7H11Z"></path></svg><span id="logs-tip-text">Here is something that you might like to know.</span>
+        <div class="log-screen" id="log-screen" tabindex="0" role="region" aria-label="Log content">
+            <button type="button" id="log-earlier" hidden>Show earlier lines</button>
+            <svg class="log-art" viewBox="0 0 120 84" width="150" height="105" fill="none" aria-hidden="true"><path d="M60 4 112 34 60 64 8 34z" fill="#2b2b2b" stroke="#6b6b6b"/><path d="M8 34v10l52 30V64zM112 34v10L60 74V64z" fill="#1a1a1a" stroke="#4a4a4a"/><path d="m34 34 26-15M43 39l33-19M52 44l20-11.500" stroke="#7a7a7a" stroke-width="3" stroke-linecap="round" class="log-ink"/><circle cx="17" cy="45" r="2" class="log-led"/></svg>
+            <pre id="log-content">Select a log file to view its content here.</pre>
+            <p id="log-note"></p>
         </div>
-        <button type="button" id="truncate-btn" class="hidden relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-red-600 text-white shadow-xs hover:bg-red-700 disabled:bg-red-300 dark:bg-red-700 dark:hover:bg-red-600 dark:disabled:bg-red-950 dark:disabled:text-red-400">
-            Delete
-        </button>
-        <button type="button" id="download-btn" class="hidden relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600" onclick="downloadLog()">
-            Download
-        </button>
+        <button type="button" id="log-newest" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg> Newest</button>
+        <div class="log-foot" id="tour-log-actions">
+            <span id="log-count" role="status"></span>
+            <span class="log-grow"></span>
+            <button type="button" id="download-btn" class="hidden" onclick="downloadLog()"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg> Download</button>
+            <button type="button" id="truncate-btn" class="hidden">Delete</button>
+        </div>
+    </div>
+    <div class="log-list" id="log-list">
+        {{range .Cards}}{{if .Cards}}
+        <section>
+            <h2>{{.Name}}</h2>
+            {{range .Cards}}<a href="{{if .Href}}{{.Href}}{{else}}/services/logs?log_name={{.Value}}{{end}}"{{if .Value}} data-log="{{.Value}}"{{end}}{{if .Empty}} class="is-empty"{{end}}><b>{{.Name}}</b><span>{{.Note}}</span><small>{{.Path}}</small></a>
+            {{end}}
+        </section>
+        {{end}}{{end}}
     </div>
 </div>
 
-<script src="/static/pages/services_logs.js" defer></script>
+<script src="{{asset "/static/pages/services_logs.js"}}" defer></script>
 
     </main>
 

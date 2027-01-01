@@ -32,45 +32,36 @@
             <p class="min-w-0">{{.Error}}</p>
         </div>
         {{end}}
-        <form data-warn-unsaved method="POST" x-data="{ q: '', matches: null,
-            filter() {
-                const sel = this.$refs.tz, q = this.q.trim().toLowerCase().replace(/\s+/g, '_');
-                let n = 0, first = null;
-                for (const o of sel.options) { const hit = !q || o.value.toLowerCase().includes(q); o.hidden = !hit; if (hit) { n++; first = first || o; } }
-                this.matches = q ? n : null;
-                if (q && first && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) sel.value = first.value;
-            } }">
+        <form method="POST" id="tz" data-current="{{.CurrentTimezone}}">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-            <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-    <div>
-        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Timezone</h2>
-        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Used by the host OS and the user panel.</p>
-    </div>
-    <div class="lg:col-span-2">
-<div class="max-w-md space-y-4">
+            <div class="tz-bar">
                 <div>
-                    <label for="timezone-search" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Find a timezone</label>
-                    <input type="search" id="timezone-search" x-model="q" @input="filter()" aria-controls="timezone" autocomplete="off" placeholder="City or region, e.g. Tbilisi" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2">
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500" aria-live="polite" x-show="matches !== null" x-cloak x-text="matches === 0 ? 'No timezone matches. Try a city name in English.' : (matches === 1 ? '1 match' : matches + ' matches')"></p>
+                    <h2>{{.Selected}}</h2>
+                    <p class="tz-time"><span data-time>{{.CurrentTime}}</span><small data-sec></small></p>
+                    <p data-date></p>
                 </div>
-                <div>
-                    <label for="timezone" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Timezone</label>
-                    <select name="timezone" id="timezone" x-ref="tz" {{if .FieldError}}aria-invalid="true" aria-describedby="timezone-error"{{end}} class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-950/50 dark:[color-scheme:dark] mt-2 w-full">
-                        {{range .AvailableTimezones}}
-                        <option value="{{.}}" {{if eq . $.Selected}}selected{{end}}>{{.}}</option>
+                <div class="tz-find">
+                    <label for="timezone-search">Find a timezone</label>
+                    <input type="search" id="timezone-search" autocomplete="off" placeholder="City, region or UTC offset">
+                    <ul></ul>
+                    <p data-none role="status" hidden>No timezone matches. Try a city name in English.</p>
+                    <select name="timezone" id="timezone" class="sr-only" tabindex="-1" aria-label="Timezone"{{if .FieldError}} aria-invalid="true" aria-describedby="timezone-error"{{end}}>
+                        {{range .AvailableTimezones}}<option value="{{.}}" {{if eq . $.Selected}}selected{{end}}>{{.}}</option>
                         {{end}}
                     </select>
-                    {{with .FieldError}}<p id="timezone-error" class="mt-1.5 text-xs text-red-600 dark:text-red-400">{{.}}</p>{{end}}
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-500">Current timezone: <span class="font-medium text-gray-900 dark:text-gray-50">{{.CurrentTimezone}}</span>{{with .CurrentTime}}, now {{.}}{{end}}</p>
+                    {{with .FieldError}}<p id="timezone-error" class="text-red-600 dark:text-red-400">{{.}}</p>{{end}}
                 </div>
-                <p class="text-xs text-gray-500 dark:text-gray-500">After changing it, restart the server, or at least the OpenAdmin and cron services: <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">systemctl restart admin cron</code></p>
-            </div>
+                <div class="tz-go">
+                    <p data-diff aria-live="polite"></p>
+                    <button type="submit">Change timezone</button>
                 </div>
-</div>
-<div class="mt-6 flex items-center justify-end gap-2 border-t border-gray-200 pt-6 dark:border-gray-800">
-                <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Change timezone</button>
             </div>
+            <svg viewBox="0 0 1000 430" role="img" aria-label="World map, a click picks the nearest city"></svg>
         </form>
+        <p class="tz-note">Current timezone: <b>{{.CurrentTimezone}}</b>{{with .CurrentTime}}, now {{.}}{{end}}</p>
+        <p class="tz-note">After changing it, restart the server, or at least the OpenAdmin and cron services: <code>systemctl restart admin cron</code></p>
+        <script src="{{asset "/static/pages/timezone-data.js"}}"></script>
+        <script src="{{asset "/static/pages/timezone.js"}}"></script>
     </div>
 </div>
     </main>

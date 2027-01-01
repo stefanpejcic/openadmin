@@ -55,7 +55,7 @@
 {{if .StatusError}}
 <div class="mx-4 mt-4 sm:mx-6 lg:mx-8 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
-    <p>Couldn't read the rate limits, <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">opencli domains-ratelimit</code> is missing or failed. Update opencli and try again.</p>
+    <p>{{if $.IsReseller}}The rate limits can't be read right now. Try again later or ask your provider.{{else}}Couldn't read the rate limits, <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[0.8125em] text-gray-900 dark:bg-gray-800 dark:text-gray-50">opencli domains-ratelimit</code> is missing or failed. Update opencli and try again.{{end}}</p>
 </div>
 {{end}}
 
@@ -142,44 +142,43 @@
             <input type="hidden" name="domain" :value="edit.domain">
             <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-900">
                 <h3 id="domains-ratelimit-dialog-1-title" class="text-base font-semibold text-gray-900 dark:text-gray-50">Rate limit for <span x-text="edit.domain"></span></h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Requests per minute, visitors above the limit get HTTP 429 until the minute passes.</p>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Most requests in one minute. Above that, visitors get error 429 until the minute passes.</p>
             </div>
             <div class="space-y-4 px-6 py-4">
-                <fieldset class="space-y-2 text-sm text-gray-900 dark:text-gray-50">
+                <fieldset class="grid gap-2">
                     <legend class="sr-only">Limit</legend>
-                    <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="mode" value="default" x-model="edit.mode"> Server default <span class="text-gray-500 dark:text-gray-500">({{.Status.Default.PerIP}}/min per IP, {{.Status.Default.PerSite}}/min per domain)</span></label>
-                    <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="mode" value="custom" x-model="edit.mode"> Custom limits</label>
-                    <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="mode" value="off" x-model="edit.mode"> No limits</label>
+                    <label class="ua-card rl-opt"><input type="radio" name="mode" value="default" x-model="edit.mode"><i class="ua-dot" aria-hidden="true"></i><span class="ua-name"><strong>Server default</strong><small>{{with .Status.Default}}{{if .PerIP}}{{.PerIP}} per visitor IP{{else}}No limit per visitor IP{{end}}, {{if .PerSite}}{{.PerSite}} for the whole domain{{else}}no limit for the whole domain{{end}}{{end}}</small></span></label>
+                    <label class="ua-card rl-opt"><input type="radio" name="mode" value="custom" x-model="edit.mode"><i class="ua-dot" aria-hidden="true"></i><span class="ua-name"><strong>Custom limits</strong><small>Only for this domain, 0 is no limit</small></span>
+                        <span class="rl-in" x-show="edit.mode === 'custom'">
+                            <span><span id="edit_per_ip_label">One visitor IP</span><input id="edit_per_ip" aria-labelledby="edit_per_ip_label" type="number" min="0" step="1" name="per_ip" x-model="edit.per_ip"></span>
+                            <span><span id="edit_per_site_label">The whole domain</span><input id="edit_per_site" aria-labelledby="edit_per_site_label" type="number" min="0" step="1" name="per_site" x-model="edit.per_site"></span>
+                            <p x-show="over()" x-text="over()" role="status"></p>
+                        </span></label>
+                    <label class="ua-card rl-opt"><input type="radio" name="mode" value="off" x-model="edit.mode"><i class="ua-dot" aria-hidden="true"></i><span class="ua-name"><strong>No limits</strong><small>Every request gets through</small></span></label>
                 </fieldset>
-                <div x-show="edit.mode === 'custom'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                        <label for="edit_per_ip" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Per visitor IP <span class="font-normal text-gray-500 dark:text-gray-500">(requests/min)</span></label>
-                        <input id="edit_per_ip" type="number" min="0" step="1" name="per_ip" x-model="edit.per_ip" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2 tabular-nums">
-                    </div>
-                    <div>
-                        <label for="edit_per_site" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Per domain <span class="font-normal text-gray-500 dark:text-gray-500">(requests/min)</span></label>
-                        <input id="edit_per_site" type="number" min="0" step="1" name="per_site" x-model="edit.per_site" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2 tabular-nums">
-                    </div>
-                </div>
-                <div class="rounded-md border border-gray-200 p-3 text-sm dark:border-gray-800">
-                    <p class="font-medium text-gray-900 dark:text-gray-50">Last 24h</p>
+                <div>
+                    <p class="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-50">Last 24 hours</p>
                     <template x-if="stat(edit.domain).requests !== undefined">
-                        <div class="mt-1 tabular-nums text-gray-600 dark:text-gray-400">
-                            <p><span x-text="stat(edit.domain).requests"></span> requests, busiest minute <span x-text="stat(edit.domain).peak_minute"></span> for the domain and <span x-text="stat(edit.domain).peak_ip_minute"></span> from one IP, <span x-text="stat(edit.domain).blocked"></span> blocked.</p>
+                        <div>
+                            <dl class="rl-now">
+                                <div><dt>Requests</dt><dd x-text="stat(edit.domain).requests"></dd></div>
+                                <div><dt>Busiest minute</dt><dd x-text="stat(edit.domain).peak_minute"></dd></div>
+                                <div><dt>From one IP</dt><dd x-text="stat(edit.domain).peak_ip_minute"></dd></div>
+                                <div><dt>Blocked</dt><dd x-text="stat(edit.domain).blocked"></dd></div>
+                            </dl>
                             <template x-if="(stat(edit.domain).top_blocked || []).length">
-                                <div class="mt-2">
-                                    <p class="text-xs font-medium text-gray-900 dark:text-gray-50">Most blocked IPs</p>
-                                    <ul class="mt-1 space-y-0.5 text-xs tabular-nums">
+                                <div class="mt-4 text-sm">
+                                    <p class="text-gray-500">Most blocked IPs, the <a href="/security/firewall" class="text-blue-500 hover:underline hover:underline-offset-4">firewall</a> can block them completely</p>
+                                    <ul class="mt-1.5 space-y-1 tabular-nums">
                                         <template x-for="b in stat(edit.domain).top_blocked" :key="b.ip">
-                                            <li><span x-text="b.ip"></span>: <span x-text="b.count"></span> times</li>
+                                            <li class="flex justify-between gap-4 text-gray-900 dark:text-gray-50"><span x-text="b.ip"></span><span x-text="b.count"></span></li>
                                         </template>
                                     </ul>
-                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Scrapers or attackers can be blocked outright in the <a href="/security/firewall" class="text-blue-500 hover:underline hover:underline-offset-4">firewall</a>.</p>
                                 </div>
                             </template>
                         </div>
                     </template>
-                    <p x-show="stat(edit.domain).requests === undefined" class="mt-1 text-gray-500 dark:text-gray-500">No usage data yet.</p>
+                    <p x-show="stat(edit.domain).requests === undefined" class="text-sm text-gray-500 dark:text-gray-500">No visits counted yet.</p>
                 </div>
             </div>
             <div class="flex flex-col-reverse gap-2 border-t border-gray-200 px-6 py-4 sm:flex-row sm:justify-end dark:border-gray-900">
@@ -201,6 +200,13 @@ function rateLimitPage() {
         loading: false,
         statsError: '',
         edit: null,
+        // says it when the last day already had more than the limit being typed
+        over() {
+            const s = this.stat(this.edit.domain), ip = +this.edit.per_ip, all = +this.edit.per_site;
+            if (ip > 0 && s.peak_ip_minute > ip) return `One IP already sent ${s.peak_ip_minute} in a minute, it would be stopped.`;
+            if (all > 0 && s.peak_minute > all) return `The domain already had ${s.peak_minute} in a minute, visitors would be stopped.`;
+            return '';
+        },
         showDefault: window.location.hash === '#default',
         // opened for one domain, its numbers come first and the rest follow
         start(domain, row) {

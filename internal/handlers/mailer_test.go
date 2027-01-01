@@ -239,7 +239,7 @@ func TestServeSendEmailSuccessNewUserPlainText(t *testing.T) {
 	if !strings.Contains(gotSubject, "Welcome") {
 		t.Fatalf("expected subject embedded in message title, got %q", gotSubject)
 	}
-	if !strings.Contains(gotBody, "OpenPanel URL") {
+	if !strings.Contains(gotBody, "Password") || !strings.Contains(gotBody, "secret") || !strings.Contains(gotBody, `href="http://x"`) {
 		t.Fatalf("expected rendered template to include the message, got %s", truncate(gotBody))
 	}
 }

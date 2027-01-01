@@ -52,11 +52,7 @@ func (c *Cluster) RequireLicense(next http.HandlerFunc) http.HandlerFunc {
 // ServePage handles GET /server/cluster
 func (c *Cluster) ServePage(w http.ResponseWriter, r *http.Request) {
 	st := c.Manager.State()
-	inCluster := st.Role == cluster.RoleMaster || st.Role == cluster.RoleSlave
-	// a code that was just made has to be seen
-	hasCode := r.URL.Query().Get("code") != "" || r.URL.Query().Get("invite") != ""
 	data := map[string]interface{}{
-		"Intro":    showIntro(r, "multi-server", !inCluster && !hasCode, inCluster),
 		"Role":     st.Role,
 		"Licensed": c.Licensed != nil && c.Licensed(),
 		"JoinCode": r.URL.Query().Get("code"),

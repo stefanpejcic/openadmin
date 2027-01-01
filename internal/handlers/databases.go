@@ -401,6 +401,7 @@ type databasesPageData struct {
 	Failed        []databaseUser
 	CheckedAt     string
 	PHPMyAdmin    bool // phpmyadmin module is on, shows the per-database link
+	Gavran        string // where Gavran opens a database of this engine in the panel, empty when it is off
 	UserCount     int
 	TotalSize     string
 	TotalBytes    int64
@@ -480,6 +481,7 @@ func (d *Databases) render(w http.ResponseWriter, r *http.Request, engine, base 
 	webtemplates.Render(w, "databases.html", databasesPageData{
 		Chrome:        chrome,
 		PHPMyAdmin:    engine == "mysql" && hasModule(chrome.EnabledModules, "phpmyadmin"),
+		Gavran:        gavranDatabasePath(engine, chrome.EnabledModules),
 		Engine:        engine,
 		Base:          base,
 		Databases:     rows,

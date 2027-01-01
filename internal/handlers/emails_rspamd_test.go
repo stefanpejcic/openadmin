@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 type rspamdFake struct {
@@ -305,5 +306,26 @@ func TestRspamdOnMakesThePasswordForTheCluster(t *testing.T) {
 	}
 	if !RspamdOn() || loaded != 1 {
 		t.Error("not ready on the next ask")
+	}
+}
+
+func TestRspamdNotApplied(t *testing.T) {
+	setupRspamd(t, "ENABLE_RSPAMD=1\n")
+	old, env := rspamdContainerEnvRun, "ENABLE_CLAMAV=0\nENABLE_RSPAMD=0\n"
+	rspamdContainerEnvRun = func() (string, error) { return env, nil }
+	t.Cleanup(func() { rspamdContainerEnvRun = old })
+	if rspamdNotApplied() {
+		t.Error("the restart is still under way")
+	}
+	past := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(EmailsMailserverEnvFile, past, past); err != nil {
+		t.Fatal(err)
+	}
+	if !rspamdNotApplied() {
+		t.Error("container with the old settings isn't noticed")
+	}
+	env = "ENABLE_RSPAMD=1\n"
+	if rspamdNotApplied() {
+		t.Error("container has the new settings")
 	}
 }

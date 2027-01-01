@@ -15,20 +15,8 @@ var UIPrefDB *admindb.DB
 
 // uiPrefValues are the small choices a page can save for the signed-in admin, an empty value is the default
 var uiPrefValues = map[string]string{
-	"intro_dns-cluster":  "1",
-	"intro_multi-server": "1",
-	"intro_migrate":      "1",
-	"intro_bot-control":  "1",
-	"intro_resellers":    "1",
-	"intro_crowdsec":     "1",
-	"intro_imunify":      "1",
-	"intro_email":        "1",
-	"intro_ftp":          "1",
-	"intro_rspamd":       "1",
-	"intro_waf":          "1",
-	"intro_csf":          "1",
-	"disk_style":         "hdd",
-	"io_style":           "rings",
+	"disk_style": "hdd",
+	"io_style":   "rings",
 }
 
 // UIPref is an admin's saved choice, a cluster master also puts its own into the pages of its other servers
@@ -49,25 +37,6 @@ func uiPref(r *http.Request, key string) string {
 		return ""
 	}
 	return UIPref(u.ID, key)
-}
-
-// showIntro says if a page explains what it's for, off is when it isn't in use yet and on when it is, seen in use it never comes back
-func showIntro(r *http.Request, id string, off, on bool) bool {
-	u := auth.CurrentUser(r)
-	if UIPrefDB == nil || u == nil || u.Role == "reseller" || (!off && !on) {
-		return false
-	}
-	key := "intro_" + id
-	if UIPref(u.ID, key) != "" {
-		return false
-	}
-	if on {
-		if err := UIPrefDB.SetPref(u.ID, key, uiPrefValues[key]); err != nil {
-			log.Printf("ui pref %s: %v", key, err)
-		}
-		return false
-	}
-	return true
 }
 
 // HandleUIPref handles POST /ui/pref with {"key", "value"}

@@ -1,21 +1,19 @@
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f9fafb;padding:1.5rem;border-radius:6px;">
-  <div style="background:#fff;border:1px solid #e5e7eb;border-radius:6px;margin:0 auto;max-width:600px;padding:40px;">
-    <h1 style="color:#111827;font-size:20px;font-weight:600;">{{.Title}}</h1>
-    {{if .Items}}
-    {{range .Items}}
-    <div style="border-left:4px solid {{.Color}};background:#f9fafb;padding:10px 14px;margin:0 0 16px;">
-      <p style="margin:0 0 4px;color:{{.Color}};font-size:11px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">{{.Label}}</p>
-      <p style="margin:0 0 6px;color:#111827;font-size:15px;font-weight:600;">{{.Title}}</p>
-      <pre style="white-space:pre-wrap;color:#374151;font-size:13px;line-height:20px;font-family:inherit;margin:0;">{{.Message}}</pre>
+<div style="font-family:Geist,Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f1f1ef;padding:32px 12px;color:#171717;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
+    <div style="background:#111111;padding:30px 32px 32px;">
+      <p style="margin:0 0 10px;font-size:13px;line-height:18px;color:#a3a3a3;">{{.Hostname}}</p>
+      <h1 style="margin:0;font-size:28px;line-height:33px;font-weight:600;letter-spacing:-0.03em;color:#fafafa;">{{.Title}}</h1>
     </div>
-    {{end}}
-    {{else}}
-    <pre style="white-space:pre-wrap;color:#111827;font-size:14px;line-height:24px;font-family:inherit;">{{.Message}}</pre>
-    {{end}}
-    <div style="text-align:center;margin:24px 0;">
-      <a href="{{.AdminURL}}notifications" style="background:#3b82f6;border-radius:6px;color:#fff;display:inline-block;font-size:12px;font-weight:500;line-height:50px;text-align:center;text-decoration:none;width:200px;">See More Details</a>
+    <div style="padding:28px 32px 32px;">
+      {{if .Items}}{{range $i, $n := .Items}}{{with $n}}
+      <div style="padding:{{if $i}}20px{{else}}0{{end}} 0 20px;{{if $i}}border-top:1px solid #e7e7e4;{{end}}">
+        <p style="margin:0 0 6px;font-size:13px;line-height:18px;color:#525252;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:{{.Color}};margin-right:7px;"></span>{{.Label}}</p>
+        <p style="margin:0 0 4px;font-size:16px;line-height:22px;font-weight:600;letter-spacing:-0.01em;color:#171717;">{{.Title}}</p>
+        <p style="margin:0;font-size:14px;line-height:22px;color:#525252;white-space:pre-wrap;">{{.Message}}</p>
+      </div>{{end}}{{end}}
+      {{else}}<p style="margin:0;font-size:14px;line-height:22px;color:#525252;white-space:pre-wrap;">{{.Message}}</p>{{end}}
+      <p style="margin:{{if .Items}}4px{{else}}24px{{end}} 0 0;"><a href="{{.AdminURL}}notifications" style="display:inline-block;background:#111111;border-radius:9px;color:#fafafa;font-size:14px;line-height:20px;font-weight:600;padding:11px 18px;text-decoration:none;">Open notifications</a></p>
     </div>
-    <hr style="border:none;border-top:1px solid #e5e7eb;margin:26px 0;">
-    <p style="color:#6b7280;font-size:12px;">Sentinel Monitoring service running on OpenPanel server: <strong>{{.Hostname}}</strong></p>
   </div>
+  <p style="max-width:600px;margin:18px auto 0;padding:0 32px;box-sizing:border-box;font-size:12px;line-height:18px;color:#737373;">Sent by Sentinel on <strong style="font-weight:600;color:#525252;">{{.Hostname}}</strong>. <a href="{{.AdminURL}}settings/notifications" style="color:#525252;">Choose what you get</a></p>
 </div>

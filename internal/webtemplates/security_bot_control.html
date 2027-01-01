@@ -16,7 +16,7 @@
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div class="min-w-0 grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">AI &amp; bot control</h1>
-                    {{if .Intro}}<p data-intro-on class="text-sm text-gray-500 dark:text-gray-500">Off. AI crawlers can read every site.</p>{{end}}<p data-intro-off class="text-sm text-gray-500 dark:text-gray-400">Choose what AI crawlers can do on each site. Search engines aren't affected.</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Choose what AI crawlers can do on each site. Search engines aren't affected.</p>
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center gap-2">
                     {{if .ModuleEnabled}}
@@ -42,10 +42,10 @@
             </div>
         </header>
     </div>
-{{template "intro_bot-control" .}}
 
 
-    <div data-intro-off class="px-4 py-6 sm:px-6 lg:px-8">
+
+    <div class="px-4 py-6 sm:px-6 lg:px-8">
     {{template "section_menu"}}
         <div class="max-w-7xl space-y-6">
 
@@ -97,12 +97,12 @@
                 </div>
                 <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
                     <dt class="text-sm text-gray-500 dark:text-gray-400">AI crawler hits</dt>
-                    <dd class="mt-1 text-lg font-semibold tabular-nums text-yellow-700 dark:text-yellow-500" data-cluster-sum="bot-ai">{{.Report.AIRequests}}</dd>
+                    <dd class="mt-1 text-lg font-semibold tabular-nums" data-cluster-sum="bot-ai">{{.Report.AIRequests}}</dd>
                     <dd class="mt-1 text-xs text-gray-500">GPTBot, ClaudeBot, Bytespider, etc.</dd>
                 </div>
                 <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
                     <dt class="text-sm text-gray-500 dark:text-gray-400">AI crawlers blocked / throttled</dt>
-                    <dd class="mt-1 text-lg font-semibold tabular-nums text-red-600 dark:text-red-400" data-cluster-sum="bot-blocked">{{.Report.BlockedCount}}</dd>
+                    <dd class="mt-1 text-lg font-semibold tabular-nums" data-cluster-sum="bot-blocked">{{.Report.BlockedCount}}</dd>
                     <dd class="mt-1 text-xs text-gray-500" title="403s and 429s for visitors that aren't AI crawlers come from the site's per-IP rate limit or the WAF, not from AI &amp; bot control">Other visitors: <span data-cluster-sum="bot-other">{{.Report.OtherBlocked}}</span> (site rate limit or WAF)</dd>
                 </div>
             </dl>
@@ -125,118 +125,117 @@
                     </form>
                 </div>
 
-                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    <div class="rounded-md border border-gray-200 dark:border-gray-800 overflow-hidden">
-                        <div class="border-b border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold dark:border-gray-800 dark:bg-gray-900">Top bots &amp; user-agents</div>
-                        <table class="w-full divide-y divide-gray-200 text-xs dark:divide-gray-800">
+                <div class="grid grid-cols-1 gap-x-12 gap-y-10 pg-pair">
+                    <div class="pg-list">
+                        <h3>Top bots &amp; user-agents</h3>
+                        <div class="overflow-x-auto"><table class="pg-table w-full caption-bottom text-sm">
                             <thead>
-                                <tr class="text-left text-gray-500">
-                                    <th class="px-3 py-2">Agent</th>
-                                    <th class="px-3 py-2">Category</th>
-                                    <th class="px-3 py-2 text-right">Hits</th>
-                                    <th class="px-3 py-2 text-right">Blocked</th>
+                                <tr class="text-left text-xs">
+                                    <th scope="col" class="px-4 py-2.5">Agent</th>
+                                    <th scope="col" class="px-4 py-2.5">Category</th>
+                                    <th scope="col" class="px-4 py-2.5 text-right">Hits</th>
+                                    <th scope="col" class="px-4 py-2.5 text-right">Blocked</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
                                 {{range .Report.TopBots}}
                                 <tr>
-                                    <td class="px-3 py-2 font-medium">{{.Name}} <span class="text-gray-400">({{.Operator}})</span></td>
-                                    <td class="px-3 py-2 text-gray-500">{{.Category}}</td>
-                                    <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{.Requests}} ({{.SharePct}}%)</td>
-                                    <td class="px-3 py-2 text-right font-mono whitespace-nowrap text-red-600 dark:text-red-400">{{.Blocked}}</td>
+                                    <td class="px-4 py-2.5 font-medium">{{.Name}} {{if and .Operator (ne .Operator "-")}}<small>{{.Operator}}</small>{{end}}</td>
+                                    <td class="px-4 py-2.5 text-gray-500">{{.Category}}</td>
+                                    <td class="px-4 py-2.5 text-right whitespace-nowrap tabular-nums"><span class="pg-use"><progress max="100" value="{{.SharePct}}" aria-hidden="true"></progress>{{.Requests}}<small>{{.SharePct}}%</small></span></td>
+                                    <td class="px-4 py-2.5 text-right whitespace-nowrap tabular-nums{{if not .Blocked}} pg-none{{end}}">{{.Blocked}}</td>
                                 </tr>
                                 {{else}}
                                 <tr><td colspan="4" class="px-3 py-4 text-center text-gray-500">No requests logged in this window.</td></tr>
                                 {{end}}
                             </tbody>
-                        </table>
+                        </table></div>
                     </div>
 
-                    <div class="rounded-md border border-gray-200 dark:border-gray-800 overflow-hidden">
-                        <div class="border-b border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold dark:border-gray-800 dark:bg-gray-900">Top networks &amp; ASNs</div>
-                        <table class="w-full divide-y divide-gray-200 text-xs dark:divide-gray-800">
+                    <div class="pg-list">
+                        <h3>Top networks &amp; ASNs</h3>
+                        <div class="overflow-x-auto"><table class="pg-table w-full caption-bottom text-sm">
                             <thead>
-                                <tr class="text-left text-gray-500">
-                                    <th class="px-3 py-2">Network</th>
-                                    <th class="px-3 py-2">ASN</th>
-                                    <th class="px-3 py-2 text-right">IPs</th>
-                                    <th class="px-3 py-2 text-right">Hits</th>
+                                <tr class="text-left text-xs">
+                                    <th scope="col" class="px-4 py-2.5">Network</th>
+                                    <th scope="col" class="px-4 py-2.5">ASN</th>
+                                    <th scope="col" class="px-4 py-2.5 text-right">IPs</th>
+                                    <th scope="col" class="px-4 py-2.5 text-right">Hits</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
                                 {{range .Report.TopNetworks}}
                                 <tr>
-                                    <td class="px-3 py-2 font-mono">{{.Network}}</td>
-                                    <td class="px-3 py-2 text-gray-500">{{.ASN}}</td>
-                                    <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{.UniqueIPs}}</td>
-                                    <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{.Requests}}</td>
+                                    <td class="px-4 py-2.5 font-medium tabular-nums whitespace-nowrap">{{.Network}}</td>
+                                    <td class="px-4 py-2.5 text-gray-500{{if eq .ASN "-"}} pg-none{{end}}">{{.ASN}}</td>
+                                    <td class="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">{{.UniqueIPs}}</td>
+                                    <td class="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">{{.Requests}}</td>
                                 </tr>
                                 {{else}}
                                 <tr><td colspan="4" class="px-3 py-4 text-center text-gray-500">No requests logged in this window.</td></tr>
                                 {{end}}
                             </tbody>
-                        </table>
+                        </table></div>
                     </div>
                 </div>
 
-                <div class="rounded-md border border-gray-200 dark:border-gray-800 overflow-hidden">
-                    <div class="border-b border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold dark:border-gray-800 dark:bg-gray-900">Top hit URLs</div>
-                    <table class="w-full divide-y divide-gray-200 text-xs dark:divide-gray-800">
+                <div class="pg-list">
+                    <h3>Top hit URLs</h3>
+                    <div class="overflow-x-auto"><table class="pg-table w-full caption-bottom text-sm">
                         <thead>
-                            <tr class="text-left text-gray-500">
-                                <th class="px-3 py-2">Target</th>
-                                <th class="px-3 py-2 text-right">Total hits</th>
-                                <th class="px-3 py-2 text-right">Bot hits</th>
-                                <th class="px-3 py-2 text-right">Blocked</th>
+                            <tr class="text-left text-xs">
+                                <th scope="col" class="px-4 py-2.5">Target</th>
+                                <th scope="col" class="px-4 py-2.5 text-right">Total hits</th>
+                                <th scope="col" class="px-4 py-2.5 text-right">Bot hits</th>
+                                <th scope="col" class="px-4 py-2.5 text-right">Blocked</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
                             {{range .Report.TopURLs}}
                             <tr>
-                                <td class="px-3 py-2 font-mono">{{.Target}}</td>
-                                <td class="px-3 py-2 text-right font-mono whitespace-nowrap">{{.Requests}}</td>
-                                <td class="px-3 py-2 text-right font-mono whitespace-nowrap text-yellow-700 dark:text-yellow-500">{{.BotRequests}}</td>
-                                <td class="px-3 py-2 text-right font-mono whitespace-nowrap text-red-600 dark:text-red-400">{{.Blocked}}</td>
+                                <td class="px-4 py-2.5 pg-url" title="{{.Target}}">{{.Target}}</td>
+                                <td class="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">{{.Requests}}</td>
+                                <td class="px-4 py-2.5 text-right whitespace-nowrap tabular-nums{{if not .BotRequests}} pg-none{{end}}">{{.BotRequests}}</td>
+                                <td class="px-4 py-2.5 text-right whitespace-nowrap tabular-nums{{if not .Blocked}} pg-none{{end}}">{{.Blocked}}</td>
                             </tr>
                             {{else}}
                             <tr><td colspan="4" class="px-3 py-4 text-center text-gray-500">No requests logged in this window.</td></tr>
                             {{end}}
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
             </section>
 
             <section class="space-y-3">
                 <h2 id="policies" data-section="Site policies" class="text-base font-semibold">Per-site AI crawler policies</h2>
-                {{template "list_pager" .Pager}}
-                <div class="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800">
-                    <table class="w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
-                        <thead class="bg-gray-50 dark:bg-gray-900 text-left text-xs text-gray-500">
+                <div class="pg-list overflow-x-auto">
+                    <table class="pg-keep pg-table w-full caption-bottom text-sm">
+                        <thead class="text-left text-xs">
                             <tr>
-                                <th class="px-4 py-2.5 font-medium">{{template "sort_header" (dict "Label" "Domain" "Key" "domain" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
-                                <th class="px-4 py-2.5 font-medium">{{template "sort_header" (dict "Label" "Owner" "Key" "owner" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
-                                <th class="px-4 py-2.5 text-right font-medium">{{template "sort_header" (dict "Label" (printf "Hits (%s)" .Report.Window) "Key" "hits" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
-                                <th class="px-4 py-2.5 text-right font-medium">{{template "sort_header" (dict "Label" "AI hits" "Key" "ai" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
-                                <th class="px-4 py-2.5 text-right font-medium">{{template "sort_header" (dict "Label" "Blocked" "Key" "blocked" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
-                                <th class="px-4 py-2.5 font-medium">{{template "sort_header" (dict "Label" "Policy" "Key" "policy" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
-                                <th class="px-4 py-2.5 text-right font-medium">Change policy</th>
+                                <th scope="col" class="px-4 py-2.5 font-medium">{{template "sort_header" (dict "Label" "Domain" "Key" "domain" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
+                                <th scope="col" class="px-4 py-2.5 font-medium">{{template "sort_header" (dict "Label" "Owner" "Key" "owner" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
+                                <th scope="col" class="px-4 py-2.5 text-right font-medium">{{template "sort_header" (dict "Label" (printf "Hits (%s)" .Report.Window) "Key" "hits" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
+                                <th scope="col" class="px-4 py-2.5 text-right font-medium">{{template "sort_header" (dict "Label" "AI hits" "Key" "ai" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
+                                <th scope="col" class="px-4 py-2.5 text-right font-medium">{{template "sort_header" (dict "Label" "Blocked" "Key" "blocked" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
+                                <th scope="col" class="px-4 py-2.5 font-medium">{{template "sort_header" (dict "Label" "Policy" "Key" "policy" "Base" "/security/bot-control" "SortCol" $.SortCol "SortDirection" $.SortDirection "Extra" $.SortExtra)}}</th>
+                                <th scope="col" class="px-4 py-2.5 text-right font-medium">Change policy</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
                             {{range .Domains}}
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
                                 <td class="relative px-4 py-2.5 font-medium">
-                                    {{template "suspended_bar" .Owner}}<a href="/security/bot-control?domain={{.Domain}}&amp;window={{$.Report.Window}}" class="text-blue-600 hover:underline dark:text-blue-400">{{.Domain}}</a>
+                                    {{template "suspended_bar" .Owner}}<a href="/security/bot-control?domain={{.Domain}}&amp;window={{$.Report.Window}}" class="pg-link">{{.Domain}}</a>
                                 </td>
-                                <td class="px-4 py-2.5 text-gray-500">{{if .Owner}}{{template "user_link" (dict "Href" (printf "/users/%s" .Owner) "Name" .Owner "Class" "text-blue-600 hover:underline hover:underline-offset-4 dark:text-blue-400")}}{{else}}-{{end}}</td>
-                                <td class="px-4 py-2.5 text-right font-mono">{{.Requests}}</td>
-                                <td class="px-4 py-2.5 text-right font-mono text-yellow-700 dark:text-yellow-500">{{.AIRequests}}</td>
-                                <td class="px-4 py-2.5 text-right font-mono text-red-600 dark:text-red-400">{{.BlockedCount}}</td>
+                                <td class="px-4 py-2.5 text-gray-500">{{if .Owner}}{{template "user_link" (dict "Href" (printf "/users/%s" .Owner) "Name" .Owner "Class" "pg-link")}}{{else}}-{{end}}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums">{{.Requests}}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums{{if not .AIRequests}} pg-none{{end}}">{{.AIRequests}}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums{{if not .BlockedCount}} pg-none{{end}}">{{.BlockedCount}}</td>
                                 <td class="px-4 py-2.5">
                                     {{if eq (printf "%s" .Policy) "block"}}
-                                    <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">Block (403)</span>
+                                    <span class="pg-dot is-bad">Block (403)</span>
                                     {{else if eq (printf "%s" .Policy) "ratelimit"}}
-                                    <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-500 dark:ring-yellow-400/20">Rate-limit</span>
+                                    <span class="pg-dot is-warn">Rate-limit</span>
                                     {{else}}
                                     <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">Allow</span>
                                     {{end}}
@@ -260,6 +259,7 @@
                         </tbody>
                     </table>
                 </div>
+                {{template "list_pager" .Pager}}
             </section>
 
         </div>

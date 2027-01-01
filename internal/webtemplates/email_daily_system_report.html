@@ -1,39 +1,37 @@
 {{/* same frame, button and footer as the other admin emails (email_admin_notifications.html), the sections inside follow the dashboard */}}
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f9fafb;padding:1.5rem;border-radius:6px;color:#111827;">
-  <div style="background:#fff;border:1px solid #e5e7eb;border-radius:6px;margin:0 auto;max-width:600px;padding:40px;">
-    <h1 style="color:#111827;font-size:20px;font-weight:600;margin:0;">{{.Title}}</h1>
-    <p style="margin:2px 0 0;font-size:14px;line-height:24px;color:#6b7280;">{{with .Summary}}{{.DayLabel}}{{if gt .Servers 1}} &middot; {{.Servers}} servers{{end}} &middot; {{.Accounts}} accounts{{else}}Server overview for your OpenPanel instance.{{end}}</p>
+<div style="font-family:Geist,Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f1f1ef;padding:32px 12px;color:#171717;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
+    <div style="background:#111111;padding:30px 32px 32px;">
+      <p style="margin:0 0 10px;font-size:13px;line-height:18px;color:#a3a3a3;">Daily report of {{.Hostname}}{{with .Summary}}, {{.DayLabel}}{{if gt .Servers 1}}, {{.Servers}} servers{{end}}{{end}}</p>
+      <h1 style="margin:0;font-size:28px;line-height:33px;font-weight:600;letter-spacing:-0.03em;color:#fafafa;">{{with .Summary}}{{if .AttentionTotal}}{{.AttentionTotal}} {{if eq .AttentionTotal 1}}thing needs{{else}}things need{{end}} attention{{else if .LookCount}}Nothing urgent{{else}}All quiet{{end}}{{else}}{{.Title}}{{end}}</h1>
+      {{with .Summary}}<p style="margin:12px 0 0;font-size:14px;line-height:22px;color:#b3b3b3;">{{.Overview}}{{with $.Traffic}} The busiest hour was {{.PeakHour}} with {{.PeakCount}}.{{end}}</p>{{end}}{{with .Traffic}}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;height:84px;"><tr>{{range .Bars}}<td valign="bottom" style="padding:0 2px 0 0;vertical-align:bottom;"><div style="height:{{.Bad}}px;font-size:0;line-height:0;background:#f87171;"></div><div style="height:{{.High}}px;font-size:0;line-height:0;background:{{if .Top}}#34d399{{else}}#525252{{end}};"></div></td>{{end}}</tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 0;border-top:1px solid #333333;font-size:11px;line-height:20px;color:#a3a3a3;"><tr><td width="25%">00:00</td><td width="25%">06:00</td><td width="25%">12:00</td><td>18:00</td><td align="right">24:00</td></tr></table>{{end}}
+      {{with .Summary}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;"><tr><td style="padding:0 12px 0 0;vertical-align:top;"><div style="font-size:12px;line-height:18px;color:#a3a3a3;">Requests</div><div style="font-size:20px;line-height:26px;font-weight:600;letter-spacing:-0.03em;color:#fafafa;">{{.Requests}}</div></td><td style="padding:0 12px 0 0;vertical-align:top;"><div style="font-size:12px;line-height:18px;color:#a3a3a3;">Visitors</div><div style="font-size:20px;line-height:26px;font-weight:600;letter-spacing:-0.03em;color:#fafafa;">{{.Visitors}}</div></td><td style="padding:0 12px 0 0;vertical-align:top;"><div style="font-size:12px;line-height:18px;color:#a3a3a3;">Data sent</div><div style="font-size:20px;line-height:26px;font-weight:600;letter-spacing:-0.03em;color:#fafafa;">{{.Sent}}</div></td><td style="padding:0 12px 0 0;vertical-align:top;"><div style="font-size:12px;line-height:18px;color:#a3a3a3;">Server errors</div><div style="font-size:20px;line-height:26px;font-weight:600;letter-spacing:-0.03em;color:#fafafa;">{{.Errors}}</div></td><td style="padding:0 12px 0 0;vertical-align:top;"><div style="font-size:12px;line-height:18px;color:#a3a3a3;">WAF blocks</div><div style="font-size:20px;line-height:26px;font-weight:600;letter-spacing:-0.03em;color:#fafafa;">{{.Blocked}}</div></td></tr></table>{{end}}
+    </div>
+    <div style="padding:4px 32px 32px;">
 
     {{with .Summary}}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;">
-      <tr>
-        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Requests</div><div style="font-size:18px;font-weight:600;color:#111827;">{{.Requests}}{{if .Delta}} <span style="font-size:14px;font-weight:500;color:{{if .DeltaUp}}#059669{{else}}#dc2626{{end}};">{{.Delta}}</span>{{end}}</div></td>
-        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Visitors</div><div style="font-size:18px;font-weight:600;color:#111827;">{{.Visitors}}</div></td>
-        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Data sent</div><div style="font-size:18px;font-weight:600;color:#111827;">{{.Sent}}</div></td>
-        <td style="padding:0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Server errors</div><div style="font-size:18px;font-weight:600;color:#111827;">{{.Errors}}</div></td>
-      </tr>
-    </table>
-
     {{template "email_daily_section" (dict "Title" "Needs attention" "Sub" (or (and .AttentionTotal (printf "%d issues found on accounts that day." .AttentionTotal)) "Nothing needs attention.") "Link" (printf "%sdashboard/summary?date=%s" $.AdminURL .Date) "LinkText" "Daily summary")}}
-    {{with .MainProblem}}<p style="margin:0 0 8px;padding:12px 16px;border-radius:6px;background:#fefce8;font-size:14px;line-height:20px;color:#713f12;">{{.}}</p>{{end}}
+    {{with .MainProblem}}<p style="margin:0 0 8px;padding:12px 16px;border-radius:6px;background:#f5f5f3;font-size:14px;line-height:20px;color:#404040;">{{.}}</p>{{end}}
     {{if .AttentionGroups}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
       {{range $i, $g := .AttentionGroups}}{{if lt $i 5}}
-      <tr><td style="padding:10px 0;border-bottom:1px solid #f3f4f6;">
-        <span style="font-weight:500;color:#3b82f6;">{{stripSuspendedPrefix $g.Username}}</span>{{if $g.Server}} <span style="font-size:12px;color:#6b7280;">{{$g.Server}}</span>{{end}}<span style="float:right;font-size:12px;color:#6b7280;">{{$g.Count}} {{if eq $g.Count 1}}issue{{else}}issues{{end}}</span>
-        {{range $g.General}}<div style="color:#111827;">{{.Title}}</div>{{end}}
-        {{range $g.Domains}}<div style="margin:4px 0 0 2px;padding-left:10px;border-left:2px solid #e5e7eb;"><span style="color:#9ca3af;">&#8627;</span> <span style="font-weight:500;">{{.Name}}</span>{{range .Items}}<div style="color:#6b7280;">{{.Title}}</div>{{end}}</div>{{end}}
+      <tr><td style="padding:10px 0;border-bottom:1px solid #ededea;">
+        <span style="font-weight:500;color:#171717;">{{stripSuspendedPrefix $g.Username}}</span>{{if $g.Server}} <span style="font-size:12px;color:#737373;">{{$g.Server}}</span>{{end}}<span style="float:right;font-size:12px;color:#737373;">{{$g.Count}} {{if eq $g.Count 1}}issue{{else}}issues{{end}}</span>
+        {{range $g.General}}<div style="color:#171717;">{{.Title}}</div>{{end}}
+        {{range $g.Domains}}<div style="margin:4px 0 0 2px;padding-left:10px;border-left:2px solid #e7e7e4;"><span style="color:#a3a3a3;">&#8627;</span> <span style="font-weight:500;">{{.Name}}</span>{{range .Items}}<div style="color:#737373;">{{.Title}}</div>{{end}}</div>{{end}}
       </td></tr>
       {{end}}{{end}}
     </table>
-    {{if gt (len .AttentionGroups) 5}}<p style="margin:8px 0 0;font-size:14px;color:#6b7280;">and {{sub (len .AttentionGroups) 5}} more accounts on the daily summary.</p>{{end}}
+    {{if gt (len .AttentionGroups) 5}}<p style="margin:8px 0 0;font-size:14px;color:#737373;">and {{sub (len .AttentionGroups) 5}} more accounts on the daily summary.</p>{{end}}
     {{end}}
 
     {{if .Sites}}
     {{template "email_daily_section" (dict "Title" "Busiest websites" "Sub" "Websites with the most requests that day." "Link" "" "LinkText" "")}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
       {{range $i, $s := .Sites}}{{if lt $i 3}}
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;color:#111827;">{{$s.Name}} <span style="color:#6b7280;">{{$s.Username}}</span></td><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#6b7280;">{{$s.Requests}}</td></tr>
+      <tr><td style="padding:6px 0;border-bottom:1px solid #ededea;color:#171717;">{{$s.Name}} <span style="color:#737373;">{{$s.Username}}</span></td><td style="padding:6px 0;border-bottom:1px solid #ededea;text-align:right;color:#737373;">{{$s.Requests}}</td></tr>
       {{end}}{{end}}
     </table>
     {{end}}
@@ -41,7 +39,7 @@
     {{template "email_daily_section" (dict "Title" "Busiest databases" "Sub" "Database servers with the most queries that day." "Link" "" "LinkText" "")}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
       {{range $i, $d := .Databases}}{{if lt $i 3}}
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;color:#111827;">{{$d.Engine}} <span style="color:#6b7280;">{{$d.Username}}</span>{{if $d.HasErrors}} <span style="color:#b91c1c;">{{$d.Errors}}</span>{{end}}</td><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#6b7280;">{{if $d.Queries}}{{$d.Queries}} · {{end}}{{$d.Size}}</td></tr>
+      <tr><td style="padding:6px 0;border-bottom:1px solid #ededea;color:#171717;">{{$d.Engine}} <span style="color:#737373;">{{$d.Username}}</span>{{if $d.HasErrors}} <span style="color:#b91c1c;">{{$d.Errors}}</span>{{end}}</td><td style="padding:6px 0;border-bottom:1px solid #ededea;text-align:right;color:#737373;">{{if $d.Queries}}{{$d.Queries}} · {{end}}{{$d.Size}}</td></tr>
       {{end}}{{end}}
     </table>
     {{end}}
@@ -50,19 +48,19 @@
     {{if .Days}}
     {{template "email_daily_section" (dict "Title" "Server health" "Sub" (printf "Peaks from the 5 minute checks%s." (or (and .Multi ", per server") "")) "Link" (printf "%snotifications" .AdminURL) "LinkText" "Notifications")}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
-      <tr style="color:#6b7280;font-size:13px;">{{if .Multi}}<td style="padding:4px 12px 4px 0;">Server</td>{{end}}<td style="padding:4px 12px 4px 0;">Load</td><td style="padding:4px 12px 4px 0;">CPU</td><td style="padding:4px 12px 4px 0;">Memory</td><td style="padding:4px 0;">Disk</td></tr>
+      <tr style="color:#737373;font-size:13px;">{{if .Multi}}<td style="padding:4px 12px 4px 0;">Server</td>{{end}}<td style="padding:4px 12px 4px 0;">Load</td><td style="padding:4px 12px 4px 0;">CPU</td><td style="padding:4px 12px 4px 0;">Memory</td><td style="padding:4px 0;">Disk</td></tr>
       {{range .Days}}{{$name := .Name}}{{with .Day.Health}}
       <tr>
-        {{if $.Multi}}<td style="padding:8px 12px 8px 0;border-top:1px solid #f3f4f6;font-weight:500;">{{$name}}</td>{{end}}
-        <td style="padding:8px 12px 8px 0;border-top:1px solid #f3f4f6;"><span style="font-weight:600;color:{{if ge .LoadPct 90}}#dc2626{{else if ge .LoadPct 70}}#ca8a04{{else}}#111827{{end}};">{{.PeakLoad}}</span> <span style="font-size:12px;color:#6b7280;">{{.PeakLoadAt}}</span></td>
-        <td style="padding:8px 12px 8px 0;border-top:1px solid #f3f4f6;"><span style="font-weight:600;color:{{if ge .PeakCPU 90}}#dc2626{{else if ge .PeakCPU 70}}#ca8a04{{else}}#111827{{end}};">{{.PeakCPU}}%</span></td>
-        <td style="padding:8px 12px 8px 0;border-top:1px solid #f3f4f6;"><span style="font-weight:600;color:{{if ge .PeakRAM 90}}#dc2626{{else if ge .PeakRAM 70}}#ca8a04{{else}}#111827{{end}};">{{.PeakRAM}}%</span></td>
-        <td style="padding:8px 0;border-top:1px solid #f3f4f6;"><span style="font-weight:600;color:{{if ge .Disk 90}}#dc2626{{else if ge .Disk 70}}#ca8a04{{else}}#111827{{end}};">{{.Disk}}%</span>{{if .FailedRuns}} <span style="font-size:12px;color:#ca8a04;">{{.FailedRuns}} failed checks</span>{{end}}</td>
+        {{if $.Multi}}<td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;font-weight:500;">{{$name}}</td>{{end}}
+        <td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .LoadPct 90}}#dc2626{{else if ge .LoadPct 70}}#ca8a04{{else}}#171717{{end}};">{{.PeakLoad}}</span> <span style="font-size:12px;color:#737373;">{{.PeakLoadAt}}</span></td>
+        <td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .PeakCPU 90}}#dc2626{{else if ge .PeakCPU 70}}#ca8a04{{else}}#171717{{end}};">{{.PeakCPU}}%</span></td>
+        <td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .PeakRAM 90}}#dc2626{{else if ge .PeakRAM 70}}#ca8a04{{else}}#171717{{end}};">{{.PeakRAM}}%</span></td>
+        <td style="padding:8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .Disk 90}}#dc2626{{else if ge .Disk 70}}#ca8a04{{else}}#171717{{end}};">{{.Disk}}%</span>{{if .FailedRuns}} <span style="font-size:12px;color:#ca8a04;">{{.FailedRuns}} failed checks</span>{{end}}</td>
       </tr>
       {{end}}{{end}}
     </table>
     {{range .Days}}{{$name := .Name}}{{range $i, $p := .Day.Problems}}{{if lt $i 3}}
-    <p style="margin:6px 0 0;font-size:14px;color:#111827;"><span style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:{{if eq $p.Severity "critical"}}#ef4444{{else}}#eab308{{end}};"></span> {{$p.Title}}{{if $p.IPs}} <span style="color:#6b7280;">({{join $p.IPs ", "}})</span>{{end}}{{if gt $p.Count 1}} <span style="color:#6b7280;">{{$p.Count}}&times;</span>{{end}}{{if $.Multi}} <span style="font-size:12px;color:#6b7280;">{{$name}}</span>{{end}}</p>
+    <p style="margin:6px 0 0;font-size:14px;color:#171717;"><span style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:{{if eq $p.Severity "critical"}}#ef4444{{else}}#eab308{{end}};"></span> {{$p.Title}}{{if $p.IPs}} <span style="color:#737373;">({{join $p.IPs ", "}})</span>{{end}}{{if gt $p.Count 1}} <span style="color:#737373;">{{$p.Count}}&times;</span>{{end}}{{if $.Multi}} <span style="font-size:12px;color:#737373;">{{$name}}</span>{{end}}</p>
     {{end}}{{end}}{{end}}
 
     {{$panelErrors := false}}{{range .Days}}{{if .Day.PanelErrors}}{{$panelErrors = true}}{{end}}{{end}}
@@ -70,9 +68,9 @@
     {{template "email_daily_section" (dict "Title" "Panel errors" "Sub" "OpenPanel pages and API calls that failed with a 5xx error." "Link" (printf "%sdashboard/summary" .AdminURL) "LinkText" "Details")}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
       {{range .Days}}{{$name := .Name}}{{with .Day.PanelErrors}}
-      <tr><td colspan="2" style="padding:8px 0;color:#111827;">{{.TotalLabel}}.{{if $.Multi}} <span style="font-size:12px;color:#6b7280;">{{$name}}</span>{{end}}</td></tr>
+      <tr><td colspan="2" style="padding:8px 0;color:#171717;">{{.TotalLabel}}.{{if $.Multi}} <span style="font-size:12px;color:#737373;">{{$name}}</span>{{end}}</td></tr>
       {{range $i, $p := .Pages}}{{if lt $i 5}}
-      <tr><td style="padding:6px 0;border-top:1px solid #f3f4f6;color:#111827;word-break:break-all;">{{$p.Method}} {{$p.Path}}{{if $p.Users}} <span style="color:#6b7280;">{{$p.UsersLabel}}</span>{{end}}</td><td style="padding:6px 0 6px 12px;border-top:1px solid #f3f4f6;text-align:right;white-space:nowrap;color:#6b7280;">{{$p.Status}} &middot; {{$p.CountLabel}}&times;</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #ededea;color:#171717;word-break:break-all;">{{$p.Method}} {{$p.Path}}{{if $p.Users}} <span style="color:#737373;">{{$p.UsersLabel}}</span>{{end}}</td><td style="padding:6px 0 6px 12px;border-top:1px solid #ededea;text-align:right;white-space:nowrap;color:#737373;">{{$p.Status}} &middot; {{$p.CountLabel}}&times;</td></tr>
       {{end}}{{end}}
       {{end}}{{end}}
     </table>
@@ -83,11 +81,11 @@
     {{template "email_daily_section" (dict "Title" "Backups" "Sub" "The account backups you configured centrally." "Link" (printf "%sbackups/user#runs" .AdminURL) "LinkText" "Backup log")}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
       {{range .Days}}{{$name := .Name}}{{with .Day.Backup}}
-      <tr><td style="padding:8px 0;border-top:1px solid #f3f4f6;">
-        <span style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:{{if eq .Tone "ok"}}#10b981{{else if eq .Tone "warn"}}#eab308{{else}}#ef4444{{end}};"></span> <span style="color:#111827;">{{.Status}}</span>{{if $.Multi}} <span style="font-size:12px;color:#6b7280;">{{$name}}</span>{{end}}
-        {{if .Ran}}<div style="color:#6b7280;">Started {{.Started}}{{with .Duration}}, took {{.}}{{end}} &middot; {{.Done}} of {{.Accounts}} accounts{{with .Size}} &middot; {{.}}{{end}}</div>{{with .Contents}}<div style="color:#6b7280;">Backed up {{.}}.</div>{{end}}{{end}}
-        {{range $i, $f := .Failed}}{{if lt $i 5}}<div style="color:#b91c1c;">{{stripSuspendedPrefix $f.Username}}{{if $f.Error}} <span style="color:#6b7280;">{{$f.Error}}</span>{{end}}</div>{{end}}{{end}}
-        {{if gt (len .Failed) 5}}<div style="color:#6b7280;">and {{sub (len .Failed) 5}} more failed accounts</div>{{end}}
+      <tr><td style="padding:8px 0;border-top:1px solid #ededea;">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:{{if eq .Tone "ok"}}#10b981{{else if eq .Tone "warn"}}#eab308{{else}}#ef4444{{end}};"></span> <span style="color:#171717;">{{.Status}}</span>{{if $.Multi}} <span style="font-size:12px;color:#737373;">{{$name}}</span>{{end}}
+        {{if .Ran}}<div style="color:#737373;">Started {{.Started}}{{with .Duration}}, took {{.}}{{end}} &middot; {{.Done}} of {{.Accounts}} accounts{{with .Size}} &middot; {{.}}{{end}}</div>{{with .Contents}}<div style="color:#737373;">Backed up {{.}}.</div>{{end}}{{end}}
+        {{range $i, $f := .Failed}}{{if lt $i 5}}<div style="color:#b91c1c;">{{stripSuspendedPrefix $f.Username}}{{if $f.Error}} <span style="color:#737373;">{{$f.Error}}</span>{{end}}</div>{{end}}{{end}}
+        {{if gt (len .Failed) 5}}<div style="color:#737373;">and {{sub (len .Failed) 5}} more failed accounts</div>{{end}}
       </td></tr>
       {{end}}{{end}}
     </table>
@@ -97,9 +95,9 @@
     {{if $mail}}
     {{template "email_daily_section" (dict "Title" "Mail" "Sub" "From each mail server's summary report." "Link" (printf "%semails/reports" .AdminURL) "LinkText" "Reports")}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
-      <tr style="color:#6b7280;font-size:13px;">{{if $.Multi}}<td style="padding:4px 12px 4px 0;">Server</td>{{end}}<td style="padding:4px 12px;text-align:right;">Received</td><td style="padding:4px 12px;text-align:right;">Delivered</td><td style="padding:4px 12px;text-align:right;">Bounced</td><td style="padding:4px 0 4px 12px;text-align:right;">Rejected</td></tr>
+      <tr style="color:#737373;font-size:13px;">{{if $.Multi}}<td style="padding:4px 12px 4px 0;">Server</td>{{end}}<td style="padding:4px 12px;text-align:right;">Received</td><td style="padding:4px 12px;text-align:right;">Delivered</td><td style="padding:4px 12px;text-align:right;">Bounced</td><td style="padding:4px 0 4px 12px;text-align:right;">Rejected</td></tr>
       {{range .Days}}{{$name := .Name}}{{with .Day.Mail}}
-      <tr>{{if $.Multi}}<td style="padding:8px 12px 8px 0;border-top:1px solid #f3f4f6;font-weight:500;">{{$name}}</td>{{end}}<td style="padding:8px 12px;border-top:1px solid #f3f4f6;text-align:right;">{{.Received}}</td><td style="padding:8px 12px;border-top:1px solid #f3f4f6;text-align:right;">{{.Delivered}}</td><td style="padding:8px 12px;border-top:1px solid #f3f4f6;text-align:right;{{if ge .BouncePct 20}}color:#ca8a04;font-weight:600;{{end}}">{{.Bounced}} <span style="font-size:12px;font-weight:400;color:#6b7280;">{{.BouncePct}}%</span></td><td style="padding:8px 0 8px 12px;border-top:1px solid #f3f4f6;text-align:right;">{{.Rejected}}</td></tr>
+      <tr>{{if $.Multi}}<td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;font-weight:500;">{{$name}}</td>{{end}}<td style="padding:8px 12px;border-top:1px solid #ededea;text-align:right;">{{.Received}}</td><td style="padding:8px 12px;border-top:1px solid #ededea;text-align:right;">{{.Delivered}}</td><td style="padding:8px 12px;border-top:1px solid #ededea;text-align:right;{{if ge .BouncePct 20}}color:#ca8a04;font-weight:600;{{end}}">{{.Bounced}} <span style="font-size:12px;font-weight:400;color:#737373;">{{.BouncePct}}%</span></td><td style="padding:8px 0 8px 12px;border-top:1px solid #ededea;text-align:right;">{{.Rejected}}</td></tr>
       {{end}}{{end}}
     </table>
     {{end}}
@@ -110,7 +108,7 @@
     {{template "email_daily_section" (dict "Title" "Module usage" "Sub" "What users opened most in their panel." "Link" (printf "%sdashboard/summary" .AdminURL) "LinkText" "Summary")}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;">
       {{range .Days}}{{$name := .Name}}{{with .Day.Usage}}{{if .Features}}
-      <tr>{{if $.Multi}}<td style="padding:8px 12px 8px 0;border-top:1px solid #f3f4f6;font-weight:500;vertical-align:top;">{{$name}}</td>{{end}}<td style="padding:8px 0;border-top:1px solid #f3f4f6;">{{range $i, $f := .Features}}{{if $i}}, {{end}}{{$f.Title}} ({{$f.Users}}){{end}}</td></tr>
+      <tr>{{if $.Multi}}<td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;font-weight:500;vertical-align:top;">{{$name}}</td>{{end}}<td style="padding:8px 0;border-top:1px solid #ededea;">{{range $i, $f := .Features}}{{if $i}}, {{end}}{{$f.Title}} ({{$f.Users}}){{end}}</td></tr>
       {{end}}{{end}}{{end}}
     </table>
     {{end}}
@@ -118,32 +116,30 @@
     {{template "email_daily_section" (dict "Title" (printf "Right now on %s" .Hostname) "Sub" "Current usage when this email was sent." "Link" .AdminURL "LinkText" "Dashboard")}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr>
-        <td style="padding:0 16px 12px 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Users</div><div style="font-size:18px;font-weight:600;">{{.TotalUsers}}</div></td>
-        <td style="padding:0 16px 12px 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Domains</div><div style="font-size:18px;font-weight:600;">{{.TotalDomains}}</div></td>
-        <td style="padding:0 16px 12px 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Websites</div><div style="font-size:18px;font-weight:600;">{{.TotalWebsites}}</div></td>
-        <td style="padding:0 0 12px;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Cron jobs today</div><div style="font-size:18px;font-weight:600;">{{.CronsExecutedToday}}</div></td>
+        <td style="padding:0 16px 12px 0;vertical-align:top;"><div style="font-size:14px;color:#737373;">Users</div><div style="font-size:18px;font-weight:600;">{{.TotalUsers}}</div></td>
+        <td style="padding:0 16px 12px 0;vertical-align:top;"><div style="font-size:14px;color:#737373;">Domains</div><div style="font-size:18px;font-weight:600;">{{.TotalDomains}}</div></td>
+        <td style="padding:0 16px 12px 0;vertical-align:top;"><div style="font-size:14px;color:#737373;">Websites</div><div style="font-size:18px;font-weight:600;">{{.TotalWebsites}}</div></td>
+        <td style="padding:0 0 12px;vertical-align:top;"><div style="font-size:14px;color:#737373;">Cron jobs today</div><div style="font-size:18px;font-weight:600;">{{.CronsExecutedToday}}</div></td>
       </tr>
       <tr>
-        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">CPU</div><div style="font-size:18px;font-weight:600;">{{.TotalCPUUsage}}</div></td>
-        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Memory</div><div style="font-size:18px;font-weight:600;">{{.TotalRAMUsage}}</div></td>
-        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">Disk</div><div style="font-size:18px;font-weight:600;">{{.CurrentDiskUsage}}</div></td>
-        <td style="padding:0;vertical-align:top;"><div style="font-size:14px;color:#6b7280;">API requests today</div><div style="font-size:18px;font-weight:600;">{{.APIRequestsReceivedToday}}</div></td>
+        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#737373;">CPU</div><div style="font-size:18px;font-weight:600;">{{.TotalCPUUsage}}</div></td>
+        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#737373;">Memory</div><div style="font-size:18px;font-weight:600;">{{.TotalRAMUsage}}</div></td>
+        <td style="padding:0 16px 0 0;vertical-align:top;"><div style="font-size:14px;color:#737373;">Disk</div><div style="font-size:18px;font-weight:600;">{{.CurrentDiskUsage}}</div></td>
+        <td style="padding:0;vertical-align:top;"><div style="font-size:14px;color:#737373;">API requests today</div><div style="font-size:18px;font-weight:600;">{{.APIRequestsReceivedToday}}</div></td>
       </tr>
     </table>
 
-    <div style="text-align:center;margin:32px 0 24px;">
-      <a href="{{.AdminURL}}dashboard/summary{{with .Summary}}?date={{.Date}}{{end}}" style="background:#3b82f6;border-radius:6px;color:#fff;display:inline-block;font-size:12px;font-weight:500;line-height:50px;text-align:center;text-decoration:none;width:200px;">See Daily Summary</a>
+    <p style="margin:28px 0 0;"><a href="{{.AdminURL}}dashboard/summary{{with .Summary}}?date={{.Date}}{{end}}" style="display:inline-block;background:#111111;border-radius:9px;color:#fafafa;font-size:14px;line-height:20px;font-weight:600;padding:11px 18px;text-decoration:none;">Open the daily summary</a></p>
     </div>
-    <hr style="border:none;border-top:1px solid #e5e7eb;margin:26px 0;">
-    <p style="color:#6b7280;font-size:12px;">Sentinel Monitoring service running on OpenPanel server: <strong>{{.Hostname}}</strong> &middot; <a href="{{.AdminURL}}settings/notifications" style="color:#6b7280;">Notification settings</a></p>
   </div>
+  <p style="max-width:600px;margin:18px auto 0;padding:0 32px;box-sizing:border-box;font-size:12px;line-height:18px;color:#737373;">Sent by Sentinel on <strong style="font-weight:600;color:#525252;">{{.Hostname}}</strong>. <a href="{{.AdminURL}}settings/notifications" style="color:#525252;">Choose what you get</a></p>
 </div>
 
 {{define "email_daily_section"}}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 8px;border-top:1px solid #e5e7eb;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 8px;border-top:1px solid #e7e7e4;">
       <tr>
-        <td style="padding:16px 0 0;vertical-align:top;"><div style="font-size:14px;font-weight:600;color:#111827;">{{.Title}}</div><div style="font-size:14px;line-height:24px;color:#6b7280;">{{.Sub}}</div></td>
-        {{if .Link}}<td style="padding:16px 0 0;vertical-align:top;text-align:right;white-space:nowrap;"><a href="{{.Link}}" style="font-size:14px;color:#3b82f6;text-decoration:none;">{{.LinkText}} &rarr;</a></td>{{end}}
+        <td style="padding:16px 0 0;vertical-align:top;"><div style="font-size:18px;line-height:24px;font-weight:600;letter-spacing:-0.02em;color:#171717;">{{.Title}}</div><div style="font-size:13px;line-height:20px;color:#737373;">{{.Sub}}</div></td>
+        {{if .Link}}<td style="padding:16px 0 0;vertical-align:top;text-align:right;white-space:nowrap;"><a href="{{.Link}}" style="font-size:14px;color:#171717;text-decoration:none;">{{.LinkText}} &rarr;</a></td>{{end}}
       </tr>
     </table>
 {{end}}

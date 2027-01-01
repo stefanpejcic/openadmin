@@ -29,28 +29,6 @@ func as(u *admindb.User) *http.Request {
 	return auth.WithCurrentUser(httptest.NewRequest("GET", "/", nil), u)
 }
 
-func TestShowIntroOnce(t *testing.T) {
-	admin := withPrefDB(t)
-	other := &admindb.User{ID: 8, Role: "admin"}
-	for i := 0; i < 2; i++ {
-		if !showIntro(as(admin), "waf", true, false) {
-			t.Fatal("it stays until it's closed or used")
-		}
-	}
-	if showIntro(as(admin), "waf", false, false) {
-		t.Fatal("an unknown state shows nothing")
-	}
-	if showIntro(as(admin), "waf", false, true) || showIntro(as(admin), "waf", true, false) {
-		t.Fatal("seen in use, it must not come back when it's turned off again")
-	}
-	if !showIntro(as(other), "waf", true, false) || !showIntro(as(admin), "csf", true, false) {
-		t.Fatal("other admins and other pages keep theirs")
-	}
-	if showIntro(as(&admindb.User{ID: 9, Role: "reseller"}), "csf", true, false) || showIntro(httptest.NewRequest("GET", "/", nil), "csf", true, false) {
-		t.Fatal("resellers and visitors never see it")
-	}
-}
-
 func TestHandleUIPref(t *testing.T) {
 	admin := withPrefDB(t)
 	post := func(body string) int {
@@ -68,31 +46,6 @@ func TestHandleUIPref(t *testing.T) {
 		if code := post(bad); code != http.StatusBadRequest {
 			t.Errorf("%s got %d", bad, code)
 		}
-	}
-	if code := post(`{"key":"intro_csf","value":"1"}`); code != http.StatusNoContent || showIntro(as(admin), "csf", true, false) {
-		t.Fatalf("closing didn't stick: %d", code)
-	}
-}
-
-// every page with a section renders it, hides the rest and has the button the section presses
-func TestIntroPages(t *testing.T) {
-	admin := withPrefDB(t)
-	rec := httptest.NewRecorder()
-	(&Firewall{}).ServeFirewallSettings(rec, as(admin))
-	if body := rec.Body.String(); firewallCommandAvailableRun("csf") == false && (!strings.Contains(body, `data-pref="intro_csf:"`) || !strings.Contains(body, `data-intro-off id="csf-not-installed"`)) {
-		t.Fatalf("no section on the firewall page: %s", truncate(body))
-	}
-	src, err := os.ReadFile("../webtemplates/_intros.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for key := range uiPrefValues {
-		if strings.HasPrefix(key, "intro_") && !strings.Contains(string(src), `data-pref="`+key+`:"`) {
-			t.Errorf("%s has no section", key)
-		}
-	}
-	if n := strings.Count(string(src), `data-pref="intro_`); n != 12 {
-		t.Errorf("%d sections, their keys have to be in uiPrefValues", n)
 	}
 }
 

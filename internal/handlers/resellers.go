@@ -322,7 +322,6 @@ func (rs *Resellers) render(w http.ResponseWriter, r *http.Request) {
 		"SortDirection":    sortDirection,
 		"Users":            rows,
 		"ResellersEnabled": resellersEnabled(),
-		"Intro":            showIntro(r, "resellers", !resellersEnabled(), resellersEnabled()),
 		"ResellerCount":    len(rows),
 		"ResellerPlans":    listResellerPlans(),
 		"Flashes":          auth.PopFlashes(w, r, rs.Sessions),

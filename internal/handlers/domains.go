@@ -270,9 +270,8 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ssl, owner := r.URL.Query().Get("ssl"), r.URL.Query().Get("owner")
-	domains, pager := pageRows(r, domains, func(row paneldb.RowMap) string { return rowText(row, "domain_url", "username", "docroot") }, func(row paneldb.RowMap) bool {
-		problem, _ := row["ssl_problem"].(string)
-		return (ssl == "" || problem != "") && (owner == "" || strings.Contains(rowText(row, "username"), owner))
+	domains, pager := pageRows(r, domains, func(row paneldb.RowMap) string { return rowText(row, "domain_url", "username") }, func(row paneldb.RowMap) bool {
+		return sslFilterMatches(row, ssl) && (owner == "" || strings.Contains(rowText(row, "username"), owner))
 	})
 	chrome := buildChrome(r, "Domains")
 	chrome.BulkActions = DomainsBulkActions(d.ownerPHPVersions(domains))
@@ -289,6 +288,21 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 		CSRFToken:     csrf.Token(r),
 		Flashes:       auth.PopFlashes(w, r, d.Sessions),
 	})
+}
+
+// sslFilterMatches is the SSL filter of the page, same as sslRowMatches there
+func sslFilterMatches(row paneldb.RowMap, filter string) bool {
+	problem, _ := row["ssl_problem"].(string)
+	switch filter {
+	case "problems":
+		return problem != ""
+	case "expired", "expiring":
+		return problem == filter
+	case "none":
+		kind, _ := row["ssl"].(string)
+		return kind != "automatic" && kind != "custom"
+	}
+	return true
 }
 
 // HandleAdd handles POST /domains/add.

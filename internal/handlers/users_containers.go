@@ -676,6 +676,45 @@ var containerStatsRun = func(context string) (stdout string, exitCode int, err e
 	return outBuf.String(), 0, nil
 }
 
+// every container with its state, exit code and status, swapped in tests
+var containerStatesRun = func(context string) (string, error) {
+	cmd, err := podman.Command(context, "ps", "--all", "--format", "{{.Names}}\t{{.State}}\t{{.ExitCode}}\t{{.Status}}")
+	if err != nil {
+		return "", err
+	}
+	out, err := cmd.Output()
+	return string(out), err
+}
+
+// containerStates is on, off, failed, restarting or unhealthy for each container, empty when podman doesn't answer
+func containerStates(context string) map[string]string {
+	out, err := containerStatesRun(context)
+	states := map[string]string{}
+	if err != nil {
+		return states
+	}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.SplitN(strings.TrimRight(line, "\r"), "\t", 4)
+		if len(f) < 4 {
+			continue
+		}
+		state, code := "off", f[2]
+		switch {
+		case f[1] == "restarting":
+			state = "restarting"
+		case f[1] == "running" && strings.Contains(f[3], "(unhealthy)"):
+			state = "unhealthy"
+		case f[1] == "running":
+			state = "on"
+		// 137 and 143 are a container that was stopped
+		case f[1] == "exited" && code != "0" && code != "137" && code != "143":
+			state = "failed"
+		}
+		states[f[0]] = state
+	}
+	return states
+}
+
 // false for both failed to run and nonzero exit, either is a 500, bad JSON lines are skipped
 func getAllContainersStats(context string) ([]json.RawMessage, bool) {
 	stdout, exitCode, err := containerStatsRun(context)
@@ -706,12 +745,14 @@ func (u *Users) ServeContainersStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	context, _ := queryContextByUsername(u.MySQL, username)
+	states := make(chan map[string]string, 1)
+	go func() { states <- containerStates(context) }()
 	stats, ok := getAllContainersStats(context)
 	if !ok {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": "Could not retrieve container stats"})
 		return
 	}
-	writeJSON(w, map[string]interface{}{"container_stats": stats})
+	writeJSON(w, map[string]interface{}{"container_stats": stats, "container_states": <-states})
 }
 
 // containerInspectRun is swapped in tests, it returns podman inspect's json for one container

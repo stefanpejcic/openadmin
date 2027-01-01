@@ -8,44 +8,50 @@
   <meta name="csrf-token" content="{{.CSRFToken}}">
 
   <link rel="stylesheet" href="{{asset "/static/dist/output.css"}}">
+  <link rel="stylesheet" href="{{asset "/static/dist/css/premium.css"}}">
 
   <script src="{{asset "/static/dist/js/alpinejs3xx.min.js"}}" defer></script>
 
   {{template "login_theme" .}}
 </head>
 <body class="min-h-screen bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-50">
-  <!-- from the top and not centered, so the title is at the same height as on OpenPanel's login -->
-  <div class="login flex min-h-screen flex-1 flex-col px-4" style="padding-top:max(2.5rem,calc(50vh - 17rem));padding-bottom:2.5rem">
-    <div class="login-box mx-auto w-full max-w-sm">
-      <div class="login-head mb-6 text-center">
+  <div class="login flex flex-col">
+    <div class="login-box">
+      <div class="login-head">
         <div class="flex items-center justify-center gap-2.5"><svg aria-hidden="true" version="1.0" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 213.000000 215.000000" preserveAspectRatio="xMidYMid meet" class="size-7 shrink-0 text-gray-900 dark:text-gray-50"><g transform="translate(0.000000,215.000000) scale(0.100000,-0.100000)" fill="currentColor" stroke="none"><path d="M990 2071 c-39 -13 -141 -66 -248 -129 -53 -32 -176 -103 -272 -158 -206 -117 -276 -177 -306 -264 -17 -50 -19 -88 -19 -460 0 -476 0 -474 94 -568 55 -56 124 -98 604 -369 169 -95 256 -104 384 -37 104 54 532 303 608 353 76 50 126 113 147 184 8 30 12 160 12 447 0 395 -1 406 -22 461 -34 85 -98 138 -317 264 -104 59 -237 136 -295 170 -153 90 -194 107 -275 111 -38 2 -81 0 -95 -5z m205 -561 c66 -38 166 -95 223 -127 l102 -58 0 -262 c0 -262 0 -263 -22 -276 -13 -8 -52 -31 -88 -51 -36 -21 -126 -72 -200 -115 l-135 -78 -3 261 -3 261 -166 95 c-91 52 -190 109 -219 125 -30 17 -52 34 -51 39 3 9 424 256 437 255 3 0 59 -31 125 -69z"></path></g></svg><p class="text-lg font-semibold text-gray-900 dark:text-gray-50">OpenAdmin</p></div>
       </div>
-    <div class="rounded-md border border-gray-200 bg-white p-6 shadow-xs dark:border-gray-900 dark:bg-raised">
+    <div class="login-card">
       <div>
-        <h1 class="text-center text-lg font-semibold text-gray-900 dark:text-gray-50">Sign in to OpenAdmin</h1>
-        <p class="mt-1 text-center text-sm text-gray-500 dark:text-gray-500">{{if .ForceDomainValue}}{{.ForceDomainValue}}{{else if .ServerHostname}}{{.ServerHostname}}{{else}}{{.PublicIP}}{{end}}</p>
+        <h1 aria-label="Sign in to OpenAdmin">Sign in<i>.</i></h1>
+        <p class="login-host">{{if .ForceDomainValue}}{{.ForceDomainValue}}{{else if .ServerHostname}}{{.ServerHostname}}{{else}}{{.PublicIP}}{{end}}</p>
+        <div class="login-msg">
         {{template "login_flashes" .Flashes}}
         <!-- filled by the script when a passkey fails -->
-        <div id="passkey-login-error" role="alert" class="mt-5 hidden rounded-md p-4 text-sm bg-red-50 text-red-900 dark:bg-red-950/70 dark:text-red-500"></div>
+        <div id="passkey-login-error" role="alert" class="hidden"></div>
+        </div>
 
-        <form class="mt-6 space-y-4" action="/login?next={{.Next}}" method="POST">
+        <form action="/login?next={{.Next}}" method="POST">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}" />
 
+          <div class="login-flds">
           {{if .LastUser}}
-          <div class="flex items-center gap-3 rounded-md border px-3" style="height:60px;border-color:var(--login-line);background:var(--login-side)">
-            <span aria-hidden="true" class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-black text-xs font-semibold uppercase text-white dark:bg-gray-50 dark:text-gray-950">{{slice .LastUser 0 1}}</span>
-            <input type="text" name="username" id="username" aria-label="Username" readonly tabindex="-1" autocomplete="username" value="{{.LastUser}}" class="w-full min-w-0 text-sm font-medium" style="background:none;border:0;outline:0;padding:0;text-overflow:ellipsis">
-            <a href="{{.OtherURL}}" class="shrink-0 rounded text-xs text-gray-500 hover:text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-400 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Not you?</a>
+          <div class="fld">
+            <label for="username">Username</label>
+            <div class="who">
+              <span aria-hidden="true">{{slice .LastUser 0 1}}</span>
+              <input type="text" name="username" id="username" readonly tabindex="-1" autocomplete="username" value="{{.LastUser}}">
+              <a href="{{.OtherURL}}">Not you?</a>
+            </div>
           </div>
           {{else}}
-          <div>
+          <div class="fld">
             <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="username">Username</label>
             <div class="relative w-full mt-2">
               <input type="text" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm" name="username" id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus/>
             </div>
           </div>
           {{end}}
-          <div class="relative">
+          <div class="fld">
             <label class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50" for="password">Password</label>
             <div class="relative w-full mt-2">
               <input :type="showPassword ? 'text' : 'password'" name="password"
@@ -55,32 +61,32 @@
                 </button>
               </div>
             </div>
+            <p id="caps-lock" role="status" class="mt-1.5 hidden text-xs text-yellow-700 dark:text-yellow-500">Caps Lock is on.</p>
+          </div>
             <!-- after the field, so Tab goes from the username to the password -->
-            <div class="absolute flex items-center gap-2" style="top:-1px;right:0" title="Stay signed in on this device for 31 days. Without it, until you close the browser or 12 hours">
+            <div class="login-keep" title="Stay signed in on this device for 31 days. Without it, until you close the browser or 12 hours">
               <span class="relative flex"><input id="keep" name="keep" value="1" type="checkbox"{{if .Keep}} checked{{end}} class="peer size-4 shrink-0 cursor-pointer appearance-none rounded border border-gray-300 bg-white shadow-xs transition checked:border-blue-500 checked:bg-blue-500 indeterminate:border-blue-500 indeterminate:bg-blue-500 disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:shadow-none dark:border-gray-800 dark:bg-gray-950 dark:checked:border-blue-500 dark:checked:bg-blue-500 dark:indeterminate:border-blue-500 dark:indeterminate:bg-blue-500 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"/><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="pointer-events-none absolute inset-0 hidden size-4 p-0.5 text-white peer-checked:block peer-disabled:text-gray-400 dark:peer-disabled:text-gray-500"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg></span>
               <label for="keep" class="cursor-pointer text-sm leading-none text-gray-900 dark:text-gray-50">Keep me signed in</label>
             </div>
-            <p id="caps-lock" role="status" class="mt-1.5 hidden text-xs text-yellow-700 dark:text-yellow-500">Caps Lock is on.</p>
           </div>
 
 
-          <button class="w-full relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500" type="submit">Sign in</button>
+          <button class="login-btn" type="submit">Sign in</button>
       </form>
       <div id="passkey-login">
-          <div class="my-5 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-500"><span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span>or<span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span></div>
-          <button id="passkey-login-btn" type="button" class="w-full relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0"><path d="M5 12a7 7 0 0 1 12-5M19 11v2c0 2-.3 4-1 6M12 11v3c0 2.5-.6 5-2 7M8.5 13v-1.5a3.5 3.5 0 0 1 7 0V14c0 2.5-.5 5-1.5 7M5 16v-1"/></svg>Sign in with a passkey</button>
+                    <button id="passkey-login-btn" type="button" class="login-btn ghost"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0"><path d="M5 12a7 7 0 0 1 12-5M19 11v2c0 2-.3 4-1 6M12 11v3c0 2.5-.6 5-2 7M8.5 13v-1.5a3.5 3.5 0 0 1 7 0V14c0 2.5-.5 5-1.5 7M5 16v-1"/></svg>Sign in with a passkey</button>
       </div>
       <!-- right away, so nothing below moves once the page is drawn -->
       <script>if (!window.PublicKeyCredential) document.getElementById('passkey-login').remove();</script>
       </div>
     </div>
-    <div class="login-foot mt-6 flex items-center justify-between gap-4 text-xs text-gray-500">
+    <div class="login-foot flex items-center justify-between gap-4">
       <a id="switch-panel" href="{{.OpenpanelURL}}" class="rounded hover:text-gray-900 hover:underline hover:underline-offset-4 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">Switch to OpenPanel</a>
       {{template "login_theme_btn"}}
     </div>
     </div>
   </div>
-  {{template "login_cubes" .}}
+  {{template "login_art" .}}
   <script src="{{asset "/static/dist/js/login-form.js"}}"></script>
 </body>
 

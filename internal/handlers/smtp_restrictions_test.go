@@ -75,7 +75,7 @@ func TestSMTPRestrictionsPageShowsState(t *testing.T) {
 func TestSMTPRestrictionsPageOff(t *testing.T) {
 	stubSMTPBlockStatus(t, smtpBlockState{}, nil)
 	page := getSMTPPage(t)
-	if !strings.Contains(page, `aria-checked="false"`) || !strings.Contains(page, `name="action" value="on"`) || !strings.Contains(page, "No accounts are allowed.") {
+	if !strings.Contains(page, `aria-checked="false"`) || !strings.Contains(page, `name="action" value="on"`) || !strings.Contains(page, "No accounts are allowed yet.") {
 		t.Fatalf("off state not rendered: %s", truncate(page))
 	}
 }

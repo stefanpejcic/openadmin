@@ -10,6 +10,27 @@
         {{template "chrome_flashes" .}}
 {{with .Summary}}
 <!-- every account's day added up, page header like the other pages and the two lists as widgets -->
+{{if bold}}
+<div class="op-page-header op-hero op-day dark is-{{if not .AttentionTotal}}ok{{else if ge .AttentionTotal 5}}bad{{else}}warn{{end}}">
+    {{with $.Traffic}}{{template "device_defs"}}<a href="#traffic" class="op-hero-art" tabindex="-1" aria-hidden="true">{{template "hero_day" .}}</a>{{end}}
+    <header>
+        <div class="grow min-w-0">
+            <h1>Daily summary, {{.DayLabel}}{{if gt .Servers 1}}, {{.Servers}} servers{{end}}</h1>
+            <p class="op-hero-say">{{if .AttentionTotal}}{{.AttentionTotal}} {{if eq .AttentionTotal 1}}thing needs{{else}}things need{{end}} attention{{else if .LookCount}}Nothing urgent{{else}}All quiet{{end}}<span aria-hidden="true">.</span></p>
+            <p>{{.Overview}}{{with $.Traffic}} The busiest hour was {{.PeakHour}} with {{.PeakCount}}.{{end}}</p>
+            {{with .MainProblem}}<p>{{.}}</p>{{end}}
+            {{if .AttentionTotal}}<div class="op-hero-do"><a href="#needs-attention">See what to fix</a>{{if .LookCount}}<span>{{.LookCount}} more worth a look</span>{{end}}</div>{{end}}
+            <ul class="op-hero-now" aria-label="That day">
+                <li><span>Requests</span><b>{{.Requests}}{{if .Delta}}<small class="{{if .DeltaUp}}up{{else}}down{{end}}">{{.Delta}}</small>{{end}}</b></li>
+                <li><span>Visitors</span><b>{{.Visitors}}</b></li>
+                <li><span>Data sent</span><b>{{.Sent}}</b></li>
+                <li><span>Server errors</span><b>{{.Errors}}</b></li>
+                <li><span>WAF blocks</span><b>{{.Blocked}}</b></li>
+            </ul>
+        </div>
+    </header>
+</div>
+{{else}}
 <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
     <header class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div class="grow">
@@ -40,10 +61,11 @@
     </dl>
     </header>
 </div>
+{{end}}
 
 <!-- sections like the settings pages: title and note on the left, content on the right -->
 <div class="px-4 py-6 sm:px-6 lg:px-8">
-<div class="max-w-7xl">
+<div class="max-w-7xl sm-grid">
     {{/* five or more findings is a red box, fewer a yellow one, nothing urgent stays a plain line */}}
     {{if .AttentionTotal}}
     <div role="{{if ge .AttentionTotal 5}}alert{{else}}status{{end}}" class="mb-6 flex gap-3 rounded-md p-4 text-sm {{if ge .AttentionTotal 5}}bg-red-50 text-red-900 dark:bg-red-950/70 dark:text-red-500{{else}}bg-yellow-50 text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500{{end}}"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
@@ -55,7 +77,7 @@
     {{else}}
     <p class="mb-6 text-sm text-gray-700 dark:text-gray-300">{{.Headline}}</p>
     {{end}}
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 id="needs-attention" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Needs attention</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Issues found on accounts that day, each links to the account.</p>
@@ -65,20 +87,20 @@
             <div x-data="{ all: false }">
             <ul role="list" class="divide-y divide-gray-200 dark:divide-gray-800">
                 {{range $i, $g := .AttentionGroups}}
-                <li class="py-3 text-sm"{{if ge $i 8}} x-show="all" x-cloak{{end}}>
+                <li class="sm-acc py-3 text-sm"{{if ge $i 8}} x-show="all" x-cloak{{end}}>
                     <div class="flex items-baseline justify-between gap-3">
                         <span><a href="{{if $g.Link}}{{$g.Link}}{{else}}/users/{{$g.Username}}{{end}}" class="font-medium text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">{{stripSuspendedPrefix $g.Username}}</a>{{if $g.Server}} <span class="text-xs text-gray-500 dark:text-gray-500">{{$g.Server}}</span>{{end}}</span>
                         <span class="shrink-0 text-xs text-gray-500 dark:text-gray-500">{{$g.Count}} {{if eq $g.Count 1}}issue{{else}}issues{{end}}</span>
                     </div>
                     {{range $g.General}}
-                    <div class="mt-1.5"><span class="text-gray-900 dark:text-gray-50">{{.Title}}</span>{{if .Detail}}<p class="text-gray-500 dark:text-gray-500 break-all">{{.Detail}}</p>{{end}}</div>
+                    <div class="sm-issue mt-1.5"><span class="text-gray-900 dark:text-gray-50">{{.Title}}</span>{{if .Detail}}<p class="text-gray-500 dark:text-gray-500 [overflow-wrap:anywhere]">{{.Detail}}</p>{{end}}</div>
                     {{end}}
                     {{range $g.Domains}}
                     <div class="mt-2 ml-1 border-l-2 border-gray-200 pl-3 dark:border-gray-800">
                         <p class="flex items-center gap-1 font-medium text-gray-900 dark:text-gray-50"><span class="text-gray-400 dark:text-gray-600" aria-hidden="true">&#8627;</span>{{if .Favicon}}<img class="size-4 shrink-0 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}{{.Name}}</p>
                         <ul role="list" class="mt-0.5 space-y-1">
                             {{range .Items}}
-                            <li><span class="text-gray-900 dark:text-gray-50">{{.Title}}</span>{{if .Detail}}<span class="block text-gray-500 dark:text-gray-500 break-all">{{.Detail}}</span>{{end}}</li>
+                            <li><span class="text-gray-900 dark:text-gray-50">{{.Title}}</span>{{if .Detail}}<span class="block text-gray-500 dark:text-gray-500 [overflow-wrap:anywhere]">{{.Detail}}</span>{{end}}</li>
                             {{end}}
                         </ul>
                     </div>
@@ -98,14 +120,14 @@
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
     {{with $.Traffic}}
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 id="traffic" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Traffic</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Requests to all websites per hour, in server time. Red are server errors (5xx).</p>
         </div>
         <div class="space-y-6 lg:col-span-2" id="summary-traffic">
             <div>
-                <p class="mb-3 text-sm text-gray-900 dark:text-gray-50">Busiest at {{.PeakHour}} with {{.PeakCount}} requests in an hour, quietest at {{.QuietHour}}.</p>
+                <p class="sm-peak mb-3 text-sm text-gray-900 dark:text-gray-50">Busiest at {{.PeakHour}} with {{.PeakCount}} requests in an hour, quietest at {{.QuietHour}}.</p>
                 {{template "traffic_graph" (dict "Graph" .Graph "Day" true "Attrs" (attrs `style="height:6rem" class="w-full text-gray-900 dark:text-gray-50" role="img" aria-label="Requests per hour"`))}}
                 <div class="mt-1 flex justify-between border-t border-gray-200 text-xs tabular-nums text-gray-500 dark:border-gray-800" style="padding-top:.25rem" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
             </div>
@@ -123,7 +145,7 @@
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
     {{end}}
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Busiest websites</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Websites with the most requests that day.</p>
@@ -154,7 +176,7 @@
     {{with $.Slowest}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Slowest websites</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Lowest Google PageSpeed scores from that day's checks, mobile first since most visitors are on phones.</p>
@@ -178,7 +200,7 @@
     {{if .Databases}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Busiest databases</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Database servers with the most queries that day.</p>
@@ -208,12 +230,12 @@
     {{with $.WAF}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Web firewall</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">{{.BlockedLabel}} blocked that day: the rules that caught the most, the websites attacked the most and the addresses behind it (the visitor's real IP, not Cloudflare's).</p>
         </div>
-        <div class="lg:col-span-2 space-y-6" id="summary-waf">
+        <div class="sm-cols lg:col-span-2 space-y-6" id="summary-waf">
             {{if .Rules}}
             <div>
                 <h3 class="text-xs font-medium text-gray-500 dark:text-gray-500">Top rules</h3>
@@ -250,11 +272,11 @@
     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Daily summary</h1>
     <p class="text-sm text-gray-500 dark:text-gray-500">No account has a summary for {{.Nav.Label}}. Pick another day at the top right.</p>
 </div>
-{{with .SummaryDays}}<div class="p-4 sm:p-6 lg:p-8">{{template "summary_day_sections" .}}</div>{{end}}
+{{with .SummaryDays}}<div class="p-4 sm:p-6 lg:p-8"><div class="sm-grid">{{template "summary_day_sections" .}}</div></div>{{end}}
 {{else}}
 <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Daily summary</h1>
-    <p class="text-sm text-gray-500 dark:text-gray-500">No daily summary yet. It is saved each day at 06:45 for the day before, run <code>/usr/local/admin/openadmin-amd64 daily-summary</code> to save yesterday's now.</p>
+    <p class="text-sm text-gray-500 dark:text-gray-500">{{if .IsReseller}}No daily summary yet. The first one is here the morning after your accounts have some activity.{{else}}No daily summary yet. It is saved each day at 06:45 for the day before, run <code>/usr/local/admin/openadmin-amd64 daily-summary</code> to save yesterday's now.{{end}}</p>
 </div>
 {{end}}{{end}}
     </main>
@@ -269,7 +291,7 @@
 {{define "summary_day_sections"}}{{$multi := gt (len .) 1}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Server health</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Peaks from the 5 minute checks and the alerts raised that day{{if $multi}}, for every server in the cluster{{else}}{{with index . 0}} on {{.Name}}{{end}}{{end}}.</p>
@@ -290,7 +312,7 @@
                 <ul role="list" class="divide-y divide-gray-200 rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
                     {{range .Day.Problems}}
                     <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                        <span class="flex min-w-0 items-center gap-2"><span class="size-2 shrink-0 rounded-full {{if eq .Severity "critical"}}bg-red-500{{else}}bg-yellow-500{{end}}" aria-hidden="true"></span><span class="min-w-0"><span class="block truncate text-gray-900 dark:text-gray-50" title="{{.Title}}">{{.Title}}</span>{{if .IPs}}<span class="block break-all font-mono text-xs text-gray-500 dark:text-gray-500">{{join .IPs ", "}}</span>{{end}}</span>{{if .Resolved}}<span class="shrink-0 text-xs text-gray-500 dark:text-gray-500">resolved</span>{{end}}</span>
+                        <span class="flex min-w-0 items-center gap-2"><span class="size-2 shrink-0 rounded-full {{if eq .Severity "critical"}}bg-red-500{{else}}bg-yellow-500{{end}}" aria-hidden="true"></span><span class="min-w-0"><span class="block truncate text-gray-900 dark:text-gray-50" title="{{.Title}}">{{.Title}}</span>{{if .IPs}}<span class="block [overflow-wrap:anywhere] font-mono text-xs text-gray-500 dark:text-gray-500">{{join .IPs ", "}}</span>{{end}}</span>{{if .Resolved}}<span class="shrink-0 text-xs text-gray-500 dark:text-gray-500">resolved</span>{{end}}</span>
                         <span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{if gt .Count 1}}{{.Count}}× {{end}}{{if .First}}from {{.First}}{{end}}</span>
                     </li>
                     {{end}}
@@ -309,7 +331,7 @@
     {{if $panelErrors}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Panel errors</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">OpenPanel pages and API calls that failed with a 5xx error that day, and who ran into them. A * stands for a domain, file or id.</p>
@@ -339,7 +361,7 @@
     {{if $backup}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Backups</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">The account backups you configured centrally, from that day's run.</p>
@@ -395,7 +417,7 @@
     {{if $mail}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Mail</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">From each mail server's summary report for that day. Deferrals count delivery retries, not messages. When the server sends its own mail, its IP is checked on mail blocklists once a day.</p>
@@ -449,7 +471,7 @@
     {{if $usage}}
     <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 
-    <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
         <div>
             <h2 id="module-usage" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Module usage</h2>
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">What users opened in their panel that day. Your own visits with Login as user aren't counted.</p>

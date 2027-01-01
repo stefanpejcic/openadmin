@@ -1,0 +1,124 @@
+/* views of a page at its left side, a row above it on a narrow one */
+.op-side.side-nav{padding:1rem 1rem 0;border:0}
+.op-side .side-nav-in{position:static;display:flex;gap:.25rem;max-height:none;overflow-x:auto}
+.op-side .side-link{width:auto;flex:none;margin:0}
+.op-side svg{width:1rem;height:1rem;flex:none}
+@media(min-width:1024px){
+:is(#views,.op-podman):has(>.op-side){display:grid;grid-template-columns:14rem minmax(0,1fr)}
+:is(#views,.op-podman):has(>.op-side)>:not(.op-side){grid-column:2;min-width:0}
+.op-side.side-nav{grid-row:1/span 60;padding:1.5rem 0 1.5rem 1.375rem}
+[dir=rtl] .op-side.side-nav{padding:1.5rem 1.375rem 1.5rem 0}
+.op-side .side-nav-in{position:sticky;top:5.5rem;display:block}
+.op-side .side-link{width:100%}
+}
+
+/* the search opens in the middle of the screen, so its button is in the bar and not a field in the menu */
+html.op-bold #sidebar #sidebar-search-box{position:absolute!important;height:0;padding:0!important;overflow:hidden;visibility:hidden}
+#op-find{display:flex;align-items:center;gap:.5rem;height:2.25rem;padding-inline:.75rem .5rem;border-radius:.625rem;background:#1c1c1c;color:#b3b3b3;font-size:.875rem;transition:background .15s,color .15s}
+#op-find:hover{background:#262626;color:#fff}#op-find:focus-visible{outline:2px solid #fafafa;outline-offset:2px}
+#op-find kbd{min-width:1.25rem;padding:0 .3rem;border-radius:.3rem;background:#2e2e2e;color:#d4d4d4;font:500 .75rem/1.25rem inherit;text-align:center}
+@media(max-width:1100px){#op-find{padding-inline:.5625rem}#op-find :is(span,kbd){display:none}}
+@media(max-width:767px){#op-find{display:none}}
+
+/* podman */
+.op-podman{padding-top:1rem}
+.op-podman .pod-num{text-align:end;font-variant-numeric:tabular-nums}
+.op-podman .op-when{display:block;font-size:.75rem;line-height:1rem;color:var(--color-gray-500)}
+.dark .op-podman .op-when{color:#a3a3a3}
+.op-podman table td{font-variant-numeric:tabular-nums}
+.op-podman .op-none{margin:.5rem 1.25rem;padding:3.5rem 1rem;border-radius:.875rem;background:var(--card);text-align:center;white-space:normal}
+@media(min-width:1024px){.op-podman #podman-images-tbody td:first-child{max-width:20rem;overflow:hidden;text-overflow:ellipsis}}
+
+/* keyboard shortcuts */
+.op-bold .op-keys{max-width:46rem;padding:0;overflow:hidden;border:0;border-radius:1.25rem;background:#1b1b1b;color:#fafafa;box-shadow:inset 0 0 0 1px rgb(255 255 255/.08),0 2rem 5rem #000a}
+.op-bold .op-keys h2{margin:0;padding:1.75rem 2rem 1.25rem;color:#fafafa;font-size:1.875rem;line-height:1.1;letter-spacing:-.035em}
+.op-bold .op-keys-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:.5rem 2rem;max-height:60vh;overflow:auto;padding:0 2rem 1.5rem}
+.op-bold .op-keys-in>*{margin:0!important}
+.op-bold .op-keys-in p{margin:0 0 .25rem;color:#a3a3a3;font-size:.8125rem}
+.op-bold .op-keys-in li{position:relative;margin:0 -.625rem!important;padding:.5rem .625rem;border-radius:.5rem}
+.op-bold .op-keys-in li:has(a[href]:hover){background:#282828}
+.op-bold .op-keys-in li a{color:#ededed}.op-bold .op-keys-in li a[href]::after{content:"";position:absolute;inset:0;border-radius:.5rem}
+.op-bold .op-keys-in li a:focus-visible{outline:0}.op-bold .op-keys-in li a:focus-visible::after{outline:2px solid #fafafa}
+.op-bold .op-keys kbd{height:1.625rem;min-width:1.625rem;padding-inline:.45rem;border:0;border-radius:.4375rem;background:#303030;color:#fafafa;font:500 .8125rem/1 inherit;font-family:inherit;box-shadow:inset 0 -2px 0 #1118,inset 0 1px 0 #fff1}
+.op-bold .op-keys>p{margin:0;padding:1rem 2rem;border-color:#2b2b2b;color:#a3a3a3;font-size:.8125rem}
+.op-bold .op-keys>p a{color:#fafafa;text-decoration:underline;text-underline-offset:4px}
+
+/* without the search the first link needs its own room under the logo */
+html.op-bold #sidebar [data-sidebar="content"]{padding-top:.625rem;scroll-padding-top:.625rem}
+
+/* dashboard widgets, each shows its thing in its own way */
+.op-bold #dashboard-widgets>[data-widget]{container-type:inline-size}
+.op-bold.dark #dashboard-widgets>[data-widget=usage]{background:radial-gradient(40rem 22rem at 85% 0,#262626,transparent 70%),#0d0d0d}
+.op-bold [data-widget=usage] [data-usage-panel]>div:first-child{padding:0;background:none;border:0;box-shadow:none}
+.op-bold [data-widget=usage] [data-usage-panel]>div:first-child>span:first-child{display:none}
+.op-bold [data-widget=usage] [data-usage-panel]>div:first-child>span:last-child{display:grid;grid-template-columns:auto 1fr;align-items:end;column-gap:.875rem}
+.op-bold [data-widget=usage] [data-usage-panel]>div:first-child>span:last-child>span:first-child{display:contents}
+.op-bold [data-widget=usage] [data-usage-value]{grid-row:1/3;font-size:3.25rem!important;line-height:.95;font-weight:600;letter-spacing:-.055em}
+.op-bold [data-widget=usage] [data-usage-panel]>div:first-child>span:last-child>span:first-child>span:first-child{grid-column:2;grid-row:1;font-size:.9375rem;font-weight:600}.op-bold.dark [data-widget=usage] [data-usage-panel]>div:first-child>span:last-child>span:first-child>span:first-child{color:#fafafa}
+.op-bold [data-widget=usage] [data-usage-note]{grid-column:2;grid-row:2;margin:0;font-size:.8125rem}
+/* domains: the bar behind a row is its share of the busiest one */
+.op-bold [data-bars]{border:0}.op-bold [data-bars]>li{position:relative;isolation:isolate;margin-top:.25rem;border:0;padding:.5rem .75rem .5rem .5rem}
+.op-bold [data-bars]>li::before{content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:var(--v);border-radius:.625rem;background:var(--color-gray-100);animation:op-grow .7s var(--out) backwards}.op-bold.dark [data-bars]>li::before{background:#2b2b2b}
+@keyframes op-grow{from{width:0}}.op-bold [data-bars]>li>span>span:first-child{background:none}
+/* activity: a line through time */
+.op-bold #activity-list>li{position:relative;align-items:flex-start;border:0;padding:0 0 1.125rem}
+.op-bold #activity-list>li:not(:last-child)::before{content:"";position:absolute;inset:2.25rem auto .125rem 1rem;width:1px;background:var(--color-gray-200)}.op-bold.dark #activity-list>li:not(:last-child)::before{background:#383838}
+.op-bold [data-widget=info]>div.mt-2{border:0}.op-bold [data-widget=info]>div.mt-2>*{border:0;--tw-divide-y-reverse:0;border-width:0!important}.op-bold [data-widget=info]>div.mt-2 .py-2\.5{padding-block:.4375rem}
+/* cluster: the empty places around the only server */
+.op-bold [data-widget=cluster]:has(#cluster-health-empty:not(.hidden) a) #cluster-places{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;min-height:14rem;border-radius:.875rem;font-size:.9375rem;font-weight:500}
+.op-bold [data-widget=cluster]:has(#cluster-health-empty:not(.hidden) a) #cluster-health{display:none}
+#cluster-places svg{width:min(100%,21rem);height:auto}#cluster-places .gh{fill:rgb(127 127 127/.05);stroke:#7a7a7a;stroke-dasharray:4 4;transition:stroke .2s,fill .2s}#cluster-places:hover .gh{fill:rgb(52 211 153/.1);stroke:#34d399}#cluster-places span{text-decoration:underline;text-underline-offset:4px;text-decoration-color:#7a7a7a}#cluster-places:focus-visible{outline:2px solid currentColor}
+/* news: topics on the left, posts on the right */
+.op-bold #news-content{padding:0;border:0}
+.op-bold #news-content.op-news{display:grid;grid-template-columns:10.5rem minmax(0,1fr);gap:1.25rem;overflow:hidden}
+.op-news-menu{display:flex;flex-direction:column;gap:2px;padding:2px}
+.op-news-menu button{display:flex;align-items:center;justify-content:space-between;gap:.5rem;border-radius:.5rem;padding:.4375rem .75rem;font-size:.875rem;color:var(--color-gray-600);cursor:pointer;text-align:start}.dark .op-news-menu button{color:#d4d4d4}
+.op-news-menu button:hover{background:rgb(127 127 127/.1)}.op-news-menu button[aria-selected=true]{background:rgb(127 127 127/.2);color:var(--color-gray-900);font-weight:600}.dark .op-news-menu button[aria-selected=true]{color:#fff}
+.op-news-menu small{font-size:.8125rem;font-weight:400;color:var(--color-gray-500);font-variant-numeric:tabular-nums}.dark .op-news-menu small,.dark .op-news-list :is(time,p){color:#a3a3a3}
+.op-news-list{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgb(127 127 127/.35) transparent}
+.op-news-list a{display:block;border-radius:.75rem;padding:.625rem .75rem;font-size:.875rem;line-height:1.35}.op-news-list a:hover{background:rgb(127 127 127/.12)}.op-news-list a:focus-visible,.op-news-menu button:focus-visible{outline:2px solid;outline-offset:-2px}
+.op-news-list :is(time,p){color:var(--color-gray-500);font-size:.8125rem}.op-news-list b{display:block;font-weight:500;text-wrap:pretty}.op-news-list p{margin-top:.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:32rem){.op-bold #news-content.op-news{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.5rem}.op-news-menu{flex-direction:row;overflow-x:auto}.op-news-menu button{flex:none}}
+@media(prefers-reduced-motion:reduce){.op-bold [data-bars]>li::before{animation:none}}
+.op-bold #dashboard-widgets [data-usage-panel]>div:first-child{padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+@container (max-width:26rem){.op-bold [data-bars] svg{width:4rem}.op-bold [data-bars]>li{gap:.5rem}}
+
+.op-bold #dashboard-widgets [data-usage-panel]>div:nth-child(2){margin-top:1.25rem}
+
+/* only the chosen state is marked, the head of a widget doesn't light up */
+.op-bold #dashboard-widgets [data-widget-head]{background-image:none!important}
+/* notifications: every kind has its object, its light has the colour of the state */
+.no-obj{--c:#34d399;display:block;flex:none;width:4.75rem;height:4.75rem;margin:-.5rem -.25rem 0 -.75rem;overflow:visible}
+[data-tone=warning] .no-obj{--c:#fbbf24}[data-tone=critical] .no-obj,[data-tone=error] .no-obj{--c:#f87171}
+.nt-small .no-obj{width:3.5rem;height:3.5rem;margin:-.5rem .375rem -.25rem -.125rem}
+.nt-cell .no-obj{position:absolute;inset-block-start:.5rem;inset-inline-start:.125rem;width:2.625rem;height:2.625rem;margin:0;pointer-events:none}
+.op-bold .nt-cell{padding-inline-start:3.25rem}
+
+/* connect a mail app: the address leads, the values stand in columns without boxes */
+.mc-pic{--c:#34d399;flex:none;width:6rem;height:4.5rem;margin:-.25rem 0 -.5rem -.5rem;overflow:visible}
+.op-bold [data-mc]{padding:1.5rem;border:0;border-radius:1.125rem;background:var(--card);box-shadow:var(--soft)}.op-bold.dark [data-mc]{background:radial-gradient(28rem 14rem at 0 0,#2e2e2e,transparent),#1b1b1b}
+.op-bold [data-mc]>div:first-child>div{align-items:center;gap:1rem}
+.op-bold [data-mc] h2{font-size:1.375rem;line-height:1.75rem;letter-spacing:-.03em}.op-bold [data-mc] h2+p span{font-family:inherit;font-size:.9375rem;color:var(--color-gray-600)}.op-bold.dark [data-mc] h2+p span{color:#b3b3b3}
+.op-bold [data-mc]>.grid{margin-top:1.75rem;gap:1.75rem 2.5rem}.op-bold [data-mc]>.grid>div{padding:0;border:0}.op-bold [data-mc] h3{margin-bottom:.75rem;font-size:.9375rem;font-weight:600}
+.op-bold [data-mc]>div:last-child{margin-top:1.75rem;border:0;padding-top:0}
+
+#no_margin_for_iframe p:has(>a[href="/emails/queue"]){flex:none}@media(min-width:640px){#no_margin_for_iframe p:has(>a[href="/emails/queue"]){white-space:nowrap}}
+
+/* a page that waits for its script: what the header shows only sometimes stays away */
+[x-cloak] .op-page-header [x-show]:not([style*="block"]),[x-cloak] .op-page-header [\:class*="hidden"]{display:none}
+.op-bold #no_margin_for_iframe [data-mc]>.grid>div.rounded-md{padding:0;border:0;background:none!important;box-shadow:none!important;border-radius:0}
+.op-bold [data-mc] .w-20{width:4.75rem}.op-bold [data-mc] .font-mono.text-xs{overflow-wrap:anywhere;word-break:normal;font-family:inherit;font-size:.8125rem;letter-spacing:-.01em}
+.op-bold #no_margin_for_iframe [data-mc] .flex.gap-3>.rounded-md.flex-1{border:0;box-shadow:none;background:var(--color-gray-100)}.op-bold.dark #no_margin_for_iframe [data-mc] .flex.gap-3>.rounded-md.flex-1{background:#262626}
+.op-bold [data-mc]>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))}.op-bold [data-mc]>.grid>div>.flex{min-height:2.25rem}
+
+/* requests per hour as bars, the busiest hour stands out */
+.tb{fill:#bdbdb8}.dark .tb{fill:#5c5c5c}.tb-top{fill:#10b981}.dark .tb-top{fill:#34d399}.tb-bad{fill:#ef4444}
+
+/* drawings of the alerts are the devices of Resource usage, the flat ones stand up like a screen */
+.op-bold .nd:has(.dv){width:11.5rem;margin:-.5rem 0 0 -.5rem}.op-bold .nd .dv{max-height:none}
+.op-bold .nd:not(:has(.dv)){--g1:#1f8f68;--g2:#34d399;--g3:#28b581;--g4:#5fe3b3;--ok:#28b581;--fr:#4a4a4a;--case:#1a1a1a;width:7.5rem;padding:1.75rem .75rem .5rem 1rem}
+.op-bold .nd:not(:has(.dv)) svg{transform:skewY(-14deg);filter:drop-shadow(1px 1px #6a6a6a) drop-shadow(1px 1px #4a4a4a) drop-shadow(2px 2px #333) drop-shadow(2px 2px #2b2b2b)}
+.op-bold .nd.gone .dv{filter:grayscale(1)}
+@media(max-width:40rem){.op-bold .nd:has(.dv){width:7.5rem}}
+/* the same line of tools over every list */
+.op-bold [data-list-pager]{border:0}.op-bold [data-list-pager] a{display:inline-flex;align-items:center;height:1.875rem;padding:0 .75rem;border-radius:.5rem;background:rgb(127 127 127/.14);color:var(--color-gray-900);text-decoration:none}.op-bold.dark [data-list-pager]{color:#a3a3a3}.op-bold.dark [data-list-pager] a{color:#fafafa}.op-bold [data-list-pager] a:hover{background:rgb(127 127 127/.24)}.op-bold [data-list-pager] nav{gap:.5rem}

@@ -1,0 +1,36 @@
+{{/* file_editor is a textarea with a bar, line numbers and find around it, file_editor_js goes once at the end of the page */}}
+{{define "file_editor"}}<div class="fe{{if not .Inner}} fe-wide{{end}}" data-file-editor{{if .Fill}} data-fe-fill{{end}}>
+    <div class="fe-bar"{{if .Save}} data-save-row{{end}}>
+        <span class="fe-file" dir="ltr">{{if .Dir}}<span class="fe-dir">{{.Dir}}</span>{{end}}<b>{{if .Puny}}<span class="punycode">{{.Puny}}</span>{{end}}{{.File}}</b></span>
+        <span class="fe-dirty" data-fe-dirty hidden><i aria-hidden="true"></i>Unsaved</span>
+        <span class="fe-tools">
+            <button type="button" class="fe-tool" data-fe-find title="Find (Ctrl+F)" aria-label="Find in file" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg></button>
+            <button type="button" class="fe-tool" data-fe-wrap title="Wrap long lines" aria-label="Wrap long lines" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4m2.5-2.5L13 18l2.5 2.5M4 18h5"/></svg></button>
+            <button type="button" class="fe-tool" data-fe-full title="Full screen" aria-label="Full screen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg></button>
+            {{if .Restore}}<button type="button" class="fe-text-btn" @click="restoreDefault" :disabled="loading"><span x-text="loading ? 'Loading…' : '{{.Restore}}'">{{.Restore}}</span></button>{{end}}
+            {{if .Save}}<button type="submit" class="fe-save"{{if .SaveID}} id="{{.SaveID}}"{{end}} title="Save (Ctrl+S)">{{.Save}}</button>{{end}}
+        </span>
+    </div>
+    <div class="fe-find" data-fe-findbar data-filter hidden>
+        <input type="search" aria-label="Find in file" placeholder="Find in file" autocomplete="off" spellcheck="false">
+        <span role="status" data-fe-count></span>
+        <button type="button" class="fe-tool" data-fe-prev aria-label="Previous match" title="Previous match (Shift+Enter)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+        <button type="button" class="fe-tool" data-fe-next aria-label="Next match" title="Next match (Enter)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button type="button" class="fe-tool" data-fe-close aria-label="Close find" title="Close (Escape)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="fe-body" dir="ltr">
+        <div class="fe-nums" data-fe-nums aria-hidden="true"></div>
+        <div class="fe-area">
+            <div class="fe-under" data-fe-under aria-hidden="true"></div>
+            <textarea{{if .ID}} id="{{.ID}}"{{end}}{{if .Name}} name="{{.Name}}"{{end}}{{if .Form}} form="{{.Form}}"{{end}}{{if .Label}} aria-label="{{.Label}}"{{else}} aria-labelledby="{{.LabelledBy}}"{{end}} aria-description="{{if .ReadOnly}}Read only.{{else}}Tab indents. Press Escape, then Tab to leave the editor.{{end}}"{{if .DescribedBy}} aria-describedby="{{.DescribedBy}}"{{end}}{{if .Model}} x-model="{{.Model}}"{{end}}{{if .Placeholder}} placeholder="{{.Placeholder}}"{{end}}{{if .ReadOnly}} readonly{{end}} rows="{{or .Rows 20}}" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off">
+{{.Value}}</textarea>
+        </div>
+    </div>
+    <div class="fe-foot">
+        <span class="fe-note">{{if .Changed}}<span x-show="!modified">{{.Note}}</span><span x-show="modified" x-cloak class="fe-changed">Changed from the default. Only for advanced users, add a test user and domain afterwards to check everything still works.</span>{{else}}{{.Note}}{{end}}</span>
+        <span class="fe-hint" role="status" data-fe-hint></span>
+        <span class="fe-pos" data-fe-pos></span>
+    </div>
+</div>{{end}}
+
+{{define "file_editor_js"}}<script src="{{asset "/static/dist/js/file-editor.js"}}"></script>{{end}}

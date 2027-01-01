@@ -134,7 +134,7 @@
         <section id="area-{{.Key}}" aria-labelledby="area-{{.Key}}-title" class="scroll-mt-4" data-area="{{.Key}}">
                 <header class="flex items-center justify-between gap-4 bg-gray-50 px-4 py-3 sm:px-6 lg:px-8 dark:bg-gray-900/60">
                     <div class="flex items-center gap-3">
-                        <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-gray-600 ring-1 ring-gray-200 dark:bg-gray-950 dark:text-gray-400 dark:ring-gray-800 [&>svg]:size-4">{{.Icon}}</span>
+                        <span class="op-plate flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-gray-600 ring-1 ring-gray-200 dark:bg-gray-950 dark:text-gray-400 dark:ring-gray-800 [&>svg]:size-4">{{.Icon}}</span>
                         <div>
                             <h2 id="area-{{.Key}}-title" class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{.Name}}</h2>
                             <p class="text-xs text-gray-500 dark:text-gray-500"><span x-text="onCounts['{{.Key}}'] ?? 0"></span> of <span>{{len .Features}}</span> enabled</p>
@@ -156,8 +156,8 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 class="text-sm font-medium text-gray-900 dark:text-gray-50">{{sentenceCase .title}}</h3>
                             {{if eq $type "beta"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20">Beta</span>
-                            {{else if $disableToggle}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-600/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20">Enterprise</span>
-                            {{else if eq $type "enterprise"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20">Enterprise</span>{{end}}
+                            {{else if $disableToggle}}<span class="op-ent">Enterprise</span>
+                            {{else if eq $type "enterprise"}}<span class="op-ent">Enterprise</span>{{end}}
                             {{if not .module_enabled}}<a title="This module is disabled. Enable it in Settings → Modules, or this feature will have no effect." href="/settings/modules" class="rounded-md outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20">Module disabled</span><span class="sr-only">, enable it in Settings → Modules or this feature has no effect</span></a>{{end}}
                         </div>
                         <p class="mt-0.5 max-w-3xl text-xs text-gray-500 sm:line-clamp-1 dark:text-gray-500" title="{{.link}}{{if and .link .description}} · {{end}}{{.description}}">{{with .link}}<span class="font-mono">{{.}}</span>{{end}}{{if and .link .description}} · {{end}}{{.description}}</p>

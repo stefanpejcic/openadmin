@@ -11,6 +11,7 @@ var SubuidPath = "/etc/subuid"
 
 const (
 	hogCPUPercent = 90
+	hogCPUSeconds = 60.0
 	hogMemPercent = 20
 )
 
@@ -70,7 +71,9 @@ func findProcessHogs(procs []processInfo, usersDir, subuidPath string) []process
 	var ranges []subuidRange
 	var out []processHog
 	for _, p := range procs {
-		if p.CPUPercent < hogCPUPercent && p.MemoryPercent < hogMemPercent {
+		// a cron script that lives a few seconds also takes a whole core, nobody can do anything about it
+		busy := p.CPUPercent >= hogCPUPercent && p.cpuSeconds >= hogCPUSeconds
+		if !busy && p.MemoryPercent < hogMemPercent {
 			continue
 		}
 		if ranges == nil {

@@ -421,3 +421,37 @@ func TestIsLocalPath(t *testing.T) {
 		}
 	}
 }
+
+func TestParseServiceContainers(t *testing.T) {
+	got := parseServiceContainers("caddy\tUp 7 hours\tdocker.io/library/caddy:2.11\nopenpanel_dns\tExited (1) 3 minutes ago\tubuntu/bind9:latest\nftp\tExited (0) 4 days ago\tftp\nclamav\tUp 2 minutes (unhealthy)\tlocalhost:5000/clamav\n")
+	want := map[string]serviceContainer{
+		"caddy":         {Up: true, Since: "for 7 hours", Version: "2.11"},
+		"openpanel_dns": {Since: "stopped 3 minutes ago, exit code 1"},
+		"ftp":           {Since: "stopped 4 days ago"},
+		"clamav":        {Up: true, Unhealthy: true, Since: "for 2 minutes"},
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s = %+v, want %+v", name, got[name], w)
+		}
+	}
+}
+
+func TestIsServiceMonitored(t *testing.T) {
+	list := []string{"panel", "admin", "named", "csf"}
+	for name, want := range map[string]bool{"openpanel": true, "openpanel_dns": true, "admin": true, "openpanel_mysql": false, "cron": false} {
+		if isServiceMonitored(name, list) != want {
+			t.Errorf("%s: want %v", name, want)
+		}
+	}
+}
+
+func TestLimitsRowNumbers(t *testing.T) {
+	r := limitsRow{Label: "RAM", Value: "512M", Advice: limitAdvice{Low: 1}}
+	if r.Num() != "0.5" || r.Unit() != "GB" || r.Suggested() != "1" {
+		t.Fatalf("got %s %s, suggested %s", r.Num(), r.Unit(), r.Suggested())
+	}
+	if r := (limitsRow{Label: "CPUS", Value: "0", Advice: limitAdvice{Low: 1}}); r.Num() != "0" || r.Suggested() != "" {
+		t.Fatalf("no limit needs no suggestion, got %s %s", r.Num(), r.Suggested())
+	}
+}

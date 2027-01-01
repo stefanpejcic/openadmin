@@ -44,6 +44,11 @@ func BulkRoutes(mux *http.ServeMux, sessions *auth.Manager, opts auth.Options, u
 		s := scopeFor(r, domains.MySQL)
 		serveBulkDispatchOrdered(sessions, mux, w, r, RateLimitBulkActions(), rateLimitBulkRoute, nil, scopedBatch(s, s.AllowsDomain, rateLimitBulkBatch), nil)
 	}))
+	// one at a time, they all change the same named.conf.local
+	mux.HandleFunc("POST /domains/dns/bulk", auth.RequireLogin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
+		s := scopeFor(r, domains.MySQL)
+		serveBulkDispatchOrdered(sessions, mux, w, r, DNSZonesBulkActions(), dnsZonesBulkRoute, nil, scopedBatch(s, s.AllowsDomain, dnsZonesBulkBatch), nil)
+	}))
 	mux.HandleFunc("POST /domains/log/bulk", auth.RequireAdmin(sessions, opts, func(w http.ResponseWriter, r *http.Request) {
 		serveBulkDispatchOrdered(sessions, mux, w, r, AccessLogsBulkActions(), accessLogsBulkRoute, nil, accessLogsBulkBatch, nil)
 	}))

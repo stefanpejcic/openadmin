@@ -7,6 +7,7 @@
     function has(role) { return !!document.querySelector('meta[name="op-' + role + '"]'); }
     window.TOUR_STEPS = (window.TOUR_STEPS || []).filter(function (s) {
         return (has('superadmin') || !s.superAdmin) &&
+            (has('reseller') || !s.resellerOnly) &&
             (has('enterprise') || window.TOUR_ENTERPRISE_PATHS.indexOf(s.path) === -1) &&
             (!has('reseller') || (window.TOUR_RESELLER_PATHS.indexOf(s.path) !== -1 && s.reseller !== false));
     });
@@ -134,8 +135,7 @@
         if (!popover || !popover.footer || popover.footer.querySelector('.op-tour-hint')) return;
         var hint = document.createElement('div');
         hint.className = 'op-tour-hint';
-        hint.style.cssText = 'width:100%;font-size:11px;color:var(--color-gray-500);margin-top:6px;text-align:center;';
-        hint.textContent = '← → steps · ↑ ↓ pages';
+        hint.innerHTML = '<span><kbd>←</kbd><kbd>→</kbd> steps</span><span><kbd>↑</kbd><kbd>↓</kbd> pages</span>';
         popover.footer.appendChild(hint);
     }
 

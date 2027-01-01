@@ -17,7 +17,8 @@
     <div class="">
         <div class="bg-white transition-all dark:bg-gray-950 overflow-hidden">
             <div class="obfuscate">
-<div x-data="{ showSection: false }" class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+<div x-data="{ showSection: false }" class="op-page-header{{if .Hero}} op-hero dark is-{{.Hero.Tone}}{{end}} border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+    {{with .Hero}}{{if eq .Tone "ok"}}<div class="op-hero-art">{{template "hero_server"}}</div>{{else}}<a href="{{.LinkHref}}" class="op-hero-art" tabindex="-1" aria-hidden="true">{{template "hero_server"}}</a>{{end}}{{end}}
     <header>
         <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div class="grow min-w-0" x-data="{
@@ -41,6 +42,7 @@
   }"
 >
                 <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Welcome {{.CurrentUser}}</h1>
+                {{with .Hero}}<p class="op-hero-say{{if gt (len .Title) 26}} is-long{{end}}">{{.Title}}<span aria-hidden="true">.</span></p>{{end}}
                 {{if .TourShow}}
                 <p class="truncate text-sm text-gray-500 dark:text-gray-500">
                     <span x-show="!tourDismissed" id="tour-prompt-row">
@@ -51,6 +53,7 @@
                     </span>
                     <span x-show="tourDismissed" x-text="message"></span>
                 </p>
+                {{else if .Hero}}<p>{{.Hero.Text}}</p>
                 {{else if .Urgent}}{{with .Urgent}}
                 <p id="dashboard-urgent" class="flex min-w-0 items-center gap-2 text-sm">
                     <span class="size-2 shrink-0 rounded-full {{if .Critical}}bg-red-500{{else}}bg-orange-500{{end}}" aria-hidden="true"></span>
@@ -60,6 +63,18 @@
                 </p>
                 {{end}}{{else}}
                 <p class="truncate text-sm text-gray-500 dark:text-gray-500" x-text="message">&nbsp;</p>
+                {{end}}
+                {{with .Hero}}
+                {{with .Line}}<div class="tm"><div class="tm-bar" aria-hidden="true"><i style="left:{{.A}}%;right:calc(100% - {{.B}}%)"></i>{{range .Ticks}}<u style="left:{{.At}}%"></u>{{end}}<b style="left:{{.Now}}%"></b></div>
+                <div class="tm-l"><span><strong>{{.From}}</strong>{{.FromDate}}</span>{{range .Ticks}}<em style="left:{{.At}}%" aria-hidden="true">{{.Name}}</em>{{end}}<span><strong>{{.To}}</strong>{{.ToDate}}</span></div></div>{{end}}
+                <div class="op-hero-do"><a href="{{.LinkHref}}">{{.LinkText}}</a>{{if .Uptime}}<span>Up for {{.Uptime}}</span>{{end}}</div>
+                {{if or .Also (and $.Urgent $.Urgent.More)}}<ul class="op-hero-also" aria-label="Also waiting">{{range .Also}}<li class="is-{{.Tone}}"><a href="{{.LinkHref}}">{{.Title}}</a></li>{{end}}{{with $.Urgent}}{{if .More}}<li><a href="/notifications">{{.More}} more in notifications</a></li>{{end}}{{end}}</ul>{{end}}
+                <ul class="op-hero-now" aria-label="Right now">
+                    <li><a href="/server/processes?sort=cpu" data-k="cpu"><span>CPU</span><b data-roll="cpu"></b></a></li>
+                    <li><a href="/server/processes?sort=memory" data-k="memory"><span>Memory</span><b data-roll="memory"></b></a></li>
+                    <li><a href="/server/resource-usage#disk" data-k="disk"><span>Disk</span><b data-roll="disk"></b></a></li>
+                    <li hidden><a href="/server/resource-usage/history" data-k="net"><span>Web connections</span><b data-roll="net"></b></a></li>
+                </ul>
                 {{end}}
             </div>
 
@@ -132,6 +147,7 @@
     </header>
 </div>
 
+{{if .Hero}}<script src="{{asset "/static/dist/js/hero.js"}}"></script>{{end}}
                 <div>
                     <main>
 {{template "setup_notice" .}}
@@ -235,12 +251,13 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById(p[0]).classList.toggle('flex', p[1]);
         });
     }
-    shape(window.opUsageStyle ? opUsageStyle.current() : 'area');
+    shape('area');
     fetch('/server/resource-usage/history/data?minutes=1440&cluster=all')
         .then(function (res) { return res.json(); })
         .then(function (data) {
             wrap.removeAttribute('data-sk');
             var snapshots = (data && data.snapshots) || [];
+            window.dispatchEvent(new CustomEvent('op-history', { detail: snapshots[snapshots.length - 1] || {} }));
             var perServer = (data && data.per_server) || [];
             if (!snapshots.length) {
                 document.getElementById('dashboard-resource-chart-wrap').classList.add('hidden');
@@ -288,6 +305,17 @@ document.addEventListener('DOMContentLoaded', function () {
             };
             var line = { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: 'monotone', fill: false, spanGaps: true };
             var inkFn = function () { return ink(); };
+            // the area is in the colour of the drawings
+            var live = document.documentElement.classList.contains('op-bold'), okFn = function () { return live ? '#34d399' : ink(); };
+            var okFade = function (c) {
+                if (!live) return opChart.fade(c);
+                var a = c.chart.chartArea;
+                if (!a) return 'transparent';
+                var g = c.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+                g.addColorStop(0, 'rgba(52,211,153,.32)');
+                g.addColorStop(1, 'rgba(52,211,153,0)');
+                return g;
+            };
             var grayFn = function () { return opChart.rgb('gray'); };
 
             function build(canvas, type, datasets, scales) {
@@ -327,7 +355,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     } else if (bars) {
                         datasets = [{ label: key, data: values, borderRadius: 3, categoryPercentage: 1, barPercentage: 0.7, minBarLength: 2, backgroundColor: function () { return ink(0.3); }, hoverBackgroundColor: inkFn }];
                     } else {
-                        datasets = [Object.assign({}, line, { label: key, data: values, fill: 'start', borderColor: inkFn, pointHoverBackgroundColor: inkFn, backgroundColor: opChart.fade })];
+                        datasets = [Object.assign({}, line, { label: key, data: values, fill: 'start', borderColor: okFn, pointHoverBackgroundColor: okFn, backgroundColor: okFade })];
                     }
                     var top = Math.max.apply(null, datasets.reduce(function (all, d) { return all.concat(d.data); }, []));
                     var show = function (i) {
@@ -386,8 +414,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 panels = one ? together() : split(style);
                 if (solo) { soloServers(); }
             }
-            draw(window.opUsageStyle ? opUsageStyle.current() : 'area');
-            if (window.opUsageStyle) { opUsageStyle.onchange = draw; }
+            draw('area');
 
             // pointing at one chart shows the same moment in both
             function point(i, from) {
@@ -467,9 +494,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 <a href="/domains?sort=requests&amp;direction=desc" class="text-sm text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">View all &rarr;</a>
             </div>
             {{if .BusiestDomains}}
-            <ul role="list" class="divide-y divide-gray-200 dark:divide-gray-800">
+            <ul role="list" data-bars class="divide-y divide-gray-200 dark:divide-gray-800">
                 {{range .BusiestDomains}}
-                <li class="flex items-center justify-between gap-4 py-2.5 text-sm">
+                <li data-n="{{.Graph.Total}}" class="flex items-center justify-between gap-4 py-2.5 text-sm">
                     <span class="flex min-w-0 items-center gap-3">
                         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-100 dark:bg-gray-900" aria-hidden="true">{{if .Favicon}}<img class="size-4 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}</span>
                         <span class="min-w-0"><a href="/domains?q={{.Domain}}" class="punycode block truncate font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">{{.Domain}}</a><a href="/users/{{.Username}}" class="block truncate text-xs text-gray-500 hover:underline">{{stripSuspendedPrefix .Username}}</a></span>
@@ -478,6 +505,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 </li>
                 {{end}}
             </ul>
+            <script>(function () { var l = [].slice.call(document.querySelectorAll('[data-bars]>li')), top = Math.max.apply(null, l.map(function (e) { return +e.dataset.n; })) || 1; l.forEach(function (e) { e.style.setProperty('--v', Math.max(2, e.dataset.n / top * 100) + '%'); }); })();</script>
             <script src="{{asset "/static/dist/js/traffic-graph.js"}}"></script>
             {{else}}
             <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-500">{{if .DomainCount}}Nothing to show yet.{{else}}No domains yet. <a href="/domains#add" class="text-blue-500 hover:underline hover:underline-offset-4">Add your first domain</a>{{end}}</p>
@@ -527,6 +555,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <p class="mt-1"><span id="cluster-health-warning-text"></span> Check them on <a href="/server/cluster" class="font-medium underline underline-offset-4">Multi-server</a>.</p>
                 </div>
             </div>
+            <a href="/server/cluster" id="cluster-places" class="hidden" aria-label="Add a server"><svg viewBox="-190 -112 380 205" fill="none" aria-hidden="true"><g class="gh"><polygon points="-131.6,-92.0 -79.7,-62.0 -79.7,-6.0 -131.6,24.0 -183.6,-6.0 -183.6,-62.0" /><path d="M-183.6 -62.0 L-131.6 -32.0 L-79.7 -62.0" fill="none"/><path d="M-131.6 -32.0 L-131.6 24.0" fill="none"/></g><g class="gh"><polygon points="131.6,-92.0 183.6,-62.0 183.6,-6.0 131.6,24.0 79.7,-6.0 79.7,-62.0" /><path d="M79.7 -62.0 L131.6 -32.0 L183.6 -62.0" fill="none"/><path d="M131.6 -32.0 L131.6 24.0" fill="none"/></g><polygon points="0.0,-108.0 62.4,-72.0 0.0,-36.0 -62.4,-72.0" fill="#3b3b3b" stroke="#ffffff38"/><polygon points="-62.4,-72.0 0.0,-36.0 0.0,40.0 -62.4,4.0" fill="#232323"/><polygon points="62.4,-72.0 0.0,-36.0 0.0,40.0 62.4,4.0" fill="#171717"/><path d="M-55.4 -56.0 L-24.9 -38.4" stroke="#0a0a0a" stroke-width="4" stroke-linecap="round"/><polygon points="-15.0,-35.6 -6.2,-30.6 -6.2,-24.6 -15.0,-29.6" fill="#34d399"/><path d="M-55.4 -38.0 L-24.9 -20.4" stroke="#0a0a0a" stroke-width="4" stroke-linecap="round"/><polygon points="-15.0,-17.6 -6.2,-12.6 -6.2,-6.6 -15.0,-11.6" fill="#34d399"/><path d="M-55.4 -20.0 L-24.9 -2.4" stroke="#0a0a0a" stroke-width="4" stroke-linecap="round"/><polygon points="-15.0,0.4 -6.2,5.4 -6.2,11.4 -15.0,6.4" fill="#34d399"/><path d="M-55.4 -2.0 L-24.9 15.6" stroke="#0a0a0a" stroke-width="4" stroke-linecap="round"/><polygon points="-15.0,18.4 -6.2,23.4 -6.2,29.4 -15.0,24.4" fill="#34d399"/></svg><span>Add a server</span></a>
             <div id="cluster-health" data-sk class="mt-2 flex max-h-52 flex-col overflow-y-auto">
                 <div class="sk-box" style="min-height:68px" aria-hidden="true"><div class="space-y-2">
                     <div class="flex items-center justify-between gap-2 rounded-md bg-gray-50 p-3 dark:bg-gray-900" style="height:{{if gt .ClusterCount 1}}72{{else}}68{{end}}px"><span class="sk" style="width:9rem;height:.75rem"></span><span class="sk" style="width:5rem;height:.75rem"></span></div>
@@ -742,7 +771,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const newsContent = document.getElementById('news-content');
-    const CACHE_KEY = "cachedNews4";
+    const CACHE_KEY = "cachedNews5";
     const CACHE_EXPIRY_KEY = "cachedNewsExpiry";
     const CACHE_DURATION = 1000 * 60 * 60 * 6; // 6 hours
 
@@ -795,7 +824,7 @@ document.addEventListener("DOMContentLoaded", function () {
         // only posts tagged existing are for servers that already run OpenPanel, the rest is for new visitors
         const content = [];
         for (const file of markdownFiles) {
-            if (content.length === 7) { break; }
+            if (content.length === 10) { break; }
             const fileUrl = `https://raw.githubusercontent.com/stefanpejcic/OpenPanel/main/website/blog/${file.name}`;
             const info = await fetchRequiredLines(fileUrl);
             if (!info.tags.includes('existing')) { continue; }
@@ -810,7 +839,51 @@ document.addEventListener("DOMContentLoaded", function () {
         return content;
     };
 
+const newsTopic = ({ tags = [] }) => tags.includes('security') || tags.includes('waf') ? 'Security' : tags.includes('tutorial') ? 'Tutorials' : 'OpenPanel';
+
+// topics on the left like on Settings, the posts of the chosen one on the right
+const renderNewsTopics = (items) => {
+    const el = (tag, className, text) => { const x = document.createElement(tag); x.className = className; if (text != null) x.textContent = text; return x; };
+    const menu = el('div', 'op-news-menu'), list = el('div', 'op-news-list');
+    menu.setAttribute('role', 'tablist');
+    menu.setAttribute('aria-label', 'Topics');
+    list.setAttribute('role', 'tabpanel');
+    const topics = ['All', 'Security', 'Tutorials', 'OpenPanel'].filter(t => t === 'All' || items.some(i => newsTopic(i) === t));
+    const tabs = topics.map((topic, at) => {
+        const posts = items.filter(i => topic === 'All' || newsTopic(i) === topic), tab = el('button', '', topic);
+        tab.type = 'button';
+        tab.setAttribute('role', 'tab');
+        tab.append(el('small', '', posts.length));
+        tab.onclick = () => {
+            tabs.forEach(t => { t.setAttribute('aria-selected', t === tab); t.tabIndex = t === tab ? 0 : -1; });
+            list.scrollTop = 0;
+            list.replaceChildren(...posts.map(({ title, description, slug, formattedDate }) => {
+                const a = el('a', '');
+                a.href = `https://openpanel.com/blog/${slug}`;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.append(el('time', '', formattedDate.split(',')[0]), el('b', '', title), el('p', '', description));
+                return a;
+            }));
+        };
+        tab.onkeydown = e => {
+            const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            const next = tabs[(at + step + tabs.length) % tabs.length];
+            next.click();
+            next.focus();
+        };
+        return tab;
+    });
+    menu.append(...tabs);
+    newsContent.classList.add('op-news');
+    newsContent.replaceChildren(menu, list);
+    tabs[0].click();
+};
+
 const renderNewsItems = (items) => {
+    if (document.documentElement.classList.contains('op-bold')) return renderNewsTopics(items);
     newsContent.innerHTML = '';
     items.forEach(({ title, description, slug, formattedDate }) => {
         const newsItemDiv = document.createElement('div');
@@ -858,83 +931,7 @@ const renderNewsItems = (items) => {
 
 
 
-    <div id="tour-system-info" data-widget="info" data-os-move="{{if .OSMoveHint}}1{{end}}" data-sk class="">
-                    <div class="flex items-start justify-between gap-4 pb-2"><div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">System information</h3><p id="system-info-sub" class="{{if gt .ClusterCount 1}}hidden {{end}}text-sm/6 text-gray-500 dark:text-gray-500">Your server's configuration.</p><select id="system-info-server" aria-label="Show system information for" {{if gt .ClusterCount 1}}style="visibility:hidden;min-height:30px" {{end}}class="mt-1 {{if le .ClusterCount 1}}hidden {{end}}w-full max-w-60 rounded-md border border-gray-300 bg-white px-2 py-1.5 font-medium text-gray-600 sm:text-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 outline-hidden"></select></div></div>
-
-
-                    <div {{if .IsReseller}}hidden{{end}}>
-                    <div id="system-os-eol" class="hidden mt-2 flex gap-3 rounded-md p-4 text-sm" role="status"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
-                        <div class="min-w-0">
-                            <p class="font-medium" id="system-os-eol-title"></p>
-                            <p class="mt-1"><span id="system-os-eol-text"></span>
-                                <span id="system-os-eol-move" class="hidden">OpenPanel isn't tied to one OS, so you can move everything to a new server with a current one, see the <a href="https://openpanel.com/docs/admin/advanced/migrate/" target="_blank" rel="noopener" class="font-medium underline underline-offset-4">migration guide</a> and <a href="/server/migrate" class="font-medium underline underline-offset-4">Server migration</a>.</span>
-                                <span id="system-os-eol-plan" class="hidden">Plan a move to a supported OS version.</span>
-                            </p>
-                        </div>
-                    </div>
-                    <div id="system-version-warning" class="hidden mt-2 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500" role="status"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
-                        <div class="min-w-0">
-                            <p class="font-medium">OpenPanel <span id="system-version-warning-current"></span> is out of date</p>
-                            <p class="mt-1">Update to 2.0.22 or newer, it brings a lot of security improvements. See the <a href="https://openpanel.com/docs/changelog/2.0.22/" target="_blank" rel="noopener" class="font-medium underline underline-offset-4">changelog</a> and update from <a href="/settings/updates" class="font-medium underline underline-offset-4">Updates</a>.</p>
-                        </div>
-                    </div>
-                    <div id="system-packages-warning" class="hidden mt-2 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
-                        <div class="min-w-0">
-                            <p class="font-medium"><span id="system-packages-warning-count"></span> package updates are available</p>
-                            <p class="mt-1">That many means the server hasn't been upgraded in a long time. Back up the server first, then run the upgrade from the <a href="/terminal" class="font-medium underline underline-offset-4">Terminal</a>.</p>
-                        </div>
-                    </div>
-                    </div>
-                    <div class="mt-2 divide-y divide-gray-200 text-sm dark:divide-gray-800">
-                        <div class="flex items-center justify-between gap-4 py-2.5">
-                            <span class="text-gray-600 dark:text-gray-400">Hostname</span>
-                            <span class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50" id="system-hostname"></span>
-                        </div>
-                        <div class="flex items-center justify-between gap-4 py-2.5">
-                            <span class="text-gray-600 dark:text-gray-400">IPv4 address</span>
-                            <span class="font-medium tabular-nums text-gray-900 dark:text-gray-50" id="system-ipv4">{{.PublicIP}}</span>
-                        </div>
-                        {{if not .IsReseller}}<div class="flex items-center justify-between gap-4 py-2.5">
-                            <span class="text-gray-600 dark:text-gray-400">OS</span>
-                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os" href="/security/center#os" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-os" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
-                        </div>{{end}}
-                        {{if not .IsReseller}}<a href="/settings/updates" title="Click to manage Update Preferences" class="block">
-                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
-                                <span class="text-gray-600 dark:text-gray-400">OpenPanel version</span>
-                                <span id="system-openpanel" class="font-medium tabular-nums text-gray-900 dark:text-gray-50">{{.PanelVersion}}</span>
-                            </div>
-                        </a>{{end}}
-                        <a {{if not .IsReseller}}href="/server/timezone" title="Manage server time settings"{{end}} class="block">
-                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5{{if not .IsReseller}} transition hover:bg-gray-50 dark:hover:bg-gray-900{{end}}">
-                                <span class="text-gray-600 dark:text-gray-400">Server time</span>
-                                <span id="server-time" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
-                            </div>
-                        </a>
-                        {{if not .IsReseller}}<div class="flex items-center justify-between gap-4 py-2.5">
-                            <span class="text-gray-600 dark:text-gray-400">Kernel</span>
-                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-kernel" href="/security/center#kernel" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span id="system-kernel" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
-                        </div>{{end}}
-                        {{if not .IsReseller}}<div class="flex items-center justify-between gap-4 py-2.5">
-                            <span class="text-gray-600 dark:text-gray-400">CPU</span>
-                            <span style="--sk-w:9rem" id="system-cpu" class="sk-value truncate font-medium text-gray-900 dark:text-gray-50"></span>
-                        </div>{{end}}
-                        <div class="flex items-center justify-between gap-4 py-2.5">
-                            <span class="text-gray-600 dark:text-gray-400">Uptime</span>
-                            <span id="system-uptime" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
-                        </div>
-                        {{if not .IsReseller}}<a href="/server/processes?sort=pid" title="Click to open Process manager" class="block">
-                            <div class="flex items-center justify-between gap-4 rounded-md py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-900">
-                                <span class="text-gray-600 dark:text-gray-400">Running processes</span>
-                                <span style="--sk-w:2.5rem" id="system-processes" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span>
-                            </div>
-                        </a>{{end}}
-                        {{if not .IsReseller}}<div class="flex items-center justify-between gap-4 py-2.5">
-                            <span class="text-gray-600 dark:text-gray-400">Package updates</span>
-                            <span class="flex min-w-0 items-center gap-2"><a id="sec-badge-os_updates" href="/security/center#os_updates" class="sec-badge hidden ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset hover:underline"></a><span style="--sk-w:2.5rem" id="system-packages" class="sk-value font-medium tabular-nums text-gray-900 dark:text-gray-50"></span></span>
-                        </div>{{end}}
-                    </div>
-
-    </div>
+{{template "system_info_widget" .}}
 
 {{template "usage_notice_widget" .}}
 </dl>
@@ -951,25 +948,21 @@ const renderNewsItems = (items) => {
     </div>
 </div>
 
-<script src="{{asset "/static/vendor/sortablejs/Sortable.min.js"}}"></script>
 <script>
-// dashboard layout saved on the admin's account: widget order, width, collapsed widgets and the header buttons
+// the collapsed widgets are saved on the admin's account
 (function () {
     var saved = {{if .Layout}}{{.Layout}}{{else}}null{{end}};
     var layout = Object.assign({ order: [], size: {}, rows: {}, collapsed: {} }, saved || {});
     var grid = document.getElementById('dashboard-widgets');
     if (!grid) { return; }
-    // default arrangement, a saved order or width replaces it
+    // the arrangement
     var DEFAULT_ORDER = ['usage', 'limits', 'traffic', 'tasks', 'cluster', 'activity', 'info', 'news', 'improve'];
-    var DEFAULT_SIZE = { tasks: 1, usage: 1.5, limits: 1.5, traffic: 1.5, cluster: 1, activity: 1, info: 1, news: 1, improve: 1 };
+    var DEFAULT_SIZE = { tasks: 1, usage: {{if .Hero}}2{{else}}1.5{{end}}, limits: 1.5, traffic: {{if .Hero}}1{{else}}1.5{{end}}, cluster: 1, activity: 1, info: 1, news: 1, improve: 1 };
     var DEFAULT_COLLAPSED = {};
     function isCollapsed(id) { return id in layout.collapsed ? !!layout.collapsed[id] : !!DEFAULT_COLLAPSED[id]; }
     // widgets with their own collapse button
     var OWN_COLLAPSE = { summary: true };
-    function sizeOf(id) { return Number(layout.size[id] || DEFAULT_SIZE[id] || 1); }
-    // height in blocks, a 2-block widget makes room for two 1-block ones stacked next to it
-    var DEFAULT_ROWS = {};
-    function rowsOf(id) { return Number(layout.rows[id] || DEFAULT_ROWS[id] || 1); }
+    function sizeOf(id) { return DEFAULT_SIZE[id] || 1; }
 
     function widgets() { return Array.prototype.slice.call(grid.querySelectorAll(':scope > [data-widget]')); }
 
@@ -985,20 +978,7 @@ const renderNewsItems = (items) => {
     // width goes by a style rule so phones keep one column
     var style = document.createElement('style');
     style.textContent = '@media (min-width:768px){#dashboard-widgets>[data-size="2"],#dashboard-widgets>[data-size="3"]{grid-column:span 2}}' +
-        '@media (min-width:1024px){#dashboard-widgets>[data-widget]{grid-column:span 2}#dashboard-widgets>[data-size="1.5"]{grid-column:span 3}#dashboard-widgets>[data-size="2"]{grid-column:span 4}#dashboard-widgets>[data-size="3"]{grid-column:span 6}#dashboard-widgets>[data-rows="2"]{grid-row:span 2;align-self:stretch}}' +
-        // only the drag handle shows, the widths slide out from it on hover, focus or a tap
-        '#dashboard-widgets .widget-sizes{max-width:0;opacity:0;overflow:hidden;pointer-events:none;transition:max-width 200ms cubic-bezier(0.16,1,0.3,1),opacity 150ms}' +
-        '#dashboard-widgets .widget-sizes.show{max-width:16rem;opacity:1;pointer-events:auto}' +
-        // while dragging, the free slot is a dashed drop zone and the picked widget lifts
-        '#dashboard-widgets>.widget-ghost{opacity:.4;outline:1px dashed #9ca3af;outline-offset:-6px}' +
-        '#dashboard-widgets>.widget-chosen{box-shadow:0 10px 15px -3px rgb(0 0 0/.25),0 4px 6px -4px rgb(0 0 0/.2)}' +
-        '#dashboard-widgets.sorting .widget-sizes{max-width:0;opacity:0}' +
-        // no gap filling while dragging, otherwise every move reshuffles the other widgets
-        '#dashboard-widgets.sorting{grid-auto-flow:row}' +
-        // heights drop down under the handle as a small vertical list
-        '#dashboard-widgets .widget-heights{opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity 150ms,transform 200ms cubic-bezier(0.16,1,0.3,1)}' +
-        '#dashboard-widgets .widget-heights.show{opacity:1;pointer-events:auto;transform:none}' +
-        '#dashboard-widgets.sorting .widget-heights{opacity:0;pointer-events:none}' +
+        '@media (min-width:1024px){#dashboard-widgets>[data-widget]{grid-column:span 2}#dashboard-widgets>[data-size="1.5"]{grid-column:span 3}#dashboard-widgets>[data-size="2"]{grid-column:span 4}#dashboard-widgets>[data-size="3"]{grid-column:span 6}}' +
         // a title with a link next to it was 4px taller than one without
         '#dashboard-widgets [data-widget-head] h3{line-height:1.5rem}#dashboard-widgets [data-widget-head]{column-gap:.25rem}#dashboard-widgets [data-widget-head] a{white-space:nowrap}' +
         '[data-widget] .widget-hidden{display:none!important}' +
@@ -1009,7 +989,7 @@ const renderNewsItems = (items) => {
         '#dashboard-widgets>[data-widget].is-collapsed{align-self:start;grid-row:auto;min-height:0}' +
         // a collapsed widget is just its title row, without the description or the line under it
         '#dashboard-widgets>.is-collapsed [data-widget-head]{border-bottom:0;margin-bottom:0;padding-bottom:0}' +
-        '#dashboard-widgets>.is-collapsed [data-widget-head] h3~:not(a){display:none}';
+        '#dashboard-widgets>.is-collapsed [data-widget-head] h3~:not(a):not(.widget-chevron){display:none}';
     document.head.appendChild(style);
 
     function header(w) {
@@ -1034,7 +1014,7 @@ const renderNewsItems = (items) => {
         var keep = head;
         while (keep && keep !== w) {
             Array.prototype.forEach.call(keep.parentElement.children, function (sib) {
-                if (sib !== keep && sib.tagName !== 'SCRIPT' && !sib.classList.contains('widget-tools')) { sib.classList.toggle('widget-hidden', on); }
+                if (sib !== keep && sib.tagName !== 'SCRIPT') { sib.classList.toggle('widget-hidden', on); }
             });
             keep = keep.parentElement;
         }
@@ -1068,24 +1048,16 @@ const renderNewsItems = (items) => {
     }
 
     function apply() {
-        // the traffic widget came later, a saved order gets it next to usage
-        var at = layout.order.indexOf('usage');
-        if (at >= 0 && layout.order.indexOf('traffic') < 0) { layout.order.splice(at + 1, 0, 'traffic'); }
-        // a widget the saved order doesn't know yet goes last
-        layout.order.concat(DEFAULT_ORDER.filter(function (id) { return layout.order.indexOf(id) < 0; })).forEach(function (id) {
+        DEFAULT_ORDER.forEach(function (id) {
             var w = grid.querySelector(':scope > [data-widget="' + id + '"]');
             if (w) { grid.appendChild(w); }
-        });
-        widgets().forEach(function (w) {
-            if (rowsOf(w.dataset.widget) === 2) { w.dataset.rows = 2; } else { delete w.dataset.rows; }
         });
         widgets().forEach(function (w) {
             w.classList.add('bg-white', 'px-6', 'py-5', 'ring-1', 'ring-gray-200', 'dark:bg-gray-950', 'dark:ring-gray-800');
             var size = sizeOf(w.dataset.widget);
             if (size > 1) { w.dataset.size = size; } else { delete w.dataset.size; }
-            if (OWN_COLLAPSE[w.dataset.widget]) { addTools(w); return; }
+            if (OWN_COLLAPSE[w.dataset.widget]) { return; }
             addChevron(w);
-            addTools(w);
             setCollapsed(w, isCollapsed(w.dataset.widget));
         });
         requestAnimationFrame(fit);
@@ -1127,7 +1099,7 @@ const renderNewsItems = (items) => {
             var span = Math.max(1, Math.round((b.width + gap) / (colW + gap)));
             var r0 = 0;
             tops.forEach(function (t, i) { if (t <= b.top + 2) { r0 = i; } });
-            var rs = w.dataset.rows && !w.classList.contains('is-collapsed') ? 2 : 1;
+            var rs = 1;
             return { w: w, c0: c0, span: span, r0: r0, rs: rs, top: b.top, bottom: b.bottom };
         });
         var occ = tracks.map(function () { return new Array(cols).fill(null); });
@@ -1152,195 +1124,7 @@ const renderNewsItems = (items) => {
     }
     window.addEventListener('resize', function () { requestAnimationFrame(fit); });
 
-    var SIZE_BTN = 'cursor-pointer whitespace-nowrap rounded px-2 py-1 text-xs font-medium tabular-nums text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-900 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50';
-    // the close function of whichever widget's width and height menus are open
-    var openTools = null;
-    function markSize(bar, id) {
-        bar.querySelectorAll('[data-size-btn]').forEach(function (b) {
-            var on = Number(b.dataset.sizeBtn) === sizeOf(id);
-            b.setAttribute('aria-pressed', String(on));
-        });
-        bar.querySelectorAll('[data-rows-btn]').forEach(function (b) {
-            b.setAttribute('aria-pressed', String(Number(b.dataset.rowsBtn) === rowsOf(id)));
-        });
-    }
-
-    // drag handle and widths, next to the collapse button
-    function addTools(w) {
-        var head = header(w);
-        if (!head || head.querySelector('.widget-tools')) { return; }
-        var id = w.dataset.widget;
-        var bar = document.createElement('span');
-        bar.className = 'widget-tools flex items-center gap-1';
-        var move = document.createElement('button');
-        move.type = 'button';
-        move.className = 'widget-drag inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 active:cursor-grabbing dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2';
-        move.setAttribute('aria-label', 'Move widget, drag or use the arrow keys');
-        move.title = 'Drag or use the arrow keys to move';
-        // arrow keys move the widget one place, same as dragging it
-        move.addEventListener('keydown', function (e) {
-            var back = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
-            var fwd = e.key === 'ArrowDown' || e.key === 'ArrowRight';
-            if (!back && !fwd) { return; }
-            e.preventDefault();
-            var all = widgets(), at = all.indexOf(w);
-            var other = all[at + (back ? -1 : 1)];
-            if (!other) { return; }
-            grid.insertBefore(w, back ? other : other.nextSibling);
-            layout.order = widgets().map(function (x) { return x.dataset.widget; });
-            apply(); save();
-            move.focus();
-        });
-        move.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true" class="remixicon" viewBox="0 0 24 24" fill="currentColor"><path d="M8.5 7C9.32843 7 10 6.32843 10 5.5C10 4.67157 9.32843 4 8.5 4C7.67157 4 7 4.67157 7 5.5C7 6.32843 7.67157 7 8.5 7ZM8.5 13.5C9.32843 13.5 10 12.8284 10 12C10 11.1716 9.32843 10.5 8.5 10.5C7.67157 10.5 7 11.1716 7 12C7 12.8284 7.67157 13.5 8.5 13.5ZM10 18.5C10 19.3284 9.32843 20 8.5 20C7.67157 20 7 19.3284 7 18.5C7 17.6716 7.67157 17 8.5 17C9.32843 17 10 17.6716 10 18.5ZM15.5 7C16.3284 7 17 6.32843 17 5.5C17 4.67157 16.3284 4 15.5 4C14.6716 4 14 4.67157 14 5.5C14 6.32843 14.6716 7 15.5 7ZM17 12C17 12.8284 16.3284 13.5 15.5 13.5C14.6716 13.5 14 12.8284 14 12C14 11.1716 14.6716 10.5 15.5 10.5C16.3284 10.5 17 11.1716 17 12ZM15.5 20C16.3284 20 17 19.3284 17 18.5C17 17.6716 16.3284 17 15.5 17C14.6716 17 14 17.6716 14 18.5C14 19.3284 14.6716 20 15.5 20Z"/></svg>';
-        var sizes = document.createElement('span');
-        sizes.className = 'widget-sizes flex items-center gap-0.5 rounded-md bg-gray-100 p-0.5 dark:bg-gray-900';
-        var LABEL = { 1: '1/3', 1.5: '1/2', 2: '2/3', 3: 'Full' };
-        [1, 1.5, 2, 3].forEach(function (n) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = SIZE_BTN;
-            b.dataset.sizeBtn = n;
-            b.textContent = LABEL[n];
-            b.title = n === 3 ? 'Full width' : LABEL[n] + ' width';
-            b.addEventListener('click', function () {
-                if (n === (DEFAULT_SIZE[id] || 1)) { delete layout.size[id]; } else { layout.size[id] = n; }
-                apply(); markSize(bar, id); save();
-            });
-            sizes.appendChild(b);
-        });
-        var heights = document.createElement('span');
-        heights.className = 'widget-heights absolute right-0 top-full z-20 mt-1 flex w-36 flex-col gap-0.5 rounded-md bg-gray-100 p-0.5 shadow-lg dark:bg-gray-900';
-        var HEIGHT_ICON = {
-            1: '<svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="4.5" width="11" height="7" rx="1.5"/></svg>',
-            2: '<svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="1.5" width="11" height="5.5" rx="1.5"/><rect x="2.5" y="9" width="11" height="5.5" rx="1.5"/></svg>'
-        };
-        [1, 2].forEach(function (n) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = SIZE_BTN + ' flex items-center gap-2 py-1.5 text-left';
-            b.dataset.rowsBtn = n;
-            b.innerHTML = HEIGHT_ICON[n] + (n === 1 ? '1 block high' : '2 blocks high');
-            b.addEventListener('click', function () {
-                if (n === (DEFAULT_ROWS[id] || 1)) { delete layout.rows[id]; } else { layout.rows[id] = n; }
-                apply(); markSize(bar, id); save();
-            });
-            heights.appendChild(b);
-        });
-        var handle = document.createElement('span');
-        handle.className = 'relative';
-        handle.appendChild(move);
-        handle.appendChild(heights);
-        bar.appendChild(sizes);
-        bar.appendChild(handle);
-        // widths and heights stay open while the pointer or focus is on the handle or them, then close 3s later
-        var timer;
-        function closeMine() { clearTimeout(timer); sizes.classList.remove('show'); heights.classList.remove('show'); }
-        function showSizes() {
-            if (openTools && openTools !== closeMine) { openTools(); }
-            openTools = closeMine;
-            clearTimeout(timer); sizes.classList.add('show'); heights.classList.add('show');
-        }
-        function hideSoon() { clearTimeout(timer); timer = setTimeout(closeMine, 3000); }
-        [move, sizes, heights].forEach(function (el) {
-            el.addEventListener('mouseenter', showSizes);
-            el.addEventListener('mouseleave', hideSoon);
-            el.addEventListener('focusin', showSizes);
-            el.addEventListener('focusout', hideSoon);
-        });
-        move.addEventListener('click', function () {
-            if (sizes.classList.contains('show')) { closeMine(); } else { showSizes(); hideSoon(); }
-        });
-        // a click anywhere else or Escape closes them right away
-        document.addEventListener('pointerdown', function (e) {
-            if (sizes.classList.contains('show') && ![move, sizes, heights].some(function (el) { return el.contains(e.target); })) { closeMine(); }
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && sizes.classList.contains('show')) { closeMine(); }
-        });
-        markSize(bar, id);
-        var chev = head.querySelector('.widget-chevron');
-        bar.classList.add('ml-auto', 'shrink-0');
-        if (chev) { head.insertBefore(bar, chev); } else { head.appendChild(bar); }
-    }
-
-    window.Sortable && Sortable.create(grid, {
-        // a widget only swaps once the pointer is well inside its neighbour, and moves animate slowly enough to follow
-        draggable: '[data-widget]', handle: '.widget-drag', animation: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-        swapThreshold: 0.5, invertedSwapThreshold: 0.5, emptyInsertThreshold: 0, delayOnTouchOnly: true, delay: 150,
-        ghostClass: 'widget-ghost', chosenClass: 'widget-chosen',
-        onStart: function () { grid.classList.add('sorting'); },
-        onEnd: function () {
-            grid.classList.remove('sorting');
-            layout.order = widgets().map(function (w) { return w.dataset.widget; });
-            // re-check which widget spans two rows for the new order
-            apply();
-            save();
-        }
-    });
-
-    // the layout is saved as soon as it changes, this brings back the default one
-    if (saved) {
-        var reset = document.createElement('button');
-        reset.type = 'button';
-        reset.className = 'mr-auto ml-4 flex cursor-pointer sm:ml-6 items-center gap-x-1 rounded-sm text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2';
-        reset.title = 'Put the widgets back in their default order, widths and heights';
-        reset.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5.46257 4.43262C7.21556 2.91688 9.5007 2 12 2C17.5228 2 22 6.47715 22 12C22 14.1361 21.3302 16.1158 20.1892 17.7406L17 12H20C20 7.58172 16.4183 4 12 4C9.84982 4 7.89777 4.84827 6.46023 6.22842L5.46257 4.43262ZM18.5374 19.5674C16.7844 21.0831 14.4993 22 12 22C6.47715 22 2 17.5228 2 12C2 9.86386 2.66979 7.88416 3.8108 6.25944L7 12H4C4 16.4183 7.58172 20 12 20C14.1502 20 16.1022 19.1517 17.5398 17.7716L18.5374 19.5674Z"/></svg>Reset layout';
-        reset.addEventListener('click', function () { save({}).then(function () { location.reload(); }); });
-        // goes in the row with Documentation, which is below this script
-        document.addEventListener('DOMContentLoaded', function () { document.getElementById('page-links').prepend(reset); });
-    }
-
     apply();
-
-    // how the Resource usage chart looks, saved with the layout
-    (function () {
-        var w = grid.querySelector('[data-widget="usage"]'), tools = w && w.querySelector('.widget-tools');
-        if (!tools) { return; }
-        var STYLES = {
-            area: ['Area', '<path d="M2 11.5 5.5 6l3.5 3.5L14 4v9.5H2Z" fill="currentColor" fill-opacity=".25"/><path d="M2 11.5 5.5 6l3.5 3.5L14 4"/>'],
-            bars: ['Bars', '<path d="M3.5 13.5V8M8 13.5v-11M12.5 13.5V6"/>'],
-            lines: ['Lines', '<path d="M2 12l4-4 3 2.5L14 6"/><path d="M2 6.5 6 4l3 1.5L14 2.5" stroke-opacity=".5"/>']
-        };
-        var icon = function (k) { return '<svg viewBox="0 0 16 16" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + STYLES[k][1] + '</svg>'; };
-        window.opUsageStyle = { current: function () { return STYLES[layout.chart] ? layout.chart : 'area'; }, onchange: null };
-        var wrap = document.createElement('span');
-        wrap.className = 'relative';
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'usage-chart-style';
-        btn.className = 'inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2';
-        btn.title = 'Chart style';
-        btn.setAttribute('aria-label', 'Chart style');
-        btn.setAttribute('aria-haspopup', 'true');
-        var menu = document.createElement('span');
-        menu.className = 'absolute right-0 top-full z-20 mt-1 hidden w-28 flex-col gap-0.5 rounded-md bg-gray-100 p-0.5 shadow-lg dark:bg-gray-900';
-        function toggle(on) { menu.classList.toggle('hidden', !on); menu.classList.toggle('flex', on); btn.setAttribute('aria-expanded', String(on)); }
-        function mark() {
-            btn.innerHTML = icon(opUsageStyle.current());
-            menu.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.style === opUsageStyle.current())); });
-        }
-        Object.keys(STYLES).forEach(function (k) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = SIZE_BTN + ' flex items-center gap-2 py-1.5 text-left';
-            b.dataset.style = k;
-            b.innerHTML = icon(k) + STYLES[k][0];
-            b.addEventListener('click', function () {
-                if (k === 'area') { delete layout.chart; } else { layout.chart = k; }
-                mark(); toggle(false); btn.focus(); save();
-                if (opUsageStyle.onchange) { opUsageStyle.onchange(k); }
-            });
-            menu.appendChild(b);
-        });
-        btn.addEventListener('click', function () { toggle(menu.classList.contains('hidden')); });
-        document.addEventListener('pointerdown', function (e) { if (!wrap.contains(e.target)) { toggle(false); } });
-        wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape') { toggle(false); btn.focus(); } });
-        wrap.appendChild(btn);
-        wrap.appendChild(menu);
-        tools.insertBefore(wrap, tools.firstChild);
-        mark();
-        toggle(false);
-    })();
 
     requestAnimationFrame(function () { grid.removeAttribute('data-loading'); });
 })();
@@ -1348,165 +1132,12 @@ const renderNewsItems = (items) => {
 <script src="{{asset "/static/vendor/moment/moment.min.js"}}"></script>
 
 <script src="/static/pages/dashboard.js" defer="defer"></script>
+<script src="{{asset "/static/pages/system-info.js"}}"></script>
 <script>
     // static/pages/dashboard.js fills the activity card
     $(document).on('ajaxComplete', function (e, xhr, opts) {
         if (opts.url.indexOf('/json/combined_activity') === 0) document.getElementById('activity-box').removeAttribute('data-sk');
     });
-
-    // the server shown on the page looks up when its own OS stops getting updates
-    function checkOSEol(osName, base, local) {
-        var box = document.getElementById('system-os-eol');
-        box.classList.add('hidden');
-        var name = String(osName || '');
-        fetch(base + '/json/os-eol').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-            if (!d || !d.eol) return;
-            var eol = new Date(d.eol + 'T00:00:00'), days = Math.round((eol - new Date()) / 86400000);
-            var label = name.replace(/\s*\(.*\)\s*$/, '');
-            var level = days < 0 ? 'error' : days < 183 ? 'warning' : '';
-            if (!level) return;
-            var esm = d.extendedSupport && new Date(d.extendedSupport) > new Date() ? ' Paid extended support runs until ' + d.extendedSupport + ', if the server has it.' : '';
-            document.getElementById('system-os-eol-title').textContent = level === 'error'
-                ? label + ' no longer gets security updates'
-                : label + ' stops getting security updates in ' + Math.max(days, 0) + ' days';
-            document.getElementById('system-os-eol-text').textContent = (level === 'error' ? 'Support ended on ' : 'Support ends on ') + d.eol + '.' + esm;
-            var move = local && document.getElementById('tour-system-info').dataset.osMove === '1';
-            document.getElementById('system-os-eol-move').classList.toggle('hidden', !move);
-            document.getElementById('system-os-eol-plan').classList.toggle('hidden', move);
-            box.classList.remove('bg-yellow-50', 'text-yellow-900', 'dark:bg-yellow-950/70', 'dark:text-yellow-500', 'bg-red-50', 'text-red-900', 'dark:bg-red-950/70', 'dark:text-red-500');
-            box.classList.add.apply(box.classList, level === 'error'
-                ? ['bg-red-50', 'text-red-900', 'dark:bg-red-950/70', 'dark:text-red-500']
-                : ['bg-yellow-50', 'text-yellow-900', 'dark:bg-yellow-950/70', 'dark:text-yellow-500']);
-            box.setAttribute('role', level === 'error' ? 'alert' : 'status');
-            box.classList.remove('hidden');
-        }).catch(function () {});
-    }
-
-    // the security center only knows this server, so the badges hide while another cluster server is shown
-    let securitySummary = null;
-    function showSecurityBadges(local) {
-        const apply = sum => {
-            document.querySelectorAll('.sec-badge').forEach(a => {
-                const row = sum && sum[a.id.replace('sec-badge-', '')];
-                const show = local && row && (row.status === 'todo');
-                a.classList.toggle('hidden', !show);
-                if (!show) return;
-                a.textContent = row.label;
-                a.title = row.now + ' Open in Security center.';
-                const risk = row.label === 'At risk';
-                a.classList.remove('bg-red-50', 'text-red-700', 'ring-red-600/20', 'dark:bg-red-400/10', 'dark:text-red-400', 'dark:ring-red-400/20', 'bg-yellow-50', 'text-yellow-700', 'ring-yellow-600/30', 'dark:bg-yellow-400/10', 'dark:text-yellow-500', 'dark:ring-yellow-400/20');
-                a.classList.add.apply(a.classList, risk
-                    ? ['bg-red-50', 'text-red-700', 'ring-red-600/20', 'dark:bg-red-400/10', 'dark:text-red-400', 'dark:ring-red-400/20']
-                    : ['bg-yellow-50', 'text-yellow-700', 'ring-yellow-600/30', 'dark:bg-yellow-400/10', 'dark:text-yellow-500', 'dark:ring-yellow-400/20']);
-            });
-        };
-        if (securitySummary) { apply(securitySummary); return; }
-        {{if .IsReseller}}return;{{end}}
-        fetch('/security/center/system', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-            securitySummary = d || {};
-            apply(securitySummary);
-        }).catch(() => {});
-    }
-
-    function loadSystemInfo(node) {
-    const base = node ? '/_cluster/n/' + encodeURIComponent(node) : '';
-    fetch(base + '/json/system')
-        .then(response => response.json())
-        .then(data => {
-            document.getElementById('system-hostname').textContent = data.hostname;
-            document.getElementById('system-uptime').textContent = formatUptime(data.uptime);
-            document.getElementById('server-time').textContent = formatServerTime(new Date(data.time));
-            startFakeTimeCounter(data.time);
-            // resellers don't get the hardware and versions
-            if (!data.os) return;
-            document.getElementById('system-os').textContent = data.os;
-            document.getElementById('system-kernel').textContent = data.kernel;
-            document.getElementById('system-cpu').textContent = data.cpu;
-            document.getElementById('system-processes').textContent = data.running_processes;
-            document.getElementById('system-packages').textContent = data.package_updates;
-            checkOSEol(data.os, base, !node);
-            showSecurityBadges(!node);
-            // 2.0.22 has the security fixes, anything older gets the update nudge
-            var minVersion = [2, 0, 22];
-            var v = String(data.openpanel_version || '').match(/(\d+)\.(\d+)\.(\d+)/);
-            var old = false;
-            if (v) {
-                for (var k = 0; k < 3; k++) {
-                    if (+v[k + 1] !== minVersion[k]) { old = +v[k + 1] < minVersion[k]; break; }
-                }
-            }
-            document.getElementById('system-version-warning').classList.toggle('hidden', !old);
-            document.getElementById('system-version-warning-current').textContent = v ? v[0] : '';
-            var pending = parseInt(data.package_updates, 10);
-            document.getElementById('system-packages-warning').classList.toggle('hidden', !(pending > 1000));
-            document.getElementById('system-packages-warning-count').textContent = pending;
-            document.getElementById('system-openpanel').textContent = data.openpanel_version;
-        })
-        .catch(error => {
-            console.error('Error fetching system info:', error);
-            document.querySelectorAll('#tour-system-info .sk-value:empty').forEach(el => { el.textContent = 'Not available'; });
-        })
-        .finally(() => document.getElementById('tour-system-info').removeAttribute('data-sk'));
-    }
-
-    document.addEventListener('DOMContentLoaded', function() {
-    loadSystemInfo('');
-    const noPicker = () => {
-        document.getElementById('system-info-server')?.classList.add('hidden');
-        document.getElementById('system-info-sub')?.classList.remove('hidden');
-    };
-    // a master picks whose details these are, numbers like uptime or the kernel don't add up
-    fetch('/server/cluster/health', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-        const sel = document.getElementById('system-info-server');
-        if (!sel) return;
-        if (!d || d.role !== 'master' || !d.servers) { noPicker(); return; }
-        d.servers.forEach(s => {
-            const o = document.createElement('option');
-            o.value = s.master ? '' : s.id;
-            o.textContent = s.name;
-            o.dataset.address = s.address || '';
-            o.disabled = !s.online;
-            sel.appendChild(o);
-        });
-        document.getElementById('system-info-sub')?.classList.add('hidden');
-        sel.classList.remove('hidden');
-        sel.style.visibility = '';
-        sel.addEventListener('change', () => {
-            loadSystemInfo(sel.value);
-            const ip = document.getElementById('system-ipv4');
-            if (ip) ip.textContent = sel.selectedOptions[0].dataset.address;
-        });
-    }).catch(noPicker);
-});
-
-function formatUptime(seconds) {
-    const minute = 60,
-          hour = 3600,
-          day = 86400;
-
-    function pluralize(value, word) {
-        return `${value} ${word}${value > 1 ? 's' : ''}`;
-    }
-    if (seconds < minute) return pluralize(seconds, 'second');
-    else if (seconds < hour) return pluralize(Math.floor(seconds / minute), 'minute');
-    else if (seconds < day) return `${pluralize(Math.floor(seconds / hour), 'hour')}, ${pluralize(Math.floor((seconds % hour) / minute), 'minute')}`;
-    else return `${pluralize(Math.floor(seconds / day), 'day')}, ${pluralize(Math.floor((seconds % day) / hour), 'hour')}`;
-}
-
-let fakeTimeCounter;
-function formatServerTime(d) {
-    const p = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
-function startFakeTimeCounter(startTime) {
-    let startDate = new Date(startTime);
-    clearInterval(fakeTimeCounter);
-    fakeTimeCounter = setInterval(() => {
-        startDate.setSeconds(startDate.getSeconds() + 1);
-        document.getElementById('server-time').textContent = formatServerTime(startDate);
-    }, 1000);
-}
-
 
 function isNewerVersion(current, latest) {
     const currentParts = current.split('.').map(Number);

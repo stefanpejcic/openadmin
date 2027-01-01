@@ -120,16 +120,6 @@ function swapResize() {
             <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">How much RAM and swap is in use, one square is 1%.</p>
         </div>
         <div class="lg:col-span-2">
-            <style>
-                .sw{--l:#e5e5e5;--c:#e5e5e5;--u:#2b7fff;--m:#737373;--ink:#171717;background:#fafafa;border-radius:6px;padding:20px;font-size:13px}
-                .dark .sw{background:#171717;--l:#333;--c:#333;--m:#a3a3a3;--ink:#fafafa}
-                .sw-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
-                .sw-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.sw-h b{font-weight:600}.sw-h span{font-size:12px;color:var(--m)}
-                .sw-g{display:grid;grid-template-columns:repeat(20,1fr);gap:3px}
-                .sw-g i{aspect-ratio:1;border-radius:2px;background:var(--c)}.sw-g i.on{background:var(--u)}.sw-g i.warn{background:#eab308}.sw-g i.bad{background:#ef4444}
-                .sw-say{margin-top:16px;padding-top:14px;border-top:1px solid var(--l);line-height:20px;color:var(--m)}.sw-say b{color:var(--ink);font-weight:600}
-                @media (max-width:40rem){.sw-map{grid-template-columns:1fr;gap:16px}}
-            </style>
             <div class="sw" id="swap-map">
                 <div class="sw-map">
                     <div><div class="sw-h"><b>RAM</b><span>{{.Swap.RAMText}} · {{.Swap.RAMUsedPercent}}%</span></div><div class="sw-g" aria-hidden="true">{{range .Swap.RAMSquares}}<i class="{{.}}"></i>{{end}}</div></div>
@@ -144,14 +134,14 @@ function swapResize() {
             {{if gt .Swap.UsedPercent 90}}<div class="mt-3 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><p>Swap is {{.Swap.UsedPercent}}% used, so the server is short on memory and slows down while it swaps. Recommended: add RAM, find and lower what's using it on <a href="/server/processes" class="font-medium underline hover:no-underline">Processes</a>, or increase swap below.</p></div>{{end}}
 
             <div class="mt-4 relative overflow-x-auto">
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+                <table class="pg-table w-full caption-bottom">
                     <thead>
-                        <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
+                        <tr>
                             <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Device</th>
                             <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Type</th>
-                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Size</th>
-                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Used</th>
-                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Priority</th>
+                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-right">Size</th>
+                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-right">Used</th>
+                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-right">Priority</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
@@ -160,9 +150,9 @@ function swapResize() {
                         <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
                             <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 font-medium text-gray-900 dark:text-gray-50">{{.Name}}</td>
                             <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.Type}}</td>
-                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.SizeGB}}</td>
-                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.UsedGB}}</td>
-                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.Priority}}</td>
+                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right tabular-nums">{{.SizeGB}}</td>
+                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right tabular-nums"><span class="pg-use"><progress max="{{.SizeMB}}" value="{{.UsedMB}}" aria-hidden="true"></progress>{{.UsedGB}}</span></td>
+                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right tabular-nums">{{.Priority}}</td>
                         </tr>
                         {{end}}
                         {{else}}
@@ -184,22 +174,22 @@ function swapResize() {
         </div>
         <div class="lg:col-span-2">
             <div class="relative overflow-x-auto">
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+                <table class="pg-table w-full caption-bottom">
                     <thead>
-                        <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
+                        <tr>
                             <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Process</th>
-                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">PID</th>
+                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-right">PID</th>
                             <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">Owner</th>
-                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-left">In swap</th>
+                            <th scope="col" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs text-right">In swap</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
                         {{range .SwapTop}}
                         <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
                             <td class="px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50">{{.Name}}</td>
-                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.PID}}</td>
-                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{if .PanelUser}}<a href="/users/{{.PanelUser}}" class="font-medium underline hover:no-underline">{{.PanelUser}}</a>{{else}}{{.Owner}}{{end}}</td>
-                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.SwapGB}}</td>
+                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right tabular-nums">{{.PID}}</td>
+                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{if .PanelUser}}<a href="/users/{{.PanelUser}}" class="pg-link">{{.PanelUser}}</a>{{else}}{{.Owner}}{{end}}</td>
+                            <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right tabular-nums"><span class="pg-use"><progress max="{{$.Swap.UsedMB}}" value="{{.SwapMB}}" aria-hidden="true"></progress>{{if lt .SwapMB 1024}}{{.SwapMB}} MB{{else}}{{.SwapGB}}{{end}}</span></td>
                         </tr>
                         {{end}}
                     </tbody>

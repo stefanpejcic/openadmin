@@ -280,7 +280,6 @@ func (f *FTP) ServeAccounts(w http.ResponseWriter, r *http.Request) {
 		webtemplates.Render(w, "services_ftp.html", mergeChrome(map[string]interface{}{
 			"FTPServerStatus": status,
 			"Installing":      ftpInstallRunning(),
-			"Intro":           showIntro(r, "ftp", status == "not_installed" && !ftpInstallRunning(), status == "stopped"),
 			"Accounts":        []ftpAccount{},
 			"CSRFToken":       csrf.Token(r),
 			"Flashes":         auth.PopFlashes(w, r, f.Sessions),
@@ -297,7 +296,6 @@ func (f *FTP) ServeAccounts(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"ftpserver_status": status, "ftp_accounts": accounts})
 		return
 	}
-	showIntro(r, "ftp", false, true)
 	webtemplates.Render(w, "services_ftp.html", mergeChrome(map[string]interface{}{
 		"FTPServerStatus": status,
 		"Accounts":        accounts,

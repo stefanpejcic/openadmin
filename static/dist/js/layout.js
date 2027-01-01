@@ -191,7 +191,9 @@ function updateSSEUI(data) {
     const shell = card && card.querySelector("[data-usage-shell]");
     if (!shell) return;
     const links = [...bar.querySelectorAll("[data-usage-link]")];
-    let timer, shown = "";
+    let timer, shown = "", at, moved = false;
+    // a page that opens under a resting mouse gets a pointer event too, only a mouse that really moved opens the card
+    document.addEventListener("pointermove", e => { moved = moved || !!at && (e.screenX !== at[0] || e.screenY !== at[1]); at = [e.screenX, e.screenY]; }, true);
     function show(key) {
         clearTimeout(timer);
         if (shown === key) return;
@@ -218,8 +220,15 @@ function updateSSEUI(data) {
     shell.addEventListener("transitionend", e => { if (e.target === shell) shell.style.height = ""; });
     links.forEach(link => {
         const key = link.dataset.usageLink;
-        let touch = false;
-        link.addEventListener("pointerenter", e => { if (e.pointerType === "touch") return; clearTimeout(timer); timer = setTimeout(() => show(key), shown ? 40 : 100); });
+        let touch = false, waiting;
+        const point = e => {
+            if (e.pointerType === "touch" || !moved || waiting || shown === key) return;
+            clearTimeout(timer);
+            waiting = timer = setTimeout(() => { waiting = 0; show(key); }, shown ? 40 : 100);
+        };
+        link.addEventListener("pointerenter", point);
+        link.addEventListener("pointermove", point);
+        link.addEventListener("pointerleave", () => { clearTimeout(waiting); waiting = 0; });;
         link.addEventListener("focus", () => { if (link.matches(":focus-visible")) show(key); });
         // on a phone the first tap opens the card, its links go on from there
         link.addEventListener("pointerdown", e => { touch = e.pointerType === "touch"; });
@@ -247,6 +256,7 @@ function fetchResource(resource) {
         .then(data => {
             updateSSEUI({[resource]: data});
             cachedData[resource] = data;
+            window.dispatchEvent(new CustomEvent('op-usage', { detail: cachedData }));
             localStorage.setItem("sseData", JSON.stringify(cachedData));
         })
         .catch(err => console.error(`Error fetching ${resource}:`, err));
@@ -320,10 +330,11 @@ document.addEventListener('alpine:init', () => {
       const go = [], other = [];
       for (const [combo, url] of Object.entries(this.shortcuts)) {
         if (url === '/logout') { other.push({ combo, label: 'Log out' }); continue; }
-        go.push({ combo, label: this.names[String(url).replace(/\/$/, '')] || url });
+        go.push({ combo, url, label: this.names[String(url).replace(/\/$/, '')] || url });
       }
-      other.unshift({ combo: 'ctrl+k', label: 'Show keyboard shortcuts' });
+      if (!this.shortcuts['?']) other.unshift({ combo: '?', label: 'Show keyboard shortcuts' });
       if (!this.shortcuts.f) other.unshift({ combo: 'f', label: 'Search' });
+      other.unshift({ combo: 'ctrl+k', label: document.documentElement.classList.contains('op-bold') ? 'Search' : 'Show keyboard shortcuts' });
       other.push({ combo: 'escape', label: 'Close this dialog' });
       return go.length ? [{ title: 'Go to', rows: go }, { title: 'Other', rows: other }] : [{ title: 'Other', rows: other }];
     },
@@ -348,6 +359,14 @@ document.addEventListener('alpine:init', () => {
 
       const combo = this.normalize(event);
       const target = this.shortcuts[combo];
+
+      // ? is on another key with or without Shift on each keyboard
+      if (event.key === '?' && !event.ctrlKey && !event.metaKey && !this.shortcuts['?'] && !target) {
+        if (!this.showHelp && [...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"]')].some(d => d.getClientRects().length)) return;
+        event.preventDefault();
+        if (this.showHelp) this.showHelp = false; else this.open();
+        return;
+      }
 
       if (!target && combo === 'f') {
         // not under an open dialog
@@ -415,14 +434,14 @@ document.addEventListener('click',e=>{if(window.innerWidth<768&&document.documen
     window.addEventListener('beforeunload',e=>{if(form){e.preventDefault();e.returnValue='';}});
 })();
 
-// theme picker in the user menu: light, dark, or split (dark sidebar, light content)
+// theme picker in the user menu: light or dark
 (function () {
     const group = document.getElementById('theme-modes');
     if (!group) return;
     const root = document.documentElement;
     const sidebar = document.getElementById('sidebar');
     const btns = Array.from(group.querySelectorAll('[data-theme]'));
-    const current = () => root.classList.contains('dark') ? 'dark' : root.classList.contains('theme-split') ? 'split' : 'light';
+    const current = () => root.classList.contains('dark') ? 'dark' : 'light';
     const sync = () => {
         const mode = current();
         btns.forEach(b => {
@@ -437,15 +456,14 @@ document.addEventListener('click',e=>{if(window.innerWidth<768&&document.documen
         pause.textContent = '*,*::before,*::after{transition:none!important}';
         document.head.appendChild(pause);
         root.classList.toggle('dark', mode === 'dark');
-        root.classList.toggle('theme-split', mode === 'split');
-        if (sidebar) sidebar.classList.toggle('dark', mode === 'split');
+        if (sidebar) sidebar.classList.toggle('dark', root.classList.contains('op-bold'));
         localStorage.setItem('color-theme', mode);
         sync();
         window.getComputedStyle(pause).opacity;
         requestAnimationFrame(() => pause.remove());
     };
     btns.forEach(b => b.addEventListener('click', () => set(b.dataset.theme)));
-    // arrow keys move between the three like any radio group
+    // arrow keys move between the two like any radio group
     group.addEventListener('keydown', e => {
         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
         if (!step) return;
@@ -466,10 +484,13 @@ document.addEventListener('DOMContentLoaded',function(){if(typeof window.initToo
 // branded stand-in for window.confirm, resolves true or false, or 'alt' for the extra button from opts.alt
 window.opConfirm = function (message, opts) {
     opts = opts || {};
-    const text = String(message || '').trim();
+    let text = String(message || '').trim(), title = opts.title;
     const verb = (text.match(/^(delete|remove|kill|disable|clear|leave|detach|stop|reset|drop|terminate|restart|cancel)\b/i) || [])[1];
     const danger = opts.danger !== undefined ? opts.danger : !!verb;
     const okLabel = opts.ok || (verb ? verb.charAt(0).toUpperCase() + verb.slice(1).toLowerCase() : 'Continue');
+    // the question itself is the title, what it does is the text under it
+    const asked = !title && document.documentElement.classList.contains('op-bold') && text.match(/^([^?]{4,120}\?)\s*([\s\S]*)$/);
+    if (asked) { title = asked[1]; text = asked[2]; }
     const btn = 'relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-2 text-center text-sm font-medium shadow-xs transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2';
     const okClass = danger
         ? 'border-transparent bg-red-600 text-white hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600'
@@ -498,8 +519,9 @@ window.opConfirm = function (message, opts) {
             '<button type="button" data-act="cancel" class="' + btn + ' border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>' +
             (opts.alt ? '<button type="button" data-act="alt" class="' + btn + ' border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60"></button>' : '') +
             '<button type="button" data-act="ok" class="' + btn + ' ' + okClass + '"></button></div></div>';
-        wrap.querySelector('#op-confirm-title').textContent = opts.title || (danger ? 'Are you sure?' : 'Please confirm');
+        wrap.querySelector('#op-confirm-title').textContent = title || (danger ? 'Are you sure?' : 'Please confirm');
         wrap.querySelector('#op-confirm-text').textContent = text;
+        wrap.querySelector('#op-confirm-text').hidden = !text;
         // opts.extra is an element shown under the text
         if (opts.extra) wrap.querySelector('#op-confirm-text').after(opts.extra);
         const ok = wrap.querySelector('[data-act=ok]');
@@ -571,8 +593,8 @@ document.addEventListener('submit', function (e) {
         open = null;
     }
     function place(btn, menu) {
-        const r = btn.getBoundingClientRect();
         menu.style.position = 'fixed';
+        const r = btn.getBoundingClientRect();
         menu.style.zIndex = '50';
         menu.style.margin = '0';
         // full height when it fits, otherwise capped to the bigger side of the button and scrolled
@@ -633,3 +655,20 @@ document.addEventListener('submit', function (e) {
     // coming back with the back button would still show it
     window.addEventListener('pageshow', function (e) { if (e.persisted) document.querySelectorAll('input[data-searching]').forEach(function (i) { i._searches = 0; i.removeAttribute('data-searching'); }); });
 })();
+
+// data-copy puts its text on the clipboard, over plain http there is no clipboard so the text is picked from a field
+document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-copy]');
+    if (!b) return;
+    e.preventDefault();
+    let ok = true;
+    try { await navigator.clipboard.writeText(b.dataset.copy); } catch {
+        const t = document.createElement('textarea');
+        t.value = b.dataset.copy; t.style.cssText = 'position:fixed;opacity:0';
+        document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); b.focus();
+    }
+    if (!ok) return;
+    b.classList.add('is-done');
+    clearTimeout(b._copied);
+    b._copied = setTimeout(() => b.classList.remove('is-done'), 1600);
+});

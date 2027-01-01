@@ -1,3 +1,5 @@
+{{define "deliverability_badge"}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset {{if eq .Status "ok"}}bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20{{else if or (eq .Status "missing") (eq .Status "bad")}}bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20{{else if or (eq .Status "mismatch") (eq .Status "wrong_ip")}}bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20{{else}}bg-gray-50 text-gray-900 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20{{end}}">{{.Label}}</span>{{end}}
+{{define "deliverability_pages"}}{{with .}}{{if .Found}}<nav aria-label="Pages" class="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-500"><span class="tabular-nums">{{.From}}-{{.To}} of {{.Found}}</span>{{if .Prev}}<a href="{{.Prev}}" rel="prev" class="font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">Previous</a>{{end}}{{if .Next}}<a href="{{.Next}}" rel="next" class="font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">Next</a>{{end}}</nav>{{end}}{{end}}{{end}}
 <!doctype html>
 <html lang="en" class="h-full" style="color-scheme: ">
 {{template "chrome_head" .}}
@@ -17,188 +19,111 @@
         <p class="text-sm text-gray-500 dark:text-gray-500">The DNS module is off, so DNS records of domains aren't checked. {{if not .IsReseller}}Turn on DNS in <a href="/settings/modules" class="text-blue-500 hover:underline hover:underline-offset-4">Modules</a> to use this page.{{end}}</p>
     </div>
 {{else}}
-<div x-url="{ q: 'searchQuery', server: 'serverFilter', sort: 'sort', dir: 'dir' }" x-data="deliverabilityPage" x-init="load(false)">
-    <!-- the PTR is one per server, looks like a message from the backend, the check itself lives on the security center -->
-    <template x-for="p in ptr" :key="p.server || 'local'">
-        <div role="alert" class="border-b px-4 py-3 text-sm sm:px-6 lg:px-8" :class="p.label === 'At risk' ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/70 dark:text-red-400' : 'border-yellow-200 bg-yellow-50 text-yellow-900 dark:border-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-400'">
-            <b class="font-semibold">Reverse DNS (PTR)<span x-show="p.server" x-text="' on ' + p.server"></span>:</b>
-            <span x-text="p.now + (p.act ? ' ' + p.act : '')"></span>
-            <a href="/security/center#ptr" class="whitespace-nowrap font-medium underline underline-offset-4">See Security center</a>
-        </div>
-    </template>
+<div>
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Email deliverability</h1>
-                    <p class="text-sm text-gray-500 dark:text-gray-500" aria-live="polite">
-                        <span x-show="loading">Checking DKIM, SPF and DMARC records of every domain…</span>
-                        <span x-show="!loading && error" x-text="error"></span>
-                        <span x-show="!loading && !error && rows.length === 0">No domains yet. <a href="/domains#add" class="text-blue-500 hover:underline hover:underline-offset-4">Add your first domain</a></span>
-                        <span x-show="!loading && !error && rows.length > 0"><b x-text="badCount"></b> of <b x-text="rows.length"></b> <span x-text="rows.length === 1 ? 'domain needs' : 'domains need'"></span> DNS changes for email.</span>
-                    </p>
+                    <p class="text-sm text-gray-500 dark:text-gray-500">
+                        {{- if .DBDown}}Could not read the domains from the database.
+                        {{- else if not .Total}}No domains yet. <a href="/domains#add" class="text-blue-500 hover:underline hover:underline-offset-4">Add your first domain</a>
+                        {{- else}}<b>{{.Bad}}</b> of <b>{{.Total}}</b> {{if eq .Total 1}}domain needs{{else}}domains need{{end}} DNS changes for email.
+                        {{- if .Unchecked}} {{.Unchecked}} still being checked, <a href="" class="text-blue-500 hover:underline hover:underline-offset-4">reload</a> to see them.{{end}}{{end}}</p>
                 </div>
-                <div class="flex flex-none items-center gap-2">
-                    <button type="button" @click="load(true)" :disabled="loading" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"><span x-show="loading" class="inline-flex"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 animate-spin" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C12.5523 2 13 2.44772 13 3V6C13 6.55228 12.5523 7 12 7C11.4477 7 11 6.55228 11 6V3C11 2.44772 11.4477 2 12 2ZM12 17C12.5523 17 13 17.4477 13 18V21C13 21.5523 12.5523 22 12 22C11.4477 22 11 21.5523 11 21V18C11 17.4477 11.4477 17 12 17ZM22 12C22 12.5523 21.5523 13 21 13H18C17.4477 13 17 12.5523 17 12C17 11.4477 17.4477 11 18 11H21C21.5523 11 22 11.4477 22 12ZM7 12C7 12.5523 6.55228 13 6 13H3C2.44772 13 2 12.5523 2 12C2 11.4477 2.44772 11 3 11H6C6.55228 11 7 11.4477 7 12ZM19.0711 19.0711C18.6805 19.4616 18.0474 19.4616 17.6569 19.0711L15.5355 16.9497C15.145 16.5592 15.145 15.9261 15.5355 15.5355C15.9261 15.145 16.5592 15.145 16.9497 15.5355L19.0711 17.6569C19.4616 18.0474 19.4616 18.6805 19.0711 19.0711ZM8.46447 8.46447C8.07394 8.85499 7.44078 8.85499 7.05025 8.46447L4.92893 6.34315C4.53841 5.95262 4.53841 5.31946 4.92893 4.92893C5.31946 4.53841 5.95262 4.53841 6.34315 4.92893L8.46447 7.05025C8.85499 7.44078 8.85499 8.07394 8.46447 8.46447ZM4.92893 19.0711C4.53841 18.6805 4.53841 18.0474 4.92893 17.6569L7.05025 15.5355C7.44078 15.145 8.07394 15.145 8.46447 15.5355C8.85499 15.9261 8.85499 16.5592 8.46447 16.9497L6.34315 19.0711C5.95262 19.4616 5.31946 19.4616 4.92893 19.0711ZM15.5355 8.46447C15.145 8.07394 15.145 7.44078 15.5355 7.05025L17.6569 4.92893C18.0474 4.53841 18.6805 4.53841 19.0711 4.92893C19.4616 5.31946 19.4616 5.95262 19.0711 6.34315L16.9497 8.46447C16.5592 8.85499 15.9261 8.85499 15.5355 8.46447Z"/></svg></span>Check again</button>
-                </div>
+                {{if .Total}}<div class="flex flex-none items-center gap-2">
+                    <a href="{{.Again}}" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Check again</a>
+                </div>{{end}}
             </div>
         </header>
     </div>
 
     <div class="space-y-3">
-        <div class="flex px-4 sm:px-6 lg:px-8 pt-3 flex-wrap items-center justify-between gap-2 sm:gap-x-6">
-            <div class="flex w-full flex-col gap-2 sm:w-fit sm:flex-row sm:items-center sm:gap-x-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:gap-x-6 sm:px-6 lg:px-8">
+            <form method="GET" action="/emails/deliverability" role="search" class="flex w-full flex-col gap-2 sm:w-fit sm:flex-row sm:items-center">
+                {{if .SortCol}}<input type="hidden" name="sort" value="{{.SortCol}}"><input type="hidden" name="direction" value="{{.SortDirection}}">{{end}}
                 <div class="relative w-full sm:max-w-[250px] sm:[&>input]:h-[30px]">
-                    <input x-model.debounce.150ms="searchQuery" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-1.5 text-sm [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden pl-8" placeholder="Search by domain/owner…" aria-label="Search by domain or owner…" type="search">
+                    <input name="q" value="{{with .Pager}}{{.Query}}{{end}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-1.5 text-sm [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden pl-8" placeholder="Search by domain/owner…" aria-label="Search by domain or owner…" type="search">
                     <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600">
                         <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"></path></svg>
                     </div>
                 </div>
-                    <select x-show="servers.length" x-model="serverFilter" aria-label="Filter by server" class="filter-select block">
-                        <option value="">All servers</option>
-                        <template x-for="s in servers" :key="s"><option :value="s" x-text="s"></option></template>
-                    </select>
-
-            </div>
+                <select name="status" onchange="this.form.submit()" aria-label="Filter by status" class="filter-select block">
+                    <option value="">All statuses</option>
+                    <option value="bad" {{if eq .Status "bad"}}selected{{end}}>Needs changes</option>
+                    <option value="unverified" {{if eq .Status "unverified"}}selected{{end}}>Not verified</option>
+                    <option value="ok" {{if eq .Status "ok"}}selected{{end}}>Good</option>
+                </select>
+                <button type="submit" class="sr-only">Search</button>
+            </form>
+            {{template "deliverability_pages" .Pager}}
         </div>
 
-        <div class="relative overflow-y-auto min-h-[90vh]">
+        <div class="relative overflow-y-auto">
             <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="deliverability_table">
-                <thead class="">
+                <thead>
                     <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
-                        <template x-for="col in shownColumns" :key="col.key">
-                            <th scope="col" class="px-4 first-of-type:pl-4 sm:first-of-type:pl-6 lg:first-of-type:pl-8 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">
-                                <button type="button" @click="if (sort === col.key && dir === 'asc') { sort = col.key; dir = 'desc' } else { sort = col.key; dir = 'asc' }" class="group -mx-1.5 inline-flex cursor-pointer select-none items-center whitespace-nowrap gap-1.5 rounded px-1.5 py-1 text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-900 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span x-text="col.label"></span><svg x-show="sort === col.key && dir === 'asc'" class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 7.82843V20H11.0001V7.82843L5.63614 13.1924L4.22192 11.7782L12.0001 4L19.7783 11.7782L18.3641 13.1924L13.0001 7.82843Z"/></svg><svg x-show="sort === col.key && dir === 'desc'" class="remixicon size-3.5 shrink-0 text-gray-900 dark:text-gray-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13.0001 16.1716L18.3641 10.8076L19.7783 12.2218L12.0001 20L4.22192 12.2218L5.63614 10.8076L11.0001 16.1716V4H13.0001V16.1716Z"/></svg><svg x-show="!(sort === col.key && dir === 'asc') && !(sort === col.key && dir === 'desc')" class="remixicon size-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 dark:text-gray-600 dark:group-hover:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9498 7.94975L10.5356 9.36396L8.00079 6.828L8.00004 20H6.00004L6.00079 6.828L3.46451 9.36396L2.05029 7.94975L7.00004 3L11.9498 7.94975ZM21.9498 16.0503L17 21L12.0503 16.0503L13.4645 14.636L16.0008 17.172L16 4H18L18.0008 17.172L20.5356 14.636L21.9498 16.0503Z"/></svg><span class="sr-only" x-text="(sort === col.key && dir === 'asc') ? ', sorted ascending' : (sort === col.key && dir === 'desc') ? ', sorted descending' : ''"></span></button>
-                            </th>
-                        </template>
-                        <th scope="col" class="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50 text-right"><span class="sr-only">Actions</span></th>
+                        <th scope="col" class="px-4 first-of-type:pl-4 sm:first-of-type:pl-6 lg:first-of-type:pl-8 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "sort_header" (dict "Label" "Domain" "Key" "domain" "Base" "/emails/deliverability" "SortCol" .SortCol "SortDirection" .SortDirection "Extra" .SortExtra)}}</th>
+                        <th scope="col" class="px-4 first-of-type:pl-4 sm:first-of-type:pl-6 lg:first-of-type:pl-8 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "sort_header" (dict "Label" "Owner" "Key" "owner" "Base" "/emails/deliverability" "SortCol" .SortCol "SortDirection" .SortDirection "Extra" .SortExtra)}}</th>
+                        <th scope="col" class="px-4 first-of-type:pl-4 sm:first-of-type:pl-6 lg:first-of-type:pl-8 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "sort_header" (dict "Label" "DKIM" "Key" "dkim" "Base" "/emails/deliverability" "SortCol" .SortCol "SortDirection" .SortDirection "Extra" .SortExtra)}}</th>
+                        <th scope="col" class="px-4 first-of-type:pl-4 sm:first-of-type:pl-6 lg:first-of-type:pl-8 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "sort_header" (dict "Label" "SPF" "Key" "spf" "Base" "/emails/deliverability" "SortCol" .SortCol "SortDirection" .SortDirection "Extra" .SortExtra)}}</th>
+                        <th scope="col" class="px-4 first-of-type:pl-4 sm:first-of-type:pl-6 lg:first-of-type:pl-8 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "sort_header" (dict "Label" "DMARC" "Key" "dmarc" "Base" "/emails/deliverability" "SortCol" .SortCol "SortDirection" .SortDirection "Extra" .SortExtra)}}</th>
+                        <th scope="col" class="px-4 first-of-type:pl-4 sm:first-of-type:pl-6 lg:first-of-type:pl-8 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50">{{template "sort_header" (dict "Label" "Status" "Key" "status" "Base" "/emails/deliverability" "SortCol" .SortCol "SortDirection" .SortDirection "Extra" .SortExtra)}}</th>
+                        <th scope="col" class="px-4 py-2.5 text-right text-xs font-semibold whitespace-nowrap text-gray-900 dark:text-gray-50"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
-                <!-- one tbody with divide-y like /domains, a domain's details are their own item in the list right under it -->
                 <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-                    <tr x-show="loading"><td colspan="8" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500"><span class="inline-flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 animate-spin" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C12.5523 2 13 2.44772 13 3V6C13 6.55228 12.5523 7 12 7C11.4477 7 11 6.55228 11 6V3C11 2.44772 11.4477 2 12 2ZM12 17C12.5523 17 13 17.4477 13 18V21C13 21.5523 12.5523 22 12 22C11.4477 22 11 21.5523 11 21V18C11 17.4477 11.4477 17 12 17ZM22 12C22 12.5523 21.5523 13 21 13H18C17.4477 13 17 12.5523 17 12C17 11.4477 17.4477 11 18 11H21C21.5523 11 22 11.4477 22 12ZM7 12C7 12.5523 6.55228 13 6 13H3C2.44772 13 2 12.5523 2 12C2 11.4477 2.44772 11 3 11H6C6.55228 11 7 11.4477 7 12ZM19.0711 19.0711C18.6805 19.4616 18.0474 19.4616 17.6569 19.0711L15.5355 16.9497C15.145 16.5592 15.145 15.9261 15.5355 15.5355C15.9261 15.145 16.5592 15.145 16.9497 15.5355L19.0711 17.6569C19.4616 18.0474 19.4616 18.6805 19.0711 19.0711ZM8.46447 8.46447C8.07394 8.85499 7.44078 8.85499 7.05025 8.46447L4.92893 6.34315C4.53841 5.95262 4.53841 5.31946 4.92893 4.92893C5.31946 4.53841 5.95262 4.53841 6.34315 4.92893L8.46447 7.05025C8.85499 7.44078 8.85499 8.07394 8.46447 8.46447ZM4.92893 19.0711C4.53841 18.6805 4.53841 18.0474 4.92893 17.6569L7.05025 15.5355C7.44078 15.145 8.07394 15.145 8.46447 15.5355C8.85499 15.9261 8.85499 16.5592 8.46447 16.9497L6.34315 19.0711C5.95262 19.4616 5.31946 19.4616 4.92893 19.0711ZM15.5355 8.46447C15.145 8.07394 15.145 7.44078 15.5355 7.05025L17.6569 4.92893C18.0474 4.53841 18.6805 4.53841 19.0711 4.92893C19.4616 5.31946 19.4616 5.95262 19.0711 6.34315L16.9497 8.46447C16.5592 8.85499 15.9261 8.85499 15.5355 8.46447Z"/></svg>Looking up DNS records, this can take a moment on servers with many domains…</span></td></tr>
-                    <tr x-show="!loading && visible.length === 0 && rows.length > 0"><td colspan="8" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No domains match the search.</td></tr>
-                    <template x-for="item in items" :key="item.key">
-                        <tr @click="item.detail || toggle(item.row.domain)" class="group *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60" :class="item.detail ? 'bg-gray-50 dark:bg-gray-900' : 'cursor-pointer'">
-                            <td x-show="!item.detail" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50"><div x-show="String(item.row.owner || '').startsWith('SUSPENDED_')" class="absolute inset-y-0 left-0 w-1 bg-red-500" title="Suspended user"></div><button type="button" @click.stop="toggle(item.row.domain)" :aria-expanded="!!open[item.row.domain]" class="rounded text-left hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" x-text="item.row.domain"></button></td>
-                            <td x-show="!item.detail && servers.length" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400" x-text="item.row.server"></td>
-                            <td x-show="!item.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><a :href="'/users/' + item.row.owner" @click.stop class="hover:underline hover:underline-offset-4" :class="String(item.row.owner || '').startsWith('SUSPENDED_') ? 'font-medium text-red-600 dark:text-red-500' : 'text-blue-500'" :title="String(item.row.owner || '').startsWith('SUSPENDED_') ? 'Suspended' : ''" x-text="String(item.row.owner || '').replace(/^SUSPENDED_\d+_/, '')"></a></td>
-                            <td x-show="!item.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><span :class="badge(item.row.dkim.status)" x-text="label(item.row.dkim.status)"></span></td>
-                            <td x-show="!item.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><span :class="badge(item.row.spf.status)" x-text="label(item.row.spf.status)"></span></td>
-                            <td x-show="!item.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><span :class="badge(item.row.dmarc.status)" x-text="label(item.row.dmarc.status)"></span></td>
-                            <td x-show="!item.detail" class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><span :class="badge(overall(item.row))" x-text="{ ok: 'Good', bad: 'Needs changes', unverified: 'Not verified' }[overall(item.row)]"></span></td>
-                            <td x-show="!item.detail" class="pl-4 pr-4 sm:pr-6 lg:pr-8 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right">
-                                <a x-show="item.row.has_zone" :href="'/domains/dns/' + item.row.domain" @click.stop target="_blank" class="inline-flex items-center gap-1 text-sm text-blue-500 hover:underline hover:underline-offset-4"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M15.7279 9.57627L14.3137 8.16206L5 17.4758V18.89H6.41421L15.7279 9.57627ZM17.1421 8.16206L18.5563 6.74785L17.1421 5.33363L15.7279 6.74785L17.1421 8.16206ZM7.24264 20.89H3V16.6473L16.435 3.21231C16.8256 2.82179 17.4587 2.82179 17.8492 3.21231L20.6777 6.04074C21.0682 6.43126 21.0682 7.06443 20.6777 7.45495L7.24264 20.89Z"/></svg>Edit DNS</a>
-                            </td>
-                            <td x-show="item.detail" colspan="8" class="px-4 py-3 sm:px-6 lg:px-8">
-                                <div class="grid gap-3 lg:grid-cols-3">
-                                    <template x-for="rec in [['DKIM', 'mail._domainkey.' + item.row.domain, item.row.dkim], ['SPF', item.row.domain, item.row.spf], ['DMARC', '_dmarc.' + item.row.domain, item.row.dmarc]]" :key="rec[0]">
-                                        <div class="rounded-md border border-gray-200 bg-white p-3 text-xs dark:border-gray-800 dark:bg-gray-950">
-                                            <div class="mb-2 flex items-center justify-between">
-                                                <span class="font-semibold text-gray-900 dark:text-gray-50" x-text="rec[0] + ' TXT ' + rec[1]"></span>
-                                                <span :class="badge(rec[2].status)" x-text="label(rec[2].status)"></span>
-                                            </div>
-                                            <p class="text-gray-500 dark:text-gray-500">Current</p>
-                                            <p class="mb-2 break-all font-mono text-gray-900 dark:text-gray-50 select-text" x-text="rec[2].current || 'not found'"></p>
-                                            <template x-if="rec[2].status !== 'ok'">
-                                                <div>
-                                                    <p class="text-gray-500 dark:text-gray-500">Expected</p>
-                                                    <p class="break-all font-mono text-gray-900 dark:text-gray-50 select-text" x-text="rec[2].expected || 'no key generated for this domain yet'"></p>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </template>
+                    {{range .Rows}}{{$suspended := hasPrefix .Owner "SUSPENDED_"}}
+                    <tr data-domain class="group cursor-pointer *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60">
+                        <td class="relative px-4 py-2.5 text-sm font-medium whitespace-nowrap text-gray-900 dark:text-gray-50">{{if $suspended}}<div class="absolute inset-y-0 left-0 w-1 bg-red-500" title="Suspended user"></div>{{end}}<button type="button" aria-expanded="false" class="rounded text-left outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Domain}}</button></td>
+                        <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"><a href="/users/{{.Owner}}" class="hover:underline hover:underline-offset-4 {{if $suspended}}font-medium text-red-600 dark:text-red-500{{else}}text-blue-500{{end}}"{{if $suspended}} title="Suspended user"{{end}}>{{stripSuspendedPrefix .Owner}}</a></td>
+                        <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{template "deliverability_badge" .DKIM}}</td>
+                        <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{template "deliverability_badge" .SPF}}</td>
+                        <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{template "deliverability_badge" .DMARC}}</td>
+                        <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{template "deliverability_badge" (dict "Status" .Overall "Label" .OverallLabel)}}</td>
+                        <td class="py-2.5 pr-4 pl-4 text-right text-sm whitespace-nowrap text-gray-600 sm:pr-6 lg:pr-8 dark:text-gray-400">
+                            {{if .HasZone}}<a href="/domains/dns/{{.Domain}}" target="_blank" class="inline-flex items-center gap-1 text-sm text-blue-500 hover:underline hover:underline-offset-4"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M15.7279 9.57627L14.3137 8.16206L5 17.4758V18.89H6.41421L15.7279 9.57627ZM17.1421 8.16206L18.5563 6.74785L17.1421 5.33363L15.7279 6.74785L17.1421 8.16206ZM7.24264 20.89H3V16.6473L16.435 3.21231C16.8256 2.82179 17.4587 2.82179 17.8492 3.21231L20.6777 6.04074C21.0682 6.43126 21.0682 7.06443 20.6777 7.45495L7.24264 20.89Z"/></svg>Edit DNS</a>{{end}}
+                            <template>
+                                <div class="grid gap-3 text-left whitespace-normal lg:grid-cols-3">
+                                    {{range .Details}}<div class="rounded-md border border-gray-200 bg-white p-3 text-xs dark:border-gray-800 dark:bg-gray-950">
+                                        <div class="mb-2 flex items-center justify-between gap-2"><span class="font-semibold break-all text-gray-900 dark:text-gray-50">{{.Type}} TXT {{.Name}}<button type="button" class="op-copy" data-copy="{{.Name}}" aria-label="Copy the record name" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></span>{{template "deliverability_badge" .}}</div>
+                                        <p class="flex items-center justify-between text-gray-500 dark:text-gray-500">Current{{if .Current}}<button type="button" class="op-copy" data-copy="{{.Current}}" aria-label="Copy the current value" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>{{end}}</p>
+                                        <p class="mb-2 font-mono break-all text-gray-900 select-text dark:text-gray-50">{{if .Current}}{{.Current}}{{else if eq .Status "failed"}}DNS didn't answer{{else if .Status}}not found{{else}}being checked{{end}}</p>
+                                        {{if and .Status (ne .Status "ok")}}<p class="flex items-center justify-between text-gray-500 dark:text-gray-500">Expected{{if .Expected}}<button type="button" class="op-copy" data-copy="{{.Expected}}" aria-label="Copy the expected value" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>{{end}}</p>
+                                        <p class="font-mono break-all text-gray-900 select-text dark:text-gray-50">{{or .Expected "no key generated for this domain yet"}}</p>{{end}}
+                                    </div>
+                                    {{end}}
                                 </div>
-                            </td>
-                        </tr>
-                    </template>
+                            </template>
+                        </td>
+                    </tr>
+                    {{else}}{{if .Total}}
+                    <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No domains match the search.</td></tr>{{end}}
+                    {{end}}
                 </tbody>
             </table>
         </div>
+        <div class="flex justify-end px-4 pb-6 sm:px-6 lg:px-8">{{template "deliverability_pages" .Pager}}</div>
     </div>
 </div>
 {{end}}
 
 <script>
-document.addEventListener('alpine:init', () => {
-    const order = { missing: 0, mismatch: 1, wrong_ip: 1, unverified: 2, ok: 3 };
-    Alpine.data('deliverabilityPage', () => ({
-        rows: [],
-        ptr: [],
-        loading: true,
-        error: '',
-        searchQuery: '',
-        open: {},
-        sort: 'domain',
-        dir: 'asc',
-        columns: [
-            { key: 'domain', label: 'Domain' },
-            { key: 'owner', label: 'Owner' },
-            { key: 'dkim', label: 'DKIM' },
-            { key: 'spf', label: 'SPF' },
-            { key: 'dmarc', label: 'DMARC' },
-            { key: 'ok', label: 'Status' },
-        ],
-        serverFilter: '',
-        get servers() { return [...new Set(this.rows.map(r => r.server).filter(Boolean))]; },
-        get shownColumns() {
-            if (!this.servers.length) return this.columns;
-            return [this.columns[0], { key: 'server', label: 'Server' }, ...this.columns.slice(1)];
-        },
-        async load(refresh) {
-            this.loading = true;
-            this.error = '';
-            try {
-                const res = await fetch('/emails/deliverability?output=json&cluster=all' + (refresh ? '&refresh=1' : ''));
-                if (!res.ok) throw new Error('status ' + res.status);
-                const data = await res.json();
-                this.rows = data.domains || [];
-                this.ptr = data.ptr || [];
-            } catch (e) {
-                this.error = 'Could not check the domains: ' + e.message;
-            }
-            this.loading = false;
-        },
-        get badCount() { return this.rows.filter(r => this.overall(r) === 'bad').length; },
-        get visible() {
-            const q = this.searchQuery.trim().toLowerCase();
-            const key = (r) => {
-                const k = this.sort;
-                if (k === 'ok') return r.ok ? 1 : 0;
-                if (k === 'dkim' || k === 'spf' || k === 'dmarc') return order[r[k].status] ?? 0;
-                return (r[k] || '').toLowerCase();
-            };
-            return this.rows
-                .filter(r => !this.serverFilter || r.server === this.serverFilter)
-                .filter(r => q === '' || r.domain.includes(q) || (r.owner || '').toLowerCase().includes(q))
-                .sort((a, b) => {
-                    const x = key(a), y = key(b);
-                    const c = x < y ? -1 : x > y ? 1 : 0;
-                    return this.dir === 'asc' ? c : -c;
-                });
-        },
-        get items() {
-            const out = [];
-            for (const row of this.visible) {
-                out.push({ key: row.domain, row, detail: false });
-                if (this.open[row.domain]) out.push({ key: row.domain + '#details', row, detail: true });
-            }
-            return out;
-        },
-        toggle(domain) { this.open[domain] = !this.open[domain]; },
-        label(s) { return { ok: 'OK', missing: 'Missing', mismatch: 'Mismatch', wrong_ip: 'Wrong IP', unverified: 'Not verified' }[s] || s; },
-        // a DKIM record that could not be compared with a key doesn't make the domain need changes
-        overall(r) {
-            if (r.ok) return 'ok';
-            return r.dkim.status === 'unverified' && r.spf.status === 'ok' && r.dmarc.status === 'ok' ? 'unverified' : 'bad';
-        },
-        badge(s) {
-            if (s === 'ok') return 'inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20';
-            if (s === 'unverified') return 'inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20';
-            if (s === 'missing' || s === 'bad') return 'inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20';
-            return 'inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20';
-        },
-    }));
+// a click on a domain opens its three records in a row under it
+document.getElementById('deliverability_table')?.addEventListener('click', (e) => {
+    const row = e.target.closest('tr[data-domain]');
+    if (!row || e.target.closest('a, input')) return;
+    const button = row.querySelector('button[aria-expanded]');
+    const open = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!open));
+    if (open) { row.nextElementSibling.remove(); return; }
+    const details = document.createElement('tr');
+    details.className = 'bg-gray-50 dark:bg-gray-900';
+    const cell = details.insertCell();
+    cell.colSpan = row.cells.length;
+    cell.className = 'px-4 py-3 sm:px-6 lg:px-8';
+    cell.append(row.querySelector('template').content.cloneNode(true));
+    row.after(details);
 });
 </script>
 

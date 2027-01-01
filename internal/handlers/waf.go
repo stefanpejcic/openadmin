@@ -335,7 +335,6 @@ func (wf *WAF) ServeWAFStatus(w http.ResponseWriter, r *http.Request) {
 	profiles := wf.wafProfileRows(domains)
 	webtemplates.Render(w, "security_coraza_waf.html", mergeChrome(map[string]interface{}{
 		"Status":          status,
-		"Intro":           showIntro(r, "waf", status == "off", status == "on"),
 		"ActiveSets":      confCount,
 		"InactiveSets":    confDisabledCount,
 		"TotalSets":       totalCount,

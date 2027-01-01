@@ -12,14 +12,14 @@
         {{template "chrome_flashes" .}}
 
 <div x-data="{ searchQuery: new URLSearchParams(window.location.search).get('q') || '', filters: { active: false, suspended: false } }">
-    <div data-intro-line class="op-page-header px-4 pt-4 sm:px-6 lg:px-8 sm:pt-6 lg:pt-8">
+    <div class="op-page-header px-4 pt-4 sm:px-6 lg:px-8 sm:pt-6 lg:pt-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">FTP</h1>
-                    {{if .Intro}}<p data-intro-on class="text-sm text-gray-500 dark:text-gray-500">FTP service is not installed.</p>{{end}}
+                    
                 </div>
-                <div data-intro-off id="tour-ftp-status" class="flex flex-none items-center gap-2">
+                <div id="tour-ftp-status" class="flex flex-none items-center gap-2">
                     <span class="text-sm text-gray-500 dark:text-gray-500">FTP service</span>
                     {{if or (eq .FTPServerStatus "active") (eq .FTPServerStatus "running")}}<span class="inline-flex items-center gap-1.5 text-sm text-gray-900 dark:text-gray-50"><span class="size-2 rounded-full bg-emerald-500" aria-hidden="true"></span>Running</span>
                     {{else}}<span class="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-500"><span class="size-2 rounded-full bg-gray-400 dark:bg-gray-600" aria-hidden="true"></span>{{.FTPServerStatus}}</span>{{end}}
@@ -27,12 +27,12 @@
         </div>
     </header>
     </div>
-{{template "intro_ftp" .}}
+
 
 
 
 	{{if not .IsReseller}}
-	<nav data-intro-off aria-label="Tabs" data-orientation="horizontal" dir="ltr">
+	<nav aria-label="Tabs" data-orientation="horizontal" dir="ltr">
 		<div style="position: relative;">
 			<ul data-orientation="horizontal" class="flex items-center justify-start overflow-x-auto overflow-y-hidden whitespace-nowrap border-b border-gray-200 dark:border-gray-800 pt-3 gap-x-4 px-4 sm:px-6 lg:px-8" dir="ltr">
 			<li class="flex">

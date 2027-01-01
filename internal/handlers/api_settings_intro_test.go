@@ -18,7 +18,7 @@ func TestAPISettingsIntro(t *testing.T) {
 			Chrome: buildChrome(httptest.NewRequest("GET", "/settings/api", nil), "API"), CSRFToken: "tok", APIStatus: c.api, BasicAuthEnabled: c.basic,
 		})
 		body := rec.Body.String()
-		if got := strings.Contains(body, "data-intro") && strings.Contains(body, `name="csrf_token" value="tok"><input type="hidden" name="action" value="on">`); got != c.want {
+		if got := strings.Contains(body, "API access is off") && strings.Contains(body, `name="csrf_token" value="tok"><input type="hidden" name="action" value="on">`); got != c.want {
 			t.Errorf("api %s, basic auth %s: section %v", c.api, c.basic, got)
 		}
 		if !strings.Contains(body, "</html>") {

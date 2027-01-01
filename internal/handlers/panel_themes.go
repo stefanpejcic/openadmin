@@ -122,7 +122,7 @@ func validPanelThemeFolder(name string) bool {
 	return ok
 }
 
-// ServeThemeScreenshot handles GET /settings/open-panel/theme-screenshot/{theme}, a missing screenshot.png is a 404 so the picker shows a broken image
+// ServeThemeScreenshot handles GET /settings/open-panel/theme-screenshot/{theme}, also for resellers who pick a theme for their accounts, a missing screenshot.png is a 404 so the picker shows a broken image
 func ServeThemeScreenshot(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("theme")
 	if !validPanelThemeFolder(name) {

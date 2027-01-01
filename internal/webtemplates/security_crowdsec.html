@@ -79,15 +79,15 @@
                 </div>
             </dl>
 
-            <form method="post" action="/security/crowdsec" class="flex flex-col gap-3 rounded-md border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
+            <form method="post" action="/security/crowdsec" class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-gray-200 p-4 dark:border-gray-800">
                 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
                 <input type="hidden" name="action" value="sharing"/>
                 <input type="hidden" name="sharing" value="{{if .Status.Sharing}}off{{else}}on{{end}}"/>
                 <div>
                     <h2 id="sharing" data-section="Report attackers" class="flex items-center gap-2 text-sm font-semibold">Report attackers to CrowdSec {{if .Status.Sharing}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20">On</span>{{else}}<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-700 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-300 dark:ring-gray-400/20">Off</span>{{end}}</h2>
-                    <p class="mt-1 max-w-3xl text-xs text-gray-500 dark:text-gray-400">When on, the IP address, attack type and time of each detection on this server are sent to CrowdSec. Website content, visitors and logs are never sent. CrowdSec gives a smaller community blocklist to servers that don't report.</p>
                 </div>
                 <button type="submit" class="inline-flex items-center whitespace-nowrap rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 shrink-0">{{if .Status.Sharing}}Turn off{{else}}Turn on{{end}}</button>
+                <p class="w-full text-sm text-gray-500 dark:text-gray-400">When on, the IP address, attack type and time of each detection on this server are sent to CrowdSec. Website content, visitors and logs are never sent.<br>CrowdSec gives a smaller community blocklist to servers that don't report.</p>
             </form>
 
             <section class="space-y-3">

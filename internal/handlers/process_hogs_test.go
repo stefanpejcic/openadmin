@@ -21,11 +21,12 @@ func TestFindProcessHogs(t *testing.T) {
 	os.WriteFile(subuid, []byte("ubuntu:100000:65536\nbob:165536:65536\n"), 0644)
 
 	procs := []processInfo{
-		{PID: 1, Name: "mariadbd", Owner: "170000", CPUPercent: 95},
+		{PID: 1, Name: "mariadbd", Owner: "170000", CPUPercent: 95, cpuSeconds: 300},
 		{PID: 2, Name: "php-fpm", Owner: "ana", MemoryPercent: 25},
-		{PID: 3, Name: "caddy", Owner: "root", CPUPercent: 120},
-		{PID: 4, Name: "node", Owner: "120000", CPUPercent: 99},
+		{PID: 3, Name: "caddy", Owner: "root", CPUPercent: 120, cpuSeconds: 300},
+		{PID: 4, Name: "node", Owner: "120000", CPUPercent: 99, cpuSeconds: 300},
 		{PID: 5, Name: "sshd", Owner: "root", CPUPercent: 5},
+		{PID: 6, Name: "check-detached.", Owner: "root", CPUPercent: 98, cpuSeconds: 2},
 	}
 	got := findProcessHogs(procs, users, subuid)
 	if len(got) != 4 {

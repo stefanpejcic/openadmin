@@ -177,7 +177,7 @@ func TestServeImportUserRendersPlans(t *testing.T) {
 		"Import account from backup",
 		"Backup file",
 		"Backup type",
-		"No plans available.",
+		"You have no plans yet.",
 		"</html>",
 	} {
 		if !strings.Contains(got, want) {

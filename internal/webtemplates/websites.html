@@ -158,7 +158,6 @@
         <div class="relative overflow-x-auto">
                         <!-- column toggles are one class on the table instead of an x-show per cell -->
             <style>#websites_table.hide-type [data-col="type"],#websites_table.hide-owner [data-col="owner"],#websites_table.hide-version [data-col="version"],#websites_table.hide-git [data-col="git"],#websites_table.hide-vulns [data-col="vulns"],#websites_table.hide-imunify [data-col="imunify"],#websites_table.hide-speed [data-col="speed"],#websites_table.hide-created [data-col="created"]{display:none}</style>
-            {{template "list_pager" .Pager}}
             <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="websites_table" :class="hiddenColumns">
                 <thead>
                     <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
@@ -306,6 +305,7 @@
 {{end}}
                 </tbody>
             </table>
+            {{template "list_pager" .Pager}}
         </div>
     </div>
     {{/* one actions menu and one pagespeed popover for the page, filled from the row that opened them */}}

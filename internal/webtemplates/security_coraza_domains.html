@@ -51,7 +51,6 @@
         </select>
         {{end}}
     </div>
-    {{template "list_pager" .Pager}}
     <div class="relative overflow-x-auto">
         <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
             <thead>
@@ -71,7 +70,7 @@
                     <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{if .Owner}}{{template "user_link" (dict "Href" (printf "/security/waf/rules/%s" .Owner) "Name" .Owner "Class" "text-blue-500 hover:underline hover:underline-offset-4")}}{{else}}<span class="text-gray-400 dark:text-gray-600">–</span>{{end}}</td>
                     <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{template "waf_engine_badge" .Engine}}</td>
                     <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">
-                        <span class="inline-flex items-center gap-2"><span class="flex gap-0.5" aria-hidden="true">{{range .LevelDots}}<span class="h-3.5 w-1 rounded-sm {{if .}}bg-blue-500{{else}}bg-gray-300 dark:bg-gray-800{{end}}"></span>{{end}}</span><span class="capitalize">{{.Level}}</span></span>
+                        <span class="inline-flex items-center gap-2"><span class="op-level flex gap-0.5" aria-hidden="true">{{range .LevelDots}}<span class="h-3.5 w-1 rounded-sm {{if .}}bg-blue-500{{else}}bg-gray-300 dark:bg-gray-800{{end}}"></span>{{end}}</span><span class="capitalize">{{.Level}}</span></span>
                     </td>
                     <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{.Disabled}}</td>
                     <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-right"><div class="flex items-center justify-end gap-2">
@@ -85,6 +84,7 @@
             </tbody>
         </table>
     </div>
+    {{template "list_pager" .Pager}}
 </div>
 
     </main>

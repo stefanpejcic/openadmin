@@ -113,11 +113,11 @@ func clearResellerTheme(folder string) int {
 // resellerSettingsForm is what the branding, nameservers and theme sections need next to ResellerData
 func resellerSettingsForm(data map[string]interface{}) map[string]interface{} {
 	cfg := loadOpenpanelConfigStripped(OpenpanelSettingsConfigPath)
-	serverTheme := "Default"
+	serverTheme, serverFolder := "Default", ""
 	themes := listPanelThemes()
 	for _, t := range themes {
 		if t.Folder == cfg.Get("PANEL", "template", "") {
-			serverTheme = t.Name
+			serverTheme, serverFolder = t.Name, t.Folder
 		}
 	}
 	var ns []string
@@ -129,7 +129,7 @@ func resellerSettingsForm(data map[string]interface{}) map[string]interface{} {
 	rd, _ := data["ResellerData"].(resellerData)
 	data["Settings"] = rd.resellerSettings
 	data["PanelThemes"] = themes
-	data["ServerTheme"] = serverTheme
+	data["ServerTheme"], data["ServerThemeFolder"] = serverTheme, serverFolder
 	data["ThemeMissing"] = rd.Theme != "" && rd.Theme != "default" && !validPanelThemeFolder(rd.Theme)
 	data["UsersPickTheme"] = cfg.Get("PANEL", "allow_user_theme", "") == "yes"
 	data["ServerNameservers"] = strings.Join(ns, ", ")

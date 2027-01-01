@@ -347,3 +347,26 @@ func TestKillProcessRefusesInitAndGroups(t *testing.T) {
 		t.Fatalf("own pid: got %v", err)
 	}
 }
+
+// every process was at 0% on the first visit, so the list had no order
+func TestListAllProcessesMeasuresCPUOnFirstCall(t *testing.T) {
+	processCPUCacheMu.Lock()
+	processCPUCache, processCPUListedAt = map[int]processCPUSample{}, time.Time{}
+	processCPUCacheMu.Unlock()
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+		}
+	}()
+	for _, p := range listAllProcesses() {
+		if p.PID == os.Getpid() && p.CPUPercent <= 0 {
+			t.Fatal("a busy process is at 0% on the first call")
+		}
+	}
+}

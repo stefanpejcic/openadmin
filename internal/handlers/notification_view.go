@@ -51,6 +51,14 @@ type notifLink struct {
 
 func (v notifView) IconPath() string { return notifIcons[v.Icon] }
 
+// Object is the drawing of the notification in the new look
+func (v notifView) Object() string {
+	if o := notifObjects[v.Icon]; o != "" {
+		return o
+	}
+	return "lamp"
+}
+
 // Brief is the second line in the list
 func (v notifView) Brief() string {
 	if v.Value == "" {

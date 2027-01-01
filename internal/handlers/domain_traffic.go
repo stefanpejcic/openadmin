@@ -341,10 +341,38 @@ func loadDomainTraffic() domainTrafficData {
 type trafficSpark struct {
 	Total, Errors int
 	Line, Failed  string // svg paths
+	Bars          trafficBars
 	Counts        string // "all" or "all/5xx" per hour for the tooltip, oldest first
 	From          int64  // first hour as a unix time
 	Height        int
 	ID            int64 // the gradient needs its own id in the page
+}
+
+// trafficBars are svg paths with one bar per hour, the busiest hour and the server errors are drawn over the others
+type trafficBars struct{ All, Peak, Bad string }
+
+func newTrafficBars(hours [][2]int, top, height int) trafficBars {
+	var b trafficBars
+	if len(hours) == 0 {
+		return b
+	}
+	step := 96 / float64(len(hours))
+	peaked := false
+	for i, c := range hours {
+		bar := func(n int) string {
+			// a quiet hour keeps a line, so the day is always seen whole
+			return fmt.Sprintf("M%.1f %dv-%.1fh%.1fV%dz", float64(i)*step+step*.18, height, max(1, float64(n)/float64(top)*float64(height-1)), step*.64, height)
+		}
+		if c[0] == top && !peaked {
+			b.Peak, peaked = bar(c[0]), true
+		} else {
+			b.All += bar(c[0])
+		}
+		if c[1] > 0 {
+			b.Bad += bar(c[1])
+		}
+	}
+	return b
 }
 
 // Short is the total as 950, 12.3K or 4.5M
@@ -383,6 +411,7 @@ func newTrafficSpark(hours [][2]int, first int64, height int) *trafficSpark {
 	for _, c := range hours {
 		top = max(top, c[0])
 	}
+	s.Bars = newTrafficBars(hours, top, height)
 	counts := make([]string, len(hours))
 	all, bad := make([]int, len(hours)), make([]int, len(hours))
 	for i, c := range hours {

@@ -2,14 +2,15 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -133,15 +134,17 @@ func TestCheckDeliverability(t *testing.T) {
 		"_dmarc.good.com":          {"v=DMARC1; p=none;"},
 		"bad.com":                  {"v=spf1 ip4:9.9.9.9 ~all"},
 	}
-	lookupTXT = func(ctx context.Context, name string) []string { return dns[name] }
+	lookupTXT = func(ctx context.Context, name string) ([]string, bool) {
+		return dns[name], strings.HasSuffix(name, "slow.com")
+	}
 
 	good := checkDeliverability(context.Background(), "good.com", "1.2.3.4", `@ IN TXT "v=spf1 ip4:{server_ip} -all"`)
-	if !good.OK || good.SPF.Expected != "v=spf1 ip4:1.2.3.4 -all" {
+	if good.Overall() != "ok" || good.SPF.Expected != "v=spf1 ip4:1.2.3.4 -all" {
 		t.Errorf("good.com: %+v", good)
 	}
 	// a record in DNS but no key on this server to compare it with is unverified, not a mismatch
 	dns["mail._domainkey.nokey.com"] = []string{"v=DKIM1; k=rsa; p=XYZ"}
-	if nokey := checkDeliverability(context.Background(), "nokey.com", "1.2.3.4", ""); nokey.DKIM.Status != "unverified" || nokey.OK {
+	if nokey := checkDeliverability(context.Background(), "nokey.com", "1.2.3.4", ""); nokey.DKIM.Status != "unverified" || nokey.Overall() == "ok" {
 		t.Errorf("nokey.com: %+v", nokey)
 	}
 	os.MkdirAll(filepath.Join(dir, "other.com"), 0o755)
@@ -151,83 +154,141 @@ func TestCheckDeliverability(t *testing.T) {
 		t.Errorf("other.com: %+v", other)
 	}
 	bad := checkDeliverability(context.Background(), "bad.com", "1.2.3.4", "")
-	if bad.OK || bad.DKIM.Status != "missing" || bad.SPF.Status != "wrong_ip" || bad.DMARC.Status != "missing" {
+	if bad.Overall() != "bad" || bad.DKIM.Status != "missing" || bad.SPF.Status != "wrong_ip" || bad.DMARC.Status != "missing" {
 		t.Errorf("bad.com: %+v", bad)
 	}
+	// DNS that doesn't answer says nothing about the records
+	if slow := checkDeliverability(context.Background(), "slow.com", "1.2.3.4", ""); slow.SPF.Status != "failed" || slow.Overall() != "unverified" {
+		t.Errorf("slow.com: %+v", slow)
+	}
 }
 
-func TestDeliverabilityJSONMarksDomainsWithAZone(t *testing.T) {
+// deliverabilityPage opens the page with these domains in the database and DNS answering from dns
+func deliverabilityPage(t *testing.T, domains []string, target string) *httptest.ResponseRecorder {
+	t.Helper()
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	rows := sqlmock.NewRows([]string{"domain_id", "docroot", "domain_url", "php_version", "username"})
+	for i, d := range domains {
+		rows.AddRow(i, "/var/www/html", d, "8.4", "bob")
+	}
+	mock.ExpectQuery("SELECT").WillReturnRows(rows)
+	rec := httptest.NewRecorder()
+	(&Emails{MySQL: db, PublicIP: "1.2.3.4", Sessions: auth.NewManager("test-secret", false)}).ServeDeliverability(rec, httptest.NewRequest("GET", target, nil))
+	return rec
+}
+
+func cleanDeliverability(t *testing.T, lookup func(context.Context, string) ([]string, bool)) {
+	t.Helper()
+	orig, origLookup, origWait := deliverability, lookupTXT, deliverabilityPageWait
+	deliverability = &deliverabilityChecks{results: map[string]deliverabilityResult{}, pending: map[string]chan struct{}{}}
+	lookupTXT = lookup
+	t.Cleanup(func() {
+		// the background run still uses them
+		for {
+			deliverability.mu.Lock()
+			busy := deliverability.running || len(deliverability.pending) > 0
+			deliverability.mu.Unlock()
+			if !busy {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		deliverability, lookupTXT, deliverabilityPageWait = orig, origLookup, origWait
+	})
+}
+
+func TestDeliverabilityPage(t *testing.T) {
 	origDir := BindZonesDir
 	BindZonesDir = t.TempDir()
-	deliverabilityCacheMu.Lock()
-	origCache := deliverabilityCache
-	deliverabilityCache = deliverabilityResult{at: time.Now(), rows: []deliverabilityRow{{Domain: "zoned.com"}, {Domain: "external.com"}}}
-	deliverabilityCacheMu.Unlock()
-	t.Cleanup(func() {
-		BindZonesDir = origDir
-		deliverabilityCacheMu.Lock()
-		deliverabilityCache = origCache
-		deliverabilityCacheMu.Unlock()
+	t.Cleanup(func() { BindZonesDir = origDir })
+	os.WriteFile(filepath.Join(BindZonesDir, "d000.example.com.zone"), []byte("$TTL 1\n"), 0o644)
+	var asked sync.Map
+	cleanDeliverability(t, func(_ context.Context, name string) ([]string, bool) {
+		asked.Store(name, true)
+		if name == "d001.example.com" {
+			return []string{"v=spf1 ip4:9.9.9.9 ~all"}, false
+		}
+		return nil, false
 	})
-	os.WriteFile(filepath.Join(BindZonesDir, "zoned.com.zone"), []byte("$TTL 1\n"), 0644)
-
-	rec := httptest.NewRecorder()
-	(&Emails{}).ServeDeliverability(rec, httptest.NewRequest("GET", "/emails/deliverability?output=json", nil))
-	var out struct {
-		Domains []deliverabilityRow `json:"domains"`
+	domains := []string{}
+	for i := range 250 {
+		domains = append(domains, fmt.Sprintf("d%03d.example.com", i))
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		t.Fatalf("bad json: %v %s", err, rec.Body.String())
+	out := deliverabilityPage(t, domains, "/emails/deliverability").Body.String()
+	for _, want := range []string{"1-100 of 250", ">d000.example.com<", ">d099.example.com<", "/domains/dns/d000.example.com", "Wrong IP", "mail._domainkey.d000.example.com"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q", want)
+		}
 	}
-	got := map[string]bool{}
-	for _, d := range out.Domains {
-		got[d.Domain] = d.HasZone
+	if strings.Contains(out, ">d100.example.com<") || strings.Contains(out, "/domains/dns/d001.example.com") || strings.Contains(out, ">Checking<") {
+		t.Error("shows a row, a link or a state it shouldn't")
 	}
-	if !got["zoned.com"] || got["external.com"] || len(got) != 2 {
-		t.Fatalf("has_zone wrong: %+v", got)
+	// the rest comes in on its own
+	for range 200 {
+		deliverability.mu.Lock()
+		n, busy := len(deliverability.results), deliverability.running
+		deliverability.mu.Unlock()
+		if n == 250 && !busy {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if out = deliverabilityPage(t, domains, "/emails/deliverability?q=d24&sort=domain&direction=desc").Body.String(); !strings.Contains(out, "1-10 of 10") || !strings.Contains(out, "<b>250</b> of <b>250</b>") || strings.Index(out, ">d249.example.com<") > strings.Index(out, ">d240.example.com<") {
+		t.Error("search or sort over all domains")
+	}
+	if out = deliverabilityPage(t, domains, "/emails/deliverability?status=ok").Body.String(); !strings.Contains(out, "No domains match the search.") {
+		t.Error("status filter")
+	}
+	// Check again asks DNS anew and comes back to the same list
+	asked.Clear()
+	rec := deliverabilityPage(t, domains, "/emails/deliverability?q=d24&refresh=1")
+	if _, again := asked.Load("d240.example.com"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/emails/deliverability?q=d24" || !again {
+		t.Errorf("refresh: %d %q %v", rec.Code, rec.Header().Get("Location"), again)
 	}
 }
 
-func TestDeliverabilityJSONShowsSecurityCenterPTR(t *testing.T) {
-	deliverabilityCacheMu.Lock()
-	origCache := deliverabilityCache
-	deliverabilityCache = deliverabilityResult{at: time.Now(), rows: []deliverabilityRow{}}
-	deliverabilityCacheMu.Unlock()
+func TestDeliverabilityPageDoesNotWaitForSlowDNS(t *testing.T) {
+	release := make(chan struct{})
+	cleanDeliverability(t, func(context.Context, string) ([]string, bool) { <-release; return nil, true })
+	deliverabilityPageWait = 20 * time.Millisecond
+	out := deliverabilityPage(t, []string{"a.example.com"}, "/emails/deliverability").Body.String()
+	close(release)
+	if !strings.Contains(out, ">Checking<") || !strings.Contains(out, "1 still being checked") {
+		t.Errorf("no sign that it's still checked")
+	}
+}
+
+func TestDeliverabilityShowsSecurityCenterPTR(t *testing.T) {
+	cleanDeliverability(t, func(context.Context, string) ([]string, bool) { return nil, false })
 	secCache.Lock()
 	origRep := secCache.report
 	secCache.Unlock()
 	t.Cleanup(func() {
-		deliverabilityCacheMu.Lock()
-		deliverabilityCache = origCache
-		deliverabilityCacheMu.Unlock()
 		secCache.Lock()
 		secCache.report = origRep
 		secCache.Unlock()
 	})
-	get := func(rep *secReport) []deliverabilityPTR {
+	get := func(rep *secReport, target string) string {
 		secCache.Lock()
 		secCache.report = rep
 		secCache.Unlock()
-		rec := httptest.NewRecorder()
-		(&Emails{}).ServeDeliverability(rec, httptest.NewRequest("GET", "/emails/deliverability?output=json", nil))
-		var out struct {
-			PTR []deliverabilityPTR `json:"ptr"`
-		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-			t.Fatalf("bad json: %v %s", err, rec.Body.String())
-		}
-		return out.PTR
+		return deliverabilityPage(t, nil, target).Body.String()
 	}
-	if p := get(nil); len(p) != 0 {
-		t.Fatalf("no saved check should show nothing: %+v", p)
-	}
+	const line = "Reverse DNS (PTR)"
 	ok := secLayer{ID: "ptr", State: "on", Facts: map[string]any{"hostname": "mail.example.com"}}
-	if p := get(&secReport{Layers: []secLayer{ok}}); len(p) != 0 {
-		t.Fatalf("a good PTR should show nothing: %+v", p)
+	if strings.Contains(get(nil, "/emails/deliverability"), line) || strings.Contains(get(&secReport{Layers: []secLayer{ok}}, "/emails/deliverability"), line) {
+		t.Error("shown without a problem")
 	}
 	bad := secLayer{ID: "ptr", State: "warn", Facts: map[string]any{"hostname": "mail.example.com", "missing": []any{"203.0.113.3"}}}
-	if p := get(&secReport{Layers: []secLayer{bad}}); len(p) != 1 || p[0].Label != "At risk" || p[0].Now != "No PTR record for 203.0.113.3." || p[0].Act != "Expected PTR record: mail.example.com." {
-		t.Fatalf("missing PTR not shown: %+v", p)
+	if out := get(&secReport{Layers: []secLayer{bad}}, "/emails/deliverability"); !strings.Contains(out, "No PTR record for 203.0.113.3. Expected PTR record: mail.example.com.") || !strings.Contains(out, `<p data-category="error">Reverse DNS`) {
+		t.Error("missing PTR not shown")
+	}
+	if strings.Contains(get(&secReport{Layers: []secLayer{bad}}, "/emails/deliverability?page=2"), line) {
+		t.Error("shown again on the next page")
 	}
 
 	// Check again runs the PTR check again and saves it into the security center's report
@@ -235,14 +296,7 @@ func TestDeliverabilityJSONShowsSecurityCenterPTR(t *testing.T) {
 	SecurityCenterCachePath = filepath.Join(t.TempDir(), "security-center.json")
 	t.Cleanup(func() { secMailPTR, SecurityCenterCachePath = origPTR, origPath })
 	secMailPTR = func(context.Context) (secLayer, bool) { return ok, true }
-	secCache.Lock()
-	secCache.report = &secReport{CheckedAt: "2026-12-15T10:00:00Z", Layers: []secLayer{{ID: "crowdsec", State: "on"}, bad}}
-	secCache.Unlock()
-	rec := httptest.NewRecorder()
-	(&Emails{}).ServeDeliverability(rec, httptest.NewRequest("GET", "/emails/deliverability?output=json&refresh=1", nil))
-	if strings.Contains(rec.Body.String(), "At risk") {
-		t.Fatalf("refresh still shows the old PTR: %s", rec.Body.String())
-	}
+	get(&secReport{CheckedAt: "2026-12-15T10:00:00Z", Layers: []secLayer{{ID: "crowdsec", State: "on"}, bad}}, "/emails/deliverability?refresh=1")
 	secCache.Lock()
 	rep := secCache.report
 	secCache.Unlock()

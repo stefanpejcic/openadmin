@@ -3,10 +3,12 @@ package handlers
 
 import (
 	"database/sql"
+	"math"
 	"net/http"
 	"os"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -82,6 +84,37 @@ type limitsRow struct {
 	Advice    limitAdvice
 	// docker hub repo whose tag this row picks, the page turns it into a select
 	TagRepo string
+}
+
+// Num is the limit in cores or GB, "0" without one
+func (r limitsRow) Num() string {
+	if strings.HasSuffix(r.Label, "RAM") {
+		return fmtLimit(math.Round(parseRAMLimitGB(r.Value)*1000) / 1000)
+	}
+	return fmtLimit(parseCPULimit(r.Value))
+}
+
+// Unit is what the number counts
+func (r limitsRow) Unit() string {
+	switch {
+	case strings.HasSuffix(r.Label, "RAM"):
+		return "GB"
+	case r.Num() == "1":
+		return "core"
+	}
+	return "cores"
+}
+
+// Suggested is the nearest value inside the recommended range, "" when the limit is fine
+func (r limitsRow) Suggested() string {
+	v, _ := strconv.ParseFloat(r.Num(), 64)
+	switch {
+	case r.Advice.Low > 0 && v > 0 && v < r.Advice.Low:
+		return fmtLimit(r.Advice.Low)
+	case r.Advice.High > 0 && v > r.Advice.High:
+		return fmtLimit(r.Advice.High)
+	}
+	return ""
 }
 
 type limitsGroup struct {
@@ -222,6 +255,8 @@ func (l *Limits) ServeLimits(w http.ResponseWriter, r *http.Request) {
 
 	webtemplates.Render(w, "services_limits.html", mergeChrome(map[string]interface{}{
 		"Groups":      view,
+		"Cores":       host.Cores,
+		"RAMGB":       math.Round(host.RAMGB*10) / 10,
 		"Services":    limitsServiceRows(view, containers),
 		"CSRFToken":   csrf.Token(r),
 		"Recreate":    recreate,

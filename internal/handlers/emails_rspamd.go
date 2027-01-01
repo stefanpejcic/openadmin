@@ -132,7 +132,30 @@ func setRspamd(on bool) error {
 	})
 }
 
-// rspamdState is not_installed, unknown, stopped, off, no_accounts, starting or on
+// rspamdRestartTime is how long a restart of the mail server can take, stopping it alone takes up to a minute
+const rspamdRestartTime = 3 * time.Minute
+
+var rspamdContainerEnvRun = func() (string, error) {
+	cmd, err := podman.Command("default", "inspect", emailsMailserverContainerName, "--format", "{{range .Config.Env}}{{println .}}{{end}}")
+	if err != nil {
+		return "", err
+	}
+	out, err := cmd.Output()
+	return string(out), err
+}
+
+// rspamdNotApplied is whether the mail server runs without the change that turned Rspamd on. A container keeps the settings it
+// was made with, so after an interrupted restart Rspamd would never start.
+func rspamdNotApplied() bool {
+	st, err := os.Stat(EmailsMailserverEnvFile)
+	if err != nil || time.Since(st.ModTime()) < rspamdRestartTime {
+		return false
+	}
+	out, err := rspamdContainerEnvRun()
+	return err == nil && strings.Contains(out, "ENABLE_RSPAMD=") && !strings.Contains(out, "ENABLE_RSPAMD=1")
+}
+
+// rspamdState is not_installed, unknown, stopped, off, no_accounts, not_applied, starting or on
 func rspamdState() string {
 	if s := checkMailserverStatus(); s != "running" && s != "stopped" {
 		return s
@@ -150,6 +173,8 @@ func rspamdState() string {
 	case emailAccountsCount() == 0:
 		// the mail server waits for the first mailbox before it starts anything
 		return "no_accounts"
+	case rspamdNotApplied():
+		return "not_applied"
 	}
 	return "starting"
 }
@@ -181,7 +206,6 @@ func (e *Emails) ServeRspamd(w http.ResponseWriter, r *http.Request) {
 	}
 	renderGzip(w, r, "emails_rspamd.html", mergeChrome(map[string]interface{}{
 		"State":     state,
-		"Intro":     showIntro(r, "rspamd", state == "off", state == "on" || state == "starting" || state == "stopped" || state == "no_accounts"),
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, e.Sessions),
 	}, r, "Rspamd"))

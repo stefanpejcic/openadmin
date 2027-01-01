@@ -28,6 +28,21 @@ func (a *notifArt) HasData() bool {
 	return a.Type != "file" && len(a.Squares)+len(a.Platter)+len(a.Bars)+len(a.Files) > 0
 }
 
+// Cells are the squares of the memory and the processor on their drawings in _devices.html
+func (a *notifArt) Cells() []diskSquare {
+	out := make([]diskSquare, len(a.Squares))
+	for i, s := range a.Squares {
+		if a.Type == "ram" {
+			// a column of three at a time, two columns on every chip
+			col := i / 3
+			out[i] = diskSquare{Class: s.Class, X: 11.5 + float64(col/2*28+col%2*10), Y: float64(36 - i%3*10), Side: 8}
+		} else {
+			out[i] = diskSquare{Class: s.Class, X: 63.5 + float64(i%7)*17.7, Y: 169.7 - float64(i/7)*17.7, Side: 14.7}
+		}
+	}
+	return out
+}
+
 type notifFile struct {
 	X, Y int
 	Bad  bool

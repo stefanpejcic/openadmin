@@ -108,3 +108,15 @@ func TestEnsureGavranEnvKeepsAddress(t *testing.T) {
 		t.Errorf("%s", raw)
 	}
 }
+
+func TestGavranDatabasePath(t *testing.T) {
+	on := []string{"mysql", "gavran"}
+	for engine, want := range map[string]string{"mysql": "/gavran/mysql/db/", "postgresql": "/gavran/postgresql/db/", "mongodb": ""} {
+		if got := gavranDatabasePath(engine, on); got != want {
+			t.Errorf("%s: %q", engine, got)
+		}
+	}
+	if got := gavranDatabasePath("mysql", []string{"phpmyadmin"}); got != "" {
+		t.Errorf("Gavran is off: %q", got)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -234,6 +235,14 @@ func backupsReadLastLines(path string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
+// mergeChromeViews is mergeChrome for a page with views at its side, ?tab= says which one is open
+func mergeChromeViews(data map[string]interface{}, r *http.Request, title, page string) map[string]interface{} {
+	data = mergeChrome(data, r, title)
+	views, tab := webtemplates.PageViews(page, r.URL.Query().Get("tab"))
+	data["Views"], data["Tab"] = views, tab
+	return data
+}
+
 // ServeUserBackups handles GET /backups/user.
 func (b *Backups) ServeUserBackups(w http.ResponseWriter, r *http.Request) {
 	schedule := backupsUserSchedule()
@@ -248,7 +257,8 @@ func (b *Backups) ServeUserBackups(w http.ResponseWriter, r *http.Request) {
 		exclusionsError = exclusionsErr.Error()
 	}
 
-	webtemplates.Render(w, "backups_user.html", mergeChrome(map[string]interface{}{
+	runsLog := backupsReadLastLines(DockerBackupLogPath, 2000)
+	webtemplates.Render(w, "backups_user.html", mergeChromeViews(map[string]interface{}{
 		"ScheduleChoice":  scheduleChoice,
 		"ScheduleLabel":   backupScheduleLabel(schedule),
 		"ScheduleRaw":     schedule,
@@ -256,10 +266,11 @@ func (b *Backups) ServeUserBackups(w http.ResponseWriter, r *http.Request) {
 		"BackupEnvForm":   parseBackupEnvForm(string(backupEnv)),
 		"Exclusions":      exclusions,
 		"ExclusionsError": exclusionsError,
-		"RunsLog":         backupsReadLastLines(DockerBackupLogPath, 500),
+		"RunsLog":         runsLog,
+		"Runs":            parseBackupRuns(runsLog, backupsUserRunning()),
 		"CSRFToken":       csrf.Token(r),
 		"Flashes":         auth.PopFlashes(w, r, b.Sessions),
-	}, r, "User backups"))
+	}, r, "User backups", "/backups/user"))
 }
 
 // only the schedule dropdown, it updates the opencli docker-backup cron entry with addOrUpdateCron like /server/crons does
@@ -273,31 +284,31 @@ func (b *Backups) ServeUserBackupsSettings(w http.ResponseWriter, r *http.Reques
 		} else {
 			auth.AddFlash(w, r, b.Sessions, "Saved. The custom schedule ("+current+") is kept, change it from scheduled actions.", "success")
 		}
-		http.Redirect(w, r, "/backups/user#settings", http.StatusSeeOther)
+		http.Redirect(w, r, "/backups/user", http.StatusSeeOther)
 		return
 	}
 	schedule, ok := backupScheduleChoices[choice]
 	if !ok {
 		auth.AddFlash(w, r, b.Sessions, "Invalid schedule choice.", "error")
-		http.Redirect(w, r, "/backups/user#settings", http.StatusSeeOther)
+		http.Redirect(w, r, "/backups/user", http.StatusSeeOther)
 		return
 	}
 
 	job, found := backupsUserCronJob()
 	if !found {
 		auth.AddFlash(w, r, b.Sessions, "Could not find the docker-backup cron entry to update.", "error")
-		http.Redirect(w, r, "/backups/user#settings", http.StatusSeeOther)
+		http.Redirect(w, r, "/backups/user", http.StatusSeeOther)
 		return
 	}
 	if err := addOrUpdateCron(job.LineNumber, schedule, true); err != nil {
 		auth.AddFlash(w, r, b.Sessions, "Failed to update the cron schedule: "+err.Error(), "error")
-		http.Redirect(w, r, "/backups/user#settings", http.StatusSeeOther)
+		http.Redirect(w, r, "/backups/user", http.StatusSeeOther)
 		return
 	}
 
 	if err := setAdminBackupsSkeletonMarker(choice != "disabled"); err != nil {
 		auth.AddFlash(w, r, b.Sessions, "Schedule saved, but failed to update the new-account template: "+err.Error(), "error")
-		http.Redirect(w, r, "/backups/user#settings", http.StatusSeeOther)
+		http.Redirect(w, r, "/backups/user", http.StatusSeeOther)
 		return
 	}
 
@@ -306,7 +317,7 @@ func (b *Backups) ServeUserBackupsSettings(w http.ResponseWriter, r *http.Reques
 	} else {
 		auth.AddFlash(w, r, b.Sessions, "Saved. Backups now run "+backupScheduleLabels[choice]+" for every user.", "success")
 	}
-	http.Redirect(w, r, "/backups/user#settings", http.StatusSeeOther)
+	http.Redirect(w, r, "/backups/user", http.StatusSeeOther)
 }
 
 // ServeUserBackupsConfiguration handles POST /backups/user/configuration: the backup.env textarea alone.
@@ -318,13 +329,13 @@ func (b *Backups) ServeUserBackupsConfiguration(w http.ResponseWriter, r *http.R
 	if r.PostFormValue("mode") == "form" {
 		if readErr != nil {
 			_ = auth.AddFlash(w, r, b.Sessions, "Failed to read backup.env: "+readErr.Error(), "error")
-			http.Redirect(w, r, "/backups/user#configuration", http.StatusSeeOther)
+			http.Redirect(w, r, "/backups/user?tab=configuration", http.StatusSeeOther)
 			return
 		}
 		destination := r.PostFormValue("destination")
 		if _, ok := backupEnvSectionKeys[destination]; !ok {
 			auth.AddFlash(w, r, b.Sessions, "Select a backup destination.", "error")
-			http.Redirect(w, r, "/backups/user#configuration", http.StatusSeeOther)
+			http.Redirect(w, r, "/backups/user?tab=configuration", http.StatusSeeOther)
 			return
 		}
 		// one line per value, a newline would inject extra keys into the file
@@ -356,7 +367,7 @@ func (b *Backups) ServeUserBackupsConfiguration(w http.ResponseWriter, r *http.R
 		if err != nil {
 			activity.Fail(r.Context())
 			auth.AddFlash(w, r, b.Sessions, "Saved, but existing accounts could not be listed: "+err.Error(), "error")
-			http.Redirect(w, r, "/backups/user#configuration", http.StatusSeeOther)
+			http.Redirect(w, r, "/backups/user?tab=configuration", http.StatusSeeOther)
 			return
 		}
 		applied, failed := applyBackupEnvToAccounts(contexts)
@@ -371,7 +382,7 @@ func (b *Backups) ServeUserBackupsConfiguration(w http.ResponseWriter, r *http.R
 	} else {
 		auth.AddFlash(w, r, b.Sessions, "Saved. New accounts get this backup.env, existing accounts keep their own.", "success")
 	}
-	http.Redirect(w, r, "/backups/user#configuration", http.StatusSeeOther)
+	http.Redirect(w, r, "/backups/user?tab=configuration", http.StatusSeeOther)
 }
 
 // backupExcludeFile is the marker `opencli docker-backup` checks to skip a user
@@ -465,7 +476,7 @@ func (b *Backups) ServeUserBackupsExclusions(w http.ResponseWriter, r *http.Requ
 	} else {
 		auth.AddFlash(w, r, b.Sessions, fmt.Sprintf("Saved. %d account(s) updated.", changed), "success")
 	}
-	http.Redirect(w, r, "/backups/user#exclusions", http.StatusSeeOther)
+	http.Redirect(w, r, "/backups/user?tab=exclusions", http.StatusSeeOther)
 }
 
 // separate from pendingBackupAction so a user backup Run Now and a system run/restore don't overwrite each other's status
@@ -477,7 +488,7 @@ var (
 // runs opencli docker-backup in the background for every active user, poll ServeUserBackupsActionStatus, refused in User Configured mode since there's no central config to use
 func (b *Backups) ServeUserBackupsRun(w http.ResponseWriter, r *http.Request) {
 	if backupsUserSchedule() == backupScheduleChoices["disabled"] {
-		writeJSONError(w, http.StatusBadRequest, "Backups are Disabled (User Configured mode) -- switch to Daily/Weekly/Monthly on the Settings tab to run a central backup.")
+		writeJSONError(w, http.StatusBadRequest, "Backups are Disabled (User Configured mode) -- switch to Daily/Weekly/Monthly under Settings to run a central backup.")
 		return
 	}
 
@@ -503,6 +514,11 @@ func (b *Backups) ServeUserBackupsRun(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	writeJSON(w, map[string]bool{"scheduled": true})
+}
+
+// backupsUserRunning also sees runs started by cron or in a terminal
+func backupsUserRunning() bool {
+	return exec.Command("pgrep", "-f", "opencli docker-backup").Run() == nil
 }
 
 // ServeUserBackupsActionStatus handles GET /backups/user/action-status.
@@ -537,7 +553,7 @@ func (b *Backups) ServeSystemBackups(w http.ResponseWriter, r *http.Request) {
 		} else {
 			auth.AddFlash(w, r, b.Sessions, "Backup settings saved.", "success")
 		}
-		http.Redirect(w, r, "/backups/system#settings", http.StatusSeeOther)
+		http.Redirect(w, r, "/backups/system?tab=settings", http.StatusSeeOther)
 		return
 	}
 
@@ -552,19 +568,20 @@ func (b *Backups) ServeSystemBackups(w http.ResponseWriter, r *http.Request) {
 	runsSortCol, runsSortDirection := readSortParam(r, "runs_sort", "runs_direction", backupRunSortKeys)
 	sortBackupRuns(runs, runsSortCol, runsSortDirection)
 
-	webtemplates.Render(w, "backups_system.html", mergeChrome(map[string]interface{}{
+	webtemplates.Render(w, "backups_system.html", mergeChromeViews(map[string]interface{}{
 		"Destination":       destination,
 		"RetentionDays":     retentionDays,
 		"Runs":              runs,
 		"Archives":          archives,
 		"SortCol":           sortCol,
 		"SortDirection":     sortDirection,
+		"RunsTab":           url.Values{"tab": {"runs"}},
 		"RunsSortCol":       runsSortCol,
 		"RunsSortDirection": runsSortDirection,
 		"CSRFToken":         csrf.Token(r),
 		"Flashes":           auth.PopFlashes(w, r, b.Sessions),
 		"BulkActions":       SystemBackupsBulkActions(),
-	}, r, "System backups"))
+	}, r, "System backups", "/backups/system"))
 }
 
 // one shared pointer instead of a map like podman.go uses, only one backup or restore runs at a time

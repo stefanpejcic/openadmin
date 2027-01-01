@@ -126,11 +126,9 @@ func (im *Imunify) ServeImunifyGUI(w http.ResponseWriter, r *http.Request) {
 	if !imunifyCommandAvailableRun("imunify360-agent") {
 		webtemplates.Render(w, "security_imunify_not_installed.html", mergeChrome(map[string]interface{}{
 			"Installing": imunifyInstallRunning(),
-			"Intro":      showIntro(r, "imunify", !imunifyInstallRunning(), false),
 		}, r, "ImunifyAV (Not Installed)"))
 		return
 	}
-	showIntro(r, "imunify", false, true)
 
 	if !imunifyIsPortOpenRun("127.0.0.1", 9000) {
 		imunifyStartDetachedRun()

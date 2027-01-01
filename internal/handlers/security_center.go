@@ -105,11 +105,15 @@ func (s *SecurityCenter) ServeSystemSummary(w http.ResponseWriter, r *http.Reque
 	secCache.Lock()
 	rep := secCache.report
 	secCache.Unlock()
-	out := map[string]map[string]string{}
+	out := map[string]map[string]any{}
 	if rep != nil {
+		reboot := false
+		for _, l := range rep.Layers {
+			reboot = reboot || l.ID == "os" && l.Facts["kernel_pending"] == true
+		}
 		for _, row := range securityRows(rep, 0, 0, -1) {
 			if row.ID == "os" || row.ID == "kernel" || row.ID == "os_updates" {
-				out[row.ID] = map[string]string{"status": row.Status, "label": row.Label, "now": row.Now}
+				out[row.ID] = map[string]any{"status": row.Status, "now": row.Now, "reboot": reboot && row.ID == "kernel"}
 			}
 		}
 	}

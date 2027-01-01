@@ -16,7 +16,7 @@
         var d = isDark();
         return {
             grid: d ? '#262626' : '#e5e5e5',
-            tick: '#6b6b6b',
+            tick: d ? '#b3b3b3' : '#525252',
             tipBorder: d ? '#262626' : '#e5e5e5',
             tipTitle: d ? '#fafafa' : '#171717',
             tipBody: d ? '#a1a1a1' : '#525252'

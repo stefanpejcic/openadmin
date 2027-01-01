@@ -13,7 +13,7 @@ func TestLoginPageHidesVersion(t *testing.T) {
 	w := httptest.NewRecorder()
 	webtemplates.Render(w, "login.html", loginPageData{LicenseType: "Enterprise", OpenpanelURL: "https://panel.example.com:2083"})
 	body := w.Body.String()
-	if !regexp.MustCompile(`Sign in to OpenAdmin</h1>`).MatchString(body) {
+	if !regexp.MustCompile(`<h1 aria-label="Sign in to OpenAdmin">`).MatchString(body) {
 		t.Fatalf("page did not render: %.200s", body)
 	}
 	if !regexp.MustCompile(`href="https://panel\.example\.com:2083"`).MatchString(body) {
@@ -29,7 +29,7 @@ func TestOnlyEnterpriseGetsItsCube(t *testing.T) {
 		for page, data := range map[string]any{"login.html": loginPageData{LicenseType: license}, "login_2fa.html": twoFAPageData{LicenseType: license}} {
 			w := httptest.NewRecorder()
 			webtemplates.Render(w, page, data)
-			if got := regexp.MustCompile(`login-cubes\.js[^>]* data-enterprise`).MatchString(w.Body.String()); got != want {
+			if got := regexp.MustCompile(`class="login-art" data-enterprise`).MatchString(w.Body.String()); got != want {
 				t.Errorf("%s on %s: cube %v, want %v", page, license, got, want)
 			}
 		}

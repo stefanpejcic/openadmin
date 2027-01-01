@@ -201,6 +201,7 @@ func buildChrome(r *http.Request, title string) webtemplates.Chrome {
 			tabs = webtemplates.DashboardTabs(&c)
 		}
 		c.PageTabs = tabs
+		c.AreaLabel, c.AreaHref = tabs[0].Label, tabs[0].Href
 		c.HelpURL = webtemplates.HelpURL(c.PageTabs, c.CurrentPath)
 	}
 	if c.MenuStyle == "modern" {

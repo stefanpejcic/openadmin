@@ -193,8 +193,13 @@ func (h *DNSZoneEditor) ServeEditDNSZone(w http.ResponseWriter, r *http.Request)
 		if !byFile {
 			addSummaries(domains)
 		}
+		for _, row := range domains {
+			u, _ := row["domain_url"].(string)
+			row["bulk_skip"] = dnsZoneBulkSkip(u, row["zone_exists"] == true)
+		}
 		webtemplates.Render(w, "domains_dns_zone_editor.html", mergeChrome(map[string]interface{}{
 			"Domains":       domains,
+			"BulkActions":   DNSZonesBulkActions(),
 			"Pager":         pager,
 			"SortCol":       sortCol,
 			"SortDirection": sortDirection,

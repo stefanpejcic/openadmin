@@ -35,6 +35,7 @@ type processInfo struct {
 	Priority      int     `json:"priority"`
 	Owner         string  `json:"owner"`
 	Command       string  `json:"command"`
+	cpuSeconds    float64
 }
 
 // processManagerSortCriteria maps a sort key to its (field, reverse) pair.
@@ -65,8 +66,26 @@ var (
 // USER_HZ for jiffies to seconds, basically always 100 and reading it needs cgo
 const processManagerUserHZ = 100.0
 
-// listAllProcesses walks /proc with cpu_percent from the delta cache
-func listAllProcesses() []processInfo { return listProcesses(nil) }
+// an older reading would show the average of all that time, and without one every process is at 0
+const processCPUMaxAge = 30 * time.Second
+
+var processCPUListedAt time.Time
+
+// listAllProcesses walks /proc with cpu_percent from the delta cache, the first call measures a moment on its own
+func listAllProcesses() []processInfo {
+	processCPUCacheMu.Lock()
+	cold := time.Since(processCPUListedAt) > processCPUMaxAge
+	processCPUCacheMu.Unlock()
+	if cold {
+		listProcesses(nil)
+		time.Sleep(400 * time.Millisecond)
+	}
+	list := listProcesses(nil)
+	processCPUCacheMu.Lock()
+	processCPUListedAt = time.Now()
+	processCPUCacheMu.Unlock()
+	return list
+}
 
 // listProcesses reads only /proc/<pid>/cmdline for processes keep rejects, the full stat and status read is for the kept ones
 func listProcesses(keep func(command string) bool) []processInfo {
@@ -101,7 +120,8 @@ func listProcesses(keep func(command string) bool) []processInfo {
 		if last, seen := processCPUCache[pid]; seen {
 			wallDelta := now.Sub(last.wallClock).Seconds()
 			if wallDelta > 0 {
-				info.CPUPercent = math.Round((info.cpuTimeRaw-last.cpuTime)/wallDelta*100*1000) / 1000
+				// a pid taken by a new process starts from less than the old one had
+				info.CPUPercent = math.Round(max(info.cpuTimeRaw-last.cpuTime, 0)/wallDelta*100*1000) / 1000
 			}
 		}
 		processCPUCache[pid] = processCPUSample{cpuTime: info.cpuTimeRaw, wallClock: now}
@@ -192,7 +212,7 @@ func readProcessInfo(pid int, totalMemKB uint64) (procInfoWithRawCPU, bool) {
 	return procInfoWithRawCPU{
 		processInfo: processInfo{
 			PID: pid, Name: name, MemoryPercent: memPercent,
-			Priority: nice, Owner: owner, Command: command,
+			Priority: nice, Owner: owner, Command: command, cpuSeconds: cpuTimeSeconds,
 		},
 		cpuTimeRaw: cpuTimeSeconds,
 	}, true

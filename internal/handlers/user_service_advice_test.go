@@ -120,3 +120,21 @@ func TestAdviseServiceLimits(t *testing.T) {
 		t.Fatalf("expected no plan advice on an unlimited plan, got %q", got)
 	}
 }
+
+func TestSimilarServiceNotesAreMerged(t *testing.T) {
+	st := userServiceState{
+		WebServer: "apache", DefaultPHP: "8.4", AdminBackups: true,
+		DomainPHP: map[string]string{"a.example.com": "8.4"},
+		Services:  []string{"apache", "php-fpm-8.1", "php-fpm-8.2", "php-fpm-8.3", "php-fpm-8.4"},
+		Running:   map[string]bool{"apache": true, "php-fpm-8.1": true, "php-fpm-8.2": true, "php-fpm-8.3": true, "php-fpm-8.4": true},
+	}
+	got := adviseUserServices("bob", st)
+	if len(got) != 1 || !strings.HasPrefix(got[0], "php-fpm-8.1, php-fpm-8.2 and php-fpm-8.3 are running but no domain uses them") {
+		t.Errorf("unused PHP versions: %q", got)
+	}
+	over := []composeServiceView{{ContainerName: "apache", CPULimit: "4"}, {ContainerName: "mysql", CPULimit: "4"}, {ContainerName: "redis", CPULimit: "3"}}
+	got = adviseServiceLimits(over, "Basic", "2", "4g", thresholdHost{Cores: 8, RAMGB: 16})
+	if len(got) != 2 || !strings.HasPrefix(got[0], "apache and mysql have a CPU limit of 4") || !strings.HasPrefix(got[1], "redis has a CPU limit of 3") {
+		t.Errorf("limits: %q", got)
+	}
+}

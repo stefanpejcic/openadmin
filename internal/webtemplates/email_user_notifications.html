@@ -1,44 +1,34 @@
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f9fafb;padding:1.5rem;border-radius:6px;">
-  <div style="background:#fff;border-radius:6px;border:1px solid #e5e7eb;overflow:hidden;max-width:600px;margin:0 auto;">
-    <div style="height:5px;background:#3b82f6;"></div>
-    <div style="padding:32px 36px 24px;">
-      <strong style="font-size:17px;">{{.Title}}</strong>
-      {{range .Usage}}
-      <div style="border-left:4px solid {{.Color}};background:#f9fafb;padding:12px 14px;margin:16px 0 0;">
-        <p style="margin:0 0 4px;color:{{.Color}};font-size:11px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">{{.Label}}</p>
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;"><tr>
-          <td style="color:#111827;font-size:15px;font-weight:600;">{{.Title}}</td>
-          <td align="right" style="color:#111827;font-size:15px;font-weight:600;">{{.Percent}}%</td>
+<div style="font-family:Geist,Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f1f1ef;padding:32px 12px;color:#171717;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
+    <div style="background:#111111;padding:30px 32px 32px;">
+      <p style="margin:0 0 10px;font-size:13px;line-height:18px;color:#a3a3a3;">{{.Hostname}}</p>
+      <h1 style="margin:0;font-size:28px;line-height:33px;font-weight:600;letter-spacing:-0.03em;color:#fafafa;">{{.Title}}</h1>
+    </div>
+    <div style="padding:28px 32px 32px;">
+      {{range $i, $u := .Usage}}{{with $u}}
+      <div style="margin:0 0 20px;padding:18px 20px;border-radius:12px;background:#f5f5f3;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td style="font-size:14px;line-height:20px;color:#525252;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:{{.Color}};margin-right:7px;"></span>{{.Label}}<br><strong style="font-size:16px;font-weight:600;color:#171717;">{{.Title}}</strong></td>
+          <td align="right" style="font-size:30px;line-height:34px;font-weight:600;letter-spacing:-0.04em;color:#171717;">{{.Percent}}%</td>
         </tr></table>
-        <div style="background:#e5e7eb;border-radius:4px;height:8px;overflow:hidden;"><div style="background:{{.Color}};width:{{.Width}}%;height:8px;border-radius:4px;"></div></div>
-        <p style="margin:6px 0 0;color:#6b7280;font-size:13px;">{{.Used}} of {{.Total}} used</p>
-      </div>
-      {{end}}
-      <p style="font-size:15px;line-height:1.7;color:#4b5563;white-space:pre-wrap;">{{.Message}}</p>
+        <div style="margin:14px 0 8px;background:#deded9;border-radius:4px;height:8px;overflow:hidden;"><div style="background:{{.Color}};width:{{.Width}}%;height:8px;border-radius:4px;"></div></div>
+        <p style="margin:0;font-size:13px;line-height:18px;color:#737373;">{{.Used}} of {{.Total}} used</p>
+      </div>{{end}}{{end}}
+      <p style="margin:0;font-size:15px;line-height:24px;color:#404040;white-space:pre-wrap;">{{.Message}}</p>
       {{if .Details}}
-      <table cellpadding="0" cellspacing="0" style="margin:0 0 8px;font-size:15px;line-height:1.9;">
-        {{range .Details}}
-        <tr>
-          <td style="color:#6b7280;padding-right:16px;vertical-align:top;white-space:nowrap;">{{.Label}}</td>
-          <td style="color:#111827;font-weight:600;">{{if .FlagURL}}<img src="{{.FlagURL}}" alt="" width="20" height="15" style="vertical-align:-2px;margin-right:6px;border-radius:2px;">{{end}}{{if .URL}}<a href="{{.URL}}" style="color:#2563eb;text-decoration:underline;">{{.Value}}</a>{{else}}{{.Value}}{{end}}</td>
-        </tr>
-        {{end}}
-      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;font-size:14px;line-height:20px;">
+        {{range .Details}}<tr><td style="padding:11px 16px 11px 0;border-top:1px solid #e7e7e4;color:#737373;vertical-align:top;white-space:nowrap;">{{.Label}}</td><td width="100%" style="padding:11px 0;border-top:1px solid #e7e7e4;color:#171717;font-weight:600;">{{if .FlagURL}}<img src="{{.FlagURL}}" alt="" width="20" height="15" style="vertical-align:-2px;margin-right:6px;border-radius:2px;">{{end}}{{if .URL}}<a href="{{.URL}}" style="color:#171717;text-decoration:underline;">{{.Value}}</a>{{else}}{{.Value}}{{end}}</td></tr>
+        {{end}}</table>
       {{end}}
       {{if .UpgradePlan}}
-      <div style="border:1px solid #e5e7eb;border-radius:6px;background:#f9fafb;padding:18px 20px;margin:8px 0 0;">
-        <p style="margin:0 0 6px;color:#111827;font-size:15px;font-weight:600;">Need more room? Upgrade to {{.UpgradePlan}}</p>
-        <p style="margin:0 0 14px;color:#4b5563;font-size:14px;line-height:1.6;">{{.UpgradeText}}</p>
-        <a href="{{.UpgradeURL}}" style="display:inline-block;background:#3b82f6;border-radius:6px;color:#fff;font-size:14px;font-weight:500;padding:10px 22px;text-decoration:none;">Upgrade to {{.UpgradePlan}}</a>
+      <div style="margin:22px 0 0;padding:20px;border-radius:12px;background:#f5f5f3;">
+        <p style="margin:0 0 4px;font-size:16px;line-height:22px;font-weight:600;letter-spacing:-0.01em;color:#171717;">Need more room? Upgrade to {{.UpgradePlan}}</p>
+        <p style="margin:0 0 16px;font-size:14px;line-height:22px;color:#525252;">{{.UpgradeText}}</p>
+        <a href="{{.UpgradeURL}}" style="display:inline-block;background:#111111;border-radius:9px;color:#fafafa;font-size:14px;line-height:20px;font-weight:600;padding:11px 18px;text-decoration:none;">Upgrade to {{.UpgradePlan}}</a>
       </div>
       {{end}}
-      {{if .Tips}}<p style="font-size:15px;line-height:1.7;color:#4b5563;white-space:pre-wrap;">{{.Tips}}</p>{{end}}
-    </div>
-    <div style="background:#f9fafb;padding:16px 36px;font-size:13px;color:#6b7280;">
-      <table width="100%" cellpadding="0" cellspacing="0"><tr>
-        <td style="font-size:13px;color:#6b7280;">Server: {{.Hostname}}</td>
-        {{if .NotificationsURL}}<td align="right" style="font-size:13px;"><a href="{{.NotificationsURL}}" style="color:#2563eb;text-decoration:none;">Edit notification preferences</a></td>{{end}}
-      </tr></table>
+      {{if .Tips}}<p style="margin:20px 0 0;font-size:14px;line-height:22px;color:#525252;white-space:pre-wrap;">{{.Tips}}</p>{{end}}
     </div>
   </div>
+  <p style="max-width:600px;margin:18px auto 0;padding:0 32px;box-sizing:border-box;font-size:12px;line-height:18px;color:#737373;">Sent by <strong style="font-weight:600;color:#525252;">{{.Hostname}}</strong>{{if .NotificationsURL}}. <a href="{{.NotificationsURL}}" style="color:#525252;">Edit notification preferences</a>{{end}}</p>
 </div>

@@ -1102,7 +1102,10 @@ func (wf *WAF) ServeWAFDomains(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(rows)
 		return
 	}
-	rows, pager := pageRows(r, rows, func(d wafDomainRow) string { return d.Domain + " " + stripSuspendedPrefix(d.Owner) }, nil)
+	user := r.URL.Query().Get("user")
+	rows, pager := pageRows(r, rows, func(d wafDomainRow) string { return d.Domain + " " + stripSuspendedPrefix(d.Owner) }, func(d wafDomainRow) bool {
+		return user == "" || d.Owner == user
+	})
 	webtemplates.Render(w, "security_coraza_domains.html", mergeChrome(map[string]interface{}{
 		"DomainRows":    rows,
 		"Pager":         pager,

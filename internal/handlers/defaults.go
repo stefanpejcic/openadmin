@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -330,6 +332,18 @@ type defaultsFieldView struct {
 	MinRec     float64
 	MinRecText string
 }
+
+// Whole is true for a plain whole number, only those get the plus and minus buttons
+func (f defaultsFieldView) Whole() bool {
+	_, err := strconv.ParseUint(f.Value, 10, 32)
+	return err == nil
+}
+
+// perconaOption is only offered as a server default, new accounts then run it as their mysql service
+var perconaOption = userCreateOption{Value: "percona", Label: "Percona", Description: "A drop-in MySQL replacement with extra diagnostics and tuning options.",
+	Icon: `<svg aria-hidden="true" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg" class="size-8"><path fill="#003545" d="M108.9,139.5l63.5,110.1h-127L108.9,139.5z M178.8,82.2c10.3-4.9,21.8-6,33-3c12.3,3.3,22.6,11.2,29,22.3
+        c12.6,21.8,6,49.4-14.4,63.3L178.8,82.2z M119.3,121.4l30.6-53l0,0l104.5,181.2h-61.2L119.3,121.4z M108.9,103.4L14.2,267.6h271.5
+        l-50.3-87.2c29-18.9,38.4-57.6,20.9-88c-8.8-15.2-23-26.1-40-30.7c-15.7-4.2-32.2-2.5-46.6,4.8l-19.8-34.2L108.9,103.4z"></path></svg>`}
 
 type defaultsGroupView struct {
 	Name     string
@@ -712,15 +726,6 @@ func (d *Defaults) ServeDefaults(w http.ResponseWriter, r *http.Request) {
 	if !containsWebserver(webservers, webServer) {
 		webServer = webservers[0]
 	}
-	webserverSet := map[string]bool{}
-	var extraWebservers []string
-	for _, ws := range webservers {
-		webserverSet[ws] = true
-		if !containsWebserver(cardWebservers, ws) {
-			extraWebservers = append(extraWebservers, ws)
-		}
-	}
-
 	activeJSON, _ := json.Marshal(activeServices)
 	siteTypes := defaultsSiteTypesRun(d.MySQL)
 	phpOptions := buildPHPVersionOptions(phpVersion, phpVersionsData)
@@ -728,9 +733,8 @@ func (d *Defaults) ServeDefaults(w http.ResponseWriter, r *http.Request) {
 
 	webtemplates.Render(w, "settings_defaults.html", mergeChrome(map[string]interface{}{
 		"WebServer":            webServer,
-		"AvailableWebservers":  webserverSet,
-		"ExtraWebservers":      extraWebservers,
-		"GenericWebserverIcon": genericWebserverIcon,
+		"Webservers":           userCreateWebserverOptions(),
+		"SQLOptions":           append(slices.Clone(userCreateSQLOptions), perconaOption),
 		"WebserverAdvice":      adviseWebserver(siteTypes),
 		"WordPressSites":       countSitesOfType(siteTypes, "wordpress"),
 		"MySQLType":            mysqlType,

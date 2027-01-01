@@ -11,7 +11,7 @@
 
 
 <div x-url="{ q: 'searchQuery' }" x-data="{ searchQuery: '' }">
-    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+    <div class="op-page-header {{if not .PageTitle}}pg-import {{end}}border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
@@ -45,12 +45,13 @@
                     </div>
                 </div>
             </div>
-            <div class="border-t border-gray-200 dark:border-gray-800 relative">
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+            <div class="relative overflow-x-auto">
+                <table class="pg-table pg-logs w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                     <thead>
                         <tr>
-                            <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs tabular-nums">Log</th>
+                            <th scope="col" class="pg-first px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs tabular-nums">Log</th>
                             <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-2.5 text-xs tabular-nums"><div>Status</div></th>
+<th scope="col" class="px-4 py-2.5"><span class="sr-only">Open</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-800" x-data="logWindowHandler()">
@@ -59,11 +60,11 @@
 
 {{range .LogFiles}}
 
-                        <tr x-show="searchQuery === '' || $el.textContent.toLowerCase().includes(searchQuery.toLowerCase())" class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 group hover:bg-gray-50 dark:hover:bg-gray-900/60">
+                        <tr x-show="searchQuery === '' || $el.textContent.toLowerCase().includes(searchQuery.toLowerCase())">
 
     <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left">
         <a
-            class="font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50"
+            class="pg-row"
             @click.prevent="openLogWindow('{{if $.LogURLPrefix}}{{$.LogURLPrefix}}{{else}}/import/user/log/{{end}}{{.Filename}}')"
             href="{{$logPrefix := "/import/user/log/"}}{{if $.LogURLPrefix}}{{$logPrefix = $.LogURLPrefix}}{{end}}{{$logPrefix}}{{.Filename}}"
             target="_blank"
@@ -76,13 +77,14 @@
     {{if eq .Status "completed"}}
 <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-emerald-50 text-emerald-900 ring-emerald-600/30 dark:bg-emerald-400/10 dark:text-emerald-400 dark:ring-emerald-400/20"><span class="size-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true"></span>Completed</span>
     {{else if eq .Status "running"}}
-<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20"><span class="size-1.5 shrink-0 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true"></span>Running</span>
+<span class="pg-dot is-run">Running</span>
     {{else if eq .Status "failed"}}
-<span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20"><span class="size-1.5 shrink-0 rounded-full bg-red-600 dark:bg-red-400" aria-hidden="true"></span>Failed</span>
+<span class="pg-dot is-bad">Failed</span>
     {{else}}
 <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-900 ring-gray-500/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20"><span class="size-1.5 shrink-0 rounded-full bg-gray-500 dark:bg-gray-500" aria-hidden="true"></span>Unknown</span>
     {{end}}
 </td>
+<td class="px-4 py-2.5 text-right text-sm" aria-hidden="true"><span class="pg-open">View log</span></td>
                         </tr>
 
 
@@ -115,7 +117,7 @@ function logWindowHandler() {
 {{else}}
 
 <tr>
-    <td colspan="2" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
+    <td colspan="3" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">
         No log files found. <a href="/user/import" class="text-blue-500 hover:underline hover:underline-offset-4">Import an account</a>
     </td>
 </tr>

@@ -1,0 +1,9 @@
+{{define "plan_card_in"}}<i class="ua-dot" aria-hidden="true"></i>
+                  <span class="ua-name"><strong>{{index . "name"}}</strong><small id="{{index . "id"}}-description">{{index . "description"}}</small></span>
+                  <span class="ua-specs">
+                      <span><b>{{if eq (toInt (index . "cpu")) 0}}&#8734;{{else}}{{index . "cpu"}}{{end}}</b>CPU</span>
+                      <span><b>{{if eq (lower (index . "ram")) "0g"}}&#8734;{{else}}{{sizeLabel (index . "ram")}}{{end}}</b>Memory</span>
+                      <span><b>{{if eq (index . "disk_limit") "0 GB"}}&#8734;{{else}}{{index . "disk_limit"}}{{end}}</b>Storage</span>
+                      <span><b>{{if eq (toInt (index . "inodes_limit")) 0}}&#8734;{{else}}{{formatInodes (index . "inodes_limit")}}{{end}}</b>Inodes</span>
+                  </span>
+                  <span class="ua-more"><span><b>{{if eq (toInt (index . "domains_limit")) 0}}&#8734;{{else}}{{index . "domains_limit"}}{{end}}</b> domains</span><span><b>{{if eq (toInt (index . "websites_limit")) 0}}&#8734;{{else}}{{index . "websites_limit"}}{{end}}</b> websites</span><span><b>{{if eq (toInt (index . "db_limit")) 0}}&#8734;{{else}}{{index . "db_limit"}}{{end}}</b> databases</span><span><b>{{if eq (toInt (index . "email_limit")) 0}}&#8734;{{else}}{{index . "email_limit"}}{{end}}</b> mailboxes</span><span><b>{{if eq (toInt (index . "ftp_limit")) 0}}&#8734;{{else}}{{index . "ftp_limit"}}{{end}}</b> FTP accounts</span><span><b>{{if eq (toInt (index . "bandwidth")) 0}}&#8734;{{else}}{{index . "bandwidth"}}{{end}}</b> Mbit/s port</span></span>{{end}}

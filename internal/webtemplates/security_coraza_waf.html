@@ -11,22 +11,22 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-    <div data-intro-line class="op-page-header px-4 pt-4 sm:px-6 lg:px-8 sm:pt-6 lg:pt-8">
+    <div class="op-page-header px-4 pt-4 sm:px-6 lg:px-8 sm:pt-6 lg:pt-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
                     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Web firewall (Coraza)</h1>
-                    {{if .Intro}}<p data-intro-on class="text-sm text-gray-500 dark:text-gray-500">Web firewall is off.</p>{{end}}
+                    
                 </div>
             </div>
         </header>
     </div>
-{{template "intro_waf" .}}{{if .Intro}}<form method="post" action="/security/waf" hidden><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="status" value="yes"><button id="waf-enable" type="submit"></button></form>{{end}}
 
 
-    <div data-intro-off>{{template "waf_subnav" .}}</div>
 
-  <div data-intro-off class="px-4 py-6 sm:px-6 lg:px-8">
+    <div>{{template "waf_subnav" .}}</div>
+
+  <div class="px-4 py-6 sm:px-6 lg:px-8">
     {{template "section_menu"}}
 <div class="max-w-7xl">
 

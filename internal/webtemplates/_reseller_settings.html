@@ -91,15 +91,17 @@
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
             <input type="hidden" name="action" value="update_theme">
             {{if .Username}}<input type="hidden" name="username" value="{{.Username}}">{{end}}
-            <label class="{{$label}}" for="theme">Theme</label>
-            <select name="theme" id="theme" class="{{$input}} mt-2 dark:[color-scheme:dark]" style="max-width:24rem">
-                <option value="">Same as the server ({{.ServerTheme}})</option>
-                <option value="default"{{if eq $s.Theme "default"}} selected{{end}}>Default</option>
-                {{range .PanelThemes}}<option value="{{.Folder}}"{{if eq $s.Theme .Folder}} selected{{end}}>{{.Name}}</option>{{end}}
-            </select>
+            <div role="radiogroup" aria-label="Theme" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {{template "theme_pick" (dict "Name" "Same as the server" "Folder" .ServerThemeFolder "Value" "" "On" (or (eq $s.Theme "") .ThemeMissing) "Text" (printf "Now %s. Follows the server when its theme changes." .ServerTheme))}}
+                {{template "theme_pick" (dict "Name" "Default" "Folder" "" "Value" "default" "On" (eq $s.Theme "default") "Text" "The look OpenPanel comes with.")}}
+                {{range .PanelThemes}}{{template "theme_pick" (dict "Name" .Name "Folder" .Folder "Value" .Folder "On" (eq $s.Theme .Folder) "Text" .Description)}}
+                {{end}}
+            </div>
             {{if .ThemeMissing}}<p class="{{$help}}">The theme {{$s.Theme}} is no longer installed, the server's theme is used.</p>{{end}}
             <div class="{{$actions}}"><button type="submit" class="{{$save}}">Save theme</button></div>
         </form>
     </div>
 </div>
+{{template "theme_big"}}
+<script src="{{asset "/static/pages/theme-big.js"}}" defer></script>
 {{end}}

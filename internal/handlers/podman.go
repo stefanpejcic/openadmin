@@ -811,28 +811,49 @@ func podmanFormatReclaimable(reclaimable, size float64) string {
 
 // ServePodman handles GET /server/podman.
 func (p *Podman) ServePodman(w http.ResponseWriter, r *http.Request) {
-	// each podman call is its own process, run them side by side
+	_, tab := webtemplates.PageViews("/services/podman", r.URL.Query().Get("tab"))
+	// each podman call is its own process, run only the ones this view shows and side by side
 	var (
 		info     string
+		infoView *podmanInfoOverview
 		images   []podmanImageRow
 		volumes  []podmanVolumeRow
 		networks []podmanNetworkRow
 		wg       sync.WaitGroup
 	)
-	wg.Go(func() { info = podmanInfoCache.get(podmanInfoText) })
-	wg.Go(func() { images = podmanListImages(podmanImageUsageCounts(p.MySQL), podmanStackImages()) })
-	wg.Go(func() { volumes = podmanListVolumes() })
-	wg.Go(func() { networks = podmanListNetworks() })
+	if tab == "info" {
+		wg.Go(func() {
+			info = podmanInfoCache.get(podmanInfoText)
+			infoView = podmanInfoOverviewFrom(info)
+		})
+	}
+	if tab == "images" {
+		wg.Go(func() {
+			var usage map[string]*podmanImageUsage
+			var stack []string
+			var both sync.WaitGroup
+			both.Go(func() { usage = podmanImageUsageCounts(p.MySQL) })
+			both.Go(func() { stack = podmanStackImages() })
+			both.Wait()
+			images = podmanListImages(usage, stack)
+		})
+	}
+	if tab == "info" || tab == "volumes" {
+		wg.Go(func() { volumes = podmanListVolumes() })
+	}
+	if tab == "info" || tab == "networks" {
+		wg.Go(func() { networks = podmanListNetworks() })
+	}
 	wg.Wait()
-	webtemplates.Render(w, "server_podman.html", mergeChrome(map[string]interface{}{
+	webtemplates.Render(w, "server_podman.html", mergeChromeViews(map[string]interface{}{
 		"Info":      info,
-		"InfoView":  podmanInfoOverviewFrom(info),
+		"InfoView":  infoView,
 		"Images":    images,
 		"Volumes":   volumes,
 		"Networks":  networks,
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, p.Sessions),
-	}, r, "Podman"))
+	}, r, "Podman", "/services/podman"))
 }
 
 // root's overlay.imagestore from podman info, plain rmi can hit the read-only additionalimagestores view of it and fail with "cannot remove read-only image", "" when there's no split store

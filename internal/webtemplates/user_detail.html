@@ -176,14 +176,16 @@
       }
   }"
   x-init="initTabs()"
+  @op-open-service.window="activeTab = 'services'"
 >
 
-    <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+    <div class="op-page-header op-acc border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="grow">
-                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">{{lastSegment .Username "_"}} {{if contains .Username "SUSPENDED_"}}
+                    <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50"><span data-account-name{{if gt (len (lastSegment .Username "_")) 13}} class="is-long"{{end}}>{{lastSegment .Username "_"}}</span> {{if contains .Username "SUSPENDED_"}}
                         <span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20 ml-1">Suspended</span>{{end}} <span id="transfer-status-message"></span></h1>
+                    {{if .PlanName}}<p class="op-acc-plan text-sm text-gray-500 dark:text-gray-500">{{.PlanName}}{{range .PlanUsage}}{{if eq .Label "Domains"}}, {{.Used}} domain{{if ne .Used 1}}s{{end}}{{end}}{{end}}</p>{{end}}
                     <p class="text-sm text-gray-500 dark:text-gray-500">
                        <span class="inline-flex align-bottom">
 {{if .CountryCode}}<img class="w-4 h-4 rounded mr-1" src="/static/dist/img/flags/{{lower .CountryCode}}.svg" alt="IP address location: {{.CountryCode}}"></img></span><span>{{.ServerIP}} / {{end}}
@@ -218,7 +220,7 @@
 
 <a href="/login/token/{{stripSuspendedPrefix .Username}}"
    target="_blank"
-   data-tooltip-target="tooltip-user-autologin" data-tooltip-placement="left" aria-describedby="tooltip-user-autologin"
+   data-tooltip-target="tooltip-user-autologin" data-tooltip-placement="bottom" aria-describedby="tooltip-user-autologin"
    class="sm:w-fit sm:mt-0 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"
    x-data="{ spinning: false }"
    @click="spinning = true; setTimeout(() => spinning = false, 500)">
@@ -234,12 +236,126 @@
     </svg>
     Log in as user
 </a>
+<button type="button" class="op-acc-act" @click="activeTab = 'services'">Services</button>
+<button type="button" class="op-acc-act" @click="activeTab = 'suspend'">Suspend</button>
 
                     {{end}}
 
                 </div>
             </div>
 
+            {{$domains := 0}}{{$dbs := 0}}{{range .PlanUsage}}{{if eq .Label "Domains"}}{{$domains = .Used}}{{else if eq .Label "Databases"}}{{$dbs = .Used}}{{end}}{{end}}
+            {{if .Services}}<div class="op-map" data-domains="{{$domains}}" data-domains-href="/domains?q={{lastSegment .Username "_"}}" data-dbs="{{$dbs}}" data-web="{{index .EnvData "WEB_SERVER"}}" data-db="{{index .EnvData "MYSQL_TYPE"}}" data-php="{{.DefaultPHPVersion}}"{{if contains .Username "SUSPENDED_"}} data-suspended{{end}}><svg fill="none" aria-label="Containers of this account" role="group"></svg><p></p></div>
+            <script src="{{asset "/static/dist/js/account-map.js"}}"></script>{{end}}
+                        <div class="op-acc-now" x-data="{ edit: '' }">
+                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                           <button type="button" @click="activeTab = 'storage'; loadDiskUsage()" class="op-ring-card flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900 transition hover:bg-gray-200 dark:hover:bg-gray-800/80" title="Explore what uses the space">
+                              <span data-ring="disk" class="relative inline-grid size-10 shrink-0 place-items-center">
+                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.StatsWidget.DiskUsageRounded}} 100" class="{{.StatsWidget.DiskColorClass}}"></circle>
+                                 </svg>
+                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M5 2.88Q5.06 2.5 5.34 2.25Q5.62 2 6 2H19Q19.38 2 19.66 2.25Q19.94 2.5 20 2.88L21.5 14.88V15V21Q21.5 21.42 21.21 21.71Q20.92 22 20.5 22H4.5Q4.08 22 3.79 21.71Q3.5 21.42 3.5 21V15V14.88ZM6.88 4 5.64 14H19.36L18.12 4ZM19.5 16H5.5V20H19.5ZM15.5 17H17.5V19H15.5ZM13.5 17H11.5V19H13.5Z"/></svg></span>
+                              </span>
+                              <span class="min-w-0 flex-1">
+                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">Storage</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StatsWidget.IntPct .StatsWidget.DiskUsageRounded}}%</span></span>
+                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{.StatsWidget.DiskUsedHuman}} of {{.StatsWidget.DiskHardHuman}}</span>
+                              </span>
+                           </button>
+                           <div class="op-ring-card flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900">
+                              <span data-ring="inodes" class="relative inline-grid size-10 shrink-0 place-items-center">
+                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.StatsWidget.InodesUsageRounded}} 100" class="{{.StatsWidget.InodesColorClass}}"></circle>
+                                 </svg>
+                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M20.08 15.52 21.28 16.24Q21.46 16.36 21.51 16.56Q21.56 16.76 21.46 16.94Q21.4 17.04 21.28 17.1L12.52 22.36Q12.28 22.5 12 22.5Q11.72 22.5 11.48 22.36L2.72 17.1Q2.54 17 2.49 16.8Q2.44 16.6 2.54 16.42Q2.6 16.32 2.72 16.24L3.92 15.52L12 20.38ZM20.08 10.82 21.28 11.54Q21.46 11.66 21.51 11.86Q21.56 12.06 21.46 12.24Q21.4 12.34 21.28 12.4L12 17.98L2.72 12.4Q2.54 12.3 2.49 12.1Q2.44 11.9 2.54 11.72Q2.6 11.62 2.72 11.54L3.92 10.82L12 15.68ZM12.52 1.64 21.28 6.9Q21.46 7 21.51 7.2Q21.56 7.4 21.46 7.58Q21.4 7.68 21.28 7.76L12 13.32L2.72 7.76Q2.54 7.64 2.49 7.44Q2.44 7.24 2.54 7.06Q2.6 6.96 2.72 6.9L11.48 1.64Q11.72 1.5 12 1.5Q12.28 1.5 12.52 1.64ZM12 3.66 5.88 7.32 12 11 18.12 7.32Z"/></svg></span>
+                              </span>
+                              <span class="min-w-0 flex-1">
+                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">Inodes</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StatsWidget.IntPct .StatsWidget.InodesUsageRounded}}%</span></span>
+                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{.StatsWidget.InodesUsedHuman}} of {{.StatsWidget.InodesHardHuman}}</span>
+                              </span>
+                           </div>
+                           <div class="op-ring-card group relative flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900">
+                              <span data-ring="cpu" class="relative inline-grid size-10 shrink-0 place-items-center">
+                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.StatsWidget.CPURatioRounded}} 100" class="{{.StatsWidget.CPUColor}}"></circle>
+                                 </svg>
+                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M6 18H18V6H6ZM14 20H10V22H8V20H5Q4.58 20 4.29 19.71Q4 19.42 4 19V16H2V14H4V10H2V8H4V5Q4 4.58 4.29 4.29Q4.58 4 5 4H8V2H10V4H14V2H16V4H19Q19.42 4 19.71 4.29Q20 4.58 20 5V8H22V10H20V14H22V16H20V19Q20 19.42 19.71 19.71Q19.42 20 19 20H16V22H14ZM8 8H16V16H8Z"/></svg></span>
+                              </span>
+                              {{if not .IsReseller}}<button type="button" @click="edit = edit === 'cpu' ? '' : 'cpu'" style="bottom: 0.25rem" class="absolute right-1 inline-flex size-6 items-center justify-center rounded-md text-gray-500 opacity-0 transition hover:bg-gray-100 hover:text-gray-900 group-hover:opacity-100 focus-visible:opacity-100 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 [@media(hover:none)]:opacity-100" aria-label="Edit the CPU limit"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></button>{{end}}
+                              <span class="min-w-0 flex-1">
+                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">CPU</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StatsWidget.IntPct .StatsWidget.CPURatioRounded}}%</span></span>
+                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{.StatsWidget.CPUShort}}</span>
+                              </span>
+                           </div>
+                           <div class="op-ring-card group relative flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900">
+                              <span data-ring="ram" class="relative inline-grid size-10 shrink-0 place-items-center">
+                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.StatsWidget.RAMPercentRounded}} 100" class="{{.StatsWidget.RAMColor}}"></circle>
+                                 </svg><i id="op-moves" hidden></i>
+                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3ZM2 5Q1.58 5 1.29 5.29Q1 5.58 1 6V18Q1 18.42 1.29 18.71Q1.58 19 2 19H22Q22.42 19 22.71 18.71Q23 18.42 23 18V6Q23 5.58 22.71 5.29Q22.42 5 22 5ZM11 9H5V12H11ZM13 9H19V12H13Z"/></svg></span>
+                              </span>
+                              {{if not .IsReseller}}<button type="button" @click="edit = edit === 'ram' ? '' : 'ram'" style="bottom: 0.25rem" class="absolute right-1 inline-flex size-6 items-center justify-center rounded-md text-gray-500 opacity-0 transition hover:bg-gray-100 hover:text-gray-900 group-hover:opacity-100 focus-visible:opacity-100 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 [@media(hover:none)]:opacity-100" aria-label="Edit the memory limit"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></button>{{end}}
+                              <span class="min-w-0 flex-1">
+                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">Memory</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StatsWidget.IntPct .StatsWidget.RAMPercentRounded}}%</span></span>
+                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{.StatsWidget.RAMHumanUsage}} of {{.StatsWidget.RAMHumanTotal}}</span>
+                              </span>
+                           </div>
+                           <div class="op-ring-card group relative flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900">
+                              <span class="relative inline-grid size-10 shrink-0 place-items-center">
+                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{if .Tasks.Known}}{{.Tasks.Pct}}{{else}}0{{end}} 100" class="{{.Tasks.Color}}"></circle>
+                                 </svg>
+                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M3 4H21V6H3V4ZM3 11H21V13H3V11ZM3 18H21V20H3V18Z"/></svg></span>
+                              </span>
+                              {{if not .IsReseller}}<button type="button" @click="edit = edit === 'tasks' ? '' : 'tasks'" style="bottom: 0.25rem" class="absolute right-1 inline-flex size-6 items-center justify-center rounded-md text-gray-500 opacity-0 transition hover:bg-gray-100 hover:text-gray-900 group-hover:opacity-100 focus-visible:opacity-100 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 [@media(hover:none)]:opacity-100" aria-label="Edit the process limit"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></button>{{end}}
+                              <span class="min-w-0 flex-1">
+                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">Processes</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{if .Tasks.Known}}{{.Tasks.Pct}}{{else}}–{{end}}%</span></span>
+                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{if .Tasks.Known}}{{.Tasks.Current}} of {{.Tasks.MaxHuman}}{{else}}unknown{{end}}{{if .Tasks.Override}} · custom{{end}}</span>
+                              </span>
+                              
+                           </div>
+                        </div>
+                        {{if not .IsReseller}}
+                        <form x-show="edit === 'cpu'" x-cloak method="POST" action="/users/{{.Username}}/slice-limit/cpu" class="mt-2 rounded-md bg-gray-100 p-3 text-sm dark:bg-gray-900">
+                           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                           <label class="block font-medium text-gray-900 dark:text-gray-50" for="cpu-limit-value">CPU limit for the whole account</label>
+                           <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Sets this account's total CPU in cores outside its plan ({{.PlanCPU}} on the plan, {{.StatsWidget.CPUHumanTotal}} now). Changing the plan later puts the plan's value back. The limits of the user's own services aren't changed, scale them on the Services tab if they need more.</p>
+                           <div class="mt-2 flex flex-wrap items-center gap-2">
+                              <input id="cpu-limit-value" type="number" min="0" step="0.01" name="value" value="{{.Tasks.CPUNow}}" placeholder="{{.PlanCPU}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-32 appearance-none px-2.5 py-1.5 text-sm">
+                              <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Save</button>
+                              <button type="button" @click="edit = ''" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
+                           </div>
+                        </form>
+                        {{end}}
+                        {{if not .IsReseller}}
+                        <form x-show="edit === 'ram'" x-cloak method="POST" action="/users/{{.Username}}/slice-limit/ram" class="mt-2 rounded-md bg-gray-100 p-3 text-sm dark:bg-gray-900">
+                           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                           <label class="block font-medium text-gray-900 dark:text-gray-50" for="ram-limit-value">Memory limit for the whole account</label>
+                           <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Sets this account's total memory in GB outside its plan ({{.PlanRAM}} on the plan, {{.StatsWidget.RAMHumanTotal}} now). Changing the plan later puts the plan's value back. The limits of the user's own services aren't changed, scale them on the Services tab if they need more.</p>
+                           <div class="mt-2 flex flex-wrap items-center gap-2">
+                              <input id="ram-limit-value" type="number" min="0" step="0.01" name="value" value="{{.Tasks.RAMNow}}" placeholder="{{.PlanRAM}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-32 appearance-none px-2.5 py-1.5 text-sm">
+                              <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Save</button>
+                              <button type="button" @click="edit = ''" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
+                           </div>
+                        </form>
+                        {{end}}
+                        {{if not .IsReseller}}
+                        <form x-show="edit === 'tasks'" x-cloak method="POST" action="/users/{{.Username}}/tasks-max" class="mt-2 rounded-md bg-gray-100 p-3 text-sm dark:bg-gray-900">
+                           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                           <label class="block font-medium text-gray-900 dark:text-gray-50" for="tasks-max-value">Process limit for the whole account</label>
+                           <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">By default it follows the plan's RAM, 1000 processes per GB and at least 1000, so this plan gives {{.Tasks.Default}} ({{.Tasks.DefaultGB}}). A number set here overrides that and is kept in /home/{{.DockerCtx}}/TasksMax.</p>
+                           <div class="mt-2 flex flex-wrap items-center gap-2">
+                              <input id="tasks-max-value" type="number" min="0" max="4194304" step="1" name="value" value="{{if .Tasks.Override}}{{.Tasks.Override}}{{else if .Tasks.Max}}{{.Tasks.Max}}{{end}}" placeholder="{{.Tasks.Default}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-32 appearance-none px-2.5 py-1.5 text-sm">
+                              <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Save</button>
+                              <button type="button" @click="edit = ''" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
+                           </div>
+                        </form>
+                        {{end}}
+                        </div>
         </header>
     </div>
 
@@ -416,8 +532,6 @@
                       let actionClass = '';
 
                       if (activity.user_type === 'Administrator') {
-                          action = `<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 mr-1" viewBox="0 0 24 24" fill="currentColor"><path d="M2.00488 19H22.0049V21H2.00488V19ZM2.00488 5L7.00488 8.5L12.0049 2L17.0049 8.5L22.0049 5V17H2.00488V5ZM4.00488 8.84131V15H20.0049V8.84131L16.5854 11.2349L12.0049 5.28024L7.42435 11.2349L4.00488 8.84131Z"/></svg> ` + action;
-
                           actionClass = 'text-gray-900 dark:text-gray-50';
                       }
 
@@ -426,6 +540,7 @@
                           actionText: String(activity.action || '').toLowerCase(),
                           date: date,
                           action: action,
+                          admin: activity.user_type === 'Administrator',
                           ip: ip,
                           actionClass: actionClass,
                       });
@@ -667,117 +782,8 @@
 /* light mode only, the empty part of a ring is the same gray as a hovered card */
 html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
 </style>
-                        <div x-data="{ edit: '' }">
-                        <div class="{{if .StatsWidget.OverLimit}}mt-4 {{end}}grid grid-cols-1 gap-2 sm:grid-cols-5">
-                           <button type="button" @click="activeTab = 'storage'; loadDiskUsage()" class="op-ring-card flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900 transition hover:bg-gray-200 dark:hover:bg-gray-800/80" title="Explore what uses the space">
-                              <span class="relative inline-grid size-10 shrink-0 place-items-center">
-                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.StatsWidget.DiskUsageRounded}} 100" class="{{.StatsWidget.DiskColorClass}}"></circle>
-                                 </svg>
-                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M5 2.88Q5.06 2.5 5.34 2.25Q5.62 2 6 2H19Q19.38 2 19.66 2.25Q19.94 2.5 20 2.88L21.5 14.88V15V21Q21.5 21.42 21.21 21.71Q20.92 22 20.5 22H4.5Q4.08 22 3.79 21.71Q3.5 21.42 3.5 21V15V14.88ZM6.88 4 5.64 14H19.36L18.12 4ZM19.5 16H5.5V20H19.5ZM15.5 17H17.5V19H15.5ZM13.5 17H11.5V19H13.5Z"/></svg></span>
-                              </span>
-                              <span class="min-w-0 flex-1">
-                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">Storage</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StatsWidget.IntPct .StatsWidget.DiskUsageRounded}}%</span></span>
-                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{.StatsWidget.DiskUsedHuman}} of {{.StatsWidget.DiskHardHuman}}</span>
-                              </span>
-                           </button>
-                           <div class="op-ring-card flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900">
-                              <span class="relative inline-grid size-10 shrink-0 place-items-center">
-                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.StatsWidget.InodesUsageRounded}} 100" class="{{.StatsWidget.InodesColorClass}}"></circle>
-                                 </svg>
-                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M20.08 15.52 21.28 16.24Q21.46 16.36 21.51 16.56Q21.56 16.76 21.46 16.94Q21.4 17.04 21.28 17.1L12.52 22.36Q12.28 22.5 12 22.5Q11.72 22.5 11.48 22.36L2.72 17.1Q2.54 17 2.49 16.8Q2.44 16.6 2.54 16.42Q2.6 16.32 2.72 16.24L3.92 15.52L12 20.38ZM20.08 10.82 21.28 11.54Q21.46 11.66 21.51 11.86Q21.56 12.06 21.46 12.24Q21.4 12.34 21.28 12.4L12 17.98L2.72 12.4Q2.54 12.3 2.49 12.1Q2.44 11.9 2.54 11.72Q2.6 11.62 2.72 11.54L3.92 10.82L12 15.68ZM12.52 1.64 21.28 6.9Q21.46 7 21.51 7.2Q21.56 7.4 21.46 7.58Q21.4 7.68 21.28 7.76L12 13.32L2.72 7.76Q2.54 7.64 2.49 7.44Q2.44 7.24 2.54 7.06Q2.6 6.96 2.72 6.9L11.48 1.64Q11.72 1.5 12 1.5Q12.28 1.5 12.52 1.64ZM12 3.66 5.88 7.32 12 11 18.12 7.32Z"/></svg></span>
-                              </span>
-                              <span class="min-w-0 flex-1">
-                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">Inodes</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StatsWidget.IntPct .StatsWidget.InodesUsageRounded}}%</span></span>
-                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{.StatsWidget.InodesUsedHuman}} of {{.StatsWidget.InodesHardHuman}}</span>
-                              </span>
-                           </div>
-                           <div class="op-ring-card group relative flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900">
-                              <span class="relative inline-grid size-10 shrink-0 place-items-center">
-                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.StatsWidget.CPURatioRounded}} 100" class="{{.StatsWidget.CPUColor}}"></circle>
-                                 </svg>
-                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M6 18H18V6H6ZM14 20H10V22H8V20H5Q4.58 20 4.29 19.71Q4 19.42 4 19V16H2V14H4V10H2V8H4V5Q4 4.58 4.29 4.29Q4.58 4 5 4H8V2H10V4H14V2H16V4H19Q19.42 4 19.71 4.29Q20 4.58 20 5V8H22V10H20V14H22V16H20V19Q20 19.42 19.71 19.71Q19.42 20 19 20H16V22H14ZM8 8H16V16H8Z"/></svg></span>
-                              </span>
-                              {{if not .IsReseller}}<button type="button" @click="edit = edit === 'cpu' ? '' : 'cpu'" style="bottom: 0.25rem" class="absolute right-1 inline-flex size-6 items-center justify-center rounded-md text-gray-500 opacity-0 transition hover:bg-gray-100 hover:text-gray-900 group-hover:opacity-100 focus-visible:opacity-100 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 [@media(hover:none)]:opacity-100" aria-label="Edit the CPU limit"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></button>{{end}}
-                              <span class="min-w-0 flex-1">
-                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">CPU</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StatsWidget.IntPct .StatsWidget.CPURatioRounded}}%</span></span>
-                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{.StatsWidget.CPUShort}}</span>
-                              </span>
-                           </div>
-                           <div class="op-ring-card group relative flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900">
-                              <span class="relative inline-grid size-10 shrink-0 place-items-center">
-                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.StatsWidget.RAMPercentRounded}} 100" class="{{.StatsWidget.RAMColor}}"></circle>
-                                 </svg>
-                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3ZM2 5Q1.58 5 1.29 5.29Q1 5.58 1 6V18Q1 18.42 1.29 18.71Q1.58 19 2 19H22Q22.42 19 22.71 18.71Q23 18.42 23 18V6Q23 5.58 22.71 5.29Q22.42 5 22 5ZM11 9H5V12H11ZM13 9H19V12H13Z"/></svg></span>
-                              </span>
-                              {{if not .IsReseller}}<button type="button" @click="edit = edit === 'ram' ? '' : 'ram'" style="bottom: 0.25rem" class="absolute right-1 inline-flex size-6 items-center justify-center rounded-md text-gray-500 opacity-0 transition hover:bg-gray-100 hover:text-gray-900 group-hover:opacity-100 focus-visible:opacity-100 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 [@media(hover:none)]:opacity-100" aria-label="Edit the memory limit"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></button>{{end}}
-                              <span class="min-w-0 flex-1">
-                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">Memory</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StatsWidget.IntPct .StatsWidget.RAMPercentRounded}}%</span></span>
-                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{.StatsWidget.RAMHumanUsage}} of {{.StatsWidget.RAMHumanTotal}}</span>
-                              </span>
-                           </div>
-                           <div class="op-ring-card group relative flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 text-left dark:bg-gray-900">
-                              <span class="relative inline-grid size-10 shrink-0 place-items-center">
-                                 <svg viewBox="0 0 36 36" class="size-10 -rotate-90" aria-hidden="true">
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="op-ring-track stroke-gray-200 dark:stroke-gray-800"></circle>
-                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{if .Tasks.Known}}{{.Tasks.Pct}}{{else}}0{{end}} 100" class="{{.Tasks.Color}}"></circle>
-                                 </svg>
-                                 <span class="absolute text-gray-500 dark:text-gray-400"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-4"><path d="M3 4H21V6H3V4ZM3 11H21V13H3V11ZM3 18H21V20H3V18Z"/></svg></span>
-                              </span>
-                              {{if not .IsReseller}}<button type="button" @click="edit = edit === 'tasks' ? '' : 'tasks'" style="bottom: 0.25rem" class="absolute right-1 inline-flex size-6 items-center justify-center rounded-md text-gray-500 opacity-0 transition hover:bg-gray-100 hover:text-gray-900 group-hover:opacity-100 focus-visible:opacity-100 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 [@media(hover:none)]:opacity-100" aria-label="Edit the process limit"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></button>{{end}}
-                              <span class="min-w-0 flex-1">
-                                 <span class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate text-gray-600 dark:text-gray-400">Processes</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{if .Tasks.Known}}{{.Tasks.Pct}}{{else}}–{{end}}%</span></span>
-                                 <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{if .Tasks.Known}}{{.Tasks.Current}} of {{.Tasks.MaxHuman}}{{else}}unknown{{end}}{{if .Tasks.Override}} · custom{{end}}</span>
-                              </span>
-                              
-                           </div>
-                        </div>
-                        {{if not .IsReseller}}
-                        <form x-show="edit === 'cpu'" x-cloak method="POST" action="/users/{{.Username}}/slice-limit/cpu" class="mt-2 rounded-md bg-gray-100 p-3 text-sm dark:bg-gray-900">
-                           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-                           <label class="block font-medium text-gray-900 dark:text-gray-50" for="cpu-limit-value">CPU limit for the whole account</label>
-                           <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Sets this account's total CPU in cores outside its plan ({{.PlanCPU}} on the plan, {{.StatsWidget.CPUHumanTotal}} now). Changing the plan later puts the plan's value back. The limits of the user's own services aren't changed, scale them on the Services tab if they need more.</p>
-                           <div class="mt-2 flex flex-wrap items-center gap-2">
-                              <input id="cpu-limit-value" type="number" min="0" step="0.01" name="value" value="{{.Tasks.CPUNow}}" placeholder="{{.PlanCPU}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-32 appearance-none px-2.5 py-1.5 text-sm">
-                              <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Save</button>
-                              <button type="button" @click="edit = ''" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
-                           </div>
-                        </form>
-                        {{end}}
-                        {{if not .IsReseller}}
-                        <form x-show="edit === 'ram'" x-cloak method="POST" action="/users/{{.Username}}/slice-limit/ram" class="mt-2 rounded-md bg-gray-100 p-3 text-sm dark:bg-gray-900">
-                           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-                           <label class="block font-medium text-gray-900 dark:text-gray-50" for="ram-limit-value">Memory limit for the whole account</label>
-                           <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Sets this account's total memory in GB outside its plan ({{.PlanRAM}} on the plan, {{.StatsWidget.RAMHumanTotal}} now). Changing the plan later puts the plan's value back. The limits of the user's own services aren't changed, scale them on the Services tab if they need more.</p>
-                           <div class="mt-2 flex flex-wrap items-center gap-2">
-                              <input id="ram-limit-value" type="number" min="0" step="0.01" name="value" value="{{.Tasks.RAMNow}}" placeholder="{{.PlanRAM}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-32 appearance-none px-2.5 py-1.5 text-sm">
-                              <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Save</button>
-                              <button type="button" @click="edit = ''" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
-                           </div>
-                        </form>
-                        {{end}}
-                        {{if not .IsReseller}}
-                        <form x-show="edit === 'tasks'" x-cloak method="POST" action="/users/{{.Username}}/tasks-max" class="mt-2 rounded-md bg-gray-100 p-3 text-sm dark:bg-gray-900">
-                           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-                           <label class="block font-medium text-gray-900 dark:text-gray-50" for="tasks-max-value">Process limit for the whole account</label>
-                           <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">By default it follows the plan's RAM, 1000 processes per GB and at least 1000, so this plan gives {{.Tasks.Default}} ({{.Tasks.DefaultGB}}). A number set here overrides that and is kept in /home/{{.DockerCtx}}/TasksMax.</p>
-                           <div class="mt-2 flex flex-wrap items-center gap-2">
-                              <input id="tasks-max-value" type="number" min="0" max="4194304" step="1" name="value" value="{{if .Tasks.Override}}{{.Tasks.Override}}{{else if .Tasks.Max}}{{.Tasks.Max}}{{end}}" placeholder="{{.Tasks.Default}}" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-32 appearance-none px-2.5 py-1.5 text-sm">
-                              <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Save</button>
-                              <button type="button" @click="edit = ''" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
-                           </div>
-                        </form>
-                        {{end}}
-                        </div>
                         {{if .PlanUsage}}
-                        <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-5">
+                        <div class="{{if .StatsWidget.OverLimit}}mt-4 {{end}}grid grid-cols-1 gap-2 sm:grid-cols-5">
                            {{range .PlanUsage}}
                            <a {{if .Href}}href="{{.Href}}"{{end}} class="op-ring-card flex min-w-0 items-center gap-3 rounded-md bg-gray-100 p-2.5 transition dark:bg-gray-900{{if .Href}} hover:bg-gray-200 dark:hover:bg-gray-800/80{{end}}">
                               <span class="relative inline-grid size-10 shrink-0 place-items-center">
@@ -846,15 +852,25 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                      </div>
 
                      <div class="group relative flex items-center justify-between gap-3 rounded-md bg-gray-50 py-2.5 pl-3 pr-10 text-sm dark:bg-gray-900" x-data="{ editing: false }"><span class="flex items-center gap-1 text-gray-600 dark:text-gray-400"><span>Plan</span>{{template "info_tip" (dict "Hover" true "ID" "info-plan" "Label" "Plan" "Description" "Decides the account's limits and features. Changing it puts the plan's CPU, memory and process limits back on the account.")}}</span>
-                        <span x-show="!editing" class="flex items-center gap-1 font-medium text-gray-900 dark:text-gray-50">{{if .PlanName}}<a href="/plans/{{.PlanID}}" class="text-blue-500 hover:underline hover:underline-offset-4">{{.PlanName}}</a>{{else}}-{{end}}
+                        <span class="flex items-center gap-1 font-medium text-gray-900 dark:text-gray-50">{{if .PlanName}}<a href="/plans/{{.PlanID}}" class="text-blue-500 hover:underline hover:underline-offset-4">{{.PlanName}}</a>{{else}}-{{end}}
                         <button type="button" @click="editing = true; $store.planStore.fetchPlans()" class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" aria-label="Change plan"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></button>
                         </span>
-                        <form x-show="editing" x-cloak @keydown.escape="editing = false" method="POST" action="/user/edit/{{lastSegment .Username "_"}}" class="flex min-w-0 items-center gap-2">
+                        <template x-teleport="body">
+                        <div x-show="editing" x-cloak x-trap.noscroll="editing" @click.self="editing = false" @keydown.escape.window="editing = false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="change-plan-title">
+                        <form method="POST" action="/user/edit/{{lastSegment .Username "_"}}" class="w-full max-w-3xl rounded-md border border-gray-200 bg-white text-left dark:border-gray-900 dark:bg-raised">
                            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-                           <select name="plan_id" aria-label="Plan" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 px-2 py-1 text-xs dark:[color-scheme:dark] min-w-0"><option value="{{.User.PlanID}}" selected>{{.PlanName}}</option><template x-for="p in $store.planStore.plans.filter(p => p.id != {{.User.PlanID}})" :key="p.id"><option :value="p.id" x-text="p.name"></option></template></select>
-                           <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save</button>
-                           <button type="button" @click="editing = false" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
+                           <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-900"><h3 id="change-plan-title" class="font-semibold text-gray-900 dark:text-gray-50">Change plan</h3><p class="text-sm text-gray-500">The account gets the limits and features of the new plan right away.</p></div>
+                           <div class="px-6 py-4"><p x-show="!$store.planStore.plansLoaded" class="text-sm text-gray-500">Loading plans...</p>
+                           <div class="ua-plans" role="radiogroup" aria-labelledby="change-plan-title"><template x-for="p in $store.planStore.plans" :key="p.id"><label class="ua-card ua-plan">
+                              <input type="radio" name="plan_id" :value="p.id" :checked="p.id == {{.User.PlanID}}" required>
+                              <i class="ua-dot" aria-hidden="true"></i>
+                              <span class="ua-name"><strong x-text="p.name"></strong><small x-text="p.id == {{.User.PlanID}} ? 'Current plan' : p.description"></small></span>
+                              <span class="ua-specs"><span><b x-text="+p.cpu ? p.cpu : '∞'"></b>CPU</span><span><b x-text="parseFloat(p.ram) ? String(p.ram).replace(/^([\d.]+)\s*g$/i, '$1 GB') : '∞'"></b>Memory</span><span><b x-text="parseFloat(p.disk_limit) ? p.disk_limit : '∞'"></b>Storage</span><span><b x-text="+p.inodes_limit ? (p.inodes_limit >= 1e6 ? (p.inodes_limit / 1e6).toFixed(1) + 'M' : p.inodes_limit) : '∞'"></b>Inodes</span></span>
+                           </label></template></div></div>
+                           <div class="flex justify-end gap-2 border-t border-gray-200 px-6 py-4 dark:border-gray-900"><button type="button" @click="editing = false" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button><button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save</button></div>
                         </form>
+                        </div>
+                        </template>
                      </div>
 
                      <div class="group relative flex items-center justify-between gap-3 rounded-md bg-gray-50 py-2.5 pl-3 pr-10 text-sm dark:bg-gray-900" x-data="{ editing: false }"><span class="flex items-center gap-1 text-gray-600 dark:text-gray-400"><span>Reseller</span>{{template "info_tip" (dict "Hover" true "ID" "info-reseller" "Label" "Reseller" "Description" "The reseller this account belongs to, they can manage it within their own limits.")}}</span>
@@ -1774,6 +1790,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
             url: `/containers/stats/${username}`,
             method: 'GET',
             success: function(response) {
+                dispatchEvent(new CustomEvent('op-containers', { detail: Object.assign(response.container_stats || [], { states: response.container_states || {} }) }));
                 if (!response.container_stats || response.container_stats.length === 0) return;
 
                 // one warning for every service at 90% of a limit, cpu counts against its cores and pids against the process limit
@@ -1930,10 +1947,10 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
     }"
     x-init="startRotating()"
     x-on:remove="stopRotating()"
-    class="flex h-72 w-full items-center justify-center gap-2 p-6 text-center text-sm text-gray-500 dark:text-gray-500"
+    class="p-6" role="status"
   >
-    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="remixicon size-4 shrink-0 animate-spin"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-    <p x-text="message"></p>
+    <div class="st-load" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p class="mt-4 text-sm text-gray-500" x-text="message"></p>
   </div>
 </template>
 
@@ -1991,69 +2008,33 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
     }
   }"
 >
-  <h2 class="text-sm text-gray-500 dark:text-gray-500">Disk usage summary</h2>
-  <p class="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50" x-text="format(used) + ' / ' + format(total)"></p>
-
-  <div class="mt-6">
-    <div class="relative flex h-2 w-full items-center">
-      <div class="flex h-full flex-1 items-center gap-0.5 overflow-hidden rounded-full" role="img" :aria-label="'Volumes ' + format(usedVolumes) + ', containers ' + format(usedContainers) + ', images ' + format(usedImages) + ', free ' + format(free)">
-        <div class="h-full bg-usage-500" :style="'width:' + getPercent(usedVolumes) + '%'"></div>
-        <div class="h-full bg-emerald-500" :style="'width:' + getPercent(usedContainers) + '%'"></div>
-        <div class="h-full bg-violet-500" :style="'width:' + getPercent(usedImages) + '%'"></div>
-        <div class="h-full bg-gray-200 dark:bg-gray-800" :style="'width:' + getPercent(free) + '%'"></div>
-      </div>
-    </div>
+  <div class="st-top">
+    <h2>Used by this account</h2>
+    <p><b x-text="format(used)"></b><span x-show="total > 0">of <span x-text="format(total)"></span>, <span x-text="format(Math.max(0, free))"></span> free</span></p>
+  </div>
+  <div class="st-track" role="img" :aria-label="'Volumes ' + format(usedVolumes) + ', containers ' + format(usedContainers) + ', images ' + format(usedImages) + ', free ' + format(free)">
+    <i class="is-Images" :style="'width:' + getPercent(usedImages) + '%'"></i><i class="is-Local" :style="'width:' + getPercent(usedVolumes) + '%'"></i><i class="is-Containers" :style="'width:' + getPercent(usedContainers) + '%'"></i>
   </div>
 
-  <ul class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-500 dark:text-gray-500">
-    <li class="flex items-center space-x-2">
-      <span class="size-3 shrink-0 rounded-sm bg-usage-500" aria-hidden="true"></span>
-      <span><span class="font-medium text-gray-700 dark:text-gray-300" x-text="format(usedVolumes)"></span> <a href="#volumes" @click.prevent="activeTab = 'volumes'; loadVolumes(); window.location.hash = 'volumes'" class="hover:underline hover:underline-offset-4">Volumes (user files)</a></span>
-    </li>
-    <li class="flex items-center space-x-2">
-      <span class="size-3 shrink-0 rounded-sm bg-emerald-500" aria-hidden="true"></span>
-      <span><span class="font-medium text-gray-700 dark:text-gray-300" x-text="format(usedContainers)"></span> <a href="#services" @click.prevent="activeTab = 'services'; window.location.hash = 'services'" class="hover:underline hover:underline-offset-4">Containers (changes)</a></span>
-    </li>
-    <li class="flex items-center space-x-2">
-      <span class="size-3 shrink-0 rounded-sm bg-violet-500" aria-hidden="true"></span>
-      <span><span class="font-medium text-gray-700 dark:text-gray-300" x-text="format(usedImages)"></span> Images (user-pulled)</span>
-    </li>
-    <li class="flex items-center space-x-2">
-      <span class="size-3 shrink-0 rounded-sm bg-gray-200 dark:bg-gray-800" aria-hidden="true"></span>
-      <span><span class="font-medium text-gray-700 dark:text-gray-300" x-text="format(free)"></span> Free</span>
-    </li>
-  </ul>
+  <div class="st-rows">
+    <template x-for="row in diskUsage" :key="'disk-' + row.Type">
+      <div class="st-row">
+        <div class="st-what">
+          <h3><i :class="'is-' + row.Type.split(' ')[0]" aria-hidden="true"></i><span x-text="({ Images: 'Images', Containers: 'Containers', 'Local Volumes': 'Volumes' })[row.Type] || row.Type"></span></h3>
+          <p x-text="({ Images: 'Software the containers are made from', Containers: 'Changes and logs inside the containers', 'Local Volumes': 'Websites, databases and other files' })[row.Type] || ''"></p>
+        </div>
+        <div class="st-bar">
+          <p><b x-text="format(getRowSize(row.Type))"></b><span x-text="row.Total + (row.Type === 'Containers' ? ' in total, ' + row.Active + ' running' : row.Type === 'Images' ? ' in total, ' + row.Active + ' in use' : ' in total')"></span></p>
+          <div><i :class="'is-' + row.Type.split(' ')[0]" :style="'width:' + (used ? getRowSize(row.Type) / used * 100 : 0) + '%'"></i></div>
+        </div>
+        <p class="st-free"><template x-if="parseFloat(row.Reclaimable) > 0"><span><b x-text="String(row.Reclaimable).replace(/\s*\(.*/, '').replace(/([\d.]+)\s*([kKMG]?B)/, (m, n, u) => (+n).toFixed(u === 'GB' ? 2 : 0) + ' ' + u.toUpperCase())"></b> not in use</span></template></p>
+        <template x-if="row.Type === 'Local Volumes'"><a href="#volumes" @click.prevent="activeTab = 'volumes'; loadVolumes(); window.location.hash = 'volumes'">Show volumes</a></template>
+        <template x-if="row.Type === 'Containers'"><a href="#services" @click.prevent="activeTab = 'services'; window.location.hash = 'services'">Show services</a></template>
+      </div>
+    </template>
+    <p x-show="diskUsage.length === 0" class="st-none">No disk usage data available.</p>
+  </div>
 </div>
-
-        <table class="w-full caption-bottom border-y border-gray-200 dark:border-gray-800">
-            <thead>
-                <tr class="sm:[&_td:last-child]:pr-6 sm:[&_th:last-child]:pr-6 sm:[&_td:first-child]:pl-6 sm:[&_th:first-child]:pl-6">
-                    <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">Type</th>
-                    <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">Total</th>
-                    <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">Active</th>
-                    <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">Size</th>
-                    <th scope="col" class="whitespace-nowrap border-b px-4 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800">Reclaimable</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-                <template x-for="row in diskUsage" :key="'disk-' + row.Type">
-                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
-                        <td class="whitespace-nowrap p-4 text-sm font-medium text-gray-900 dark:text-gray-50">
-                            <template x-if="row.Type === 'Local Volumes'"><a href="#volumes" @click.prevent="activeTab = 'volumes'; loadVolumes(); window.location.hash = 'volumes'" class="text-blue-500 hover:underline hover:underline-offset-4" x-text="row.Type"></a></template>
-                            <template x-if="row.Type === 'Containers'"><a href="#services" @click.prevent="activeTab = 'services'; window.location.hash = 'services'" class="text-blue-500 hover:underline hover:underline-offset-4" x-text="row.Type"></a></template>
-                            <template x-if="row.Type !== 'Local Volumes' && row.Type !== 'Containers'"><span x-text="row.Type"></span></template>
-                        </td>
-                        <td class="whitespace-nowrap p-4 text-sm text-gray-600 dark:text-gray-400" x-text="row.Total"></td>
-                        <td class="whitespace-nowrap p-4 text-sm text-gray-600 dark:text-gray-400" x-text="row.Active"></td>
-                        <td class="whitespace-nowrap p-4 text-sm font-medium text-gray-900 tabular-nums dark:text-gray-50" x-text="row.Size"></td>
-                        <td class="whitespace-nowrap p-4 text-sm text-gray-600 dark:text-gray-400" x-text="row.Reclaimable"></td>
-                    </tr>
-                </template>
-                <tr x-show="diskUsage.length === 0">
-                    <td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500">No disk usage data available.</td>
-                </tr>
-            </tbody>
-        </table>
     </div>
 </template>
                </div>
@@ -2312,7 +2293,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                <div x-show="activeTab === 'permissions'" x-cloak>
                  <div x-data="{ searchQuery: '', toggleAll: null, customMode: {{if .HasCustomFeatures}}true{{else}}false{{end}} }">
                    <div class="m-4 flex flex-col gap-3 rounded-md bg-blue-50 p-4 text-sm text-blue-900 sm:flex-row sm:items-center sm:justify-between dark:bg-blue-950/70 dark:text-blue-500" x-show="!customMode">
-                     <span>This user's permissions follow their <strong class="font-medium">plan defaults</strong>. To customize permissions for this user only, switch to custom mode. To change permissions for everyone on this plan, use <a href="/features/" class="font-medium underline underline-offset-4">Feature manager</a>.</span>
+                     <span>This user's permissions follow their <strong class="font-medium">plan defaults</strong>. To customize permissions for this user only, switch to custom mode.<span class="mt-1 block">To change permissions for everyone on this plan, use <a href="/features/" class="font-medium underline underline-offset-4">Feature manager</a>.</span></span>
                      <button type="button" @click="customMode = true" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600 shrink-0">Switch to custom</button>
                    </div>
                    <div class="m-4 flex flex-col gap-3 rounded-md bg-blue-50 p-4 text-sm text-blue-900 sm:flex-row sm:items-center sm:justify-between dark:bg-blue-950/70 dark:text-blue-500" x-show="customMode">
@@ -2359,9 +2340,9 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                                class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
                              <td class="p-4 text-sm">
                                <input type="checkbox" role="switch" id="perm-{{index . "name"}}" x-model="enabled" name="{{index . "name"}}" value="{{index . "name"}}" class="peer sr-only" aria-label="{{index . "title"}}">
-                               <label for="perm-{{index . "name"}}" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4" aria-hidden="true"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></label>
+                               <label for="perm-{{index . "name"}}" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4" aria-hidden="true"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></label><span class="op-onoff" aria-hidden="true"></span>
                              </td>
-                             <td class="p-4 text-sm relative whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 text-left">
+                             <td class="p-4 text-sm relative py-2.5 text-gray-600 dark:text-gray-400 text-left">
                                <div class="flex flex-col gap-1">
                                  <span class="font-medium text-gray-900 dark:text-gray-50">{{index . "title"}}</span>
                                  <span class="hidden sm:inline text-xs text-gray-500 dark:text-gray-500">{{index . "description"}}</span>
@@ -2389,20 +2370,24 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                <!-- END PERMISSIONS -->
 
             <!-- ACTIVITY -->
-            <div x-show="activeTab === 'activity'" x-cloak x-data="{ searchQuery: '', ...opSortState('ts', 'desc') }">
+            <div x-show="activeTab === 'activity'" x-cloak x-data="{ searchQuery: '', ...opSortState('ts', 'desc'), ...rawLog('/json/user-activity/{{lastSegment .Username `_`}}?raw=true') }">
                <div class="flex flex-col justify-between gap-2 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-                  <div class="relative w-full sm:w-64 [&>input]:py-1.5">
+                  <div class="relative w-full sm:w-64 [&>input]:py-1.5" :class="raw && 'invisible'">
                      <input aria-label="Search activities…" x-model="searchQuery" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm pl-8" placeholder="Search activities…" type="search"/>
                      <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600">
                      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"></path></svg>
                      </div>
                   </div>
                      <div class="flex gap-2 relative w-full sm:w-64 [&amp;>input]:py-1.5 justify-end">
-                        <a href="/json/user-activity/{{lastSegment .Username "_"}}?raw=true" target="_blank" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">View raw<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-3.5 shrink-0"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
+                        <div class="br-view" role="group" aria-label="View">
+                            <button type="button" @click="raw = false" :aria-pressed="(!raw).toString()">Formatted</button>
+                            <button type="button" @click="showRaw()" :aria-pressed="raw.toString()">Raw</button>
+                        </div>
                         <a href="/json/user-activity/{{lastSegment .Username "_"}}?download=true" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Download</a>
                      </div>
                </div>
-               <div class="overflow-x-auto">
+               <pre x-show="raw" x-cloak class="br-raw mx-4 sm:mx-6" tabindex="0" aria-label="Raw log" x-text="rawText"></pre>
+    <div class="overflow-x-auto" x-show="!raw">
                   <div class="w-full overflow-auto whitespace-nowrap border-t border-gray-200 dark:border-gray-800">
                      <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                         <thead>
@@ -2427,7 +2412,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                               }), sortKey, sortDir)" :key="activity.timestamp + '-' + index">
                               <tr class="domain_row sm:[&_td:last-child]:pr-6 sm:[&_td:first-child]:pl-6 hover:bg-gray-50 dark:hover:bg-gray-900/60">
                                  <td class="relative group p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 text-left" x-text="activity.date"></td>
-                                 <td class="flex items-center relative group p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 text-left truncate max-w-[500px]" x-text="activity.action"></td>
+                                 <td class="flex items-center relative group p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 text-left truncate max-w-[500px]"><span x-show="activity.admin" title="Done by an administrator"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-4 shrink-0 mr-1" viewBox="0 0 24 24" fill="currentColor"><path d="M2.00488 19H22.0049V21H2.00488V19ZM2.00488 5L7.00488 8.5L12.0049 2L17.0049 8.5L22.0049 5V17H2.00488V5ZM4.00488 8.84131V15H20.0049V8.84131L16.5854 11.2349L12.0049 5.28024L7.42435 11.2349L4.00488 8.84131Z"/></svg></span><span class="truncate" x-text="activity.action"></span></td>
                                  <td class="relative group p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 text-end" x-text="activity.ip"></td>
                               </tr>
                            </template>
@@ -2438,21 +2423,25 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
             </div>
             <!-- END ACTIVITY -->
 
-<div x-show="activeTab === 'usage'" x-cloak x-data="userUsageHistory('{{lastSegment .Username "_"}}')" x-effect="if (activeTab === 'usage') load()">
+<div x-show="activeTab === 'usage'" x-cloak x-data="Object.assign(userUsageHistory('{{lastSegment .Username `_`}}'), rawLog('/get_resource_usage_history/{{lastSegment .Username `_`}}'))" x-effect="if (activeTab === 'usage') load()">
     {{if .UsageStale}}<div class="px-4 pt-4 sm:px-6">{{template "usage_stale_note" (dict "Note" .UsageStale "Cron" "opencli docker-collect_stats")}}</div>{{end}}
     <div class="flex flex-col justify-between gap-2 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-        <div class="relative w-full sm:w-64 [&>input]:py-1.5">
+        <div class="relative w-full sm:w-64 [&>input]:py-1.5" :class="raw && 'invisible'">
             <input aria-label="Search usage…" x-model="searchQuery" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm pl-8" placeholder="Search usage…" type="search">
             <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600">
             <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"></path></svg>
             </div>
         </div>
         <div class="flex justify-end gap-2">
-            <a href="/get_resource_usage_history/{{lastSegment .Username "_"}}" target="_blank" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">View raw<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-3.5 shrink-0"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
+            <div class="br-view" role="group" aria-label="View">
+                            <button type="button" @click="raw = false" :aria-pressed="(!raw).toString()">Formatted</button>
+                            <button type="button" @click="showRaw()" :aria-pressed="raw.toString()">Raw</button>
+                        </div>
             <a href="/get_resource_usage_history/{{lastSegment .Username "_"}}?download=true" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Download</a>
         </div>
     </div>
-    <div class="overflow-x-auto">
+    <pre x-show="raw" x-cloak class="br-raw mx-4 sm:mx-6" tabindex="0" aria-label="Raw log" x-text="rawText"></pre>
+    <div class="overflow-x-auto" x-show="!raw">
         <div class="w-full overflow-auto border-t border-gray-200 dark:border-gray-800">
             <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                 <thead>
@@ -2530,20 +2519,24 @@ function userUsageHistory(username) {
 }
 </script>
 
-<div x-show="activeTab === 'logins'" x-cloak x-data="{ searchQuery: '', ...opSortState('ts', 'desc') }">
+<div x-show="activeTab === 'logins'" x-cloak x-data="{ searchQuery: '', ...opSortState('ts', 'desc'), ...rawLog('/json/user-logins/{{lastSegment .Username `_`}}?raw=true') }">
     <div class="flex flex-col justify-between gap-2 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-        <div class="relative w-full sm:w-64 [&>input]:py-1.5">
+        <div class="relative w-full sm:w-64 [&>input]:py-1.5" :class="raw && 'invisible'">
             <input aria-label="Search logins…" x-model="searchQuery" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm pl-8" placeholder="Search logins…" type="search"/>
             <div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600">
             <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"></path></svg>
             </div>
         </div>
                      <div class="flex gap-2 relative w-full sm:w-64 [&amp;>input]:py-1.5 justify-end">
-                        <a href="/json/user-logins/{{lastSegment .Username "_"}}?raw=true" target="_blank" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">View raw<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-3.5 shrink-0"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
+                        <div class="br-view" role="group" aria-label="View">
+                            <button type="button" @click="raw = false" :aria-pressed="(!raw).toString()">Formatted</button>
+                            <button type="button" @click="showRaw()" :aria-pressed="raw.toString()">Raw</button>
+                        </div>
                         <a href="/json/user-logins/{{lastSegment .Username "_"}}?download=true" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Download</a>
                      </div>
     </div>
-    <div class="overflow-x-auto">
+    <pre x-show="raw" x-cloak class="br-raw mx-4 sm:mx-6" tabindex="0" aria-label="Raw log" x-text="rawText"></pre>
+    <div class="overflow-x-auto" x-show="!raw">
         <div class="w-full overflow-auto border-t border-gray-200 dark:border-gray-800">
                 <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                 <thead>
@@ -2584,12 +2577,12 @@ function userUsageHistory(username) {
 
                {{if eq .LicenseType "Enterprise"}}
             <!-- EXPORT USER -->
-            <div x-show="activeTab === 'export'" class="p-4 sm:p-6" x-cloak>
+            <div x-show="activeTab === 'export'" class="ux p-4 sm:p-6" x-cloak>
 
               {{if not .IsReseller}}<div class="mb-6 w-full max-w-4xl text-left">
                 <div class="inline-flex items-center gap-1 rounded-md bg-gray-100 p-1 dark:bg-gray-900 flex w-full" role="group" aria-label="Export type">
-                  <button type="button" @click="exportMode = 'backup'" :aria-pressed="(exportMode === 'backup').toString()" class="inline-flex items-center justify-center whitespace-nowrap rounded px-3 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 flex-1">Generate full account backup</button>
-                  <button type="button" @click="exportMode = 'transfer'" :aria-pressed="(exportMode === 'transfer').toString()" class="inline-flex items-center justify-center whitespace-nowrap rounded px-3 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 flex-1">Transfer to another server</button>
+                  <button type="button" @click="exportMode = 'backup'" :aria-pressed="(exportMode === 'backup').toString()" class="inline-flex items-center justify-center whitespace-nowrap rounded px-3 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16v11H4zM3 4.5h18V8H3zM12 11v5m-2.25-2.25L12 16l2.25-2.25"/></svg><span><b>Backup</b><small>Save everything to one file you can download</small></span></button>
+                  <button type="button" @click="exportMode = 'transfer'" :aria-pressed="(exportMode === 'transfer').toString()" class="inline-flex items-center justify-center whitespace-nowrap rounded px-3 py-1 text-sm font-medium text-gray-500 ring-1 ring-transparent ring-inset transition hover:text-gray-700 aria-selected:bg-white aria-selected:text-gray-900 aria-selected:shadow-sm aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-gray-200 dark:aria-selected:bg-gray-950 dark:aria-selected:text-gray-50 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg><span><b>Transfer to another server</b><small>Move the account to another OpenPanel server over SSH</small></span></button>
                 </div>
               </div>{{end}}
 
@@ -2765,6 +2758,21 @@ function userUsageHistory(username) {
                    </div>
                </form>
 <script>
+// the log file as it is on the server, read the first time Raw is opened
+function rawLog(url) {
+  return {
+    raw: false, rawText: '',
+    async showRaw() {
+      this.raw = true;
+      if (this.rawText) return;
+      this.rawText = 'Loading...';
+      try {
+        const res = await fetch(url);
+        this.rawText = res.ok ? (await res.text()).trim() || 'The log is empty.' : 'The log could not be read.';
+      } catch (e) { this.rawText = 'Failed to reach the server.'; }
+    }
+  };
+}
 function transferConnectionTest() {
   return {
     testing: false, ok: false, message: '',
@@ -2798,24 +2806,22 @@ function transferConnectionTest() {
 
 <!-- SUSPEND USER -->
 <div x-show="activeTab === 'suspend'" class="p-4 sm:p-6" x-cloak>
-    <div x-data="{ confirmationText: '', expected: '{{lastSegment .Username "_"}}' }" class="relative w-full max-w-4xl rounded-md border border-gray-200 bg-white text-left shadow-xs dark:border-gray-900 dark:bg-raised">
+    <div x-data="{ confirmationText: '', expected: '{{lastSegment .Username "_"}}' }" role="region" aria-labelledby="suspend-user-title" class="ud is-suspend">
+        <div class="ud-say">
+            <h3 id="suspend-user-title">Suspend user account</h3>
+            <p>Nothing is deleted. You can unsuspend the account at any time.</p>
+            <ul>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/></svg><span><b>No login</b>The user can't sign in to OpenPanel</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span><b>Services stop</b>All containers of the account are stopped</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17-5-5-5-12 0-17"/></svg><span><b>Websites and email are blocked</b>Visitors can't open the websites, mailboxes can't be used</span></li>
+            </ul>
+        </div>
         <form method="POST" action="/user/suspend/{{lastSegment .Username "_"}}" @submit.prevent="if (confirmationText === expected) { $el.submit() }">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-            <div class="flex gap-4 px-6 pt-6">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-yellow-50 text-yellow-600 dark:bg-yellow-500/10 dark:text-yellow-500"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5"><path d="M12.8659 3.00017L22.3922 19.5002C22.6684 19.9785 22.5045 20.5901 22.0262 20.8662C21.8742 20.954 21.7017 21.0002 21.5262 21.0002H2.47363C1.92135 21.0002 1.47363 20.5525 1.47363 20.0002C1.47363 19.8246 1.51984 19.6522 1.60761 19.5002L11.1339 3.00017C11.41 2.52187 12.0216 2.358 12.5 2.63414C12.6519 2.72191 12.7782 2.84815 12.8659 3.00017ZM4.20568 19.0002H19.7941L11.9999 5.50017L4.20568 19.0002ZM10.9999 16.0002H12.9999V18.0002H10.9999V16.0002ZM10.9999 9.00017H12.9999V14.0002H10.9999V9.00017Z"/></svg></span>
-                <div class="min-w-0 flex-1">
-                <h3 class="text-base font-semibold text-gray-900 dark:text-gray-50">Suspend user account</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Turns off OpenPanel login for <span class="font-medium text-gray-900 dark:text-gray-50">{{lastSegment .Username "_"}}</span>, stops their services and blocks access to their websites and email. You can unsuspend the account later.</p>
-                <div class="mt-4 pb-6">
-                    <label for="suspend-confirm" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50">Type <span class="font-mono">{{lastSegment .Username "_"}}</span> to confirm</label>
-                    <input type="text" id="suspend-confirm" autocomplete="off" x-model="confirmationText" required class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2">
-                </div>
-                </div>
-            </div>
-            <div class="flex flex-col-reverse gap-2 border-t border-gray-200 px-6 py-4 sm:flex-row sm:justify-end dark:border-gray-900">
-                <button type="button" @click="activeTab = 'stats'; window.location.hash = 'stats'" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Cancel</button>
-                <button type="submit" :disabled="confirmationText !== expected" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Suspend account</button>
-            </div>
+            <label for="suspend-confirm">Type <b>{{lastSegment .Username "_"}}</b> to confirm</label>
+            <input type="text" id="suspend-confirm" autocomplete="off" spellcheck="false" x-model="confirmationText" required>
+            <button type="submit" :disabled="confirmationText !== expected" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Suspend account</button>
+            <button type="button" @click="activeTab = 'stats'; window.location.hash = 'stats'" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Cancel</button>
         </form>
     </div>
 </div>
@@ -2823,27 +2829,23 @@ function transferConnectionTest() {
 
 <!-- DELETE USER -->
 <div x-show="activeTab === 'delete'" class="p-4 sm:p-6" x-cloak>
-    <div x-data="{ confirmationText: '', expected: '{{lastSegment .Username "_"}}' }" role="region" aria-labelledby="delete-user-title" class="relative w-full max-w-4xl rounded-md border border-gray-200 bg-white text-left shadow-xs dark:border-gray-900 dark:bg-raised">
-        <form method="POST" action="/user/delete/{{lastSegment .Username "_"}}" @submit.prevent="if (confirmationText === expected) { $el.submit()}">
+    <div x-data="{ confirmationText: '', expected: '{{lastSegment .Username "_"}}' }" role="region" aria-labelledby="delete-user-title" class="ud is-delete">
+        <div class="ud-say">
+            <h3 id="delete-user-title">Delete user account</h3>
+            <p>This permanently deletes {{lastSegment .Username "_"}} and all of its data. You can't undo this.</p>
+            <ul>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17-5-5-5-12 0-17"/></svg><span><b>Websites, databases, email and files</b>Removed from the server</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span><b>Containers</b>Deleted together with their data</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/></svg><span><b>Login</b>The user can no longer sign in to OpenPanel</span></li>
+            </ul>
+        </div>
+        <form method="POST" action="/user/delete/{{lastSegment .Username "_"}}" @submit.prevent="if (confirmationText === expected) { $el.submit() }">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-            <div class="flex gap-4 px-6 pt-6">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-500"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5"><path d="M12.8659 3.00017L22.3922 19.5002C22.6684 19.9785 22.5045 20.5901 22.0262 20.8662C21.8742 20.954 21.7017 21.0002 21.5262 21.0002H2.47363C1.92135 21.0002 1.47363 20.5525 1.47363 20.0002C1.47363 19.8246 1.51984 19.6522 1.60761 19.5002L11.1339 3.00017C11.41 2.52187 12.0216 2.358 12.5 2.63414C12.6519 2.72191 12.7782 2.84815 12.8659 3.00017ZM4.20568 19.0002H19.7941L11.9999 5.50017L4.20568 19.0002ZM10.9999 16.0002H12.9999V18.0002H10.9999V16.0002ZM10.9999 9.00017H12.9999V14.0002H10.9999V9.00017Z"/></svg></span>
-                <div class="min-w-0 flex-1 pb-6">
-                    <h3 id="delete-user-title" class="text-base font-semibold text-gray-900 dark:text-gray-50">Delete user account</h3>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-500">This permanently deletes {{lastSegment .Username "_"}} and all of its data. You can't undo this.</p>
-                    <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-400">
-                        <li>Websites, databases, email and files are removed</li>
-                        <li>Containers and their data are deleted</li>
-                        <li>The user can no longer sign in to OpenPanel</li>
-                    </ul>
-                    <label for="delete-confirm" class="block text-sm font-medium leading-none text-gray-900 dark:text-gray-50 mt-4">Type <span class="font-mono">{{lastSegment .Username "_"}}</span> to confirm</label>
-                    <input type="text" id="delete-confirm" autocomplete="off" name="confirmation" x-model="confirmationText" required class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full appearance-none px-2.5 py-2 text-sm mt-2">
-                </div>
-            </div>
-            <div class="flex flex-col-reverse gap-2 border-t border-gray-200 px-6 py-4 sm:flex-row sm:justify-end dark:border-gray-900">
-                <button type="button" @click="activeTab = 'stats'; window.location.hash = 'stats'" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Cancel</button>
-                <button type="submit" :disabled="confirmationText !== expected" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-red-600 text-white shadow-xs hover:bg-red-700 disabled:bg-red-300 dark:bg-red-700 dark:hover:bg-red-600 dark:disabled:bg-red-950 dark:disabled:text-red-400">Delete account permanently</button>
-            </div>
+            <label for="delete-confirm">Type <b>{{lastSegment .Username "_"}}</b> to confirm</label>
+            <input type="text" id="delete-confirm" autocomplete="off" spellcheck="false" name="confirmation" x-model="confirmationText" required>
+            <button type="submit" :disabled="confirmationText !== expected" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-red-600 text-white shadow-xs hover:bg-red-700 disabled:bg-red-300 dark:bg-red-700 dark:hover:bg-red-600 dark:disabled:bg-red-950 dark:disabled:text-red-400">Delete account permanently</button>
+            <button type="button" @click="activeTab = 'stats'; window.location.hash = 'stats'" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Cancel</button>
+            <p>Might need it later? <a href="#export" @click.prevent="activeTab = 'export'; window.location.hash = 'export'">Make a backup first</a></p>
         </form>
     </div>
 </div>

@@ -140,14 +140,11 @@ func (f *Firewall) ServeFirewallSettings(w http.ResponseWriter, r *http.Request)
 		if f.Sessions != nil {
 			data["Flashes"] = auth.PopFlashes(w, r, f.Sessions)
 		}
-		showIntro(r, "csf", false, true)
 		_ = webtemplates.Render(w, "security_csf.html", mergeChrome(data, r, "ConfigServer Firewall"))
 		return
 	}
 	// not installed is a normal state here, so it gets its own page instead of the 404 error page
-	if err := webtemplates.Render(w, "security_csf_not_installed.html", mergeChrome(map[string]interface{}{
-		"Intro": showIntro(r, "csf", true, false),
-	}, r, "Firewall (Not Installed)")); err != nil {
+	if err := webtemplates.Render(w, "security_csf_not_installed.html", mergeChrome(map[string]interface{}{}, r, "Firewall (Not Installed)")); err != nil {
 		log.Printf("render security_csf_not_installed.html: %v", err)
 	}
 }

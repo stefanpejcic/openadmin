@@ -430,3 +430,16 @@ func TestPasskeyBeginKeepsLoginAttempts(t *testing.T) {
 		t.Error("the passkey challenges used up the login attempts")
 	}
 }
+
+// tour.skip is one file for the whole server
+func TestTourFinishedByResellerStaysForAdmins(t *testing.T) {
+	orig := ChromeTourSkipFilePath
+	ChromeTourSkipFilePath = filepath.Join(t.TempDir(), "tour.skip")
+	t.Cleanup(func() { ChromeTourSkipFilePath = orig })
+	w := httptest.NewRecorder()
+	r := auth.WithCurrentUser(httptest.NewRequest("POST", "/api/tour/complete", nil), &admindb.User{Username: "res1", Role: "reseller"})
+	(&Login{}).HandleTourComplete(w, r)
+	if _, err := os.Stat(ChromeTourSkipFilePath); w.Code != 200 || !os.IsNotExist(err) {
+		t.Errorf("a reseller ended the tour for everyone: %d %v", w.Code, err)
+	}
+}

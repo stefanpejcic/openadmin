@@ -70,7 +70,7 @@
 
                     <div>
                         <div class="mt-4 grid grid-cols-1 gap-4">
-                            <textarea name="options" id="php_options" aria-labelledby="options" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full px-2.5 py-2 text-sm min-h-24 font-mono" rows="10" cols="50">{{.Options}}</textarea>
+                            {{template "file_editor" (dict "ID" "php_options" "Name" "options" "LabelledBy" "options" "Rows" "10" "Dir" "/etc/openpanel/php/" "File" "options.txt" "Note" "One option per line." "Value" .Options)}}
                         </div>
                     </div>
                 </div>
@@ -113,8 +113,8 @@
             const res = await fetch(url);
             if (!res.ok) throw new Error('Failed to fetch default configuration from Github');
             const text = await res.text();
-            this.$refs.textarea.value = text;
-            this.$refs.textarea.dispatchEvent(new Event('input', { bubbles: true }));
+            this.$root.querySelector('textarea').value = text;
+            this.$root.querySelector('textarea').dispatchEvent(new Event('input', { bubbles: true }));
           } catch (e) {
             showToast(e.message, 'error');
           } finally {
@@ -166,13 +166,7 @@
         x-transition:enter="transition duration-150 ease-snappy" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition duration-100 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
         class="relative w-full mt-2"
       >
-        <textarea
-          x-ref="textarea"
-          name="{{$v.Key}}"
-          id="{{$v.Key}}"
-          aria-label="PHP {{$v.Label}} php.ini" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-full min-h-24 p-3 font-mono text-xs leading-5 whitespace-pre [tab-size:4]"
-          rows="25" cols="50"
-         spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off">{{$v.Content}}</textarea>
+        {{template "file_editor" (dict "ID" $v.Key "Name" $v.Key "Label" (printf "PHP %v php.ini" $v.Label) "Rows" "25" "Dir" "/etc/openpanel/php/ini/" "File" (printf "%s.ini" $v.Label) "ID" $v.Key "Value" $v.Content)}}
       </div>
     </form>
     </div>
@@ -207,7 +201,7 @@
         </div>
         <div x-show="open" x-cloak class="relative w-full mt-2">
           {{if .Snuffleupagus.Error}}<pre class="mb-2 whitespace-pre-wrap rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">{{.Snuffleupagus.Error}}</pre>{{end}}
-          <textarea name="sp_server_rules" aria-label="Snuffleupagus server rules" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-full min-h-24 p-3 font-mono text-xs leading-5 whitespace-pre [tab-size:4]" rows="12" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" placeholder="# e.g. turn off one OpenPanel rule for everyone:&#10;sp.disable_function.function(&quot;curl_init&quot;).allow();&#10;# or add one, users see the alias:&#10;sp.disable_function.function(&quot;phpinfo&quot;).drop().alias(&quot;phpinfo() is disabled on this server&quot;);">{{.Snuffleupagus.Server}}</textarea>
+          {{template "file_editor" (dict "Name" "sp_server_rules" "Label" "Snuffleupagus server rules" "Rows" "12" "Placeholder" "# e.g. turn off one OpenPanel rule for everyone:\nsp.disable_function.function(\"curl_init\").allow();\n# or add one, users see the alias:\nsp.disable_function.function(\"phpinfo\").drop().alias(\"phpinfo() is disabled on this server\");" "Dir" "/etc/openpanel/php/snuffleupagus/rules.d/" "File" "50-server.rules" "Value" .Snuffleupagus.Server)}}
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Saved in <code>/etc/openpanel/php/snuffleupagus/rules.d/50-server.rules</code>, kept by updates. Empty it to remove it.</p>
         </div>
         </form>
@@ -219,7 +213,7 @@
           </button>
         </div>
         <div x-show="open" x-cloak class="relative w-full mt-2">
-          <textarea readonly aria-label="OpenPanel Snuffleupagus rules" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-full min-h-24 p-3 font-mono text-xs leading-5 whitespace-pre [tab-size:4] text-gray-500 dark:text-gray-400" rows="16" spellcheck="false" wrap="off">{{.Snuffleupagus.Ours}}</textarea>
+          {{template "file_editor" (dict "Label" "OpenPanel Snuffleupagus rules" "Rows" "16" "File" "OpenPanel rules" "ReadOnly" true "Value" .Snuffleupagus.Ours)}}
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Read only, <code>opencli update</code> replaces this file. To change one of these rules, add an <code>.allow()</code> for it in Server rules.</p>
         </div>
       </div>
@@ -231,6 +225,7 @@
   </div>
 </div>
 
+{{template "file_editor_js"}}
     </main>
 
     {{template "chrome_after_main" .}}

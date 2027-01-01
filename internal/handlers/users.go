@@ -507,6 +507,7 @@ func (u *Users) resellerScope(r *http.Request) string {
 }
 
 type usersListPageData struct {
+	Gravatars bool // pictures only when the same setting is on for OpenPanel, they come from another server
 	webtemplates.Chrome
 	TotalUsers    int
 	ReplyTo       string
@@ -704,11 +705,16 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 	if owner == "" {
 		owner = r.URL.Query().Get("reseller")
 	}
+	active, suspended := r.URL.Query().Get("active") != "0", r.URL.Query().Get("suspended") != "0"
 	alerts := buildUsersUsageAlerts(widgets)
 	totalUsers, replyTo := len(users), userMessageReplyTo(r)
 	users, pager := pageRows(r, users, func(row paneldb.RowMap) string { return rowText(row, "username", "email", "owner", "server") }, func(row paneldb.RowMap) bool {
 		rowPlan, _ := row["name"].(string)
-		return (plan == "" || rowPlan == plan) && (owner == "" || rowText(row, "owner") == owner+" ")
+		name, _ := row["username"].(string)
+		if isSuspended := strings.Contains(name, "SUSPENDED_"); isSuspended && !suspended || !isSuspended && !active {
+			return false
+		}
+		return (plan == "" || rowPlan == plan) && (owner == "" || owner == "__none__" && strings.TrimSpace(rowText(row, "owner")) == "" || rowText(row, "owner") == owner+" ")
 	})
 	chrome := buildChrome(r, "Users")
 	chrome.BulkActions = u.withImunifyScan(r, UsersBulkActions(plans, serverPublicIPs()))
@@ -731,6 +737,7 @@ func (u *Users) ServeList(w http.ResponseWriter, r *http.Request) {
 		Widgets:       widgets,
 		UsageAlerts:   alerts,
 		Notes:         notesMapFor(users),
+		Gravatars:     config.Load(config.OpenpanelConfigPath).Get("USERS", "avatar_type", "") == "gravatar",
 		SortCol:       sortCol,
 		SortDirection: direction,
 		CSRFToken:     csrf.Token(r),

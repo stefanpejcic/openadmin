@@ -96,6 +96,12 @@
     .swagger-ui .topbar .download-url-input[disabled],
     .swagger-ui .topbar .download-url-button[disabled] { opacity: .5; cursor: not-allowed; }
     #swagger-ui-container { min-height: 60vh; }
+    /* there is only one server to pick, this one */
+    .swagger-ui .scheme-container .servers-title, .swagger-ui .scheme-container .servers { display: none; }
+    .swagger-ui .scheme-container { margin: 0; padding: 0 0 20px; }
+    .swagger-ui .scheme-container .auth-wrapper { justify-content: flex-start; }
+    .swagger-ui .info { margin: 24px 0; }
+    .swagger-ui .markdown p, .swagger-ui .markdown li, .swagger-ui .info .base-url, .swagger-ui .info a { font-family: var(--font-sans); }
     /* brandbook skin over swagger-ui, both themes */
     .swagger-ui, .swagger-ui .info .title, .swagger-ui .opblock-tag, .swagger-ui .opblock .opblock-summary-description, .swagger-ui .btn, .swagger-ui label, .swagger-ui table, .swagger-ui .tab li, .swagger-ui .response-col_status, .swagger-ui select, .swagger-ui input { font-family: var(--font-sans); }
     .swagger-ui .opblock .opblock-summary-path, .swagger-ui .opblock .opblock-summary-operation-id, .swagger-ui code, .swagger-ui pre, .swagger-ui textarea, .swagger-ui .microlight, .swagger-ui .model, .swagger-ui .parameter__name, .swagger-ui .parameter__type { font-family: var(--font-mono); }
@@ -212,7 +218,11 @@
 
 
 
-{{template "intro_api" .}}
+<div class="op-off flex min-h-[50vh] flex-col items-center justify-center px-4 text-center">
+    <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-50">API access is off</h3>
+    <p class="mt-1 max-w-md text-sm text-gray-500 dark:text-gray-500">Turn it on to create users, add domains and suspend accounts from your own scripts, or to connect a billing system such as WHMCS or FOSSBilling.</p>
+    <form method="POST" class="mt-4"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="on"><button type="submit" id="post_to_enable_api_access" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-black text-white shadow-xs hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Enable API access</button></form>
+</div>
 
 {{end}}
 </div>

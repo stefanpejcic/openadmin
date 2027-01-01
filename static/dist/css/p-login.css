@@ -1,0 +1,70 @@
+/* login and 2FA: the form on the left, the server lights up on the right while someone signs in */
+html{--ok:#34d399;--lpg:#f7f7f5;--ltx:#111;--lmut:#5c5c5c;--lfld:#fff;--lln:#d4d4d1;--lbtn:#111;--lbtx:#fff;color-scheme:light;background:var(--lpg)}
+html.dark{--lpg:#0b0b0b;--ltx:#fafafa;--lmut:#a3a3a3;--lfld:#161616;--lln:#2e2e2e;--lbtn:#fafafa;--lbtx:#0d0d0d;color-scheme:dark}
+html body{background:var(--lpg)!important;color:var(--ltx)}
+html:not(.dark) .theme-sun,html.dark .theme-moon{display:none}
+.login{box-sizing:border-box;width:42%;min-height:100svh;padding:2rem clamp(1.5rem,4vw,4rem)!important;background:var(--lpg)}
+.login-box{display:flex;flex:1;flex-direction:column;max-width:none}
+.login-head{margin:0;text-align:start}.login-head>div{justify-content:flex-start}
+.login-card{width:100%;max-width:23.5rem;margin:auto 0}
+.login-card>*,.login-card form>*{animation:none!important}
+html .login .login-card h1{margin:0;color:var(--ltx);font-size:clamp(2.5rem,4vw,3.5rem);line-height:1;font-weight:600;letter-spacing:-.05em;white-space:nowrap}
+.login-card h1 i{font-style:normal;color:var(--ok)}.login-card:has([data-login-alert]:not([role=status]),#passkey-login-error:not(.hidden)) h1 i{color:#f87171}
+.login-host{overflow:hidden;margin:.875rem 0 1rem;color:var(--lmut);font-size:.9375rem;text-overflow:ellipsis;white-space:nowrap}
+/* the place of the message is always there, so nothing below it moves */
+.login-msg{min-height:1.5rem;margin-bottom:1rem;font-size:.9375rem;line-height:1.5rem}
+.login-msg>*{margin:0!important;border-radius:0;border-inline-start:2px solid #f87171;padding:0 0 0 .75rem;background:none!important;color:var(--ltx)!important;font-size:inherit;line-height:inherit}
+.login-msg>[role=status]{border-color:var(--ok)}.login-msg svg{display:none}
+.login-flds{min-height:13.75rem}
+.login-flds .fld{position:relative;margin-bottom:1.125rem}
+.login-flds .fld>label,.login-flds .lbl{display:block;margin:0 0 .4rem;color:var(--ltx);font-size:.875rem;line-height:1.3125rem;font-weight:500}
+.login-flds .fld>div{margin:0}
+.login-flds input:is([type=text],[type=password]):not([data-otp],[readonly]){width:100%;height:3rem;padding:0 .875rem;border:1px solid var(--lln);border-radius:.625rem;background:var(--lfld);color:var(--ltx);font-size:.9375rem;box-shadow:none;outline:0}
+.login-flds input:is([type=text],[type=password]):not([data-otp],[readonly]):focus{border-color:var(--ltx);box-shadow:0 0 0 3px color-mix(in srgb,var(--ltx) 14%,transparent)}
+.login-flds .who{display:flex;align-items:center;gap:.75rem;height:3rem;padding:0 .75rem;border:1px solid var(--lln);border-radius:.625rem;background:var(--lfld)}
+.login-flds .who>span{display:grid;place-items:center;flex:none;width:1.875rem;height:1.875rem;border-radius:50%;background:var(--ltx);color:var(--lpg);font-size:.875rem;font-weight:600;text-transform:uppercase}
+.login-flds .who input{flex:1;min-width:0;border:0;outline:0;padding:0;background:none;color:var(--ltx);font-size:.9375rem;font-weight:600;text-overflow:ellipsis}
+.login-flds .who a{flex:none;color:var(--ltx);font-size:.875rem;text-decoration:underline;text-underline-offset:4px}
+.login-flds #caps-lock{position:absolute;inset-inline-end:0;top:0;margin:0;font-size:.8125rem;line-height:1.3125rem}
+.login-keep{display:flex;width:max-content;align-items:center;gap:.5rem}
+.login-flds [data-otp]+*,.login-flds div:has(>[data-otp])>div{gap:.5rem!important}
+.login-flds div:has(>[data-otp])>div>span{height:3.75rem!important;border-radius:.625rem!important;background:var(--lfld);font-size:1.5rem!important}
+.login-flds .hint{margin:1.125rem 0 0;color:var(--lmut);font-size:.9375rem}.login-flds .hint b{color:var(--ltx);font-weight:600}
+.login-btn{display:flex;box-sizing:border-box;width:100%;height:3rem;align-items:center;justify-content:center;gap:.5rem;border:1px solid transparent;border-radius:.625rem;background:var(--lbtn);color:var(--lbtx);font-size:.9375rem;font-weight:600;cursor:pointer;transition:transform .15s cubic-bezier(.2,.8,.2,1),opacity .15s}
+.login-btn:hover{opacity:.88}.login-btn:active{transform:scale(.985)}
+.login-btn.ghost{margin-top:.75rem;border-color:var(--lln);background:none;color:var(--ltx)}
+.login :is(a,button):focus-visible{outline:2px solid var(--ltx);outline-offset:3px;border-radius:.625rem}
+.login-foot{margin:0!important;color:var(--lmut);font-size:.875rem!important}.login-foot a{text-decoration:underline;text-underline-offset:4px}
+.login-art{position:fixed;inset:.5rem .5rem .5rem 42%;display:grid;place-items:center;overflow:hidden;border-radius:1.125rem;background:radial-gradient(60rem 40rem at 60% 20%,#2b2b2b,transparent 70%),#0d0d0d}
+.login-art .srv{width:min(118%,64rem);max-width:none;height:auto;max-height:88%;--cpu:var(--pw,0)}
+.login-art .srv .core{--v:calc(.08 + var(--pw,0)*.55)}.login-art .srv .ram-on{transform:scaleY(var(--pw,0))}.login-art .srv .fill{transform:scaleY(calc(var(--pw,0)*.45))}
+.login-art .srv :is(.state,.halo){fill:#4a4a4a;transition:fill .4s}.login-art.on .srv :is(.state,.halo){fill:var(--ok)}
+body:has(.login-card [data-login-alert]:not([role=status]),#passkey-login-error:not(.hidden)) .login-art:not(.on) .srv :is(.state,.halo){fill:#f87171}
+@keyframes op-spin{to{rotate:1turn}}@keyframes op-breathe{50%{opacity:.08}}
+@media(max-width:1023px){.login{width:auto;min-height:calc(100svh - 13.5rem);gap:2rem;padding:1.25rem 1.5rem 1.5rem!important}.login-card{max-width:none;margin:2rem 0 auto}.login-art{position:relative;inset:auto;height:13rem;margin:.5rem .5rem 0}.login-art .srv{width:24rem;max-height:none}body:has(.login-art){display:flex;flex-direction:column-reverse;justify-content:flex-end}}
+@media(prefers-reduced-motion:reduce){.login-art *{animation:none!important;transition:none!important}}
+.srv{width:100%;height:100%;max-height:40rem;overflow:visible}
+.srv .edge{stroke:rgb(255 255 255/.14)}.srv .edge2{stroke:rgb(255 255 255/.32)}.srv .rim{stroke:rgb(255 255 255/.16)}
+.srv .slot{stroke:#050505;stroke-width:3;stroke-linecap:round}
+.srv .pit{fill:#060606}.srv .wall1{fill:#1f1f1f}.srv .wall2{fill:#151515}.srv .board{fill:#0b0e0d}
+.srv .tr{stroke:#2f4a41;stroke-width:1.2}
+.srv .f1{fill:#2b2b2b;stroke:rgb(255 255 255/.12);stroke-width:.7}.srv .f2{fill:#1c1c1c}.srv .f3{fill:#121212}
+.srv .socket .f1{fill:#1a1a1a}.srv .cpu .f1{fill:#151918;stroke:rgb(255 255 255/.28)}.srv .chip .f1{fill:#202020}.srv .ram .f1{fill:#242424}
+.srv .hole{fill:#080808;stroke:#3d3d3d}.srv .hub{fill:#333}.srv .fan path{fill:#4a4a4a}
+.srv .core{--on:var(--ok);fill:var(--on);opacity:var(--v,.1);transition:opacity 1.2s ease,fill .4s}
+.srv :is(.core,.ram-on,.fill).is-warn,.srv .is-warn .fill{--on:#fbbf24}.srv :is(.core,.ram-on).is-bad,.srv .is-bad .fill{--on:#f87171}
+.srv .ram-off{fill:#101010}.srv .ram-on{--on:var(--ok);fill:var(--on);transform:scaleY(0);transition:transform .9s var(--out)}
+.srv .glow{opacity:var(--cpu);transition:opacity 1.2s}
+.srv .bay{fill:#1b1b1b;stroke:rgb(255 255 255/.1)}.srv .well{fill:#090909}.srv .cut{stroke:#1b1b1b;stroke-width:1.2}.srv .grip{stroke:#444;stroke-width:1.4;stroke-linecap:round}
+.srv .fill{--on:var(--ok);fill:var(--on);transform:scaleY(0);transition:transform .9s var(--out)}
+.srv .led{fill:#333}.srv .is-on .led{fill:var(--ok)}.srv .is-on.is-warn .led{fill:#fbbf24}.srv .is-on.is-bad .led{fill:#f87171}
+.srv [data-bay]:not(.is-on) .cut{stroke:#1f1f1f}
+.srv .port{fill:#0a0a0a;stroke:rgb(255 255 255/.18)}.srv .jack{fill:#1f1f1f}.srv .nl{fill:#333}.srv.is-net .nl{fill:var(--ok)}
+.srv .state{fill:var(--ok)}.srv .halo{fill:var(--ok);opacity:.25}
+.srv :is(.tr-net,.tr-io){stroke:#2f4a41;stroke-width:1.4}.srv.is-net .tr-net{stroke:var(--ok);stroke-width:2;stroke-dasharray:8 25}
+.srv [data-part]{transition:opacity .25s}
+.srv .fan{animation:op-spin 2.4s linear infinite}
+.srv.is-net .nl{animation:op-blink var(--net,1s) steps(1) infinite}.srv.is-net .nl.b{animation-duration:calc(var(--net,1s)*.7)}
+.srv.is-net .tr-net{animation:op-flow calc(var(--net,1s)*1.4) linear infinite}
+.srv .halo{animation:op-breathe 3.2s ease-in-out infinite}
+.srv .fan{transform-box:view-box}
