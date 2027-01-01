@@ -284,7 +284,7 @@ func (b *Backups) ServeUserBackups(w http.ResponseWriter, r *http.Request) {
 		"Runs":            parseBackupRuns(runsLog, backupsUserRunning()),
 		"CSRFToken":       csrf.Token(r),
 		"Flashes":         auth.PopFlashes(w, r, b.Sessions),
-	}, r, "User backups", "/backups/user"))
+	}, r, "User backups (old)", "/backups/user"))
 }
 
 // only the schedule dropdown, it updates the opencli docker-backup cron entry with addOrUpdateCron like /server/crons does

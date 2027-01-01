@@ -330,6 +330,8 @@ type appDeps struct {
 	BasicAuthEnabled  bool
 	BasicAuthUsername string
 	BasicAuthPassword string
+
+	BackupsCLI handlers.BackupsCLI // opencli when nil
 }
 
 func newHandler(d appDeps) (http.Handler, error) {
@@ -420,6 +422,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	sshHandlers := &handlers.SSH{Sessions: sessions}
 	podmanHandlers := &handlers.Podman{Sessions: sessions, MySQL: d.MySQL}
 	backupsHandlers := &handlers.Backups{Sessions: sessions, MySQL: d.MySQL}
+	backupsV2 := &handlers.BackupsV2{Sessions: sessions, MySQL: d.MySQL, CLI: d.BackupsCLI}
 	search := &handlers.Search{MySQL: d.MySQL, Sessions: sessions, JSONFilePath: d.SearchJSONPath}
 	dnsCluster := &handlers.DNSCluster{Sessions: sessions, PublicIP: d.PublicIP}
 	emails := &handlers.Emails{Sessions: sessions, PublicIP: d.PublicIP, MasterPass: d.DovecotMasterPass, MySQL: d.MySQL}
@@ -795,6 +798,27 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/databases/export", apiScoped(databases.ServeExport))
 	mux.HandleFunc("POST /api/databases/import", apiScoped(databases.ServeImport))
 	mux.HandleFunc("POST /api/backups/user/exclusions", apiAdmin(backupsHandlers.ServeUserBackupsExclusions))
+	mux.HandleFunc("GET /api/backups/servers", apiAdmin(backupsV2.ServeServers))
+	mux.HandleFunc("GET /api/backups/recover", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPISuperAdmin(handlers.WithQuery("output", "json", backupsV2.ServeRecover))))
+	mux.HandleFunc("POST /api/backups/recover", handlers.RequireAPIFeatureEnabled(apiAuth.RequireAPISuperAdmin(backupsV2.HandleRecover)))
+	mux.HandleFunc("GET /api/backups/accounts", apiScoped(handlers.WithQuery("output", "json", backupsV2.ServeAccounts)))
+	mux.HandleFunc("POST /api/backups/accounts", apiScoped(backupsV2.HandleMany))
+	mux.HandleFunc("GET /api/backups/accounts/{username}", apiOwner("username", handlers.WithQuery("output", "json", backupsV2.ServeAccount)))
+	mux.HandleFunc("POST /api/backups/accounts/{username}/{action}", apiOwner("username", backupsV2.HandleAction))
+	mux.HandleFunc("GET /api/backups/accounts/{username}/snapshots", apiOwner("username", backupsV2.ServeSnapshots))
+	mux.HandleFunc("GET /api/backups/accounts/{username}/files", apiOwner("username", backupsV2.ServeFiles))
+	mux.HandleFunc("GET /api/backups/accounts/{username}/download", apiOwner("username", backupsV2.ServeDownload))
+	mux.HandleFunc("GET /api/backups/accounts/{username}/stats", apiOwner("username", backupsV2.ServeStats))
+	mux.HandleFunc("GET /api/backups/accounts/{username}/log", apiOwner("username", backupsV2.ServeLog))
+	mux.HandleFunc("POST /api/backups/accounts/{username}/restore", apiOwner("username", backupsV2.HandleRestore))
+	mux.HandleFunc("POST /api/backups/accounts/{username}/delete", apiOwner("username", backupsV2.HandleDelete))
+	mux.HandleFunc("GET /api/backups/settings", apiScoped(handlers.WithQuery("output", "json", backupsV2.ServeSettings)))
+	mux.HandleFunc("POST /api/backups/settings", apiScoped(backupsV2.HandleSettings))
+	mux.HandleFunc("POST /api/backups/settings/test", apiScoped(backupsV2.HandleSettingsTest))
+	mux.HandleFunc("POST /api/backups/settings/host-key", apiScoped(backupsV2.HandleHostKey))
+	mux.HandleFunc("POST /api/backups/settings/ssh-key", apiScoped(backupsV2.HandleSSHKey))
+	mux.HandleFunc("POST /api/backups/settings/ssh-install", apiScoped(backupsV2.HandleSSHInstall))
+	mux.HandleFunc("POST /api/backups/keys/export", apiAdmin(backupsV2.HandleKeyExport))
 	mux.HandleFunc("POST /api/import/transfers/test", apiAdmin(importer.ServeImportTransferTest))
 	mux.HandleFunc("GET /api/security/crowdsec", apiAdmin(handlers.WithQuery("output", "json", crowdsec.ServeCrowdSec)))
 	mux.HandleFunc("POST /api/security/crowdsec", apiAdmin(crowdsec.ServeCrowdSec))
@@ -1070,6 +1094,27 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /backups/system/restore/{filename...}", auth.RequireAdmin(sessions, authOpts, backupsHandlers.ServeSystemBackupsRestore))
 	mux.HandleFunc("POST /backups/system/delete/{filename...}", auth.RequireAdmin(sessions, authOpts, backupsHandlers.ServeSystemBackupsDelete))
 	mux.HandleFunc("GET /backups/system/action-status", auth.RequireAdmin(sessions, authOpts, backupsHandlers.ServeSystemBackupsActionStatus))
+	// resellers too, every handler checks who owns the account
+	mux.HandleFunc("GET /backups/recover", auth.RequireAdmin(sessions, authOpts, backupsV2.ServeRecover))
+	mux.HandleFunc("POST /backups/recover", auth.RequireAdmin(sessions, authOpts, backupsV2.HandleRecover))
+	mux.HandleFunc("GET /backups/accounts", auth.RequireLogin(sessions, authOpts, backupsV2.ServeAccounts))
+	mux.HandleFunc("GET /backups/accounts/{username}", auth.RequireLogin(sessions, authOpts, backupsV2.ServeAccount))
+	mux.HandleFunc("POST /backups/accounts/{username}/{action}", auth.RequireLogin(sessions, authOpts, backupsV2.HandleAction))
+	mux.HandleFunc("GET /backups/accounts/{username}/snapshots", auth.RequireLogin(sessions, authOpts, backupsV2.ServeSnapshots))
+	mux.HandleFunc("GET /backups/accounts/{username}/files", auth.RequireLogin(sessions, authOpts, backupsV2.ServeFiles))
+	mux.HandleFunc("GET /backups/accounts/{username}/download", auth.RequireLogin(sessions, authOpts, backupsV2.ServeDownload))
+	mux.HandleFunc("GET /backups/accounts/{username}/stats", auth.RequireLogin(sessions, authOpts, backupsV2.ServeStats))
+	mux.HandleFunc("GET /backups/accounts/{username}/log", auth.RequireLogin(sessions, authOpts, backupsV2.ServeLog))
+	mux.HandleFunc("POST /backups/accounts/{username}/restore", auth.RequireLogin(sessions, authOpts, backupsV2.HandleRestore))
+	mux.HandleFunc("POST /backups/accounts/{username}/delete", auth.RequireLogin(sessions, authOpts, backupsV2.HandleDelete))
+	backupsV2.BulkRoutes(mux, authOpts)
+	mux.HandleFunc("GET /backups/settings", auth.RequireLogin(sessions, authOpts, backupsV2.ServeSettings))
+	mux.HandleFunc("POST /backups/settings", auth.RequireLogin(sessions, authOpts, backupsV2.HandleSettings))
+	mux.HandleFunc("POST /backups/settings/test", auth.RequireLogin(sessions, authOpts, backupsV2.HandleSettingsTest))
+	mux.HandleFunc("POST /backups/settings/host-key", auth.RequireLogin(sessions, authOpts, backupsV2.HandleHostKey))
+	mux.HandleFunc("POST /backups/settings/ssh-key", auth.RequireLogin(sessions, authOpts, backupsV2.HandleSSHKey))
+	mux.HandleFunc("POST /backups/settings/ssh-install", auth.RequireLogin(sessions, authOpts, backupsV2.HandleSSHInstall))
+	mux.HandleFunc("POST /backups/keys/export", auth.RequireAdmin(sessions, authOpts, backupsV2.HandleKeyExport))
 	mux.HandleFunc("GET /services/limits", auth.RequireAdmin(sessions, authOpts, limits.ServeLimits))
 	mux.HandleFunc("POST /services/limits", auth.RequireAdmin(sessions, authOpts, limits.ServeLimits))
 	mux.HandleFunc("POST /services/limits/recreate", auth.RequireAdmin(sessions, authOpts, limits.ServeRecreate))
@@ -1333,7 +1378,9 @@ func newHandler(d appDeps) (http.Handler, error) {
 		SummaryHealth: handlers.ClusterSummaryHealth(d.MySQL),
 		DashCounts:    handlers.ClusterDashCounts(d.MySQL),
 		RspamdOn:      handlers.RspamdOn,
+		Backups:       backupsV2.Commands(),
 	}
+	backupsV2.Cluster = clusterManager
 	cluster.DropFeaturesCache = handlers.DropFeaturesCache
 	cluster.LowPrio = handlers.LowPrio
 	server.TrustedProxy = clusterManager.IsMasterAddr

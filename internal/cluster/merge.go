@@ -33,7 +33,7 @@ const (
 
 var (
 	// per server config lists would just repeat rows, mail reports have their own chart tables that a Server column breaks
-	noMergePrefixes = []string{"/emails/rspamd/", "/server/cluster", "/dashboard", "/search", "/json/", "/api/", "/static/", "/emails/data/", "/emails/reports/view"}
+	noMergePrefixes = []string{"/emails/rspamd/", "/server/cluster", "/dashboard", "/search", "/json/", "/api/", "/static/", "/emails/data/", "/emails/reports/view", "/backups/accounts", "/backups/recover"}
 	// these are the server's own config or a live console, repeating them per server in one table says nothing
 	noTablePrefixes = []string{"/emails/rspamd", "/settings/", "/features/", "/terminal", "/domains/file-templates", "/domains/vhost-templates", "/domains/zone-templates", "/server/crons"}
 	// pages about one server, a table on them can still merge but everything else gets a server picker

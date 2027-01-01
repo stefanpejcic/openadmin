@@ -83,7 +83,9 @@ func imunifyIgnored() (map[string]int64, error) {
 // imunifyError is a sync where only ImunifyAV's ignore list or settings failed
 type imunifyError struct {
 	list, settings error
-	failed         int
+	// the account backup settings fail the same way, without stopping the rest
+	backups error
+	failed  int
 }
 
 func (e imunifyError) Error() string {
@@ -93,6 +95,9 @@ func (e imunifyError) Error() string {
 	}
 	if e.settings != nil {
 		parts = append(parts, "ImunifyAV settings failed: "+e.settings.Error())
+	}
+	if e.backups != nil {
+		parts = append(parts, "account backup settings failed: "+e.backups.Error())
 	}
 	return strings.Join(parts, ", ")
 }

@@ -81,7 +81,7 @@ func TestBuildModernNavResellerTabs(t *testing.T) {
 		"/websites":              "Websites",
 		"/emails/queue":          "Accounts,Queue,Email deliverability,Track delivery",
 		"/databases/mongodb":     "MySQL,PostgreSQL,MongoDB",
-		"/user/import":           "Import Account",
+		"/user/import":           "Account backups,Backup settings,Import Account",
 		"/security/waf/domains":  "Web firewall (Coraza),ImunifyAV",
 		"/server/resource-usage": "Resource usage",
 		"/settings/locales":      "Locales,Notifications",

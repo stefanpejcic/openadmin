@@ -18,6 +18,9 @@ import (
 // in the search file, but administrators have nothing to do there
 const resellerOnlyPage = "/reports/usage"
 
+// a part of a page that resellers do have
+const adminOnlySection = "/backups/settings#keys"
+
 // Search bundles /search/*, /domains/{domain_name} handlers.
 type Search struct {
 	MySQL        *sql.DB
@@ -67,6 +70,9 @@ func (s *Search) ServeSearchFilter(w http.ResponseWriter, r *http.Request) {
 			Link string `json:"link"`
 		}
 		bad := json.Unmarshal(e, &entry) != nil
+		if allowed != nil && entry.Link == adminOnlySection {
+			return true
+		}
 		// "/domains#add" is a part of the page /domains
 		entry.Link, _, _ = strings.Cut(entry.Link, "#")
 		if allowed != nil {

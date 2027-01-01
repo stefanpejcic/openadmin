@@ -378,12 +378,21 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"DELETE /services/crashlogs/log/raw": func(r *http.Request) string { return "Emptied a crash log" },
 
 	// backups
-	"POST /backups/user/settings":      func(r *http.Request) string { return "Changed user backup settings" },
-	"POST /backups/user/configuration": func(r *http.Request) string { return "Changed user backup configuration" },
-	"POST /backups/user/exclusions":    func(r *http.Request) string { return "Changed accounts excluded from user backups" },
-	"POST /backups/user/run":           func(r *http.Request) string { return "Started a user backup" },
-	"POST /backups/system":             func(r *http.Request) string { return "Changed system backup settings" },
-	"POST /backups/system/run":         func(r *http.Request) string { return "Started a system backup" },
+	"POST /backups/user/settings":        func(r *http.Request) string { return "Changed user backup settings" },
+	"POST /backups/user/configuration":   func(r *http.Request) string { return "Changed user backup configuration" },
+	"POST /backups/user/exclusions":      func(r *http.Request) string { return "Changed accounts excluded from user backups" },
+	"POST /backups/user/run":             func(r *http.Request) string { return "Started a user backup" },
+	"POST /backups/recover":              func(r *http.Request) string { return "Recovered accounts of another server from backups" },
+	"POST /backups/settings":             func(r *http.Request) string { return "Changed the settings of account backups" },
+	"POST /backups/settings/ssh-key":     func(r *http.Request) string { return "Looked at the SSH key of account backups" },
+	"POST /backups/settings/ssh-install": func(r *http.Request) string { return "Installed the SSH key on the backup server" },
+	"POST /backups/accounts/{username}/{action}": func(r *http.Request) string {
+		names := map[string]string{"enable": "Turned on backups of", "disable": "Turned off backups of", "pause": "Paused backups of", "resume": "Resumed backups of",
+			"run": "Started a backup of", "cancel": "Stopped the backup of", "check": "Started a backup check of", "prune": "Started a backup clean-up of", "unlock": "Unlocked the backups of", "reindex": "Rebuilt the backup list of"}
+		return actJoin(names[actPath(r, "action")], quoted(stripSuspendedPrefix(actPath(r, "username"))))
+	},
+	"POST /backups/system":     func(r *http.Request) string { return "Changed system backup settings" },
+	"POST /backups/system/run": func(r *http.Request) string { return "Started a system backup" },
 	"POST /backups/system/restore/{filename...}": func(r *http.Request) string {
 		return actJoin("Restored system backup", quoted(actPath(r, "filename")))
 	},

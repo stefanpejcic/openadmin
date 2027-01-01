@@ -87,6 +87,7 @@ func (c *Cluster) ServePage(w http.ResponseWriter, r *http.Request) {
 		data["Pinned"] = strings.Join(st.Pinned, "\n")
 		data["GroupSecrets"] = groupOn(st.Groups, cluster.GroupSecrets)
 		data["GroupNS"] = groupOn(st.Groups, cluster.GroupNameservers)
+		data["GroupBackups"] = groupOn(st.Groups, cluster.GroupBackups)
 		data["LastSyncAt"] = st.LastSyncAt
 		data["LastSyncMsg"] = st.LastSyncMsg
 		changes, err := c.Manager.PreviewPull(nil)
@@ -266,6 +267,9 @@ func syncGroups(r *http.Request) []string {
 	if r.PostFormValue("group_ns") != "" {
 		groups = append(groups, cluster.GroupNameservers)
 	}
+	if r.PostFormValue("group_backups") != "" {
+		groups = append(groups, cluster.GroupBackups)
+	}
 	return groups
 }
 
@@ -301,6 +305,9 @@ func (c *Cluster) ServeDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Query().Get("ns") != "" {
 		groups = append(groups, cluster.GroupNameservers)
+	}
+	if r.URL.Query().Get("backups") != "" {
+		groups = append(groups, cluster.GroupBackups)
 	}
 	changes, err := c.Manager.PreviewPush(r.URL.Query().Get("node"), groups)
 	if err != nil {
@@ -443,7 +450,8 @@ func (c *Cluster) HandleMoveCheck(w http.ResponseWriter, r *http.Request) {
 
 // HandleMoveFinish handles POST /server/cluster/move/{id}/{action}
 func (c *Cluster) HandleMoveFinish(w http.ResponseWriter, r *http.Request) {
-	longStream(w, 2*time.Minute)
+	// handing the backups over waits for one that runs
+	longStream(w, 45*time.Minute)
 	var err error
 	var msg string
 	switch r.PathValue("action") {

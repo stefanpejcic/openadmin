@@ -60,6 +60,7 @@ func (m *Manager) routes() http.Handler {
 	mux.HandleFunc("POST /_cluster/sso", m.handleSSO)
 	mux.HandleFunc("POST /_cluster/rpc", m.handleRPC)
 	mux.HandleFunc("GET /_cluster/snapshot", m.handleSnapshot)
+	mux.HandleFunc("GET "+backupsReturn, m.handleStopped)
 	mux.HandleFunc("GET /_cluster/image/info", m.handleImageInfo)
 	mux.HandleFunc("GET /_cluster/image", m.handleImage)
 	mux.HandleFunc("GET /_cluster/file", m.handleFile)
@@ -264,9 +265,9 @@ func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.rememberMaster(r)
-	if c.Action == "opencli" {
+	if wait := slowActions[c.Action]; wait > 0 {
 		// the server's 30s write timeout would cut off opencli update and friends
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(opencliTimeout + time.Minute))
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(wait))
 	}
 	out, err := m.handleAction(c.Action, c.Data)
 	if err != nil {
@@ -279,18 +280,7 @@ func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
 
 // handleSnapshot gives a slave the master's shared settings, it authenticates with the secret from its join
 func (m *Manager) handleSnapshot(w http.ResponseWriter, r *http.Request) {
-	if !m.IsMaster() {
-		http.Error(w, "not a master", http.StatusForbidden)
-		return
-	}
-	id, secret, ok := strings.Cut(strings.TrimPrefix(r.Header.Get("Authorization"), "Cluster "), ":")
-	n, known := m.nodeByID(id)
-	if !ok || !known || subtle.ConstantTimeCompare([]byte(n.Secret), []byte(secret)) != 1 {
-		http.Error(w, "unknown server", http.StatusForbidden)
-		return
-	}
-	if n.Paused {
-		http.Error(w, "this server is paused on the master", http.StatusConflict)
+	if _, ok := m.askingNode(w, r); !ok {
 		return
 	}
 	snap, err := BuildSnapshot()
@@ -301,6 +291,25 @@ func (m *Manager) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(snap)
+}
+
+// askingNode is the slave behind a request to the master, it answers itself when there is none
+func (m *Manager) askingNode(w http.ResponseWriter, r *http.Request) (n Node, ok bool) {
+	if !m.IsMaster() {
+		http.Error(w, "not a master", http.StatusForbidden)
+		return n, false
+	}
+	id, secret, ok := strings.Cut(strings.TrimPrefix(r.Header.Get("Authorization"), "Cluster "), ":")
+	n, known := m.nodeByID(id)
+	if !ok || !known || subtle.ConstantTimeCompare([]byte(n.Secret), []byte(secret)) != 1 {
+		http.Error(w, "unknown server", http.StatusForbidden)
+		return n, false
+	}
+	if n.Paused {
+		http.Error(w, "this server is paused on the master", http.StatusConflict)
+		return n, false
+	}
+	return n, true
 }
 
 type serverEntry struct {

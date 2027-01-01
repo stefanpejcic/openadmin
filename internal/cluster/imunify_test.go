@@ -116,7 +116,7 @@ func TestImunifyListSync(t *testing.T) {
 	if len(changes) != 1 {
 		t.Fatalf("changes %+v", changes)
 	}
-	if err := applyChanges(changes, nil); err != nil {
+	if err := new(Manager).applyChanges(changes, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !has(list, "/shared") || !has(list, "/meanwhile") || !has(list, "/mine") || !has(list, "/home/pera/x") {
@@ -127,7 +127,7 @@ func TestImunifyListSync(t *testing.T) {
 	}
 
 	changes, _ = pull("/proc", from)
-	if err := applyChanges(changes, nil); err != nil {
+	if err := new(Manager).applyChanges(changes, nil); err != nil {
 		t.Fatal(err)
 	}
 	if has(list, "/shared") || !has(list, "/mine") || !has(list, "/home/pera/x") {
@@ -141,7 +141,7 @@ func TestImunifyListSync(t *testing.T) {
 
 	// the other settings still apply when ImunifyAV is stopped
 	*fail = true
-	err := applyChanges([]Change{{Key: imunifyIgnoreKey, New: "/x"}, {Key: "openpanel:USERS.session_duration", New: "7"}}, nil)
+	err := new(Manager).applyChanges([]Change{{Key: imunifyIgnoreKey, New: "/x"}, {Key: "openpanel:USERS.session_duration", New: "7"}}, nil)
 	var ie imunifyError
 	if !errors.As(err, &ie) || config.Load(config.OpenpanelConfigPath).Get("USERS", "session_duration", "") != "7" {
 		t.Fatalf("got %v", err)
@@ -166,7 +166,7 @@ func TestUndoRestoresWhatTheMasterOwned(t *testing.T) {
 	config.OpenpanelConfigPath, config.AdminConfigPath = filepath.Join(Dir, "o"), filepath.Join(Dir, "a")
 
 	owned := map[string][]string{imunifyIgnoreKey: {"/shared"}}
-	if err := applyChanges([]Change{{Key: imunifyIgnoreKey, Old: "/mine\n/shared", New: "/mine"}}, owned); err != nil {
+	if err := new(Manager).applyChanges([]Change{{Key: imunifyIgnoreKey, Old: "/mine\n/shared", New: "/mine"}}, owned); err != nil {
 		t.Fatal(err)
 	}
 	if has(list, "/shared") {

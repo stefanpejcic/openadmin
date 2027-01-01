@@ -70,6 +70,9 @@ type promoteArgs struct {
 	SelfURL    string            `json:"self_url"`
 	Nodes      []Node            `json:"nodes"`
 	LastSynced map[string]string `json:"last_synced"`
+	// dead servers can only be recovered with what the old master saved
+	Recoveries []*Recovery `json:"recoveries,omitempty"`
+	Kits       []kitBundle `json:"kits,omitempty"`
 }
 
 // Promote hands the master role to a slave and turns this server into a slave of it, the signing key moves along so the other slaves keep trusting it
@@ -88,6 +91,9 @@ func (m *Manager) Promote(id string) error {
 	for _, j := range st.Jobs {
 		if j.Status == JobRunning {
 			return fmt.Errorf("move of %s is still running", j.Account)
+		}
+		if j.Backups == BackupsMoving || j.Backups == BackupsReturning {
+			return fmt.Errorf("backups of %s are being handed over, try again in a few minutes", j.Account)
 		}
 	}
 	var h NodeHealth
@@ -112,8 +118,24 @@ func (m *Manager) Promote(id string) error {
 			nodes = append(nodes, x)
 		}
 	}
-	if err := m.rpc(n, "promote", promoteArgs{Seed: st.SeedHex, SelfURL: n.URL, Nodes: nodes, LastSynced: st.LastSynced}, nil); err != nil {
+	for _, r := range st.Recoveries {
+		if r.open() {
+			return fmt.Errorf("%s is still being recovered", r.Account)
+		}
+	}
+	args := promoteArgs{Seed: st.SeedHex, SelfURL: n.URL, Nodes: nodes, LastSynced: st.LastSynced, Recoveries: recoveriesFor(st.Recoveries, id, self.ID), Kits: bundleKits(id)}
+	var took struct {
+		Kits int `json:"kits"`
+	}
+	if err := m.rpc(n, "promote", args, &took); err != nil {
 		return fmt.Errorf("%s refused: %w", n.Name, err)
+	}
+	// keys of other servers have no place on a slave, unless nobody else has them
+	if took.Kits == len(args.Kits) {
+		for _, b := range args.Kits {
+			dropKits(b.Server.ID)
+		}
+		dropKits(id)
 	}
 
 	pub, err := publicFromSeed(st.SeedHex)
@@ -133,25 +155,26 @@ func (m *Manager) Promote(id string) error {
 	})
 }
 
-func (m *Manager) acceptPromotion(raw json.RawMessage) error {
+func (m *Manager) acceptPromotion(raw json.RawMessage) (any, error) {
 	var a promoteArgs
 	if err := json.Unmarshal(raw, &a); err != nil || a.Seed == "" || a.SelfURL == "" {
-		return errors.New("invalid promotion")
+		return nil, errors.New("invalid promotion")
 	}
 	if m.Licensed == nil || !m.Licensed() {
-		return errors.New("no valid Enterprise license")
+		return nil, errors.New("no valid Enterprise license")
 	}
 	err := m.update(func(s *State) error {
 		if s.Role != RoleSlave {
 			return errors.New("this server is not a slave")
 		}
-		*s = State{Role: RoleMaster, SeedHex: a.Seed, SelfURL: a.SelfURL, Nodes: a.Nodes, LastSynced: a.LastSynced}
+		*s = State{Role: RoleMaster, SeedHex: a.Seed, SelfURL: a.SelfURL, Nodes: a.Nodes, LastSynced: a.LastSynced, Recoveries: a.Recoveries}
 		return nil
 	})
-	if err == nil {
-		Notify("This server is the master now", "The cluster is managed from this server.", "info")
+	if err != nil {
+		return nil, err
 	}
-	return err
+	Notify("This server is the master now", "The cluster is managed from this server.", "info")
+	return map[string]any{"ok": true, "kits": unpackKits(a.Kits)}, nil
 }
 
 // StartUpdate runs opencli update on a server in the background

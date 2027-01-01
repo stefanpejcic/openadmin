@@ -130,6 +130,10 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			m.handleRspamdServer(w, r, u, next)
 			return
 		}
+		if masterPage(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		// a terminal in a stale tab must not reconnect to whichever server is active now
 		if r.Header.Get("Upgrade") != "" {
 			want := LocalNode
@@ -248,6 +252,11 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 		}
 		m.proxy(w, r, node, u, next)
 	})
+}
+
+// masterPage lists every server on its own, whichever one is active
+func masterPage(r *http.Request) bool {
+	return r.URL.Path == "/backups/recover" || r.Method == http.MethodGet && r.URL.Path == "/backups/accounts" && r.URL.Query().Get("output") == ""
 }
 
 func (m *Manager) sessionIPOK(r *http.Request) bool {

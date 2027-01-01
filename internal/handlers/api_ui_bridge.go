@@ -142,6 +142,9 @@ func (b *apiUIWriter) Flush() {
 	}
 }
 
+// Unwrap lets longStream reach the connection, a big download would stop after 30s
+func (b *apiUIWriter) Unwrap() http.ResponseWriter { return b.w }
+
 func (b *apiUIWriter) finish(flashes []auth.Flash) {
 	if b.started && !b.held {
 		return

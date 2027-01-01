@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+<script src="{{asset "/static/dist/js/backups.js"}}"></script>
+<script>window.bkAccountData = {{.Account}};</script>
+<div x-data="bkAccount('{{jsq .Name}}')">
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+  <header>
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div class="grow">
+        <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">{{.Name}}</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-500"><span class="bk-sum"><span class="bk-state"><i class="br-dot" :class="dot()"></i><span x-text="label()">{{.Account.StateLabel}}</span></span><span>Settings: {{.Account.SourceLabel}}</span><span x-show="a.last_ok" x-text="'Last good backup ' + when(a.last_ok)"></span></span></p>
+      </div>
+      <div class="flex flex-none items-center gap-2">
+<button type="button" x-show="!a.running && a.enabled" @click="act('run')" :disabled="busy || a.source === 'none' || suspended" class="{{template "bk_btn"}}">Back up now</button>
+<button type="button" x-show="a.running" x-cloak @click="act('cancel')" class="{{template "bk_btn"}}">Cancel</button>
+<button type="button" x-show="a.enabled && !a.paused" @click="act('pause')" class="{{template "bk_btn"}}">Pause</button>
+<button type="button" x-show="a.enabled && a.paused" x-cloak @click="act('resume')" class="{{template "bk_btn"}}">Resume</button>
+<button type="button" @click="act(a.enabled ? 'disable' : 'enable')" class="{{template "bk_btn"}}" x-text="a.enabled ? 'Turn off' : 'Turn on'"></button></div>
+    </div>
+  </header>
+</div>
+
+{{template "bk_problem" .Problem}}
+<div x-show="a.last_error" x-cloak role="alert" class="mx-4 mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-6 lg:mx-8 dark:border-red-900 dark:bg-red-950 dark:text-red-400"><b class="font-semibold">The last backup failed.</b> <span x-text="a.last_error"></span></div>
+<div id="views" data-tab="{{.Tab}}">
+{{template "page_views" .}}
+<div data-panel="backups" x-show="view === 'backups'" class="px-4 py-6 sm:px-6 lg:px-8">
+  <p x-show="loading && !list" class="{{template "bk_note"}}">Reading the list of backups…</p>
+  <div x-show="problem" x-cloak role="alert" class="bk-empty"><b x-text="problem"></b><button type="button" @click="load()" class="{{template "bk_btn"}}">Try again</button></div>
+  <div x-show="!open && list && !list.length && !problem" x-cloak class="bk-empty"><b>No backups yet</b><p x-text="a.enabled ? 'The first one is made on the schedule, or right now if you start it.' : 'Turn on backups to start.'"></p></div>
+
+  <div x-show="!open && list && list.length" x-cloak>
+    <h2 class="bk-h">Backups <span x-text="list ? list.length : ''"></span></h2>
+    <div class="bk-list"><template x-for="b in shown()" :key="b.id"><div class="bk-item">
+      <button type="button" class="bk-open" @click="show(b)" :aria-label="'Open the backup from ' + when(b.time)"><b x-text="when(b.time)"></b><span x-text="contents(b)"></span></button>
+      <span x-show="b.incomplete" class="bk-warn" title="A database could not be saved in this backup.">Incomplete, a database is missing</span>
+      <dl><div><dt>Size</dt><dd x-text="size(b.bytes)"></dd></div><div><dt>Added</dt><dd x-text="size(b.added_bytes)"></dd></div></dl>
+      <button type="button" @click="show(b)" class="{{template "bk_btn_small"}}">Restore</button>
+      <button type="button" @click="remove(b)" :disabled="a.running" :aria-label="'Delete the backup from ' + when(b.time)" class="{{template "bk_btn_red"}}">Delete</button>
+    </div></template></div>
+    <button type="button" x-show="list && list.length > limit" @click="limit += 50" class="{{template "bk_btn"}} mt-4">Show more</button>
+  </div>
+
+  <template x-if="open"><div>
+    <div class="bk-head"><button type="button" @click="open = null" class="{{template "bk_btn_small"}}">← All backups</button><h2 class="bk-h" x-text="when(open.time)"></h2><p x-text="size(open.bytes) + ', ' + Number(open.files || 0).toLocaleString() + ' files'"></p></div>
+    <p x-show="open.incomplete" role="alert" class="mb-4 rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-900 dark:border-yellow-500/20 dark:bg-yellow-500/10 dark:text-yellow-500"><b class="font-semibold">This backup is incomplete.</b> At least one database could not be saved in it. Use another backup for the databases, the reason is in the history.</p>
+    <div class="br-view bk-tabs" role="group" aria-label="What to restore"><template x-for="t in tabs()" :key="t[0]"><button type="button" :aria-pressed="kind === t[0]" @click="pick(t[0])" x-text="t[1]"></button></template></div>
+
+    <template x-if="kind === 'files'"><div>
+      <nav class="bk-path" aria-label="Folder"><template x-for="c in crumbs()" :key="c.path"><button type="button" @click="browse(c.path)" x-text="c.name"></button></template></nav>
+      <p x-show="folder.loading" class="{{template "bk_note"}}">Opening the folder…</p>
+      <p x-show="folder.error" role="alert" class="mt-2 text-sm text-red-600 dark:text-red-500" x-text="folder.error"></p>
+      <p x-show="!folder.loading && !folder.error && !rows().length" class="{{template "bk_note"}}">This folder is empty.</p>
+      <div class="bk-rows"><template x-for="f in rows()" :key="f.key"><div class="bk-line">
+        <input type="checkbox" :checked="has(f.key)" @change="toggle(f.key)" :aria-label="'Choose ' + f.name">
+        <button type="button" x-show="f.dir" @click="browse(f.key)" class="bk-name is-dir" x-text="f.name + '/'"></button><span x-show="!f.dir" class="bk-name" x-text="f.name"></span>
+        <span class="bk-dim" x-text="f.dir ? '' : size(f.bytes)"></span><span class="bk-dim bk-when" x-text="when(f.mtime)"></span>
+        <a :href="download(f.key)" class="{{template "bk_btn_ghost"}}" :aria-label="'Download ' + f.name">Download</a>
+      </div></template></div>
+      <button type="button" x-show="folder.count > folder.limit" @click="folder.limit += 500" class="{{template "bk_btn"}} mt-4">Show more</button>
+    </div></template>
+
+    <template x-if="['database', 'mailbox', 'dns', 'vhost'].includes(kind)"><div>
+      <p x-show="!rows().length" class="{{template "bk_note"}}">There is nothing of this kind in the backup.</p>
+      <label x-show="rows().length > 1" class="bk-line"><input type="checkbox" :checked="rows().every(f => has(f.key))" @change="all($event.target.checked)"><span class="bk-name">Choose all</span></label>
+      <div class="bk-rows"><template x-for="f in rows()" :key="f.key"><div class="bk-line">
+        <input type="checkbox" :checked="has(f.key)" @change="toggle(f.key)" :aria-label="'Choose ' + f.name"><span class="bk-name" x-text="f.name"></span><span class="bk-dim" x-text="f.note"></span>
+        <a :href="download(f.key)" class="{{template "bk_btn_ghost"}}" :aria-label="'Download ' + f.name">Download</a>
+      </div></template></div></div></template>
+
+    <template x-if="kind === 'crons'"><p class="{{template "bk_note"}}">All cron jobs of the account are replaced with the ones in this backup. <a :href="download()" class="text-blue-500 hover:underline hover:underline-offset-4">Download them</a> to look first.</p></template>
+    <template x-if="kind === 'all'"><p class="{{template "bk_note"}}">Brings back everything in this backup: <span x-text="contents(open).toLowerCase()"></span>. Websites can be down for a moment.</p></template>
+
+    <div class="bk-restore" x-show="ready()">
+      <fieldset x-show="['files', 'mailbox', 'all'].includes(kind)"><legend class="sr-only">How to restore</legend>
+        <label class="bk-check"><input type="radio" name="mode" value="overwrite" x-model="mode"><span><b>Put back what is in the backup</b><small>Files added after the backup stay.</small></span></label>
+        <label class="bk-check"><input type="radio" name="mode" value="exact" x-model="mode"><span><b>Make it exactly like the backup</b><small>Anything added after the backup is deleted.</small></span></label>
+      </fieldset>
+      <button type="button" @click="restore()" :disabled="a.running || busy" class="{{template "bk_btn_main"}}" x-text="restoreLabel()"></button>
+      <p x-show="a.running" class="{{template "bk_help"}}">Something is running for this account, wait until it is done.</p>
+    </div>
+  </div></template>
+</div>
+
+<div data-panel="history" x-show="view === 'history'" {{if ne .Tab "history"}}x-cloak{{end}} class="px-4 py-6 sm:px-6 lg:px-8">
+  <h2 class="bk-h">History</h2>
+  <p x-show="log && !log.length" class="{{template "bk_note"}}">Nothing has run yet.</p>
+  <p x-show="logError" role="alert" class="mt-2 text-sm text-red-600 dark:text-red-500" x-text="logError"></p>
+  <div class="bk-rows"><template x-for="(l, i) in log || []" :key="i + l.time"><details class="bk-log"><summary><i class="br-dot" :class="{ ok: 'is-done', failed: 'is-failed', running: 'is-running', warning: 'is-warning', cancelled: 'is-warning' }[l.status]"></i><b x-text="action(l.action)"></b><span class="bk-dim" x-text="l.detail"></span><span class="bk-dim" x-text="lasted(l.duration)"></span><time class="bk-dim" x-text="when(l.time)"></time></summary><pre tabindex="0" x-text="l.log || 'There is no log.'"></pre></details></template></div>
+  <button type="button" x-show="log && log.length >= lines && lines < 1000" @click="lines = Math.min(1000, lines * 4); loadLog()" class="{{template "bk_btn"}} mt-4">Show more</button>
+</div>
+
+<div data-panel="storage" x-show="view === 'storage'" {{if ne .Tab "storage"}}x-cloak{{end}} class="px-4 py-6 sm:px-6 lg:px-8">
+  <h2 class="bk-h">Storage</h2>
+  <dl class="bk-stats"><template x-for="s in stats" :key="s[0]"><div><dt x-text="s[0]"></dt><dd x-text="s[1]"></dd></div></template></dl>
+  <p x-show="statsError" role="alert" class="mt-2 text-sm text-red-600 dark:text-red-500" x-text="statsError"></p>
+  <div class="bk-rows mt-6">
+    <div class="bk-job"><div><b>Check</b><p>Reads a part of the backups to see if they are damaged.</p></div><button type="button" @click="act('check')" :disabled="a.running" class="{{template "bk_btn"}}">Check now</button></div>
+    <div class="bk-job"><div><b>Free up space</b><p>Deletes backups past their time and frees the space they took.</p></div><button type="button" @click="act('prune')" :disabled="a.running" class="{{template "bk_btn"}}">Clean up now</button></div>
+    <div class="bk-job"><div><b>Read the list again</b><p>Use it when backups are missing from the list.</p></div><button type="button" @click="act('reindex')" :disabled="a.running" class="{{template "bk_btn"}}">Read again</button></div>
+    <div class="bk-job"><div><b>Unlock</b><p>Use it when a backup was cut off and new ones say the storage is locked.</p></div><button type="button" @click="act('unlock')" :disabled="a.running" class="{{template "bk_btn"}}">Unlock</button></div>
+    {{if not .IsReseller}}<div class="bk-job"><div><b>Encryption key</b><p>These backups can't be opened without it. Keep a copy outside of the server.</p></div><button type="button" @click="exportKey()" class="{{template "bk_btn"}}">Download the key</button></div>{{end}}
+  </div>
+</div>
+</div>
+</div>
+</main>
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

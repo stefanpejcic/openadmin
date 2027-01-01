@@ -69,7 +69,7 @@ func TestDiffSkipsOtherGroupsAndMarksPinned(t *testing.T) {
 func TestApplyRefusesKeysOutsideTheAllowlist(t *testing.T) {
 	Dir = t.TempDir()
 	for _, key := range []string{"file:/root/.ssh/authorized_keys", "openpanel:LICENSE.key"} {
-		if err := applyChanges([]Change{{Key: key, New: "evil"}}, nil); err == nil {
+		if err := new(Manager).applyChanges([]Change{{Key: key, New: "evil"}}, nil); err == nil {
 			t.Fatalf("applyChanges accepted %q", key)
 		}
 	}
@@ -188,7 +188,7 @@ func TestPromotionMovesKeyAndOtherSlavesKeepTrusting(t *testing.T) {
 	master, slave := slavePair(t)
 	slave.Licensed = func() bool { return true }
 	raw, _ := json.Marshal(promoteArgs{Seed: master.state.SeedHex, SelfURL: "https://new:2087", Nodes: []Node{{ID: "old"}}})
-	if err := slave.acceptPromotion(raw); err != nil {
+	if _, err := slave.acceptPromotion(raw); err != nil {
 		t.Fatal(err)
 	}
 	st := slave.State()
@@ -211,7 +211,7 @@ func TestPromotionNeedsLicense(t *testing.T) {
 	master, slave := slavePair(t)
 	slave.Licensed = func() bool { return false }
 	raw, _ := json.Marshal(promoteArgs{Seed: master.state.SeedHex, SelfURL: "https://new:2087"})
-	if err := slave.acceptPromotion(raw); err == nil {
+	if _, err := slave.acceptPromotion(raw); err == nil {
 		t.Fatal("promoted without a license")
 	}
 }

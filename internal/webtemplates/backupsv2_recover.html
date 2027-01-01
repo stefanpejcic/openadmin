@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+<script src="{{asset "/static/dist/js/backups.js"}}"></script>
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+  <header>
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div class="grow">
+        <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Recover accounts</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-500">Makes the accounts of a server that is gone on another one, from their newest backup.</p>
+      </div>
+      <div class="flex flex-none items-center gap-2"><a href="/backups/accounts" class="{{template "bk_btn"}}">All accounts</a></div>
+    </div>
+  </header>
+</div>
+
+{{if .Servers}}
+<form method="GET" action="/backups/recover" class="flex px-4 sm:px-6 lg:px-8 pt-3">
+  <select name="server" onchange="this.form.submit()" aria-label="Server to recover" class="filter-select block">
+    {{if not .Server}}<option value="">Choose a server</option>{{end}}
+    {{range .Servers}}<option value="{{.ID}}" {{if $.Server}}{{if eq $.Server.ID .ID}}selected{{end}}{{end}}>{{.Name}}{{if .Online}} (online){{else if .Removed}} (removed){{else}} (not answering){{end}}</option>{{end}}
+  </select>
+</form>
+{{end}}
+
+{{with .Server}}
+<div x-data="bkRecover('{{jsq .ID}}', '{{jsq .Name}}', false)">
+  <div class="bk-notices">
+    {{if .Online}}<div class="bk-notice"><p><b>{{.Name}}</b> is online, so there is nothing to recover. Move its accounts under Multi-server instead.</p></div>
+    {{else}}<div role="alert" class="bk-notice is-bad"><p><b>{{.Name}}</b> last answered on <span x-text="when({{.SeenAt.Unix}})"></span>. Turn it off or make sure it is gone before you go on. A server that is only cut off from this one still makes backups.{{if .Removed}} It was removed from the cluster, so its backups can't be stopped if it comes back.{{end}}</p></div>{{end}}
+  </div>
+  {{if .Accounts}}
+  <div class="relative overflow-x-auto mt-3">
+    <table id="lost_accounts" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+      <thead><tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
+        <th scope="col" class="{{template "bk_th"}}"><input type="checkbox" class="h-4 w-4" aria-label="Choose all accounts" @change="all($event.target.checked)" {{if .Online}}disabled{{end}}></th>
+        <th scope="col" class="{{template "bk_th"}}">Account</th><th scope="col" class="{{template "bk_th"}}">Last good backup</th><th scope="col" class="{{template "bk_th"}}">Backups</th><th scope="col" class="{{template "bk_th"}}">Size</th><th scope="col" class="{{template "bk_th"}}">Plan</th>
+      </tr></thead>
+      <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+        {{range .Accounts}}<tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60">
+          <td class="{{template "bk_td"}}"><input type="checkbox" class="bk-lost h-4 w-4" value="{{.Account}}" x-model="picked" aria-label="Recover {{.Account}}" {{if or .Blocked $.Server.Online}}disabled{{end}}></td>
+          <td class="{{template "bk_td"}}"><span class="font-medium text-gray-900 dark:text-gray-50">{{.Account}}</span>{{if .Blocked}}<small class="bk-sub">{{.Blocked}}</small>{{else if .Owner}}<small class="bk-sub">{{.Owner}}</small>{{end}}</td>
+          <td class="{{template "bk_td"}} tabular-nums" x-text="when('{{jsq .LastOK}}') || '—'"></td>
+          <td class="{{template "bk_td"}} tabular-nums">{{.Snapshots}}</td>
+          <td class="{{template "bk_td"}} tabular-nums" x-text="size({{.Bytes}})"></td>
+          <td class="{{template "bk_td"}}">{{.Plan}}</td>
+        </tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{if not .Online}}
+  <div class="bk-lost-bar">
+    <div><label for="recover_to" class="{{template "bk_label"}}">Recover to</label><select id="recover_to" x-model="to" x-ref="to" class="{{template "bk_select"}}"><option value="">Choose a server</option>{{range $.Targets}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>
+    <div x-show="picked.length === 1" x-cloak><label for="recover_as" class="{{template "bk_label"}}">New name <span class="font-normal text-gray-500">(optional)</span></label><input id="recover_as" x-model="as" maxlength="20" autocomplete="off" spellcheck="false" placeholder="When the old one is taken" class="{{template "bk_input"}}"></div>
+    <button type="button" @click="start($refs.to)" :disabled="busy || !to || !picked.length" class="{{template "bk_btn_main"}}">Recover</button>
+  </div>
+  {{end}}
+  {{else}}<p class="px-4 sm:px-6 lg:px-8 py-6 text-sm text-gray-500 dark:text-gray-500">No account of this server was backed up yet.</p>{{end}}
+</div>
+{{else}}
+<div class="mx-4 mt-3 rounded-md border border-dashed border-gray-300 px-6 py-8 text-center sm:mx-6 lg:mx-8 dark:border-gray-800">
+  <p class="text-sm font-medium text-gray-900 dark:text-gray-50">{{if .Servers}}Every server answers{{else}}Nothing to recover from yet{{end}}</p><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">{{if .Servers}}When one of them is gone, its accounts show up here.{{else}}The master keeps what it needs from every server after the first backup.{{end}}</p>
+</div>
+{{end}}
+
+{{if .Recoveries}}
+<div class="pt-6" x-data="bkRecover('', '', true)">
+  <h2 class="{{template "bk_h2"}} px-4 sm:px-6 lg:px-8 pb-3">Recovered accounts</h2>
+  <div class="relative overflow-x-auto">
+    <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+      <thead><tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800"><th scope="col" class="{{template "bk_th"}}">Account</th><th scope="col" class="{{template "bk_th"}}">From</th><th scope="col" class="{{template "bk_th"}}">To</th><th scope="col" class="{{template "bk_th"}}">State</th><th scope="col" class="{{template "bk_th"}}">Started</th></tr></thead>
+      <tbody data-refresh="recoveries" class="divide-y divide-gray-200 dark:divide-gray-800">
+        {{range .Recoveries}}{{$open := or (eq .Status "queued") (eq .Status "running")}}<tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8" {{if $open}}data-recovery="open"{{end}}>
+          <td class="{{template "bk_td"}}"><span class="font-medium text-gray-900 dark:text-gray-50">{{.Account}}</span>{{if .As}}<small class="bk-sub">now {{.As}}</small>{{end}}</td>
+          <td class="{{template "bk_td"}}">{{.FromName}}</td><td class="{{template "bk_td"}}">{{.ToName}}</td>
+          <td class="{{template "bk_td"}} bk-wrap"><span class="bk-state"><i class="br-dot {{if eq .Status "done"}}is-done{{else if eq .Status "failed"}}is-failed{{else if eq .Status "running"}}is-running{{end}}"></i>{{if eq .Status "done"}}Recovered{{else if eq .Status "failed"}}Failed{{else if eq .Status "running"}}Being recovered{{else}}Waiting{{end}}</span>
+            {{with .Error}}<small class="bk-sub bk-err bk-wrap">{{.}}</small>{{end}}{{with .Note}}<small class="bk-sub bk-wrap">{{.}}</small>{{end}}
+            {{if eq .Stop "done"}}<small class="bk-sub bk-wrap">{{.FromName}} is back, its backups of this account are stopped. Delete the old copy there.</small>{{end}}</td>
+          <td class="{{template "bk_td"}} tabular-nums">{{.StartedAt.Local.Format "02.01.2006 15:04"}}</td>
+        </tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+</main>
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

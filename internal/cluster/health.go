@@ -346,12 +346,15 @@ func transferRC(job string) string { return filepath.Join(Dir, "jobs", job+".rc"
 
 // handleAction is everything the master can ask a server to do, the master runs the same code for itself
 func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) {
+	if out, ok, err := m.backupsAction(action, raw); ok {
+		return out, err
+	}
 	switch action {
 	case "status":
 		m.applyStatusArgs(raw)
 		return m.localHealth(), nil
 	case "promote":
-		return map[string]bool{"ok": true}, m.acceptPromotion(raw)
+		return m.acceptPromotion(raw)
 	case "update_start":
 		return map[string]bool{"ok": true}, startUpdate()
 	case "plan_name":

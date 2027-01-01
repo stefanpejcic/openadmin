@@ -2210,6 +2210,445 @@
                     "success": true,
                     "message": "Saved. 2 account(s) updated."
                 }
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/servers",
+                "auth": "RequireAPIAdmin",
+                "description": "Account backups of every server in the cluster. state is ok, unreachable, older (no account backups in that version), paused or error, accounts is empty for anything but ok. An unreachable server has known_accounts and seen_at from the last time it answered. Only on the master of a cluster.",
+                "response": {
+                    "servers": [
+                        {
+                            "id": "local",
+                            "name": "server1.example.com",
+                            "state": "ok",
+                            "accounts": [
+                                {
+                                    "username": "alice",
+                                    "context": "alice",
+                                    "owner": "",
+                                    "source": "admin",
+                                    "enabled": true,
+                                    "paused": false,
+                                    "running": false,
+                                    "last_run": "2027-01-01T03:00:00Z",
+                                    "last_ok": "2027-01-01T03:02:10Z",
+                                    "last_error": "",
+                                    "snapshots": 14,
+                                    "repo_bytes": 734003200,
+                                    "old_backups": false,
+                                    "state": "ok",
+                                    "moved": false
+                                }
+                            ]
+                        },
+                        {
+                            "id": "a1b2c3",
+                            "name": "server2.example.com",
+                            "state": "unreachable",
+                            "seen_at": "2027-01-01T02:50:00Z",
+                            "known_accounts": 12,
+                            "accounts": []
+                        }
+                    ]
+                }
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/recover",
+                "auth": "RequireAPISuperAdmin",
+                "description": "Servers the master can recover accounts of, where to, and recoveries so far. blocked says why an account can't be recovered. Keys and passwords are never in the answer. Only on the master of a cluster.",
+                "response": {
+                    "servers": [
+                        {
+                            "id": "a1b2c3",
+                            "name": "server2.example.com",
+                            "seen_at": "2027-01-01T02:50:00Z",
+                            "online": false,
+                            "accounts": [
+                                {
+                                    "account": "bob",
+                                    "context": "bob",
+                                    "owner": "",
+                                    "plan": "basic",
+                                    "last_ok": "2027-01-01T03:02:10Z",
+                                    "snapshots": 14,
+                                    "bytes": 734003200
+                                }
+                            ]
+                        }
+                    ],
+                    "targets": [
+                        {
+                            "id": "local",
+                            "name": "server1.example.com"
+                        }
+                    ],
+                    "recoveries": [
+                        {
+                            "id": "0123456789abcdef",
+                            "account": "bob",
+                            "context": "bob",
+                            "from": "a1b2c3",
+                            "from_name": "server2.example.com",
+                            "to": "local",
+                            "to_name": "server1.example.com",
+                            "status": "running",
+                            "started_at": "2027-01-01T08:00:00Z",
+                            "stop": "wanted"
+                        }
+                    ]
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/recover",
+                "auth": "RequireAPISuperAdmin",
+                "description": "Makes accounts of a server that is gone on another one, from their newest backup. confirm has to be the name of the server that is gone. Refused while anything at its address still answers. as gives an account a new name and snapshot picks an older backup, both only with one account. It runs in the background, follow it with GET /api/backups/recover. If the old server comes back, its backups of these accounts are stopped. Only on the master of a cluster.",
+                "body": {
+                    "server": "a1b2c3",
+                    "to": "local",
+                    "accounts": [
+                        "bob"
+                    ],
+                    "as": "",
+                    "snapshot": "",
+                    "confirm": "server2.example.com"
+                },
+                "response": {
+                    "success": true,
+                    "message": "Recovery started, the accounts are made one after another."
+                }
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/accounts",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Incremental backups of every account: last good backup, last error, size, number of backups, whose settings apply (admin, reseller or none) and state (ok, failed, running, waiting, nowhere, paused, moved or off). moved is true when another server makes the backups of this account now. A reseller gets only their own accounts. last_run and last_ok are null when it never happened, progress is there while something runs.",
+                "response": [
+                    {
+                        "username": "alice",
+                        "context": "alice",
+                        "owner": "",
+                        "source": "admin",
+                        "enabled": true,
+                        "paused": false,
+                        "running": false,
+                        "last_run": "2027-01-01T03:00:00Z",
+                        "last_ok": "2027-01-01T03:02:10Z",
+                        "last_error": "",
+                        "snapshots": 14,
+                        "repo_bytes": 734003200,
+                        "old_backups": false,
+                        "state": "ok",
+                        "moved": false
+                    }
+                ]
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/accounts",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Does one action for many accounts. action is enable, disable, run, cancel, pause or resume. run backs the accounts up in the background, one after another. An account the token may not touch fails with Account not found, the others still go through.",
+                "body": {
+                    "action": "run",
+                    "accounts": [
+                        "alice",
+                        "bob"
+                    ]
+                },
+                "response": {
+                    "success": true,
+                    "results": [
+                        {
+                            "item": "alice",
+                            "ok": true,
+                            "message": "Backup started."
+                        }
+                    ]
+                }
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/accounts/{username}",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "The backup state of one account, the same fields as in the list.",
+                "response": {
+                    "username": "alice",
+                    "context": "alice",
+                    "owner": "",
+                    "source": "admin",
+                    "enabled": true,
+                    "paused": false,
+                    "running": false,
+                    "last_run": "2027-01-01T03:00:00Z",
+                    "last_ok": "2027-01-01T03:02:10Z",
+                    "last_error": "",
+                    "snapshots": 14,
+                    "repo_bytes": 734003200,
+                    "old_backups": false,
+                    "state": "ok"
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/accounts/{username}/{action}",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "action is enable, disable, run, cancel, pause, resume, check, prune, unlock or reindex. run, check, prune and reindex go on in the background, their result is in the log. prune also deletes backups past their time.",
+                "response": {
+                    "success": true,
+                    "message": "Backup started."
+                }
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/accounts/{username}/snapshots",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "The backups of an account with what is in them. incomplete means that a database could not be saved in that backup.",
+                "response": [
+                    {
+                        "id": "0123abcd",
+                        "time": "2027-01-01T03:00:00Z",
+                        "bytes": 734003200,
+                        "added_bytes": 1048576,
+                        "files": 5210,
+                        "duration": 130,
+                        "types": [
+                            "files",
+                            "databases",
+                            "emails",
+                            "dns",
+                            "vhosts",
+                            "crons"
+                        ],
+                        "databases": [
+                            {
+                                "name": "shop",
+                                "engine": "mysql",
+                                "bytes": 2097152
+                            }
+                        ],
+                        "mailboxes": [
+                            {
+                                "name": "info@example.com",
+                                "bytes": 1048576,
+                                "messages": 120
+                            }
+                        ],
+                        "domains": [
+                            "example.com"
+                        ],
+                        "incomplete": false
+                    }
+                ]
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/accounts/{username}/files",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "One folder inside a backup. Query: snapshot, and path (default /html, where the website files are).",
+                "response": {
+                    "dirs": [
+                        {
+                            "name": "wp-content"
+                        }
+                    ],
+                    "files": [
+                        {
+                            "name": "index.php",
+                            "bytes": 405,
+                            "mtime": "2026-12-30T10:00:00Z"
+                        }
+                    ]
+                }
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/accounts/{username}/download",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "Downloads one item of a backup, a file as it is and a folder or mailbox as tar.gz. Query: snapshot, type (files, database, mailbox, dns, vhost or crons) and item (not for crons)."
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/accounts/{username}/stats",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "Numbers about the backup storage of an account.",
+                "response": {
+                    "total_size": 1048576,
+                    "total_uncompressed_size": 2097152,
+                    "snapshots_count": 14,
+                    "last_check": "2026-12-28T03:00:00Z",
+                    "last_prune": "2026-12-28T03:10:00Z",
+                    "folder": "alice-abc"
+                }
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/accounts/{username}/log",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "What was done for an account, newest first: backups, restores, checks and clean-ups with their log. Query: lines (1-1000, default 50).",
+                "response": [
+                    {
+                        "time": "2027-01-01T03:00:00Z",
+                        "action": "backup",
+                        "status": "ok",
+                        "duration": 130,
+                        "detail": "",
+                        "log": "..."
+                    }
+                ]
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/accounts/{username}/restore",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "Restores from a backup in the background. type is files, database, mailbox, dns, vhost, crons or all. items is needed for all but crons and all, files are full paths like /html/example.com. mode overwrite (default) keeps files added later, exact deletes them. confirm has to be the username for type all and for mode exact.",
+                "body": {
+                    "snapshot": "0123abcd",
+                    "type": "files",
+                    "items": [
+                        "/html/example.com"
+                    ],
+                    "mode": "overwrite"
+                },
+                "response": {
+                    "success": true,
+                    "message": "Restore started, the result shows in the history."
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/accounts/{username}/delete",
+                "auth": "RequireAPIOwnerOrAdmin",
+                "description": "Deletes one backup.",
+                "body": {
+                    "snapshot": "0123abcd"
+                },
+                "response": {
+                    "success": true,
+                    "message": "Backup deleted."
+                }
+            },
+            {
+                "method": "GET",
+                "path": "/api/backups/settings",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Settings of the incremental backups. An administrator gets the server's, a reseller gets their own. Saved passwords come back as ********. For a reseller enabled false means that the administrator's settings are used. needs holds ssh_key when the settings were copied from a server that used a password: set up the key before you turn backups on.",
+                "response": {
+                    "enabled": true,
+                    "destination": {
+                        "type": "s3",
+                        "values": {
+                            "AWS_S3_BUCKET_NAME": "backups",
+                            "AWS_ENDPOINT": "s3.example.com",
+                            "AWS_ACCESS_KEY_ID": "AKIAEXAMPLE",
+                            "AWS_SECRET_ACCESS_KEY": "********"
+                        }
+                    },
+                    "schedule": "0 3 * * *",
+                    "retention": {
+                        "mode": "days",
+                        "days": 14
+                    }
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/settings",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Saves the settings. What is left out stays as it is, and ******** keeps the saved password. An empty value removes it. Resellers can't use the local destination, private addresses or the cpu, memory and parallel limits.",
+                "body": {
+                    "enabled": true,
+                    "destination": {
+                        "type": "s3",
+                        "values": {
+                            "AWS_S3_BUCKET_NAME": "backups",
+                            "AWS_ENDPOINT": "s3.example.com",
+                            "AWS_ACCESS_KEY_ID": "AKIAEXAMPLE",
+                            "AWS_SECRET_ACCESS_KEY": "********"
+                        }
+                    },
+                    "schedule": "0 3 * * *",
+                    "retention": {
+                        "mode": "days",
+                        "days": 14
+                    }
+                },
+                "response": {
+                    "success": true,
+                    "message": "Backup settings saved."
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/settings/test",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Connects to a destination without saving anything. Takes the same body as saving, without one it tests the saved settings.",
+                "body": {
+                    "enabled": true,
+                    "destination": {
+                        "type": "s3",
+                        "values": {
+                            "AWS_S3_BUCKET_NAME": "backups",
+                            "AWS_ENDPOINT": "s3.example.com",
+                            "AWS_ACCESS_KEY_ID": "AKIAEXAMPLE",
+                            "AWS_SECRET_ACCESS_KEY": "********"
+                        }
+                    },
+                    "schedule": "0 3 * * *",
+                    "retention": {
+                        "mode": "days",
+                        "days": 14
+                    }
+                },
+                "response": {
+                    "success": true,
+                    "message": "The connection works."
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/settings/host-key",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Reads the SSH host key of a backup server for SSH_HOST_PUBLIC_KEY. Compare it with the server's own before you save it.",
+                "body": {
+                    "host": "backup.example.com",
+                    "port": "22"
+                },
+                "response": {
+                    "key": "ssh-ed25519 AAAA..."
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/settings/ssh-key",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "The public key that the backup server has to know, for the ssh destination. A key pair is made when there is none. The private key is never returned.",
+                "response": {
+                    "public_key": "ssh-ed25519 AAAA... backups"
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/settings/ssh-install",
+                "auth": "RequireAPIAdminOrReseller",
+                "description": "Logs in to the backup server of the saved settings once with this password, adds the public key and checks that the login with the key works. The password is not stored.",
+                "body": {
+                    "password": "..."
+                },
+                "response": {
+                    "success": true,
+                    "message": "The key is installed and the login with it works."
+                }
+            },
+            {
+                "method": "POST",
+                "path": "/api/backups/keys/export",
+                "auth": "RequireAPIAdmin",
+                "description": "Downloads the encryption keys of every account, or of one with account. Backups can't be opened without their key, so keep the file outside of the server.",
+                "body": {
+                    "account": "alice"
+                }
             }
         ]
     },
@@ -2688,7 +3127,7 @@
                 "method": "POST",
                 "path": "/api/server/cluster/sync",
                 "auth": "RequireAPISuperAdmin",
-                "description": "Pushes the master's settings to the chosen servers. nodes is a list of server ids, group_secrets and group_ns add the secrets and nameservers groups. Needs an Enterprise license. Errors come back as {\"error\": \"...\"} with status 400.",
+                "description": "Pushes the master's settings to the chosen servers. nodes is a list of server ids, group_secrets, group_ns and group_backups add the secrets, the nameservers and the account backup settings with their destination. Needs an Enterprise license. Errors come back as {\"error\": \"...\"} with status 400.",
                 "body": {
                     "nodes": [
                         "a1b2c3"
@@ -2705,7 +3144,7 @@
                 "method": "POST",
                 "path": "/api/server/cluster/pull",
                 "auth": "RequireAPISuperAdmin",
-                "description": "On a slave, pulls the settings from the master now. group_secrets and group_ns add those groups.",
+                "description": "On a slave, pulls the settings from the master now. group_secrets, group_ns and group_backups add those groups.",
                 "body": {
                     "group_secrets": true
                 },
@@ -2718,7 +3157,7 @@
                 "method": "POST",
                 "path": "/api/server/cluster/settings",
                 "auth": "RequireAPISuperAdmin",
-                "description": "On a slave, sets how it syncs. mode is manual or follow (applies every push from the master), pinned is one setting key per line that is never overwritten, group_secrets and group_ns pick the groups to take. Errors come back as {\"error\": \"...\"} with status 400.",
+                "description": "On a slave, sets how it syncs. mode is manual or follow (applies every push from the master), pinned is one setting key per line that is never overwritten, group_secrets, group_ns and group_backups pick the groups to take. Errors come back as {\"error\": \"...\"} with status 400.",
                 "body": {
                     "mode": "follow",
                     "pinned": "openpanel.config:brand_name",

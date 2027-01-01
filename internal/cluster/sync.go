@@ -79,6 +79,9 @@ func classify(key string) string {
 	if key == imunifyIgnoreKey || isImunifySetting(key) {
 		return GroupCore
 	}
+	if isBackupsSetting(key) {
+		return GroupBackups
+	}
 	if path, ok := strings.CutPrefix(key, filePrefix); ok {
 		if filepath.Clean(path) != path {
 			return ""
@@ -154,6 +157,7 @@ func BuildSnapshot() (*Snapshot, error) {
 	if settings, ok := imunifySettingValues(); ok {
 		maps.Copy(values, settings)
 	}
+	maps.Copy(values, backupsValues())
 	return &Snapshot{Rev: snapshotRev(values), Values: values}, nil
 }
 
@@ -213,6 +217,9 @@ func masked(changes []Change) []Change {
 			if c.New != "" {
 				c.New = "********"
 			}
+		}
+		if c.Group == GroupBackups {
+			maskBackups(c)
 		}
 		if strings.HasPrefix(c.Key, filePrefix) {
 			c.Old = fmt.Sprintf("(%d bytes)", len(c.Old))
@@ -330,7 +337,7 @@ func (m *Manager) Pull(groups []string) (SyncResult, error) {
 	rev, failed, listFailed := followRev(remote.Rev), "", false
 	if len(apply) > 0 {
 		var ie imunifyError
-		if err := applyChanges(apply, st.FromMaster); errors.As(err, &ie) {
+		if err := m.applyChanges(apply, st.FromMaster); errors.As(err, &ie) {
 			res.Applied -= ie.failed
 			rev, failed, listFailed = "", ", "+ie.Error(), ie.list != nil
 		} else if err != nil {
@@ -376,7 +383,7 @@ func (m *Manager) recordSync(rev string, cause error) error {
 func backupDir() string { return filepath.Join(Dir, "backups") }
 
 // backup copies every file a change touches, a file that didn't exist yet is listed so rollback removes it
-func backup(paths []string, imunify *imunifyBackup, before map[string][]string) error {
+func backup(paths []string, imunify *imunifyBackup, before map[string][]string, backups bool) error {
 	dir := filepath.Join(backupDir(), time.Now().Format("20060102-150405.000"))
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -410,6 +417,11 @@ func backup(paths []string, imunify *imunifyBackup, before map[string][]string) 
 			return err
 		}
 	}
+	if backups {
+		if err := writeJSONFile(filepath.Join(dir, backupsBackupName), backupsValues()); err != nil {
+			return err
+		}
+	}
 	entries, err := os.ReadDir(backupDir())
 	if err == nil && len(entries) > keepBackup {
 		for _, e := range entries[:len(entries)-keepBackup] {
@@ -420,10 +432,11 @@ func backup(paths []string, imunify *imunifyBackup, before map[string][]string) 
 }
 
 // applyChanges writes the changes, before is what the master owned in the merged lists until now, undo needs it
-func applyChanges(changes []Change, before map[string][]string) error {
+func (m *Manager) applyChanges(changes []Change, before map[string][]string) error {
 	touched := map[string]bool{}
 	var ignored *Change
 	was, settings := map[string]string{}, map[string]string{}
+	backups := map[string]string{}
 	for _, c := range changes {
 		if classify(c.Key) == "" {
 			return fmt.Errorf("refusing to sync %q", c.Key)
@@ -434,6 +447,10 @@ func applyChanges(changes []Change, before map[string][]string) error {
 		}
 		if isImunifySetting(c.Key) {
 			was[c.Key], settings[c.Key] = c.Old, c.New
+			continue
+		}
+		if isBackupsSetting(c.Key) {
+			backups[c.Key] = c.New
 			continue
 		}
 		if path, ok := strings.CutPrefix(c.Key, filePrefix); ok {
@@ -454,13 +471,13 @@ func applyChanges(changes []Change, before map[string][]string) error {
 			imunify.Old, imunify.New = ignored.Old, ignored.New
 		}
 	}
-	if err := backup(paths, imunify, before); err != nil {
+	if err := backup(paths, imunify, before, len(backups) > 0); err != nil {
 		return fmt.Errorf("could not back up current settings: %w", err)
 	}
 
 	loaded := map[string]config.Data{}
 	for _, c := range changes {
-		if c.Key == imunifyIgnoreKey || isImunifySetting(c.Key) {
+		if c.Key == imunifyIgnoreKey || isImunifySetting(c.Key) || isBackupsSetting(c.Key) {
 			continue
 		}
 		if path, ok := strings.CutPrefix(c.Key, filePrefix); ok {
@@ -494,6 +511,11 @@ func applyChanges(changes []Change, before map[string][]string) error {
 	if len(settings) > 0 {
 		if ie.settings = changeImunifySettings(settings); ie.settings != nil {
 			ie.failed += len(settings)
+		}
+	}
+	if len(backups) > 0 {
+		if ie.backups = m.changeBackups(backups); ie.backups != nil {
+			ie.failed += len(backups)
 		}
 	}
 	if ie.failed > 0 {
@@ -536,7 +558,7 @@ func (m *Manager) Rollback() (name, services string, err error) {
 			}
 		}
 	}
-	listErr := undoImunify(latest)
+	listErr := errors.Join(undoImunify(latest), m.undoBackups(latest))
 	var fromMaster map[string][]string
 	raw, ownedErr := os.ReadFile(filepath.Join(latest, fromMasterName))
 	if ownedErr == nil {
@@ -629,16 +651,20 @@ func (m *Manager) SetSlaveSettings(mode string, pinned, groups []string) error {
 // RunBackground keeps node health fresh on a master and pulls settings on a slave in follow mode
 func (m *Manager) RunBackground() {
 	go func() {
-		lastFollow := time.Time{}
+		lastFollow, stopsChecked := time.Time{}, false
 		for !m.retired.Load() {
 			st := m.State()
 			switch st.Role {
 			case RoleMaster:
 				if m.IsMaster() {
 					m.refreshHealth()
+					m.backupsTick()
 					m.syncWaitingMoves()
 				}
 			case RoleSlave:
+				if !stopsChecked {
+					stopsChecked = m.checkStopped()
+				}
 				if st.Mode == ModeFollow && time.Since(lastFollow) >= followPoll {
 					lastFollow = time.Now()
 					if remote, err := m.fetchMasterSnapshot(); err == nil && followRev(remote.Rev) != st.LastRev {

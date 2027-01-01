@@ -79,7 +79,7 @@ func isImunifySetting(key string) bool {
 }
 
 func isPinned(pinned []string, key string) bool {
-	return hasString(pinned, key) || (isImunifySetting(key) && hasString(pinned, imunifySettingsPin))
+	return hasString(pinned, key) || (isImunifySetting(key) && hasString(pinned, imunifySettingsPin)) || (isBackupsSetting(key) && hasString(pinned, backupsPin))
 }
 
 // parse turns the text of a value into what the agent takes, an error for anything a master shouldn't send

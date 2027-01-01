@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+<script src="{{asset "/static/dist/js/backups.js"}}"></script>
+<script>window.bkSettingsData = {{.Settings}};</script>
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+  <header>
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div class="grow">
+        <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Backup settings</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-500">{{if .IsReseller}}How the accounts you own are backed up.{{else}}Used for every account, except those of resellers with their own settings.{{end}}</p>
+      </div>
+      <div class="flex flex-none items-center gap-2"><a href="/backups/accounts" class="{{template "bk_btn"}}">Account backups</a></div>
+    </div>
+  </header>
+</div>
+
+{{template "bk_problem" .Problem}}
+{{if not .Problem}}
+<form novalidate data-warn-unsaved x-data="bkSettings({{.IsReseller}})" @submit.prevent="save()" x-ref="form" autocomplete="off">
+<div class="px-4 py-6 sm:px-6 lg:px-8">
+{{template "section_menu"}}
+<div class="max-w-7xl">
+{{if .IsReseller}}<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="whose">Whose settings</h2><p class="{{template "bk_note"}}">Your accounts can use the administrator's storage or your own.</p></div>
+    <div class="lg:col-span-2"><div class="bk-checks bk-one"><label class="bk-check"><input type="radio" name="whose" :value="false" :checked="!s.enabled" @change="s.enabled = false"><span><b>Use the administrator's settings</b><small>Nothing to set up. Your own settings below are kept for later.</small></span></label><label class="bk-check"><input type="radio" name="whose" :value="true" :checked="s.enabled" @change="s.enabled = true"><span><b>Use my own settings</b><small>Backups go to your storage, on your schedule.</small></span></label></div></div>
+  </div>
+</section>
+<hr class="{{template "bk_hr"}}">
+{{else}}<div class="bk-import" role="status" x-show="copied && !needsKey()" x-cloak><div><b>Account backups are off</b><p>These settings were copied from the current backups. Check them, then turn account backups on.</p></div><button type="button" @click="s.enabled = true; $nextTick(() => save())" :disabled="busy" class="{{template "bk_btn_main"}}">Turn on and save</button></div>{{end}}
+<div class="bk-import" role="status" x-show="needsKey()" x-cloak><div><b>One step is left: the SSH key</b><p>These settings were copied from a server that used a password. Backups now log in with a key, so they can't be turned on until the key is set up.</p></div><button type="button" @click="toKey()" class="{{template "bk_btn_main"}}">Set up the key</button></div>
+<div {{if .IsReseller}}x-show="s.enabled"{{end}}>
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="destination">Destination</h2><p class="{{template "bk_note"}}">Where backups go. They are encrypted before they leave the server.</p></div>
+    <div class="lg:col-span-2"><div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
+<div class="col-span-full sm:col-span-3"><label for="dest" class="{{template "bk_label"}}">Where to keep backups</label>
+<select id="dest" x-model="s.destination.type" class="{{template "bk_select"}}"><option value="">Choose…</option>{{range .Destinations}}<option value="{{.Type}}">{{.Label}}</option>{{end}}</select></div></div>
+{{range .Destinations}}<template x-if="s.destination.type === '{{.Type}}'"><div class="mt-4" x-data="{ v: values('{{.Type}}'), more: false }">
+{{with .Note}}<p class="{{template "bk_note"}} mb-4">{{.}}</p>{{end}}
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-6">{{range .Fields}}{{if not .More}}{{template "bk_field" .}}{{end}}{{end}}</div>
+{{if eq .Type "ssh"}}<div id="ssh-step" class="bk-key" x-show="!ownKey()">
+<p class="{{template "bk_label"}}">Key of this server</p>
+<p class="{{template "bk_help"}}">Backups log in with a key, never with a password. The backup server has to know the public key below.</p>
+<button type="button" x-show="!publicKey" @click="showKey()" :disabled="busy" class="{{template "bk_btn"}} mt-2">Show the public key</button>
+<div x-show="publicKey" x-cloak>
+<div class="flex items-end gap-2"><input readonly :value="publicKey" @focus="$event.target.select()" aria-label="Public key" class="{{template "bk_input"}} font-mono"><button type="button" :data-copy="publicKey" class="{{template "bk_btn"}}">Copy</button></div>
+<p class="{{template "bk_help"}}">Add it to <code>~/.ssh/authorized_keys</code> on the backup server yourself, or have it installed for you.</p></div>
+<button type="button" x-show="!installing" @click="installing = true; $nextTick(() => $refs.sshpw.focus())" class="{{template "bk_btn"}} mt-2">Install it for me</button>
+<div x-show="installing" x-cloak class="mt-4"><label for="ssh-once" class="{{template "bk_label"}}">Password of the backup server</label>
+<div class="flex items-end gap-2"><input id="ssh-once" data-filter type="password" x-ref="sshpw" x-model="once" @keydown.enter.prevent="installKey()" autocomplete="off" class="{{template "bk_input"}}"><button type="button" @click="installKey()" :disabled="busy || !once" class="{{template "bk_btn_main"}}">Install the key</button></div>
+<p class="{{template "bk_help"}}">The password is used once to add the key and is not stored. The settings on this page are saved first. Backups to a new server start only after you save the page again.</p></div>
+</div>{{end}}
+{{if .HasMore}}<button type="button" @click="more = !more" :aria-expanded="more" class="{{template "bk_btn_ghost"}} mt-4" x-text="more ? 'Fewer options' : 'More options'"></button>
+<div x-show="more" x-cloak class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-6">{{range .Fields}}{{if .More}}{{template "bk_field" .}}{{end}}{{end}}</div>{{end}}
+</div></template>{{end}}
+<div class="mt-4 flex flex-wrap items-center gap-3" x-show="s.destination.type"><button type="button" @click="test()" :disabled="busy" class="{{template "bk_btn"}}">Test the connection</button><p role="status" class="text-sm" :class="tested && !tested.ok ? 'text-red-600 dark:text-red-500' : 'text-gray-500'" x-text="tested ? tested.text : ''"></p></div></div>
+  </div>
+</section>
+<hr class="{{template "bk_hr"}}">
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="schedule">Schedule</h2><p class="{{template "bk_note"}}">When accounts are backed up.</p></div>
+    <div class="lg:col-span-2">{{if not .IsReseller}}<div class="mb-4"><label class="bk-check"><input type="checkbox" x-model="s.enabled" :disabled="needsKey()"><span><b>Back up on a schedule</b><small>When off, only backups you start by hand are made.</small></span></label></div>{{end}}<div class="bk-row"><div class="bk-num"><label for="often" class="{{template "bk_label"}}">How often</label><select id="often" x-model="cron.every"  class="{{template "bk_select"}}"><option value="hour">Every few hours</option><option value="day">Every day</option><option value="week">Every week</option><option value="month">Every month</option><option value="custom">Custom</option></select></div>
+<template x-if="cron.every === 'hour'"><div class="bk-num"><label for="step" class="{{template "bk_label"}}">Every</label><select id="step" x-model="cron.step"  class="{{template "bk_select"}}"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option><option value="12">12 hours</option></select></div></template>
+<template x-if="cron.every === 'week'"><div class="bk-num"><label for="wday" class="{{template "bk_label"}}">Day</label><select id="wday" x-model="cron.wday"  class="{{template "bk_select"}}"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div></template>
+<template x-if="cron.every === 'month'">{{template "bk_num" (dict "ID" "mday" "Label" "Day of the month" "Model" "cron.mday" "Min" "1" "Max" "28" "Help" "")}}</template>
+<template x-if="cron.every !== 'hour' && cron.every !== 'custom'"><div class="bk-num"><label for="at" class="{{template "bk_label"}}">Time</label><input id="at" type="time" x-model="cron.at" class="{{template "bk_input"}}"></div></template>
+<template x-if="cron.every === 'custom'"><div class="bk-num"><label for="cron" class="{{template "bk_label"}}">Cron schedule</label><input id="cron" x-model="cron.text" placeholder="0 3 * * *" spellcheck="false" class="{{template "bk_input"}} font-mono"></div></template></div>
+<p class="{{template "bk_help"}}">The time is the server's. Accounts are not all started at once.</p></div>
+  </div>
+</section>
+<hr class="{{template "bk_hr"}}">
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="keep">How long to keep</h2><p class="{{template "bk_note"}}">Older backups are deleted after a good new one.</p></div>
+    <div class="lg:col-span-2"><div class="bk-row"><div class="bk-num"><label for="mode" class="{{template "bk_label"}}">Keep</label><select id="mode" x-model="s.retention.mode"  class="{{template "bk_select"}}"><option value="days">The last days</option><option value="last">A number of backups</option><option value="buckets">Some of every period</option><option value="all">Everything</option></select></div>
+<template x-if="s.retention.mode === 'days'">{{template "bk_num" (dict "ID" "days" "Label" "Days" "Model" "s.retention.days" "Min" "1" "Max" "3650" "Help" "")}}</template>
+<template x-if="s.retention.mode === 'last'">{{template "bk_num" (dict "ID" "last" "Label" "Backups" "Model" "s.retention.last" "Min" "1" "Max" "1000" "Help" "")}}</template></div>
+<template x-if="s.retention.mode === 'buckets'"><div class="bk-row mt-4">{{template "bk_num" (dict "ID" "blast" "Label" "Newest" "Model" "s.retention.last" "Min" "0" "Max" "1000" "Help" "")}}{{template "bk_num" (dict "ID" "hourly" "Label" "Hourly" "Model" "s.retention.hourly" "Min" "0" "Max" "1000" "Help" "")}}{{template "bk_num" (dict "ID" "daily" "Label" "Daily" "Model" "s.retention.daily" "Min" "0" "Max" "1000" "Help" "")}}{{template "bk_num" (dict "ID" "weekly" "Label" "Weekly" "Model" "s.retention.weekly" "Min" "0" "Max" "1000" "Help" "")}}{{template "bk_num" (dict "ID" "monthly" "Label" "Monthly" "Model" "s.retention.monthly" "Min" "0" "Max" "1000" "Help" "")}}{{template "bk_num" (dict "ID" "yearly" "Label" "Yearly" "Model" "s.retention.yearly" "Min" "0" "Max" "1000" "Help" "")}}</div></template>
+<p class="{{template "bk_help"}}" x-text="keeps()"></p></div>
+  </div>
+</section>
+<hr class="{{template "bk_hr"}}">
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="include">What to back up</h2><p class="{{template "bk_note"}}">A restore can only bring back what is ticked here.</p></div>
+    <div class="lg:col-span-2"><div class="bk-checks"><label class="bk-check"><input type="checkbox" x-model="s.include.files"><span><b>Website files</b></span></label><label class="bk-check"><input type="checkbox" x-model="s.include.databases"><span><b>Databases</b><small>MySQL and PostgreSQL</small></span></label><label class="bk-check"><input type="checkbox" x-model="s.include.emails"><span><b>Mailboxes</b></span></label><label class="bk-check"><input type="checkbox" x-model="s.include.dns"><span><b>DNS zones</b></span></label><label class="bk-check"><input type="checkbox" x-model="s.include.vhosts"><span><b>Web server settings of domains</b></span></label><label class="bk-check"><input type="checkbox" x-model="s.include.crons"><span><b>Cron jobs</b></span></label></div></div>
+  </div>
+</section>
+<hr class="{{template "bk_hr"}}">
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="notify">Messages</h2><p class="{{template "bk_note"}}">Hear about it when a backup fails.</p></div>
+    <div class="lg:col-span-2"><div class="bk-row"><div class="bk-num"><label for="level" class="{{template "bk_label"}}">Send a message</label><select id="level" x-model="s.notify.level"  class="{{template "bk_select"}}"><option value="error">Only when a backup fails</option><option value="info">After every backup</option></select></div></div>
+<div class="mt-4"><p class="{{template "bk_label"}}">Send to</p>
+<template x-for="(u, i) in s.notify.urls" :key="i"><div class="flex items-end gap-2"><input x-model="s.notify.urls[i]" @focus="whole($event)" :aria-label="'Address ' + (i + 1)" placeholder="slack://token@channel" spellcheck="false" autocomplete="off" class="{{template "bk_input"}} font-mono"><button type="button" @click="dropURL(i)" :aria-label="'Remove address ' + (i + 1)" class="{{template "bk_btn"}}">Remove</button></div></template>
+<button type="button" @click="s.notify.urls.push(''); changed()" class="{{template "bk_btn"}} mt-2">Add an address</button>
+<p class="{{template "bk_help"}}">Discord, Slack, Telegram, ntfy, Gotify, email (smtp://) or a web address.</p></div></div>
+  </div>
+</section>
+<hr class="{{template "bk_hr"}}">
+
+<button type="button" @click="advanced = !advanced" :aria-expanded="advanced" aria-controls="advanced-box" class="{{template "bk_btn"}}" x-text="advanced ? 'Hide advanced settings' : 'Show advanced settings'"></button>
+<div id="advanced-box" x-show="advanced" x-cloak class="mt-6">
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="exclude">Leave out</h2><p class="{{template "bk_note"}}">Files that are not worth a backup.</p></div>
+    <div class="lg:col-span-2"><div class="grid grid-cols-1 gap-4 sm:grid-cols-6"><div class="col-span-full sm:col-span-3"><label for="ex" class="{{template "bk_label"}}">Leave out</label><textarea id="ex" rows="4" x-model="exclude" spellcheck="false" class="{{template "bk_input"}} font-mono"></textarea><p class="{{template "bk_help"}}">One pattern on a line, like *.log or cache.</p></div><div class="col-span-full sm:col-span-3"><label for="iex" class="{{template "bk_label"}}">Leave out, any letter case</label><textarea id="iex" rows="4" x-model="iexclude" spellcheck="false" class="{{template "bk_input"}} font-mono"></textarea><p class="{{template "bk_help"}}">The same, but *.tmp also matches A.TMP.</p></div><div class="col-span-full"><label for="exre" class="{{template "bk_label"}}">Leave out by regular expression</label><input id="exre" x-model="s.exclude_regexp" spellcheck="false" class="{{template "bk_input"}} font-mono"></div>
+<div class="col-span-full"><label class="bk-check"><input type="checkbox" x-model="s.skip_if_unchanged"><span><b>Skip a backup when nothing changed</b><small>No new backup shows in the list that day.</small></span></label></div></div></div>
+  </div>
+</section>
+<hr class="{{template "bk_hr"}}">
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="upkeep">Clean-up and checks</h2><p class="{{template "bk_note"}}">Work the server does on the storage by itself.</p></div>
+    <div class="lg:col-span-2"><div class="bk-row">{{template "bk_num" (dict "ID" "pe" "Label" "Free up space every (days)" "Model" "s.prune.every_days" "Min" "1" "Max" "365" "Help" "Removes data that no backup needs any more.")}}{{template "bk_num" (dict "ID" "pu" "Label" "Unused data allowed (%)" "Model" "s.prune.max_unused_percent" "Min" "0" "Max" "100" "Help" "Lower saves space, higher is faster.")}}{{template "bk_num" (dict "ID" "ce" "Label" "Check backups every (days)" "Model" "s.check.every_days" "Min" "1" "Max" "365" "Help" "Finds damaged backups before you need them.")}}{{template "bk_num" (dict "ID" "cr" "Label" "Data to read in a check (%)" "Model" "s.check.read_percent" "Min" "0" "Max" "100" "Help" "More finds more, but downloads more.")}}</div></div>
+  </div>
+</section>
+<hr class="{{template "bk_hr"}}">
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="limits">Limits</h2><p class="{{template "bk_note"}}">Keep backups from slowing down the server.</p></div>
+    <div class="lg:col-span-2"><div class="bk-row">{{template "bk_num" (dict "ID" "up" "Label" "Upload limit (KiB/s)" "Model" "s.limits.upload_kib" "Min" "0" "Max" "10000000" "Help" "0 is no limit.")}}{{template "bk_num" (dict "ID" "dn" "Label" "Download limit (KiB/s)" "Model" "s.limits.download_kib" "Min" "0" "Max" "10000000" "Help" "0 is no limit.")}}{{if not .IsReseller}}<div class="bk-num"><label for="cpu" class="{{template "bk_label"}}">CPU cores</label><input id="cpu" x-model="s.limits.cpu" class="{{template "bk_input"}}"><p class="{{template "bk_help"}}">For one backup, like 1.0.</p></div><div class="bk-num"><label for="mem" class="{{template "bk_label"}}">Memory</label><input id="mem" x-model="s.limits.memory" class="{{template "bk_input"}}"><p class="{{template "bk_help"}}">For one backup, like 1g or 512m.</p></div>{{template "bk_num" (dict "ID" "par" "Label" "Backups at the same time" "Model" "s.limits.parallel" "Min" "0" "Max" "64" "Help" "0 lets the server decide.")}}{{end}}</div><div class="mt-4"><label class="bk-check"><input type="checkbox" x-model="s.limits.low_priority"><span><b>Let websites go first</b><small>Backups take longer when the server is busy.</small></span></label></div></div>
+  </div>
+</section>
+</div>
+</div>
+<div data-save-row class="mt-8 flex justify-end"><button type="submit" data-save :disabled="busy" class="{{template "bk_btn_main"}}">Save settings</button></div>
+{{if not .IsReseller}}<hr class="{{template "bk_hr"}}">
+<section>
+  <div class="grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
+    <div><h2 class="{{template "bk_h2"}}" id="keys">Encryption keys</h2><p class="{{template "bk_note"}}">Every account has its own key. They are on this server only.</p></div>
+    <div class="lg:col-span-2"><div class="rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-900 dark:border-yellow-500/20 dark:bg-yellow-500/10 dark:text-yellow-500"><b class="font-semibold">Nobody can open the backups without the keys.</b> If this server is lost, you need this file to restore them on a new one.</div>
+<p class="{{template "bk_note"}}">Download it again after you add accounts. Anyone with the file and access to the storage can read the backups, so keep it in a password manager.</p>
+<button type="button" @click="exportKeys()" class="{{template "bk_btn"}} mt-4">Download all keys</button></div>
+  </div>
+</section>
+{{end}}
+</div>
+</div>
+</form>
+{{end}}
+</main>
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

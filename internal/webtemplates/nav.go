@@ -266,7 +266,9 @@ var modernAreas = []navArea{
 		},
 		tabs: func(c *Chrome, path string) []NavLink {
 			return buildTabs(
-				tabSpec{!c.IsReseller, "/backups/user", "User backups", strings.HasPrefix(path, "/backups/user")},
+				tabSpec{!c.IsReseller, "/backups/user", "User backups (old)", strings.HasPrefix(path, "/backups/user")},
+				tabSpec{true, "/backups/accounts", "Account backups", strings.HasPrefix(path, "/backups/accounts")},
+				tabSpec{true, "/backups/settings", "Backup settings", strings.HasPrefix(path, "/backups/settings")},
 				tabSpec{!c.IsReseller, "/backups/system", "System backups", strings.HasPrefix(path, "/backups/system")},
 				tabSpec{isEnterprise(c), "/user/import", "Import Account", hasAnyPrefix(path, "/user/import", "/import/")},
 			)
@@ -428,6 +430,8 @@ var helpDocs = map[string]string{
 	"/emails/rspamd":                 "admin/emails/rspamd",
 	"/emails/settings":               "admin/emails/settings",
 	"/backups/user":                  "admin/backups/user",
+	"/backups/accounts":              "admin/backups/accounts",
+	"/backups/settings":              "admin/backups/settings",
 	"/backups/system":                "admin/backups/system",
 	"/user/import":                   "admin/backups/import",
 	"/services":                      "admin/services/status",

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+<script src="{{asset "/static/dist/js/backups.js"}}"></script>
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+  <header>
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div class="grow">
+        <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Account backups</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-500">Backups of every account, made by the server. Only what changed is uploaded.</p>
+      </div>
+      <div class="flex flex-none items-center gap-2">{{if .Recoveries}}<a href="/backups/recover" class="{{template "bk_btn"}}">Recovered accounts</a>{{end}}<a href="/backups/settings" class="{{template "bk_btn"}}">Backup settings</a></div>
+    </div>
+  </header>
+</div>
+
+{{template "bk_problem" .Problem}}
+{{if .Notices}}<div class="bk-notices">{{range .Notices}}<div {{if .Bad}}role="alert" {{end}}class="bk-notice{{if .Bad}} is-bad{{end}}"><p><b>{{.Name}}</b> {{.Text}}</p>{{if .Recover}}<a href="{{.Recover}}" class="{{template "bk_btn_small"}}">Recover its accounts</a>{{end}}</div>{{end}}</div>{{end}}
+<div class="space-y-3" x-data="bkAccounts({{.Running}})">
+  <div class="flex px-4 sm:px-6 lg:px-8 pt-3 flex-wrap items-center justify-between gap-2 sm:gap-x-6">
+    <form method="GET" action="/backups/accounts" role="search" class="flex w-full flex-col gap-2 sm:w-fit sm:flex-row sm:items-center">
+      <input type="hidden" name="sort" value="{{.SortCol}}"><input type="hidden" name="direction" value="{{.SortDirection}}">
+      <div class="relative w-full sm:max-w-[250px] sm:[&>input]:h-[30px]"><input type="search" name="q" value="{{.Query}}" placeholder="Search accounts…" aria-label="Search accounts" class="{{template "bk_search"}}"><div class="pointer-events-none absolute bottom-0 left-2 flex h-full items-center justify-center text-gray-400 dark:text-gray-600"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" class="remixicon size-[1.125rem] shrink-0"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"></path></svg></div></div>
+      {{if .Fleet}}<select name="server" onchange="this.form.submit()" aria-label="Filter by server" class="filter-select block"><option value="">All servers</option>{{range .Servers}}<option value="{{.ID}}" {{if eq $.Server .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>{{end}}
+      <select name="state" onchange="this.form.submit()" aria-label="Filter by state" class="filter-select block">
+        <option value="">All states</option>
+        {{range .States}}{{if or (index $.Count .Key) (eq $.State .Key)}}<option value="{{.Key}}" {{if eq $.State .Key}}selected{{end}}>{{.Label}} ({{index $.Count .Key}})</option>{{end}}{{end}}
+      </select>
+    </form>
+  </div>
+
+  {{if .Accounts}}
+  {{template "bulk_open" (dict "Table" "#backup_accounts" "Endpoint" "/backups/accounts/bulk")}}
+  <div class="relative overflow-x-auto">
+    <table id="backup_accounts" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+      <thead>
+        <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
+          {{template "bulk_head_checkbox" .}}
+          <th scope="col" class="{{template "bk_th"}}">{{template "sort_header" (dict "Label" "Account" "Key" "user" "Base" "/backups/accounts" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>
+<th scope="col" class="{{template "bk_th"}}">{{template "sort_header" (dict "Label" "State" "Key" "state" "Base" "/backups/accounts" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>{{if .Fleet}}<th scope="col" class="{{template "bk_th"}}">{{template "sort_header" (dict "Label" "Server" "Key" "server" "Base" "/backups/accounts" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>{{end}}
+<th scope="col" class="{{template "bk_th"}}">{{template "sort_header" (dict "Label" "Last good backup" "Key" "last" "Base" "/backups/accounts" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>
+<th scope="col" class="{{template "bk_th"}}">{{template "sort_header" (dict "Label" "Backups" "Key" "count" "Base" "/backups/accounts" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>
+<th scope="col" class="{{template "bk_th"}}">{{template "sort_header" (dict "Label" "Size" "Key" "size" "Base" "/backups/accounts" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>
+<th scope="col" class="{{template "bk_th"}}">{{template "sort_header" (dict "Label" "Settings" "Key" "source" "Base" "/backups/accounts" "SortCol" $.SortCol "SortDirection" $.SortDirection)}}</th>
+<th scope="col" class="{{template "bk_th"}} text-right"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody data-refresh="backups" class="divide-y divide-gray-200 dark:divide-gray-800">
+        {{range .Accounts}}{{$name := stripSuspendedPrefix .Username}}
+        <tr class="group *:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 hover:bg-gray-50 dark:hover:bg-gray-900/60 has-[.bulk-select-box:checked]:bg-gray-50 dark:has-[.bulk-select-box:checked]:bg-gray-900">
+          {{template "bulk_row_checkbox" (dict "Key" .Key "Label" $name "Skip" .Skip "Bar" (and (isSuspended .Username) "bg-red-500"))}}
+          <td class="{{template "bk_td"}}">{{template "user_link" (dict "Name" .Username "Href" (or .Link (printf "/backups/accounts/%s" .Username)) "Class" "font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50")}}{{if and $.IsAdmin .Owner}}<small class="bk-sub">{{.Owner}}</small>{{end}}</td>
+          <td class="{{template "bk_td"}}">{{template "bk_state" .}}{{if and .LastError (ne .State "off") (ne .State "moved")}}<small class="bk-sub bk-err" title="{{.LastError}}">{{.LastError}}</small>{{end}}{{if .OldBackups}}<small class="bk-sub">Old backups still on</small>{{end}}</td>
+          {{if $.Fleet}}<td class="{{template "bk_td"}}"><span class="mr-1.5 inline-block size-2.5 shrink-0 rounded-xs align-middle {{.ServerColor}}" aria-hidden="true"></span>{{.ServerName}}</td>{{end}}
+          <td class="{{template "bk_td"}} tabular-nums">{{if .LastOK.Label}}<span x-text="when({{.LastOK.Unix}})">{{.LastOK.Label}}</span>{{else}}—{{end}}</td>
+          <td class="{{template "bk_td"}} tabular-nums">{{.Snapshots}}</td>
+          <td class="{{template "bk_td"}} tabular-nums">{{with .Size}}{{.}}{{else}}—{{end}}</td>
+          <td class="{{template "bk_td"}}">{{.SourceLabel}}</td>
+          <td class="{{template "bk_td"}} text-right">
+            <div class="inline-flex items-center justify-end gap-1">
+            {{if .Running}}<button type="button" @click="act('{{jsq .Username}}', 'cancel', '{{.Server}}')" aria-label="Cancel the backup of {{$name}}" class="bk-act {{template "bk_btn_ghost"}}">Cancel</button>
+            {{else if .Moved}}{{else if not .Enabled}}<button type="button" @click="act('{{jsq .Username}}', 'enable', '{{.Server}}')" aria-label="Turn on backups of {{$name}}" class="bk-act {{template "bk_btn_ghost"}}">Turn on</button>
+            {{else if .Paused}}<button type="button" @click="act('{{jsq .Username}}', 'resume', '{{.Server}}')" aria-label="Resume backups of {{$name}}" class="bk-act {{template "bk_btn_ghost"}}">Resume</button>
+            {{else if and (ne .State "nowhere") (not (isSuspended .Username))}}<button type="button" @click="act('{{jsq .Username}}', 'run', '{{.Server}}')" aria-label="Back up {{$name}} now" class="bk-act {{template "bk_btn_ghost"}}">Back up now</button>{{end}}
+            <a href="{{or .Link (printf "/backups/accounts/%s" .Username)}}" aria-label="Open the backups of {{$name}}" class="{{template "bk_btn_ghost"}}">Open</a>
+            </div>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "bulk_bar" .}}
+  </div>
+  <div class="bk-pager">{{template "list_pager" .Pager}}</div>
+  {{else if not .Problem}}
+  <div class="mx-4 mt-3 rounded-md border border-dashed border-gray-300 px-6 py-8 text-center sm:mx-6 lg:mx-8 dark:border-gray-800">
+    {{if .Total}}<p class="text-sm font-medium text-gray-900 dark:text-gray-50">No account matches</p><p class="mt-1 mb-4 text-sm text-gray-500 dark:text-gray-500">Change the search or the state.</p><a href="/backups/accounts" class="{{template "bk_btn"}}">Show all accounts</a>
+    {{else}}<p class="text-sm font-medium text-gray-900 dark:text-gray-50">No accounts yet</p><p class="mt-1 text-sm text-gray-500 dark:text-gray-500">Accounts show up here when you create them.</p>{{end}}
+  </div>
+  {{end}}
+</div>
+</main>
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

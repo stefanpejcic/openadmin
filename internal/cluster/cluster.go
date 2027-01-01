@@ -72,6 +72,7 @@ type State struct {
 	Nodes      []Node            `json:"nodes,omitempty"`
 	LastSynced map[string]string `json:"last_synced,omitempty"`
 	Jobs       []*Job            `json:"jobs,omitempty"`
+	Recoveries []*Recovery       `json:"recoveries,omitempty"`
 
 	// slave side
 	NodeID        string    `json:"node_id,omitempty"`
@@ -114,6 +115,7 @@ type Manager struct {
 	SummaryHealth     func(day string) any
 	DashCounts        func() any
 	RspamdOn          func() bool
+	Backups           BackupsCLI // nil without account backups
 
 	mu     sync.Mutex
 	state  State
@@ -147,6 +149,11 @@ type Manager struct {
 	sizes  map[string]sizeResult
 
 	masterPeers sync.Map
+
+	backupsMu   sync.Mutex
+	backupsAt   map[string]time.Time
+	backupsJobs sync.Map
+	recovering  atomic.Bool
 }
 
 func statePath() string { return filepath.Join(Dir, "cluster.json") }
@@ -534,6 +541,10 @@ func (m *Manager) rpc(n Node, action string, data, out any) error {
 
 // rpcContext is rpc that gives up when ctx does, reads use it so a stuck server can't hold up a page
 func (m *Manager) rpcContext(ctx context.Context, n Node, action string, data, out any) error {
+	return m.rpcWith(ctx, m.client(n), n, action, data, out)
+}
+
+func (m *Manager) rpcWith(ctx context.Context, client *http.Client, n Node, action string, data, out any) error {
 	var rawData json.RawMessage
 	if data != nil {
 		b, err := json.Marshal(data)
@@ -551,7 +562,7 @@ func (m *Manager) rpcContext(ctx context.Context, n Node, action string, data, o
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := m.client(n).Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -561,7 +572,7 @@ func (m *Manager) rpcContext(ctx context.Context, n Node, action string, data, o
 		return err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: %s", n.Name, strings.TrimSpace(string(respBody)))
+		return refusedError{n.Name, strings.TrimSpace(string(respBody))}
 	}
 	if out != nil {
 		return json.Unmarshal(respBody, out)
@@ -725,6 +736,10 @@ func (m *Manager) RemoveNode(id string) error {
 	})
 	if err != nil {
 		return err
+	}
+	// a server that is alive has its own keys, one that is dead may still need ours
+	if rpcErr == nil {
+		dropKits(id)
 	}
 	Notify("Server removed from the cluster", n.Name+" is standalone again, its accounts and settings stay on it.", "info")
 	return rpcErr

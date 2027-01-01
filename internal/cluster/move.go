@@ -24,25 +24,28 @@ const (
 
 // Job is one account move, kept in cluster.json so it survives the admin restart a transfer causes on the destination
 type Job struct {
-	ID         string    `json:"id"`
-	Account    string    `json:"account"`
-	From       string    `json:"from"`
-	To         string    `json:"to"`
-	FromName   string    `json:"from_name"`
-	ToName     string    `json:"to_name"`
-	Live       bool      `json:"live"`
-	Owner      string    `json:"owner,omitempty"`
-	Reseller   string    `json:"reseller,omitempty"`
-	Status     string    `json:"status"`
-	Step       string    `json:"step"`
-	Error      string    `json:"error,omitempty"`
-	NeedBytes  int64     `json:"need_bytes,omitempty"`
-	Needs      []string  `json:"needs,omitempty"`
-	MailAt     time.Time `json:"mail_at,omitzero"`
-	MailError  string    `json:"mail_error,omitempty"`
-	Log        string    `json:"log,omitempty"`
-	StartedAt  time.Time `json:"started_at"`
-	FinishedAt time.Time `json:"finished_at,omitempty"`
+	ID        string    `json:"id"`
+	Account   string    `json:"account"`
+	From      string    `json:"from"`
+	To        string    `json:"to"`
+	FromName  string    `json:"from_name"`
+	ToName    string    `json:"to_name"`
+	Live      bool      `json:"live"`
+	Owner     string    `json:"owner,omitempty"`
+	Reseller  string    `json:"reseller,omitempty"`
+	Status    string    `json:"status"`
+	Step      string    `json:"step"`
+	Error     string    `json:"error,omitempty"`
+	NeedBytes int64     `json:"need_bytes,omitempty"`
+	Needs     []string  `json:"needs,omitempty"`
+	MailAt    time.Time `json:"mail_at,omitzero"`
+	MailError string    `json:"mail_error,omitempty"`
+	// Backups is how far the account backups got on their way to the new server
+	Backups     string    `json:"backups,omitempty"`
+	BackupsNote string    `json:"backups_note,omitempty"`
+	Log         string    `json:"log,omitempty"`
+	StartedAt   time.Time `json:"started_at"`
+	FinishedAt  time.Time `json:"finished_at,omitempty"`
 }
 
 // call runs action on a server, the master talks to itself without the network
@@ -327,6 +330,7 @@ func (m *Manager) watchMove(job Job) {
 			}
 			if !m.switched(job) {
 				m.failMove(job, errors.New(msg+m.undoMove(job)))
+				_ = m.returnBackups(job.ID)
 				return
 			}
 			late = msg + " after the visitors were switched, so the copy was kept. Check it before you finish the move"
@@ -335,6 +339,8 @@ func (m *Manager) watchMove(job Job) {
 		// a dedicated ip belongs to the old server, the copy goes on the new server's shared ip
 		ipErr := m.retryCall(job.To, "account_shared_ip", accountArgs{Account: job.Account})
 		down := m.servicesAfter(job)
+		// tried again in the background when it doesn't work now
+		_ = m.moveBackups(job.ID)
 		m.saveJob(job.ID, func(j *Job) {
 			j.Status, j.Step, j.FinishedAt = JobCopied, "copied, waiting for you to finish", time.Now()
 			Notify("Account copied", job.Account+" is on "+job.ToName+" now, delete it from "+job.FromName+" once DNS has moved, or cancel the move.", "info")
@@ -414,6 +420,9 @@ func (m *Manager) finishMove(id string, deleteFromSource bool) error {
 		if !there {
 			return fmt.Errorf("nothing was deleted: %s isn't on %s anymore", job.Account, job.ToName)
 		}
+		if err := m.moveBackups(id); err != nil {
+			return fmt.Errorf("nothing was deleted, the backups could not be handed over to %s: %w", job.ToName, err)
+		}
 		if err := m.lastMail(*job); err != nil {
 			return fmt.Errorf("nothing was deleted: %w", err)
 		}
@@ -421,6 +430,9 @@ func (m *Manager) finishMove(id string, deleteFromSource bool) error {
 	if !deleteFromSource {
 		if m.mailRun("move " + id).Running {
 			return errors.New("new email is being copied, try again in a few minutes")
+		}
+		if err := m.returnBackups(id); err != nil {
+			return fmt.Errorf("nothing was removed: %w", err)
 		}
 		// a restart during an email sync can leave its key there
 		_ = m.call(job.To, "ssh_revoke", sshAuthorizeArgs{Tag: job.ID}, nil)
