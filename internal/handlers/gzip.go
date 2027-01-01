@@ -35,6 +35,8 @@ func GzipMiddleware(next http.Handler) http.Handler {
 type gzipResponseWriter struct {
 	http.ResponseWriter
 	decided bool
+	// pending is a status sent before the content type, it waits for the first byte that tells the type
+	pending int
 	zw      *gzip.Writer
 }
 
@@ -66,11 +68,34 @@ func (g *gzipResponseWriter) decide(status int, first []byte) {
 }
 
 func (g *gzipResponseWriter) WriteHeader(status int) {
+	if g.pending != 0 {
+		return
+	}
+	if !g.decided && status >= http.StatusOK && g.Header().Get("Content-Type") == "" && status != http.StatusNoContent && status != http.StatusNotModified {
+		g.pending = status
+		return
+	}
 	g.decide(status, nil)
 	g.ResponseWriter.WriteHeader(status)
 }
 
+// sendPending sends the status that waited, first is nil when no content came after it
+func (g *gzipResponseWriter) sendPending(first []byte) {
+	status := g.pending
+	if status == 0 {
+		return
+	}
+	g.pending = 0
+	if first == nil {
+		g.decided = true
+	} else {
+		g.decide(status, first)
+	}
+	g.ResponseWriter.WriteHeader(status)
+}
+
 func (g *gzipResponseWriter) Write(b []byte) (int, error) {
+	g.sendPending(b)
 	g.decide(http.StatusOK, b)
 	if g.zw != nil {
 		return g.zw.Write(b)
@@ -79,6 +104,7 @@ func (g *gzipResponseWriter) Write(b []byte) (int, error) {
 }
 
 func (g *gzipResponseWriter) Flush() {
+	g.sendPending(nil)
 	if g.zw != nil {
 		_ = g.zw.Flush()
 	}
@@ -98,6 +124,7 @@ func (g *gzipResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 func (g *gzipResponseWriter) Unwrap() http.ResponseWriter { return g.ResponseWriter }
 
 func (g *gzipResponseWriter) close() {
+	g.sendPending(nil)
 	if g.zw == nil {
 		return
 	}
