@@ -1347,7 +1347,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                                              </span>
                                              <form action="/containers/{{lastSegment $.Username `_`}}/cpu/{{.Name}}" method="POST" @submit.prevent="saveLimit($el, '{{.Name | jsStr}}').then(ok => { if (ok) { value = CPUinputValue; editing = false; } })" x-show="editing" @click.stop="editing = true" class="flex items-center gap-2">
                                                 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"/>
-                                                <input x-model="CPUinputValue" aria-label="CPU limit" title="Max CPUs that this service can use. 0 = unlimited" name="value" type="number" min="0" step=".01" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-20 px-2 py-1 text-xs" />
+                                                <span class="lim-num is-small"><button type="button" aria-label="Less" @click.stop="CPUinputValue = limStep(CPUinputValue, -1)">−</button><input x-model="CPUinputValue" aria-label="CPU limit" title="Max CPUs that this service can use. 0 = unlimited" name="value" type="number" min="0" step="0.001" /><button type="button" aria-label="More" @click.stop="CPUinputValue = limStep(CPUinputValue, 1)">+</button></span>
                                                 <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save</button><button type="button" @click.stop="editing = false" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
                                              </form>
                                           </span>
@@ -1387,7 +1387,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                                              </span>
                                              <form action="/containers/{{lastSegment $.Username `_`}}/ram/{{.Name}}" method="POST" @submit.prevent="saveLimit($el, '{{.Name | jsStr}}').then(ok => { if (ok) { value = RAMinputValue; editing = false; } })" x-show="editing" @click.stop="editing = true" class="flex items-center gap-2">
                                                 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"/>
-                                                <input x-model="RAMinputValue" aria-label="Memory limit" title="Max memory that this service can use. 0 = unlimited" name="value" type="number" min="0" step=".01" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:aria-[invalid=true]:border-red-700 dark:aria-[invalid=true]:ring-red-700/30 w-20 px-2 py-1 text-xs" />
+                                                <span class="lim-num is-small"><button type="button" aria-label="Less" @click.stop="RAMinputValue = limStep(RAMinputValue, -1)">−</button><input x-model="RAMinputValue" aria-label="Memory limit" title="Max memory that this service can use. 0 = unlimited" name="value" type="number" min="0" step="0.001" /><button type="button" aria-label="More" @click.stop="RAMinputValue = limStep(RAMinputValue, 1)">+</button></span>
                                                 <button type="submit" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-transparent bg-black text-white shadow-xs hover:bg-gray-800 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-800 dark:disabled:text-gray-500">Save</button><button type="button" @click.stop="editing = false" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60">Cancel</button>
                                              </form>
                                           </span>
@@ -1445,7 +1445,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                                                 <p x-show="!svcCfg.env.length" class="text-xs text-gray-500 dark:text-gray-500">This service doesn't read any variables from .env.</p>
                                                 <div class="flex flex-col gap-2">
                                                    <template x-for="row in svcCfg.env" :key="row.key">
-                                                      <label class="block">
+                                                      <div class="block">
                                                          <span class="flex items-center gap-1.5 font-mono text-xs text-gray-900 dark:text-gray-50"><span x-text="row.key"></span><span x-show="row.readonly" class="font-sans text-gray-500 dark:text-gray-500">· port, set by OpenPanel</span><span x-show="row.missing && !row.readonly" class="font-sans text-gray-500 dark:text-gray-500">· not in .env yet</span><span x-show="row.repo" class="font-sans text-gray-500 dark:text-gray-500" x-text="'· tags of ' + row.repo + ' on Docker Hub'"></span></span>
                                                          <template x-if="row.repo">
                                                             <select x-model="row.value" :aria-label="row.key" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:[color-scheme:dark] w-full px-2.5 py-1.5 font-mono text-xs mt-1">
@@ -1453,8 +1453,15 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                                                                <template x-for="t in (row.tags || []).filter(t => t !== row.orig)" :key="t"><option :value="t" x-text="t"></option></template>
                                                             </select>
                                                          </template>
-                                                         <template x-if="!row.repo"><input type="text" x-model="row.value" :readonly="row.readonly" :disabled="row.readonly" :aria-label="row.key" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-full appearance-none px-2.5 py-1.5 font-mono text-xs mt-1" spellcheck="false" autocomplete="off"></template>
-                                                      </label>
+                                                         <template x-if="row.limit">
+                                                            <div class="lim-num mt-1" x-data="{ get num() { return String(row.value).replace(/g$/i, ''); }, set num(v) { row.value = v === '' ? '' : v + row.unit; } }">
+                                                               <button type="button" :aria-label="'Less ' + row.key" @click="num = limStep(num, -1)">−</button>
+                                                               <input type="number" min="0" step="0.001" x-model="num" :aria-label="row.key" :title="(row.limit === 'cpu' ? 'CPU cores' : 'Memory in GB') + ', 0 = no limit'"><span x-text="row.limit === 'cpu' ? 'cores' : 'GB'"></span>
+                                                               <button type="button" :aria-label="'More ' + row.key" @click="num = limStep(num, 1)">+</button>
+                                                            </div>
+                                                         </template>
+                                                         <template x-if="!row.repo && !row.limit"><input type="text" x-model="row.value" :readonly="row.readonly" :disabled="row.readonly" :aria-label="row.key" class="block rounded-md border border-gray-300 bg-white text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 w-full appearance-none px-2.5 py-1.5 font-mono text-xs mt-1" spellcheck="false" autocomplete="off"></template>
+                                                      </div>
                                                    </template>
                                                 </div>
                                              </div>
@@ -1564,6 +1571,15 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                      </div>
                   </div>
                </div>
+<script src="{{asset "/static/pages/lim_step.js"}}"></script>
+<script>
+// CPU and memory of a service get plus and minus, other values stay as text
+function limitRow(r) {
+    const kind = (/_(CPU|RAM)$/.exec(r.key) || [])[1], value = String(r.value || '');
+    if (!kind || r.readonly || r.repo || !(kind === 'CPU' ? /^[\d.]*$/ : /^[\d.]*g?$/i).test(value)) return {};
+    return { limit: kind.toLowerCase(), unit: kind === 'RAM' ? (/g$/i.exec(value) || ['G'])[0] : '' };
+}
+</script>
 <script>
     const settingsEditor = (() => {
         const username = "{{lastSegment .Username `_`}}";
@@ -1594,7 +1610,7 @@ html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
                     .then(res => res.json())
                     .then(data => {
                         if (!data.success) { showToast(data.error || 'Failed to load the service.', 'error'); this.editSvc = null; return; }
-                        const env = (data.env || []).map(r => ({ ...r, orig: r.value, tags: [] }));
+                        const env = (data.env || []).map(r => ({ ...r, orig: r.value, tags: [], ...limitRow(r) }));
                         this.svcCfg = { compose: data.compose, env: env, loading: false, saving: false };
                         // tags are cached a day on the server, one request per image variable
                         env.filter(r => r.repo).forEach(r => {
