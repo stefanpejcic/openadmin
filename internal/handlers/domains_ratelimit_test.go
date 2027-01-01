@@ -306,3 +306,11 @@ func TestServeRateLimitStatsOneDomain(t *testing.T) {
 		}
 	}
 }
+
+func TestRateLimitUsageKeysCanBeSorted(t *testing.T) {
+	for _, k := range rateLimitUsageKeys {
+		if !rateLimitSortKeys[k] {
+			t.Errorf("%s is a usage column, but the page doesn't take it as a sort", k)
+		}
+	}
+}

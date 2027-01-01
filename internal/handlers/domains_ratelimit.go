@@ -241,6 +241,9 @@ func (h *DomainsRateLimit) ServeRateLimit(w http.ResponseWriter, r *http.Request
 	sort.Strings(users)
 	sortCol, sortDirection := readSort(r, rateLimitSortKeys)
 	sortRateLimitRows(st.Domains, sortCol, sortDirection)
+	if slices.Contains(rateLimitUsageKeys, sortCol) {
+		sortRateLimitUsage(st.Domains, sortCol, sortDirection)
+	}
 
 	if r.URL.Query().Get("output") == "json" {
 		if err != nil {
@@ -274,7 +277,14 @@ func (h *DomainsRateLimit) ServeRateLimit(w http.ResponseWriter, r *http.Request
 		sortExtra["q"] = []string{query}
 	}
 
+	rows, pager := pageRows(r, st.Domains, func(d rateLimitRow) string { return d.Domain + " " + stripSuspendedPrefix(d.Owner) }, func(d rateLimitRow) bool {
+		user := r.URL.Query().Get("user")
+		return (editDomain == "" || strings.EqualFold(d.Domain, editDomain)) && (user == "" || d.Owner == user)
+	})
+	st.Domains = rows
+
 	data := mergeChrome(map[string]interface{}{
+		"Pager":         pager,
 		"Query":         query,
 		"QueryDomain":   exact,
 		"EditRow":       editRow,
@@ -408,9 +418,24 @@ func rateLimitBulkRoute(action, value, domain string) (*BulkCall, BulkResult) {
 	return BulkSkip("Unknown bulk action.")
 }
 
-var rateLimitSortKeys = map[string]bool{"domain": true, "owner": true, "mode": true, "per_ip": true, "per_site": true}
+var rateLimitSortKeys = map[string]bool{"domain": true, "owner": true, "mode": true, "per_ip": true, "per_site": true, "requests": true, "peak_ip_minute": true, "peak_minute": true, "blocked": true}
 
 // sortRateLimitRows keeps opencli's order when no column is picked, owners compare without the suspended prefix
+// rateLimitUsageKeys are the columns with the usage of the last day, on a list with pages they sort here
+var rateLimitUsageKeys = []string{"requests", "peak_ip_minute", "peak_minute", "blocked"}
+
+func sortRateLimitUsage(rows []rateLimitRow, col, direction string) {
+	stats, _, err := readRateLimitStats(false)
+	if err != nil {
+		return
+	}
+	val := make(map[string]int, len(stats))
+	for _, s := range stats {
+		val[s.Domain] = map[string]int{"requests": s.Requests, "peak_ip_minute": s.PeakIPMinute, "peak_minute": s.PeakMinute, "blocked": s.Blocked}[col]
+	}
+	sortBy(rows, direction, func(a, b rateLimitRow) bool { return val[a.Domain] < val[b.Domain] })
+}
+
 func sortRateLimitRows(rows []rateLimitRow, col, direction string) {
 	less := map[string]func(a, b rateLimitRow) bool{
 		"domain":   func(a, b rateLimitRow) bool { return a.Domain < b.Domain },

@@ -1979,7 +1979,7 @@ function limitRow(r) {
 <div
   class="relative w-full p-6 text-left"
   x-data="{
-    total: {{.Disk.DiskHard}} * 1000,
+    total: (parseFloat('{{.Disk.DiskHard}}') || 0) * 1000,
 
     parseSize(sizeStr) {
       if (!sizeStr) return 0;
