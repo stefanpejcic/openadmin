@@ -16,7 +16,7 @@ var (
 	updateANSIRe  = regexp.MustCompile("\x1b\\[[0-9;]*m")
 )
 
-// updateSteps splits the log of an update on its ---- lines, empty when it has none
+// updateSteps splits the log of an update on its ---- lines, or per image for opencli docker-update, empty when it has neither
 func updateSteps(raw string) []updateStep {
 	var out []updateStep
 	var lines []string
@@ -63,6 +63,9 @@ func updateSteps(raw string) []updateStep {
 		}
 	}
 	flush()
+	if len(out) == 0 {
+		return imageSteps(raw)
+	}
 	kept := out[:0]
 	for _, s := range out {
 		if s.Title != "" {
@@ -72,4 +75,64 @@ func updateSteps(raw string) []updateStep {
 		}
 	}
 	return kept
+}
+
+var (
+	imageStepRe    = regexp.MustCompile(`^Updating (\S+[:/]\S*?)\.{3}$`)
+	imageStartRe   = regexp.MustCompile(`(?m)^(\d{4}-\d\d-\d\d \d\d:\d\d):\d\d : === Update run started ===$`)
+	imageProblemRe = regexp.MustCompile(`(?m)^(?:\d{4}-\d\d-\d\d [\d:]{8} : )?\s*((?:ERROR|FAILED|WARNING)\b.*)$`)
+	imageOutcomeRe = regexp.MustCompile(`(?m)(recreating|replacing) \S+ for |: pull \S+ into `)
+)
+
+// imageSteps has a step for every image opencli docker-update went through, an image is there again when the update ran again
+func imageSteps(raw string) []updateStep {
+	var out []updateStep
+	var lines []string
+	flush := func() {
+		if len(out) == 0 {
+			return
+		}
+		s := &out[len(out)-1]
+		s.Output = strings.TrimSpace(strings.Join(lines, "\n"))
+		s.Result, s.State = imageResult(s.Output)
+		lines = nil
+	}
+	for _, line := range strings.Split(updateANSIRe.ReplaceAllString(raw, ""), "\n") {
+		line = strings.TrimRight(line, "\r ")
+		if m := imageStepRe.FindStringSubmatch(line); m != nil {
+			flush()
+			name := strings.TrimPrefix(strings.TrimPrefix(m[1], "docker.io/"), "library/")
+			out, lines = append(out, updateStep{Title: name}), nil
+		} else if line != "PHP update finished." {
+			lines = append(lines, line)
+		}
+	}
+	flush()
+	return out
+}
+
+func imageResult(output string) (result, state string) {
+	at := ""
+	if m := imageStartRe.FindStringSubmatch(output); m != nil {
+		at = ", " + m[1]
+	}
+	switch problem := imageProblemRe.FindStringSubmatch(output); {
+	case problem != nil:
+		return problem[1], "warning"
+	case strings.Contains(output, "=== Update run finished ==="):
+		if imageOutcomeRe.MatchString(output) {
+			return "Updated" + at, "ok"
+		}
+		return "Nothing was changed" + at, "ok"
+	case strings.Contains(output, "No stack uses "):
+		return "Not used on this server", "ok"
+	case strings.Contains(output, "Nothing to do,"):
+		if strings.Contains(output, "not running, left alone:") && !strings.Contains(output, "already current:") {
+			return "Not running, left alone", "ok"
+		}
+		return "Already up to date", "ok"
+	case at != "":
+		return "Started" + at, ""
+	}
+	return "", ""
 }

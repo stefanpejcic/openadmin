@@ -18,7 +18,9 @@ type updateRun struct {
 var (
 	updateLogNameRe = regexp.MustCompile(`^(\d+(?:\.\d+)+(?:-beta)?)(?:_\d{8}_\d{6})?(?:-(.+))?\.log$`)
 	updateLogErrsRe = regexp.MustCompile(`completed with (\d+) error\(s\): ?-*\s*(?:- (.+))?`)
-	updateLogWhat   = map[string]string{"": "OpenPanel", "php": "PHP and service images", "openlitespeed": "OpenLiteSpeed", "manual": "Manual steps"}
+	// docker-update ends with this, only its last run in the log counts
+	imageFailedRe = regexp.MustCompile(`(?m) : FAILED: \d+ problem`)
+	updateLogWhat = map[string]string{"": "OpenPanel", "php": "PHP and service images", "openlitespeed": "OpenLiteSpeed", "manual": "Manual steps"}
 )
 
 // updateHistory reads how each update ended from the last lines of its log
@@ -39,6 +41,8 @@ func updateHistory(logs []updateLogEntry, now time.Time) []updateRun {
 			run.State, run.StateText = "error", "Failed"
 		case m != nil:
 			run.State, run.StateText, run.Problem = "warning", oneOrMany(m[1]+" error(s)"), strings.TrimSpace(m[2])
+		case imageFailedRe.MatchString(tail[max(strings.LastIndex(tail, "=== Update run started ==="), 0):]):
+			run.State, run.StateText = "warning", "Completed with problems"
 		case strings.Contains(tail, "completed successfully"), strings.Contains(tail, "update finished"), strings.Contains(tail, "Update run finished"):
 			run.State, run.StateText = "ok", "Completed"
 		case now.Sub(at) < 2*time.Minute:
