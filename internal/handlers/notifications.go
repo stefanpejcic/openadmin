@@ -292,6 +292,20 @@ func notificationPageLink(n Notification) (text, href string) {
 	switch {
 	case t == "New OpenPanel update is available":
 		return "Update Now", "/settings/updates#update-now"
+	case t == "OpenPanel update failed!", t == "OpenPanel update completed with errors":
+		return "See the update log", "/settings/updates"
+	case t == "A domain transfer was interrupted":
+		return "See the domains", "/domains"
+	case strings.Contains(t, " does not resolve to "):
+		return "Set the domain", "/settings/general"
+	case t == "Nameservers do not resolve to local IPs":
+		return "Set the nameservers", "/settings/open-panel"
+	case t == "DNSSEC zones could not be signed":
+		return "DNS zones", "/domains/dns"
+	case t == "Sentinel checks timed out!", t == "Sentinel checks did not finish":
+		return "Open the terminal", "/terminal"
+	case n.Category == "bandwidth":
+		return "See the plans", "/plans"
 	case t == "Rate limit reached":
 		if hits := parseRateLimitedDomains(n); len(hits) == 1 {
 			return "Rate limiting", rateLimitPageURL(hits[0].Domain)
@@ -466,6 +480,8 @@ func notificationActionLink(action, title, message string) (text, href string) {
 		return "ImunifyAV", "/security/imunify/"
 	case action == "cluster":
 		return "Cluster", "/server/cluster"
+	case action == "docker_backup":
+		return "See the backups", "/backups/user#runs"
 	case action == "docker_update":
 		return "Images", "/services/podman"
 	case action == "update" && title == "Reboot required":

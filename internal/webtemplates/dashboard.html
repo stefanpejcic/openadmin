@@ -67,7 +67,7 @@
                 {{with .Line}}<div class="tm"><div class="tm-bar" aria-hidden="true"><i style="left:{{.A}}%;right:calc(100% - {{.B}}%)"></i>{{range .Ticks}}<u style="left:{{.At}}%"></u>{{end}}<b style="left:{{.Now}}%"></b></div>
                 <div class="tm-l"><span><strong>{{.From}}</strong>{{.FromDate}}</span>{{range .Ticks}}<em style="left:{{.At}}%" aria-hidden="true">{{.Name}}</em>{{end}}<span><strong>{{.To}}</strong>{{.ToDate}}</span></div></div>{{end}}
                 <div class="op-hero-do"><a href="{{.LinkHref}}">{{.LinkText}}</a>{{if .Uptime}}<span>Up for {{.Uptime}}</span>{{end}}</div>
-                {{if or .Also (and $.Urgent $.Urgent.More)}}<ul class="op-hero-also" aria-label="Also waiting">{{range .Also}}<li class="is-{{.Tone}}"><a href="{{.LinkHref}}">{{.Title}}</a></li>{{end}}{{with $.Urgent}}{{if .More}}<li><a href="/notifications">{{.More}} more in notifications</a></li>{{end}}{{end}}</ul>{{end}}
+                {{if .Also}}<ul class="op-hero-also" aria-label="Also waiting"{{if .Rest}} x-data="{ all: false }"{{end}}>{{range .Also}}<li class="is-{{.Tone}}"><a href="{{.LinkHref}}">{{.Title}}</a></li>{{end}}{{range .Rest}}<li class="is-{{.Tone}}" x-show="all" style="display:none"><a href="{{.LinkHref}}">{{.Title}}</a></li>{{end}}{{if .Rest}}<li x-show="!all"><a href="/notifications" @click.prevent="all = true">{{len .Rest}} more</a></li>{{end}}</ul>{{end}}
                 <ul class="op-hero-now" aria-label="Right now">
                     <li><a href="/server/processes?sort=cpu" data-k="cpu"><span>CPU</span><b data-roll="cpu"></b></a></li>
                     <li><a href="/server/processes?sort=memory" data-k="memory"><span>Memory</span><b data-roll="memory"></b></a></li>
@@ -87,7 +87,7 @@
                 {{end}}
             </div>
             <!-- END RESELER USAGE -->
-            {{else}}
+            {{else if not .DBDown}}
             <!-- STATISTICS -->
 <dl id="tour-quick-summary" class="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4 lg:flex lg:gap-x-6">
     <div>

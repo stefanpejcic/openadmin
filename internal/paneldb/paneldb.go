@@ -2,6 +2,7 @@
 package paneldb
 
 import (
+	"context"
 	"database/sql"
 )
 
@@ -15,8 +16,13 @@ type Counts struct {
 
 // GetCounts returns the dashboard's top-line user/plan/site/domain totals.
 func GetCounts(db *sql.DB) (Counts, error) {
+	return GetCountsContext(context.Background(), db)
+}
+
+// GetCountsContext is GetCounts for a page that can't wait forever
+func GetCountsContext(ctx context.Context, db *sql.DB) (Counts, error) {
 	var c Counts
-	err := db.QueryRow(`
+	err := db.QueryRowContext(ctx, `
 		SELECT
 			(SELECT COUNT(*) FROM users) AS user_count,
 			(SELECT COUNT(*) FROM plans) AS plan_count,

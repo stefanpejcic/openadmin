@@ -234,6 +234,20 @@ func (m *Manager) osOf(id string) string {
 	return m.osSeen[id]
 }
 
+// OtherServers is the last poll of every slave, it asks nobody and so never waits
+func (m *Manager) OtherServers() []NodeHealth {
+	var out []NodeHealth
+	for _, n := range m.State().Nodes {
+		h, ok := m.nodeHealth(n.ID)
+		if !ok {
+			h = NodeHealth{ID: n.ID, Name: n.Name}
+		}
+		h.Name, h.Paused = n.Name, n.Paused
+		out = append(out, h)
+	}
+	return out
+}
+
 // Health lists the master first, then every slave from the last poll
 func (m *Manager) Health() []NodeHealth {
 	local := m.localHealth()

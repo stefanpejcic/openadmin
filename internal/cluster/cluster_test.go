@@ -1496,3 +1496,12 @@ func TestServerLogos(t *testing.T) {
 		}
 	}
 }
+
+func TestOtherServers(t *testing.T) {
+	m := &Manager{loaded: true, state: State{Nodes: []Node{{ID: "a", Name: "a.example.com", Paused: true}, {ID: "b", Name: "b.example.com"}}}}
+	m.storeHealth(map[string]NodeHealth{"a": {Online: true, CheckedAt: time.Now()}})
+	got := m.OtherServers()
+	if len(got) != 2 || !got[0].Paused || got[1].Name != "b.example.com" || !got[1].CheckedAt.IsZero() {
+		t.Errorf("%+v", got)
+	}
+}

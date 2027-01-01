@@ -81,7 +81,9 @@ type dashboardPageData struct {
 	Traffic *summaryTrafficView
 	// top of the last 24 hours on the dashboard, admins only
 	BusiestDomains []busyDomain
-	// Urgent takes the place of the message under Welcome, nil when nothing is wrong
+	// DBDown is when the counts could not be read
+	DBDown bool
+	// Urgent takes the place of the message under Welcome without the hero, nil when nothing is wrong
 	Urgent *urgentProblem
 	// Hero is the state of the server in one sentence, admins only
 	Hero *heroState
@@ -156,6 +158,9 @@ func (d *Dashboard) ServeDashboard(w http.ResponseWriter, r *http.Request) {
 	d.serveAdminDashboard(w, r, wantJSON)
 }
 
+// dashboardDBWait is how long the page waits for a database that hangs
+const dashboardDBWait = 5 * time.Second
+
 func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, wantJSON bool) {
 	forceDomain := config.Openpanel().Get("DEFAULT", "force_domain", "")
 
@@ -163,8 +168,11 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 	containers := make(chan int, 1)
 	go func() { containers <- containerCountCache.get(localContainerCount) }()
 
-	counts, err := paneldb.GetCounts(d.MySQL)
+	ctx, cancel := context.WithTimeout(r.Context(), dashboardDBWait)
+	defer cancel()
+	counts, err := paneldb.GetCountsContext(ctx, d.MySQL)
 	if err != nil {
+		log.Printf("dashboard: reading the database: %v", err)
 		d.serveAdminDashboardError(w, r, wantJSON)
 		return
 	}
@@ -198,11 +206,7 @@ func (d *Dashboard) serveAdminDashboard(w http.ResponseWriter, r *http.Request, 
 	if !chrome.IsReseller {
 		setupCard = setupResumeCard()
 	}
-	urgent := urgentNotification(time.Now())
-	var hero *heroState
-	if webtemplates.Bold && !chrome.IsReseller {
-		hero = dashboardHero(urgent, time.Now())
-	}
+	hero, urgent := dashboardTop(false, chrome.IsReseller)
 	webtemplates.Render(w, "dashboard.html", dashboardPageData{
 		Chrome:             chrome,
 		dashboardAdminData: data,
@@ -435,11 +439,40 @@ func (d *Dashboard) serveAdminDashboardError(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, data)
 		return
 	}
+	chrome := buildChrome(r, "Dashboard")
+	hero, urgent := dashboardTop(true, chrome.IsReseller)
 	webtemplates.Render(w, "dashboard.html", dashboardPageData{
-		Chrome:             buildChrome(r, "Dashboard"),
+		Chrome:             chrome,
 		dashboardAdminData: data,
 		Flashes:            auth.PopFlashes(w, r, d.Sessions),
+		Layout:             d.layout(r),
+		UsageStale:         resourceUsageStale(time.Now()),
+		DBDown:             true,
+		Hero:               hero,
+		Urgent:             urgent,
 	})
+}
+
+// dashboardTop is the state of the server, on one line when the hero is turned off, a reseller gets neither
+func dashboardTop(dbDown, reseller bool) (*heroState, *urgentProblem) {
+	if reseller {
+		return nil, nil
+	}
+	h := dashboardHero(dbDown, time.Now())
+	if webtemplates.Bold {
+		return h, nil
+	}
+	if h.Tone == "ok" {
+		return nil, nil
+	}
+	return nil, &urgentProblem{Title: h.Title, Text: h.Text, LinkText: h.LinkText, LinkHref: h.LinkHref, Critical: h.Tone == "bad", More: len(h.Also) + len(h.Rest)}
+}
+
+// urgentProblem is the most urgent situation in one line, More counts the others
+type urgentProblem struct {
+	Title, Text, LinkText, LinkHref string
+	Critical                        bool
+	More                            int
 }
 
 // safeNextPath is next when it stays on this panel, else "", browsers read /\ and /<tab>/ as // too
@@ -646,7 +679,7 @@ func showUpgradeNotice() bool {
 	if _, err := os.Stat(UpgradeDismissedFile); !os.IsNotExist(err) {
 		return false
 	}
-	return urgentNotification(time.Now()) == nil && calmLastHour()
+	return len(urgentNotification(time.Now())) == 0 && calmLastHour()
 }
 
 // calmLastHour says if CPU and RAM stayed under 80% on average over the last hour, false when sentinel doesn't record them
@@ -1292,32 +1325,29 @@ func diskUsageSnapshot() []map[string]interface{} {
 
 	out := make([]map[string]interface{}, 0, len(mounts))
 	for _, m := range mounts {
-		var st syscall.Statfs_t
-		if err := syscall.Statfs(m.mountpoint, &st); err != nil {
-			out = append(out, map[string]interface{}{
-				"device": m.device, "mountpoint": m.mountpoint, "fstype": m.fstype,
-				"error": err.Error(),
-			})
-			continue
-		}
-		bsize := uint64(st.Bsize)
-		total := st.Blocks * bsize
-		bavail := st.Bavail * bsize
-		bfree := st.Bfree * bsize
-		used := uint64(0)
-		if total > bfree {
-			used = total - bfree
-		}
-		percent := 0.0
-		if used+bavail > 0 {
-			percent = math.Round(float64(used)/float64(used+bavail)*1000) / 10
-		}
-		out = append(out, map[string]interface{}{
-			"device": m.device, "mountpoint": m.mountpoint, "fstype": m.fstype,
-			"total": total, "used": used, "free": bavail, "percent": percent,
-		})
+		out = append(out, mountUsageRow(m.device, m.mountpoint, m.fstype))
 	}
 	return out
+}
+
+func mountUsageRow(device, mountpoint, fstype string) map[string]any {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(mountpoint, &st); err != nil {
+		return map[string]any{"device": device, "mountpoint": mountpoint, "fstype": fstype, "error": err.Error()}
+	}
+	bsize := uint64(st.Bsize)
+	total := st.Blocks * bsize
+	bavail := st.Bavail * bsize
+	bfree := st.Bfree * bsize
+	used := uint64(0)
+	if total > bfree {
+		used = total - bfree
+	}
+	percent := 0.0
+	if used+bavail > 0 {
+		percent = math.Round(float64(used)/float64(used+bavail)*1000) / 10
+	}
+	return map[string]any{"device": device, "mountpoint": mountpoint, "fstype": fstype, "total": total, "used": used, "free": bavail, "percent": percent}
 }
 
 func tailLines(path string, n int) []string {
