@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,10 +29,14 @@ var (
 )
 
 const (
-	deliverabilityWorkers  = 16
+	deliverabilityWorkers  = 32
 	deliverabilityTimeout  = 4 * time.Second
 	deliverabilityCacheTTL = 5 * time.Minute
+	deliverabilityPageSize = 100
 )
+
+// deliverabilityPageWait is how long opening the page waits for DNS, what isn't in by then shows as being checked
+var deliverabilityPageWait = 2 * time.Second
 
 var quotedChunkRe = regexp.MustCompile(`"([^"]*)"`)
 
@@ -40,30 +46,83 @@ func dnsModuleOff() bool {
 	return ok && mods != nil && !slices.Contains(mods, "dns")
 }
 
-// lookupTXT is swapped in tests so they never hit real DNS
-var lookupTXT = func(ctx context.Context, name string) []string {
+// lookupTXT is swapped in tests so they never hit real DNS, failed means DNS gave no answer, which isn't the same as no record
+var lookupTXT = func(ctx context.Context, name string) (records []string, failed bool) {
 	ctx, cancel := context.WithTimeout(ctx, deliverabilityTimeout)
 	defer cancel()
-	records, _ := net.DefaultResolver.LookupTXT(ctx, name)
-	return records
+	records, err := net.DefaultResolver.LookupTXT(ctx, name)
+	var dnsErr *net.DNSError
+	return records, err != nil && (!errors.As(err, &dnsErr) || !dnsErr.IsNotFound)
 }
 
 type deliverabilityRecord struct {
-	Status   string `json:"status"` // ok, missing, mismatch, unverified or wrong_ip
-	Current  string `json:"current"`
-	Expected string `json:"expected"`
+	Status   string // ok, missing, mismatch, unverified, wrong_ip or failed, empty before the first check
+	Current  string
+	Expected string
+}
+
+func (rec deliverabilityRecord) Label() string {
+	switch rec.Status {
+	case "ok":
+		return "OK"
+	case "missing":
+		return "Missing"
+	case "mismatch":
+		return "Mismatch"
+	case "wrong_ip":
+		return "Wrong IP"
+	case "unverified":
+		return "Not verified"
+	case "failed":
+		return "No answer"
+	}
+	return "Checking"
 }
 
 type deliverabilityRow struct {
-	Domain   string               `json:"domain"`
-	Owner    string               `json:"owner"`
-	ServerIP string               `json:"server_ip"`
-	OK       bool                 `json:"ok"`
-	DKIM     deliverabilityRecord `json:"dkim"`
-	SPF      deliverabilityRecord `json:"spf"`
-	DMARC    deliverabilityRecord `json:"dmarc"`
+	Domain, Owner, ServerIP string
+	DKIM, SPF, DMARC        deliverabilityRecord
 	// the domain has a local zone, without one there's no DNS editor to send the admin to
-	HasZone bool `json:"has_zone"`
+	HasZone bool
+}
+
+// Overall is ok, bad, unverified or empty before the first check. A DKIM record with no key here to compare it with, or DNS that didn't answer, doesn't mean the domain needs changes
+func (d deliverabilityRow) Overall() string {
+	overall := "ok"
+	for _, rec := range []deliverabilityRecord{d.DKIM, d.SPF, d.DMARC} {
+		switch rec.Status {
+		case "":
+			return ""
+		case "ok":
+		case "unverified", "failed":
+			overall = "unverified"
+		default:
+			return "bad"
+		}
+	}
+	return overall
+}
+
+func (d deliverabilityRow) OverallLabel() string {
+	switch d.Overall() {
+	case "ok":
+		return "Good"
+	case "bad":
+		return "Needs changes"
+	case "unverified":
+		return "Not verified"
+	}
+	return "Checking"
+}
+
+type deliverabilityDetail struct {
+	Type, Name string
+	deliverabilityRecord
+}
+
+// Details are the three records with the name each one is published under
+func (d deliverabilityRow) Details() []deliverabilityDetail {
+	return []deliverabilityDetail{{"DKIM", "mail._domainkey." + d.Domain, d.DKIM}, {"SPF", d.Domain, d.SPF}, {"DMARC", "_dmarc." + d.Domain, d.DMARC}}
 }
 
 // expectedDKIM joins the quoted chunks of the TXT record the mailserver generated for domain
@@ -104,11 +163,26 @@ func firstWithPrefix(records []string, prefix string) string {
 func checkDeliverability(ctx context.Context, domain, serverIP, zoneTemplate string) deliverabilityRow {
 	row := deliverabilityRow{Domain: domain, ServerIP: serverIP}
 
+	names := [3]string{"mail._domainkey." + domain, domain, "_dmarc." + domain}
+	var txt [3][]string
+	var failed [3]bool
+	var wg sync.WaitGroup
+	for i, name := range names {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			txt[i], failed[i] = lookupTXT(ctx, name)
+		}()
+	}
+	wg.Wait()
+
 	row.DKIM.Expected = expectedDKIM(domain)
-	if txt := lookupTXT(ctx, "mail._domainkey."+domain); len(txt) > 0 {
-		row.DKIM.Current = txt[0]
+	if len(txt[0]) > 0 {
+		row.DKIM.Current = txt[0][0]
 	}
 	switch {
+	case failed[0]:
+		row.DKIM.Status = "failed"
 	case row.DKIM.Current == "":
 		row.DKIM.Status = "missing"
 	// a record in DNS but no key here to compare it with (no key for the domain, or the mailserver can't be read) is not a mismatch
@@ -124,8 +198,10 @@ func checkDeliverability(ctx context.Context, domain, serverIP, zoneTemplate str
 	if t := zoneTemplateRecord(zoneTemplate, "spf1"); t != "" {
 		row.SPF.Expected = strings.ReplaceAll(t, "{server_ip}", serverIP)
 	}
-	row.SPF.Current = firstWithPrefix(lookupTXT(ctx, domain), "v=spf1")
+	row.SPF.Current = firstWithPrefix(txt[1], "v=spf1")
 	switch {
+	case failed[1]:
+		row.SPF.Status = "failed"
 	case row.SPF.Current == "":
 		row.SPF.Status = "missing"
 	case serverIP != "" && strings.Contains(row.SPF.Current, "ip4:"+serverIP):
@@ -138,51 +214,152 @@ func checkDeliverability(ctx context.Context, domain, serverIP, zoneTemplate str
 	if t := zoneTemplateRecord(zoneTemplate, "_dmarc"); t != "" {
 		row.DMARC.Expected = t
 	}
-	row.DMARC.Current = firstWithPrefix(lookupTXT(ctx, "_dmarc."+domain), "v=dmarc1")
-	row.DMARC.Status = "missing"
-	if row.DMARC.Current != "" {
+	row.DMARC.Current = firstWithPrefix(txt[2], "v=dmarc1")
+	switch {
+	case failed[2]:
+		row.DMARC.Status = "failed"
+	case row.DMARC.Current != "":
 		row.DMARC.Status = "ok"
+	default:
+		row.DMARC.Status = "missing"
 	}
-
-	row.OK = row.DKIM.Status == "ok" && row.SPF.Status == "ok" && row.DMARC.Status == "ok"
 	return row
 }
 
 type deliverabilityResult struct {
-	at   time.Time
-	rows []deliverabilityRow
+	at  time.Time
+	row deliverabilityRow
 }
 
-var (
-	deliverabilityCacheMu sync.Mutex
-	deliverabilityCache   deliverabilityResult
-)
+// deliverabilityChecks keeps the last result of every domain, so the page never waits for all of them
+type deliverabilityChecks struct {
+	mu      sync.Mutex
+	results map[string]deliverabilityResult
+	pending map[string]chan struct{}
+	running bool
+}
 
-// allDeliverability checks every domain on the server, a few at a time, cached for a few minutes since it's all DNS
-func (e *Emails) allDeliverability(refresh bool) []deliverabilityRow {
-	deliverabilityCacheMu.Lock()
-	cached := deliverabilityCache
-	deliverabilityCacheMu.Unlock()
-	if !refresh && !cached.at.IsZero() && time.Since(cached.at) < deliverabilityCacheTTL {
-		return cached.rows
+var deliverability = &deliverabilityChecks{results: map[string]deliverabilityResult{}, pending: map[string]chan struct{}{}}
+
+// last is the newest result of the domain with who owns it now
+func (c *deliverabilityChecks) last(d deliverabilityRow) deliverabilityRow {
+	c.mu.Lock()
+	res, ok := c.results[d.Domain]
+	c.mu.Unlock()
+	if !ok || res.row.ServerIP != d.ServerIP {
+		return d
 	}
+	res.row.Owner = d.Owner
+	return res.row
+}
+
+func (c *deliverabilityChecks) fresh(d deliverabilityRow) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	res, ok := c.results[d.Domain]
+	return ok && res.row.ServerIP == d.ServerIP && time.Since(res.at) < deliverabilityCacheTTL
+}
+
+// expire makes every result due again, they still show until the new ones are in
+func (c *deliverabilityChecks) expire() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for name, res := range c.results {
+		res.at = time.Time{}
+		c.results[name] = res
+	}
+}
+
+// check looks one domain up, or waits for the lookup of it that's already going
+func (c *deliverabilityChecks) check(d deliverabilityRow, zoneTemplate string) {
+	c.mu.Lock()
+	if wait, ok := c.pending[d.Domain]; ok {
+		c.mu.Unlock()
+		<-wait
+		return
+	}
+	done := make(chan struct{})
+	c.pending[d.Domain] = done
+	c.mu.Unlock()
+	row := checkDeliverability(context.Background(), d.Domain, d.ServerIP, zoneTemplate)
+	c.mu.Lock()
+	c.results[d.Domain] = deliverabilityResult{at: time.Now(), row: row}
+	delete(c.pending, d.Domain)
+	c.mu.Unlock()
+	close(done)
+}
+
+// checkNow looks the domains of one page up at once and waits up to deliverabilityPageWait, late ones are still saved
+func (c *deliverabilityChecks) checkNow(rows []deliverabilityRow, zoneTemplate string) {
+	var wg sync.WaitGroup
+	for _, d := range rows {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c.check(d, zoneTemplate)
+		}()
+	}
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(deliverabilityPageWait):
+	}
+}
+
+// checkRest brings every domain that has no fresh result up to date in the background, one run at a time
+func (c *deliverabilityChecks) checkRest(all []deliverabilityRow, zoneTemplate string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.running {
+		return
+	}
+	c.running = true
+	go func() {
+		jobs := make(chan deliverabilityRow)
+		var wg sync.WaitGroup
+		for range deliverabilityWorkers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for d := range jobs {
+					if !c.fresh(d) {
+						c.check(d, zoneTemplate)
+					}
+				}
+			}()
+		}
+		exists := make(map[string]bool, len(all))
+		for _, d := range all {
+			exists[d.Domain] = true
+			jobs <- d
+		}
+		close(jobs)
+		wg.Wait()
+		c.mu.Lock()
+		// domains deleted from the server don't stay in memory
+		for name := range c.results {
+			if !exists[name] {
+				delete(c.results, name)
+			}
+		}
+		c.running = false
+		c.mu.Unlock()
+	}()
+}
+
+// deliverabilityDomains lists every domain with the address its SPF has to allow, nothing is looked up yet
+func (e *Emails) deliverabilityDomains() ([]deliverabilityRow, error) {
 	if e.MySQL == nil {
-		return nil
+		return nil, errors.New("no database")
 	}
 	domains, err := paneldb.GetAllDomains(e.MySQL)
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	zoneTemplate := ""
-	if raw, err := os.ReadFile(ZoneTemplatePath); err == nil {
-		zoneTemplate = string(raw)
-	}
-
-	rows := make([]deliverabilityRow, len(domains))
+	rows := make([]deliverabilityRow, 0, len(domains))
 	ips := map[string]string{}
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, deliverabilityWorkers)
-	for i, d := range domains {
+	for _, d := range domains {
 		domain, _ := d["domain_url"].(string)
 		owner, _ := d["username"].(string)
 		ip, ok := ips[owner]
@@ -193,29 +370,14 @@ func (e *Emails) allDeliverability(refresh bool) []deliverabilityRow {
 			}
 			ips[owner] = ip
 		}
-		wg.Add(1)
-		go func(i int, domain, owner, ip string) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			rows[i] = checkDeliverability(context.Background(), strings.ToLower(domain), ip, zoneTemplate)
-			rows[i].Owner = owner
-		}(i, domain, owner, ip)
+		rows = append(rows, deliverabilityRow{Domain: strings.ToLower(domain), Owner: owner, ServerIP: ip})
 	}
-	wg.Wait()
-	sort.Slice(rows, func(i, j int) bool { return rows[i].Domain < rows[j].Domain })
-
-	deliverabilityCacheMu.Lock()
-	deliverabilityCache = deliverabilityResult{at: time.Now(), rows: rows}
-	deliverabilityCacheMu.Unlock()
-	return rows
+	return rows, nil
 }
 
-// deliverabilityPTR is the reverse DNS problem the security center last found, shown above the domains
+// deliverabilityPTR is the reverse DNS problem the security center last found, shown as a notification when the page opens
 type deliverabilityPTR struct {
-	Label string `json:"label"`
-	Now   string `json:"now"`
-	Act   string `json:"act"`
+	Label, Now, Act string
 }
 
 // securityPTR reuses the security center's saved PTR check, refresh runs that check again, ok only when it needs fixing
@@ -241,41 +403,135 @@ func securityPTR(refresh bool) (deliverabilityPTR, bool) {
 
 type deliverabilityPageData struct {
 	webtemplates.Chrome
-	DNSOff    bool
-	CSRFToken string
-	Flashes   []auth.Flash
+	DNSOff, DBDown         bool
+	Rows                   []deliverabilityRow
+	Pager                  *listPager
+	Total, Bad, Unchecked  int
+	Status                 string
+	SortCol, SortDirection string
+	SortExtra              url.Values
+	Again                  string
+	CSRFToken              string
+	Flashes                []auth.Flash
 }
 
-// ServeDeliverability handles GET /emails/deliverability, the rows come from ?output=json so the page itself opens right away
-func (e *Emails) ServeDeliverability(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Query().Get("output") == "json" {
-		if dnsModuleOff() {
-			w.WriteHeader(http.StatusForbidden)
-			writeJSON(w, map[string]string{"error": "The DNS module is off, so DNS records aren't checked."})
-			return
-		}
-		scope := scopeFor(r, e.MySQL)
-		refresh := r.URL.Query().Get("refresh") != ""
-		cached := filterRows(scope, e.allDeliverability(refresh), func(d deliverabilityRow) bool { return scope.AllowsDomain(d.Domain) })
-		// a copy, the cached rows are shared and a zone can be added or removed while they're cached
-		rows := make([]deliverabilityRow, len(cached))
-		for i, d := range cached {
-			d.HasZone = fileExists(filepath.Join(BindZonesDir, d.Domain+".zone"))
-			rows[i] = d
-		}
-		ptr := []deliverabilityPTR{}
-		if !scope.IsReseller() {
-			if p, ok := securityPTR(refresh); ok {
-				ptr = append(ptr, p)
-			}
-		}
-		writeJSON(w, map[string]interface{}{"domains": rows, "ptr": ptr})
-		return
+var (
+	deliverabilitySortKeys = map[string]bool{"domain": true, "owner": true, "dkim": true, "spf": true, "dmarc": true, "status": true}
+	// problems first
+	deliverabilityOrder = map[string]int{"missing": 0, "bad": 0, "mismatch": 1, "wrong_ip": 1, "failed": 2, "unverified": 2, "ok": 3, "": 4}
+)
+
+func sortDeliverability(rows []deliverabilityRow, col, direction string) {
+	sort.Slice(rows, func(i, j int) bool { return rows[i].Domain < rows[j].Domain })
+	key := map[string]func(deliverabilityRow) string{
+		"dkim":   func(d deliverabilityRow) string { return d.DKIM.Status },
+		"spf":    func(d deliverabilityRow) string { return d.SPF.Status },
+		"dmarc":  func(d deliverabilityRow) string { return d.DMARC.Status },
+		"status": deliverabilityRow.Overall,
+	}[col]
+	switch {
+	case key != nil:
+		sortBy(rows, direction, func(a, b deliverabilityRow) bool { return deliverabilityOrder[key(a)] < deliverabilityOrder[key(b)] })
+	case col == "owner":
+		sortBy(rows, direction, func(a, b deliverabilityRow) bool {
+			return stripSuspendedPrefix(a.Owner) < stripSuspendedPrefix(b.Owner)
+		})
+	case direction == "desc":
+		slices.Reverse(rows)
 	}
-	webtemplates.Render(w, "emails_deliverability.html", deliverabilityPageData{
+}
+
+// ServeDeliverability handles GET /emails/deliverability. Only the domains on the page are looked up while it opens, the others are checked in the background and shown with their last result
+func (e *Emails) ServeDeliverability(w http.ResponseWriter, r *http.Request) {
+	data := deliverabilityPageData{
 		Chrome:    buildChrome(r, "Email deliverability"),
 		DNSOff:    dnsModuleOff(),
 		CSRFToken: csrf.Token(r),
 		Flashes:   auth.PopFlashes(w, r, e.Sessions),
-	})
+	}
+	if data.DNSOff {
+		webtemplates.Render(w, "emails_deliverability.html", data)
+		return
+	}
+	scope := scopeFor(r, e.MySQL)
+	params := r.URL.Query()
+	refresh := params.Get("refresh") != ""
+	params.Del("refresh")
+
+	all, err := e.deliverabilityDomains()
+	data.DBDown = err != nil
+	mine := filterRows(scope, all, func(d deliverabilityRow) bool { return scope.AllowsDomain(d.Domain) })
+	rows := make([]deliverabilityRow, len(mine))
+	for i, d := range mine {
+		rows[i] = deliverability.last(d)
+	}
+	data.Total = len(rows)
+
+	data.SortCol, data.SortDirection = readSort(r, deliverabilitySortKeys)
+	sortDeliverability(rows, data.SortCol, data.SortDirection)
+	if s := params.Get("status"); s == "bad" || s == "ok" || s == "unverified" {
+		data.Status = s
+	}
+	var match func(deliverabilityRow) bool
+	if data.Status != "" {
+		match = func(d deliverabilityRow) bool { return d.Overall() == data.Status }
+	}
+	data.Rows, data.Pager = pageRowsOf(r, rows, deliverabilityPageSize, func(d deliverabilityRow) string { return d.Domain + " " + stripSuspendedPrefix(d.Owner) }, match)
+
+	raw, _ := os.ReadFile(ZoneTemplatePath)
+	zoneTemplate := string(raw)
+	if refresh {
+		deliverability.expire()
+	}
+	var due []deliverabilityRow
+	for _, d := range data.Rows {
+		if refresh || d.Overall() == "" {
+			due = append(due, d)
+		}
+	}
+	if len(due) > 0 {
+		deliverability.checkNow(due, zoneTemplate)
+	}
+	deliverability.checkRest(all, zoneTemplate)
+	if refresh {
+		if !scope.IsReseller() {
+			securityPTR(true)
+		}
+		// reloading the page doesn't look everything up again
+		http.Redirect(w, r, strings.TrimSuffix(r.URL.Path+"?"+params.Encode(), "?"), http.StatusSeeOther)
+		return
+	}
+
+	for i, d := range data.Rows {
+		d = deliverability.last(d)
+		d.HasZone = fileExists(filepath.Join(BindZonesDir, d.Domain+".zone"))
+		data.Rows[i] = d
+	}
+	for _, d := range mine {
+		switch deliverability.last(d).Overall() {
+		case "bad":
+			data.Bad++
+		case "":
+			data.Unchecked++
+		}
+	}
+	// once per visit, not again on every page, search or sort
+	if !scope.IsReseller() && r.URL.RawQuery == "" {
+		if p, ok := securityPTR(false); ok {
+			category := "warning"
+			if p.Label == "At risk" {
+				category = "error"
+			}
+			data.Flashes = append(data.Flashes, auth.Flash{Category: category, Message: "Reverse DNS (PTR): " + p.Now + " " + p.Act + " Details are in the Security center."})
+		}
+	}
+	data.SortExtra = url.Values{}
+	for _, k := range []string{"q", "status"} {
+		if v := params.Get(k); v != "" {
+			data.SortExtra.Set(k, v)
+		}
+	}
+	params.Set("refresh", "1")
+	data.Again = "?" + params.Encode()
+	webtemplates.Render(w, "emails_deliverability.html", data)
 }

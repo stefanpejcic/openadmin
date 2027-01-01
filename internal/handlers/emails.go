@@ -164,10 +164,8 @@ func lastLine(out string) string {
 }
 
 var emailsRestartMailserverRun = func() {
-	cmd := exec.Command("/bin/bash", "-c", emailsRestartMailserverScript)
-	if cmd.Start() == nil {
-		go cmd.Wait()
-	}
+	// on its own, an OpenAdmin restart in the middle would leave the mail server down
+	_, _ = startDetached("openpanel-mailserver-restart", "", []string{"/bin/bash", "-c", emailsRestartMailserverScript})
 }
 
 // mailserver status is asked for on every email page, podman ps is ~50ms so it's reused for a few seconds

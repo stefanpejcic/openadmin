@@ -24,11 +24,16 @@ func pageRows[T any](r *http.Request, rows []T, text func(T) string, match func(
 	if len(rows) <= listLimit {
 		return rows, nil
 	}
+	return pageRowsOf(r, rows, listLimit, text, match)
+}
+
+// pageRowsOf is pageRows for a page whose search and filters always run here, so it has a pager for short lists too
+func pageRowsOf[T any](r *http.Request, rows []T, limit int, text func(T) string, match func(T) bool) ([]T, *listPager) {
 	params := r.URL.Query()
 	p := &listPager{Total: len(rows), Base: r.URL.Path, Query: strings.TrimSpace(params.Get("q")), Keep: url.Values{}}
 	q := strings.ToLower(p.Query)
 	if q != "" || match != nil {
-		found := make([]T, 0, listLimit)
+		found := make([]T, 0, limit)
 		for _, row := range rows {
 			if (match == nil || match(row)) && (q == "" || strings.Contains(strings.ToLower(text(row)), q)) {
 				found = append(found, row)
@@ -52,11 +57,11 @@ func pageRows[T any](r *http.Request, rows []T, text func(T) string, match func(
 		}
 		return p.Base + "?" + v.Encode()
 	}
-	last := max(1, (len(rows)+listLimit-1)/listLimit)
+	last := max(1, (len(rows)+limit-1)/limit)
 	page, _ := strconv.Atoi(params.Get("page"))
 	page = min(max(page, 1), last)
-	from := (page - 1) * listLimit
-	to := min(from+listLimit, len(rows))
+	from := (page - 1) * limit
+	to := min(from+limit, len(rows))
 	if len(rows) > 0 {
 		p.From, p.To = from+1, to
 	}
