@@ -87,7 +87,7 @@ func TestReadDomainPHPVersions(t *testing.T) {
 }
 
 func TestDetailStatsWidgetOverLimit(t *testing.T) {
-	w := detailStatsWidget{DiskUsageRounded: "95.5", InodesUsageRounded: "12", CPURatioRounded: "90", RAMPercentRounded: "89.99"}.withOverLimit()
+	w := detailStatsWidget{DiskUsageRounded: "95.5", InodesUsageRounded: "12", CPURatioRounded: "80", RAMPercentRounded: "79.99"}.withOverLimit()
 	if strings.Join(w.OverLimit, ",") != "Disk,CPU" {
 		t.Fatalf("OverLimit = %v", w.OverLimit)
 	}

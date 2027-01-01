@@ -21,7 +21,7 @@ func TestCompareToUsual(t *testing.T) {
 		{numErrors, 4, 0, 1, 0, "As usual", ""},
 		{numErrors, 0, 20, 90, 50, "As usual", ""},
 		{numBlocked, 3180, 800, 1400, 1100, "3 times the usual", "warn"},
-		{numCPU, 94, 44, 58, 51, "Usually about 51%", "bad"},
+		{numCPU, 96, 44, 58, 51, "Usually about 51%", "bad"},
 		{numCPU, 70, 44, 58, 51, "Usually about 51%", "ok"},
 		{numRequests, 40000, 95000, 112000, 100000, "60% below the usual", ""},
 		{numMail, 1180, 1150, 1300, 1230, "As usual", ""},
