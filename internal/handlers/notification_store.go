@@ -62,6 +62,11 @@ type NotificationDetails struct {
 	// who did it, only for what people do
 	Actor *NotificationActor `json:"actor,omitempty"`
 
+	// malicious files of a scan, the rest of them was left in place
+	Malicious   int `json:"malicious,omitempty"`
+	Quarantined int `json:"quarantined,omitempty"`
+	Removed     int `json:"removed,omitempty"`
+
 	// a service that didn't start, Service is its container or systemd unit
 	Service   string `json:"service,omitempty"`
 	State     string `json:"state,omitempty"`
@@ -103,8 +108,11 @@ func parseNotification(raw string) Notification {
 	if strings.HasPrefix(raw, "{") {
 		var n Notification
 		if json.Unmarshal([]byte(raw), &n) == nil {
-			if n.Severity == "" {
+			switch n.Severity {
+			case "":
 				n.Severity = "info"
+			case "error":
+				n.Severity = "critical"
 			}
 			return n
 		}

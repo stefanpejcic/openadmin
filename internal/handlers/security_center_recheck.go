@@ -278,6 +278,7 @@ func secMergeLayers(checked []string, fresh []secLayer) {
 	}
 	secCache.report = rep
 	secSaveReport(rep)
+	pokeHeroDates()
 }
 
 // secSaveReport keeps the report for the next start, called with secCache locked

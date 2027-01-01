@@ -160,6 +160,7 @@ func refreshSecurityStatus(manual bool) {
 		}
 		secCache.report, secCache.err = &rep, ""
 		secSaveReport(&rep)
+		pokeHeroDates()
 	}()
 }
 
