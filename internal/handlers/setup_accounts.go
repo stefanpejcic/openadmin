@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -384,15 +383,7 @@ func (s *Setup) ServeLicense(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "This is not a license key.")
 		return
 	}
-	stdout, _, err := licenseRunOpenCLI("opencli", "license", key, "--json", "--no-restart")
-	if err != nil {
-		msg := "This key was not accepted. Check it, or the license is used on another server."
-		var out struct {
-			Error string `json:"error"`
-		}
-		if json.Unmarshal([]byte(strings.TrimSpace(stdout)), &out) == nil && out.Error != "" {
-			msg = out.Error
-		}
+	if msg := activateLicenseKey(key); msg != "" {
 		writeJSONError(w, http.StatusBadRequest, msg)
 		return
 	}

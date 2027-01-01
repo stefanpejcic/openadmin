@@ -375,9 +375,25 @@ func TestServeSearchPagesForReseller(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	for link, want := range map[string]bool{"/websites": true, "/domains": true, "/account": true, "/server/crons": false, "/security/firewall": false, "/settings/general": false} {
+	for link, want := range map[string]bool{"/websites": true, "/domains": true, "/account": true, "/reports/usage": true, "/server/crons": false, "/security/firewall": false, "/settings/general": false} {
 		if strings.Contains(string(body), `"link":"`+link+`"`) != want {
 			t.Errorf("%s in results should be %v", link, want)
+		}
+	}
+}
+
+// the usage report is only for resellers, an administrator doesn't find it either
+func TestServeSearchPagesHidesUsageReport(t *testing.T) {
+	for _, role := range []string{"admin", "user"} {
+		srv, client := newSearchTestServer(t, &Search{JSONFilePath: "/nonexistent"}, role)
+		resp, err := client.Get(srv.URL + "/search/pages")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if strings.Contains(string(body), `"/reports/usage"`) || !strings.Contains(string(body), `"/domains"`) {
+			t.Errorf("%s: wrong pages in the search", role)
 		}
 	}
 }

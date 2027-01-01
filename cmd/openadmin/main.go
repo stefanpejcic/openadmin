@@ -1165,6 +1165,14 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /settings/api/", auth.RequireLogin(sessions, authOpts, apiSettings.ServeAPISettings))
 	mux.HandleFunc("POST /settings/api/", auth.RequireAdmin(sessions, authOpts, apiSettings.ServeAPISettings))
 	mux.HandleFunc("GET /license", auth.RequireAdmin(sessions, authOpts, licensePage.ServeLicense))
+	licenseOrder := &handlers.LicenseOrder{}
+	go licenseOrder.Watch(context.Background(), 2*time.Minute)
+	for path, h := range map[string]http.HandlerFunc{
+		"GET /license/order": licenseOrder.ServeState, "POST /license/order/start": licenseOrder.ServeStart, "POST /license/order/confirm": licenseOrder.ServeConfirm,
+		"POST /license/order/check": licenseOrder.ServeCheck, "POST /license/order/pay": licenseOrder.ServePay, "POST /license/order/forget": licenseOrder.ServeForget,
+	} {
+		mux.HandleFunc(path, auth.RequireAdmin(sessions, authOpts, h))
+	}
 	mux.HandleFunc("GET /license/key", auth.RequireAdmin(sessions, authOpts, licensePage.ServeLicenseKey))
 	mux.HandleFunc("POST /license/key", auth.RequireAdmin(sessions, authOpts, licensePage.ServeLicenseKey))
 	mux.HandleFunc("GET /license/info", auth.RequireAdmin(sessions, authOpts, licensePage.ServeLicenseInfo))

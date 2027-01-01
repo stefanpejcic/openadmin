@@ -593,6 +593,7 @@ document.addEventListener('submit', function (e) {
         open = null;
     }
     function place(btn, menu) {
+        // out of the row first, else it pushes the button down and the menu opens too low
         menu.style.position = 'fixed';
         const r = btn.getBoundingClientRect();
         menu.style.zIndex = '50';

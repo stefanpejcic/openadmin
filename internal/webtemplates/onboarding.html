@@ -5,7 +5,7 @@
 {{define "setup_card"}}<label class="op-pick-card"{{with .a}} {{attrs .}}{{end}}><input type="{{if .r}}radio{{else}}checkbox{{end}}" name="{{.n}}" value="{{if .v}}{{.v}}{{else if .r}}{{else}}1{{end}}"><span class="op-pick-ring">{{template "setup_ring"}}{{if .img}}<span class="op-pick-logo"><img src="{{asset (printf "/static/images/setup/%s.svg" .img)}}" alt=""></span>{{else}}{{template "setup_i" .i}}{{end}}</span><span class="op-pick-text"><strong>{{.t}}</strong><small>{{.d}}</small></span><span class="op-pick-tag">{{.g}}</span></label>{{end}}
 {{define "setup_field"}}<label class="ad-field"><span>{{.l}}</span><input type="{{or .type "text"}}" name="{{.n}}" placeholder="{{.p}}" autocomplete="{{or .auto "off"}}"{{with .a}} {{attrs .}}{{end}}></label>{{end}}
 {{define "setup_check"}}<label class="ad-check"{{with .a}} {{attrs .}}{{end}}><input type="checkbox" name="{{.n}}" value="1"><span>{{.t}}<small>{{.d}}</small></span></label>{{end}}
-{{define "setup_locked"}}<div class="ad-up"><span><b><u data-what></u> needs Enterprise</b>It also has no limit on accounts and domains.</span><button type="button" data-lic="trial">Try 30 days free</button><button type="button" data-lic="key">I have a key</button></div>{{end}}
+{{define "setup_locked"}}<div class="ad-up"><span><b><u data-what></u> needs Enterprise</b>It also has no limit on accounts and domains.</span><button type="button" data-order="trial" data-order-done="/onboarding?resume">Try 30 days free</button><button type="button" data-lic="key">I have a key</button></div>{{end}}
 <!doctype html>
 <html lang="en">
 <head>
@@ -17,6 +17,7 @@
 <meta name="csrf-token" content="{{.CSRFToken}}">
 <link rel="preload" href="/static/dist/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{asset "/static/dist/css/setup.css"}}">
+<link rel="stylesheet" href="{{asset "/static/dist/css/order.css"}}">
 </head>
 <body>
 <svg hidden id="setup-icons">
@@ -87,7 +88,7 @@
 <div class="ad-more" id="key" hidden>
 <label class="ad-field"><span>License key</span><span class="ad-row"><input type="text" id="keyi" placeholder="Enterprise-xxxxxxxxxx" autocomplete="off" spellcheck="false"><button type="button" class="ob-next" id="act" disabled>Activate</button></span></label>
 <p class="ad-msg" id="keyr" role="status"></p>
-<p class="ad-or"><span>No key yet?</span><a href="https://openpanel.com/trial" target="_blank" rel="noopener">Start a 30-day free trial {{template "setup_i" "external-link-line"}}</a><small>No credit card. This setup stays open.</small></p>
+<p class="ad-or"><span>No key yet?</span><a href="https://openpanel.com/trial" target="_blank" rel="noopener" data-order="trial" data-order-done="/onboarding?resume">Start a 30-day free trial</a><span>or</span><a href="https://my.openpanel.com/index.php?rp=/store/openpanel/enterprise-license" target="_blank" rel="noopener" data-order="annually" data-order-done="/onboarding?resume">buy a license</a><small>Right here, the setup goes on where you stopped. No credit card for the trial.</small></p>
 </div>
 <h3 class="ad-gap">What Enterprise adds</h3>
 <ul class="ad-adds"><li>Unlimited accounts and domains</li><li>Email, webmail and FTP</li><li>Imports from other panels</li><li>API, WHMCS and other billing</li><li>Malware scanning, WAF, backups</li><li>Clustering and hands-on support</li></ul>
@@ -362,5 +363,6 @@
 <dialog id="big" aria-label="Theme"><img alt=""><div><strong></strong><button type="button" data-mv="-1" aria-label="Previous theme">{{template "setup_i" "arrow-left-s-line"}}</button><button type="button" data-mv="1" aria-label="Next theme">{{template "setup_i" "arrow-right-s-line"}}</button><button type="button" id="bigu">Use this theme</button><button type="button" id="bigx" aria-label="Close">{{template "setup_i" "close-line"}}</button></div></dialog>
 <script type="application/json" id="setup-data">{{toJSON .Data}}</script>
 <script src="{{asset "/static/dist/js/setup.js"}}"></script>
+<script src="{{asset "/static/dist/js/order.js"}}"></script>
 </body>
 </html>
