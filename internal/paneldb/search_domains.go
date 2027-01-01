@@ -29,7 +29,7 @@ func SearchDomains(db *sql.DB, query, resellerOwner string) ([]FoundDomain, erro
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []FoundDomain
 	for rows.Next() {
 		var d FoundDomain

@@ -34,7 +34,7 @@ func (m *Manager) handleOSLogo(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "public, max-age=604800")
-	w.Write(raw)
+	_, _ = w.Write(raw)
 }
 
 // localOS is PRETTY_NAME from /etc/os-release

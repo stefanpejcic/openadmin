@@ -158,7 +158,7 @@ func (d *Dashboard) largestAccounts(limit int) (links []diskSpaceLink, total int
 		log.Printf("disk space: accounts: %v", err)
 		return nil, 0
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	type account struct {
 		name  string
 		bytes int64

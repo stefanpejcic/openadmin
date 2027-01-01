@@ -245,7 +245,7 @@ func (s *SecurityCenter) patchedPHPDomains(all map[string]phpVersionStatus, now 
 	if err != nil {
 		return
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	patched = map[string]int{}
 	for rows.Next() {
 		var v, context sql.NullString

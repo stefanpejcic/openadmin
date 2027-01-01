@@ -360,7 +360,7 @@ func TestListAllProcessesMeasuresCPUOnFirstCall(t *testing.T) {
 			select {
 			case <-stop:
 				return
-			default:
+			default: //nolint:staticcheck // it has to be busy
 			}
 		}
 	}()

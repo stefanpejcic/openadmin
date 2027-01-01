@@ -69,7 +69,7 @@ func pruneDailySummaries(now time.Time) {
 	oldest := now.AddDate(0, 0, -dailySummaryRetentionDays).Format("2006-01-02")
 	for _, day := range storedDailySummaryDates() {
 		if day < oldest {
-			os.Remove(storedSummaryPath(day))
+			_ = os.Remove(storedSummaryPath(day))
 		}
 	}
 }

@@ -297,11 +297,11 @@ func newLookGavranOn(only bool) error {
 		log.Printf("new look: pulling gavran: %s", lastLine(out))
 	}
 	if err := applyGavran(true); err != nil {
-		return fmt.Errorf("Gavran was not turned on, %w", err)
+		return fmt.Errorf("Gavran was not turned on, %w", err) //nolint:staticcheck // a name
 	}
 	if !newLookRuns("gavran") {
 		_, _ = gavranRun("podman", "rm", "-f", "--ignore", "gavran")
-		return errors.New("Gavran did not start, so nothing was changed")
+		return errors.New("Gavran did not start, so nothing was changed") //nolint:staticcheck // a name
 	}
 	if err := featuresAddNextTo("phpmyadmin", "gavran"); err != nil {
 		return err
@@ -326,7 +326,7 @@ func newLookGavranOff() error {
 	gavranMu.Lock()
 	defer gavranMu.Unlock()
 	if err := applyPhpMyAdmin(true); err != nil {
-		return fmt.Errorf("Gavran stays on, phpMyAdmin: %w", err)
+		return fmt.Errorf("Gavran stays on, phpMyAdmin: %w", err) //nolint:staticcheck // a name
 	}
 	if _, err := setupModules([]string{"phpmyadmin"}, []string{"gavran"}); err != nil {
 		return err

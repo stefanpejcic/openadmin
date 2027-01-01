@@ -272,7 +272,7 @@ func (b *Backups) ServeUserBackups(w http.ResponseWriter, r *http.Request) {
 	}
 
 	runsLog := backupsReadLastLines(DockerBackupLogPath, 2000)
-	webtemplates.Render(w, "backups_user.html", mergeChromeViews(map[string]interface{}{
+	_ = webtemplates.Render(w, "backups_user.html", mergeChromeViews(map[string]interface{}{
 		"ScheduleChoice":  scheduleChoice,
 		"ScheduleLabel":   backupScheduleLabel(schedule),
 		"ScheduleRaw":     schedule,
@@ -582,7 +582,7 @@ func (b *Backups) ServeSystemBackups(w http.ResponseWriter, r *http.Request) {
 	runsSortCol, runsSortDirection := readSortParam(r, "runs_sort", "runs_direction", backupRunSortKeys)
 	sortBackupRuns(runs, runsSortCol, runsSortDirection)
 
-	webtemplates.Render(w, "backups_system.html", mergeChromeViews(map[string]interface{}{
+	_ = webtemplates.Render(w, "backups_system.html", mergeChromeViews(map[string]interface{}{
 		"Destination":       destination,
 		"RetentionDays":     retentionDays,
 		"Runs":              runs,

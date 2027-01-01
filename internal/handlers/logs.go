@@ -231,7 +231,7 @@ func (l *Logs) ServeIndex(w http.ResponseWriter, r *http.Request) {
 	if len(allNames) > 0 {
 		other = sortedLogEntries(logFiles, allNames...)
 	}
-	webtemplates.Render(w, "services_logs.html", mergeChrome(map[string]interface{}{
+	_ = webtemplates.Render(w, "services_logs.html", mergeChrome(map[string]interface{}{
 		"OpenAdminLogs": admin,
 		"OpenPanelLogs": panel,
 		"OtherLogs":     other,
@@ -287,7 +287,7 @@ func (l *Logs) ServeEditLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	pretty, _ := json.MarshalIndent(data, "", "  ")
-	webtemplates.Render(w, "services_edit_logs.html", mergeChrome(map[string]interface{}{
+	_ = webtemplates.Render(w, "services_edit_logs.html", mergeChrome(map[string]interface{}{
 		"Data":      string(pretty),
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, l.Sessions),
@@ -449,12 +449,12 @@ func (l *Logs) ServeUpdateLogsSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		data["Run"], data["Raw"], data["Steps"] = runs[open], string(raw), updateSteps(string(raw))
 	}
-	webtemplates.Render(w, "services_update_logs.html", mergeChrome(data, r, "Update logs viewer"))
+	_ = webtemplates.Render(w, "services_update_logs.html", mergeChrome(data, r, "Update logs viewer"))
 }
 
 // ServeCrashlogsSettings handles GET/POST /services/crashlogs/log/.
 func (l *Logs) ServeCrashlogsSettings(w http.ResponseWriter, r *http.Request) {
-	webtemplates.Render(w, "services_crash_logs.html", mergeChrome(map[string]interface{}{
+	_ = webtemplates.Render(w, "services_crash_logs.html", mergeChrome(map[string]interface{}{
 		"LogFiles":  loadGlobLogFiles(CrashLogsDir, "*.txt"),
 		"CSRFToken": csrf.Token(r),
 		"Flashes":   auth.PopFlashes(w, r, l.Sessions),
