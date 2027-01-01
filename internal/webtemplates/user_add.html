@@ -318,7 +318,7 @@
       try {
         const res = await fetch('/resellers?output=json');
         if (!res.ok) throw new Error('Failed to fetch');
-        this.resellers = await res.json();
+        this.resellers = (await res.json()) || []; // null without resellers
       } catch(e) {
         this.error = 'Could not load resellers.';
       } finally {
