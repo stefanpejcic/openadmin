@@ -146,7 +146,7 @@ var backupUsers = [][2]string{
 
 const (
 	adminSettings = `{"enabled":true,"destination":{"type":"s3","values":{"AWS_S3_BUCKET_NAME":"admin-bucket","AWS_SECRET_ACCESS_KEY":"********"}},"schedule":"0 3 * * *","retention":{"mode":"days","days":14},"limits":{"cpu":"1.0","memory":"1g","parallel":2},"notify":{"urls":["slack://********"],"level":"error"}}`
-	ritaSettings  = `{"enabled":true,"destination":{"type":"webdav","values":{"WEBDAV_URL":"https://dav.example.com","WEBDAV_PASSWORD":"********"}},"schedule":"0 4 * * *","retention":{"mode":"last","last":7},"limits":{"cpu":"1.0","memory":"1g"},"notify":{"urls":[],"level":"error"}}`
+	ritaSettings  = `{"enabled":true,"destination":{"type":"s3","values":{"AWS_S3_BUCKET_NAME":"rita","AWS_ENDPOINT":"s3.example.com","AWS_ACCESS_KEY_ID":"a","AWS_SECRET_ACCESS_KEY":"********"}},"schedule":"0 4 * * *","retention":{"mode":"last","last":7},"limits":{"cpu":"1.0","memory":"1g"},"notify":{"urls":[],"level":"error"}}`
 )
 
 func backupAnswers(args []string) (string, error) {
@@ -468,7 +468,7 @@ func TestBackupsResellerNeverSeesAdminSettingsOrKeys(t *testing.T) {
 		page.get("/backups/settings"), page.get("/backups/settings?output=json"), page.get("/backups/settings?output=json&reseller="), page.get("/backups/settings?output=json&reseller=omar"),
 		api.get("/api/backups/settings"), api.get("/api/backups/settings?reseller=omar"),
 	} {
-		if r.code != 200 || !strings.Contains(r.body, "dav.example.com") || strings.Contains(r.body, "admin-bucket") || strings.Contains(r.body, "Download all keys") {
+		if r.code != 200 || !strings.Contains(r.body, "s3.example.com") || strings.Contains(r.body, "admin-bucket") || strings.Contains(r.body, "Download all keys") {
 			t.Errorf("settings: %d %s", r.code, truncateBody(r.body))
 		}
 	}
@@ -753,10 +753,10 @@ func TestBackupsSSHKey(t *testing.T) {
 			`{"enabled":true}`:            400, // the key comes first
 			`{"schedule":"0 4 * * *"}`:    200,
 			`{"enabled":true,"needs":[]}`: 400,
-			`{"enabled":true,"destination":{"type":"ssh","values":{"SSH_IDENTITY":"********"}}}`:   400,
-			`{"enabled":true,"destination":{"type":"ssh","values":{"SSH_IDENTITY":"own key"}}}`:    200,
-			`{"destination":{"type":"ssh","values":{"SSH_PASSWORD":"x"}}}`:                         400,
-			`{"enabled":true,"destination":{"type":"webdav","values":{"WEBDAV_URL":"https://x"}}}`: 200,
+			`{"enabled":true,"destination":{"type":"ssh","values":{"SSH_IDENTITY":"********"}}}`: 400,
+			`{"enabled":true,"destination":{"type":"ssh","values":{"SSH_IDENTITY":"own key"}}}`:  200,
+			`{"destination":{"type":"ssh","values":{"SSH_PASSWORD":"x"}}}`:                       400,
+			`{"enabled":true,"destination":{"type":"b2","values":{"B2_BUCKET":"x"}}}`:            200,
 		} {
 			if r := l.post(prefix+"/backups/settings", body); r.code != code {
 				t.Errorf("%s: %d %s", body, r.code, r.body)

@@ -131,13 +131,6 @@ var backupDestinations = []backupDestination{
 		{Key: "B2_ACCOUNT_KEY", Label: "Application key", Kind: "password", Required: true},
 		{Key: "B2_PATH", Label: "Folder in the bucket", More: true},
 	}},
-	{Type: "webdav", Label: "WebDAV", Note: "Nextcloud, Hetzner Storage Box and others.", Fields: []backupField{
-		{Key: "WEBDAV_URL", Label: "Address", Required: true, Placeholder: "https://dav.example.com"},
-		{Key: "WEBDAV_PATH", Label: "Folder", Placeholder: "/backups"},
-		{Key: "WEBDAV_USERNAME", Label: "User"},
-		{Key: "WEBDAV_PASSWORD", Label: "Password", Kind: "password"},
-		{Key: "WEBDAV_URL_INSECURE", Label: "Accept any certificate", Kind: "check", More: true, Help: "Only for a server with its own certificate."},
-	}},
 	{Type: "azure", Label: "Azure Blob Storage", Fields: []backupField{
 		{Key: "AZURE_STORAGE_CONTAINER_NAME", Label: "Container", Required: true},
 		{Key: "AZURE_STORAGE_ACCOUNT_NAME", Label: "Account name"},
@@ -150,12 +143,6 @@ var backupDestinations = []backupDestination{
 		{Key: "GCS_BUCKET", Label: "Bucket", Required: true},
 		{Key: "GCS_PATH", Label: "Folder in the bucket"},
 		{Key: "GCS_CREDENTIALS", Label: "Service account key", Kind: "textarea", Required: true, Help: "Paste the JSON file you downloaded from Google."},
-	}},
-	{Type: "dropbox", Label: "Dropbox", Fields: []backupField{
-		{Key: "DROPBOX_APP_KEY", Label: "App key", Required: true},
-		{Key: "DROPBOX_APP_SECRET", Label: "App secret", Kind: "password", Required: true},
-		{Key: "DROPBOX_REFRESH_TOKEN", Label: "Refresh token", Kind: "password", Required: true},
-		{Key: "DROPBOX_REMOTE_PATH", Label: "Folder", Placeholder: "/backups"},
 	}},
 	{Type: "local", Label: "A folder on this server", AdminOnly: true, Note: "These backups are lost together with the server. Use a second disk or a network share.", Fields: []backupField{
 		{Key: "LOCAL_PATH", Label: "Folder", Required: true, Placeholder: "/mnt/backups"},

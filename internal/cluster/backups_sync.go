@@ -33,10 +33,9 @@ var backupsKeys = []string{
 // these values of a destination may be shown, anything else is treated as a secret
 var backupsShown = []string{
 	"AWS_S3_BUCKET_NAME", "AWS_S3_PATH", "AWS_ENDPOINT", "AWS_ENDPOINT_PROTO", "AWS_ENDPOINT_INSECURE", "AWS_STORAGE_CLASS",
-	"WEBDAV_URL", "WEBDAV_PATH", "WEBDAV_USERNAME", "WEBDAV_URL_INSECURE",
 	"SSH_HOST_NAME", "SSH_PORT", "SSH_REMOTE_PATH", "SSH_USER",
 	"AZURE_STORAGE_ACCOUNT_NAME", "AZURE_STORAGE_CONTAINER_NAME", "AZURE_STORAGE_ENDPOINT", "AZURE_STORAGE_ACCESS_TIER",
-	"DROPBOX_REMOTE_PATH", "LOCAL_PATH", "B2_BUCKET", "B2_PATH", "GCS_BUCKET", "GCS_PATH",
+	"LOCAL_PATH", "B2_BUCKET", "B2_PATH", "GCS_BUCKET", "GCS_PATH",
 }
 
 func isBackupsSetting(key string) bool {
