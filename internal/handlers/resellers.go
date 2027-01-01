@@ -203,7 +203,7 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 	switch action {
 	case "reset_password":
 		newPassword := r.FormValue("new_password")
-		if admins.updatePasswordForUser(username, newPassword, currentUser) {
+		if admins.updatePasswordForUser(r, username, newPassword, currentUser) {
 			return true, "Password changed for reseller user: " + username
 		}
 		return false, "Failed changing password for reseller user: " + username + ". It must be 6-30 characters without spaces."
@@ -225,7 +225,7 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 		if !resellersEnabled() {
 			return false, "Resellers are disabled. Enable them on this page first."
 		}
-		args := []string{"opencli", "admin", "new", username, password, "--reseller"}
+		args := by(r, "opencli", "admin", "new", username, password, "--reseller")
 		if plan := r.FormValue("reseller_plan"); plan != "" {
 			if _, ok := readResellerPlan(plan); !ok {
 				return false, "Reseller package '" + plan + "' does not exist."
@@ -238,10 +238,10 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 		return applyResellerPlan(username, r.FormValue("reseller_plan"))
 
 	case "rename_user":
-		return runOpenCLI(adminCommandError, "opencli", "admin", "rename", username, r.FormValue("new_username"))
+		return runOpenCLI(adminCommandError, by(r, "opencli", "admin", "rename", username, r.FormValue("new_username"))...)
 
 	case "update":
-		args := []string{"opencli", "admin", "update", username}
+		args := by(r, "opencli", "admin", "update", username)
 		if v := r.FormValue("allowed_plans"); v != "" {
 			args = append(args, "--allowed_plans="+v)
 		}
@@ -257,13 +257,13 @@ func (rs *Resellers) runAction(action, username, password string, r *http.Reques
 		return saveResellerSettings(action, username, formValue(r), r.PostFormValue("update_zones") == "yes")
 
 	case "suspend":
-		return runOpenCLI(adminCommandError, "opencli", "admin", "suspend", username)
+		return runOpenCLI(adminCommandError, by(r, "opencli", "admin", "suspend", username)...)
 	case "unsuspend":
-		return runOpenCLI(adminCommandError, "opencli", "admin", "unsuspend", username)
+		return runOpenCLI(adminCommandError, by(r, "opencli", "admin", "unsuspend", username)...)
 	case "delete":
-		return runOpenCLI(adminCommandError, "opencli", "admin", "delete", username)
+		return runOpenCLI(adminCommandError, by(r, "opencli", "admin", "delete", username)...)
 	case "delete_with_users":
-		return runOpenCLI(adminCommandError, "opencli", "admin", "delete", username, "--with-users")
+		return runOpenCLI(adminCommandError, by(r, "opencli", "admin", "delete", username, "--with-users")...)
 
 	default:
 		return false, "Unknown action."

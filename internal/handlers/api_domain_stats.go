@@ -47,7 +47,7 @@ func (a *APIDomainStats) ServeDomainSSL(w http.ResponseWriter, r *http.Request) 
 				writeJSONError(w, http.StatusBadRequest, "private_path must be inside '/var/www/html/' directory.")
 				return
 			}
-			stdout, stderr, exitCode, err := opencliSSLRun(domainName, "custom", resolvedPublic, resolvedPrivate)
+			stdout, stderr, exitCode, err := opencliSSLRun(by(r, domainName, "custom", resolvedPublic, resolvedPrivate)...)
 			if err == nil && exitCode == 0 {
 				writeJSON(w, map[string]interface{}{"success": true, "message": strings.TrimSpace(stdout)})
 				return
@@ -56,7 +56,7 @@ func (a *APIDomainStats) ServeDomainSSL(w http.ResponseWriter, r *http.Request) 
 			return
 
 		case "autossl":
-			stdout, stderr, exitCode, err := opencliSSLRun(domainName, "auto")
+			stdout, stderr, exitCode, err := opencliSSLRun(by(r, domainName, "auto")...)
 			if err == nil && exitCode == 0 {
 				writeJSON(w, map[string]interface{}{"success": true, "message": strings.TrimSpace(stdout)})
 				return

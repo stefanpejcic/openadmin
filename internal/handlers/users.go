@@ -1135,7 +1135,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 	switch action {
 	case "suspend":
 		// the whole output, a user without domains gets a "No domains found" line before the success one
-		output, _, err := runOpenCLICaptured("opencli", "user-suspend", username, "-y")
+		output, _, err := runOpenCLICaptured(by(r, "opencli", "user-suspend", username, "-y")...)
 		if err == nil && strings.Contains(output, "successfully") {
 			logUserAction(username, clientIP(r), "Administrator "+currentUser.Username+" suspended user "+username)
 			auth.AddFlash(w, r, u.Sessions, "User '"+username+"' suspended successfully", "info")
@@ -1149,7 +1149,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 		if idx := strings.LastIndex(username, "_"); idx != -1 {
 			plain = username[idx+1:]
 		}
-		output, _, err := runOpenCLICaptured("opencli", "user-unsuspend", plain)
+		output, _, err := runOpenCLICaptured(by(r, "opencli", "user-unsuspend", plain)...)
 		if err == nil && strings.Contains(output, "success") {
 			logUserAction(plain, clientIP(r), "Administrator "+currentUser.Username+" unsuspended user "+plain)
 			auth.AddFlash(w, r, u.Sessions, "User '"+plain+"' unsuspended successfully", "info")
@@ -1162,7 +1162,7 @@ func (u *Users) HandleManage(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Bad Request", http.StatusBadRequest)
 			return
 		}
-		success, output := runOpenCLI("", "opencli", "user-delete", username, "-y")
+		success, output := runOpenCLI("", by(r, "opencli", "user-delete", username, "-y")...)
 		if success {
 			auth.AddFlash(w, r, u.Sessions, "User '"+username+"' deleted successfully", "info")
 		} else {
@@ -1387,7 +1387,7 @@ var userCreateIPv4Re = regexp.MustCompile(`^\d+\.\d+\.\d+\.\d+$`)
 
 // swapped in tests so opencli never runs
 var userCreateRun = func(args []string) (*exec.Cmd, error) {
-	return exec.Command(args[0], args[1:]...), nil
+	return openCLICommand(args...), nil
 }
 
 // builds the opencli user-add args from the form and streams stdout back line by line
@@ -1416,7 +1416,7 @@ func (u *Users) handleCreateUserPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	command := []string{"opencli", "user-add", username, password, email, planName, "--debug"}
+	command := by(r, "opencli", "user-add", username, password, email, planName, "--debug")
 
 	currentUser := auth.CurrentUser(r)
 	if currentUser != nil && currentUser.Role == "reseller" {

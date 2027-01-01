@@ -112,7 +112,7 @@ func (a *APISettingsAdministrators) handlePost(w http.ResponseWriter, r *http.Re
 	var message string
 	switch body.Action {
 	case "reset_password":
-		ok = admins.updatePasswordForUser(body.Username, body.NewPassword, actingUser)
+		ok = admins.updatePasswordForUser(r, body.Username, body.NewPassword, actingUser)
 		if ok {
 			message = "Password changed for admin user: " + body.Username
 		} else {
@@ -143,29 +143,29 @@ func (a *APISettingsAdministrators) handlePost(w http.ResponseWriter, r *http.Re
 		} else if err := admins.DB.CreateUser(body.Username, hash, "user"); err != nil {
 			message = "Failed creating a new admin user: " + body.Username
 		} else {
-			notifySentinel("admin_create", "Administrator created", "Administrator account '"+body.Username+"' has been created.")
+			notifySentinel(r, "admin_create", "Administrator created", "Administrator account '"+body.Username+"' has been created.")
 			ok = true
 			message = "Successfully created a new admin user: " + body.Username
 		}
 
 	case "rename_user":
 		var out string
-		ok, out = runOpenCLI(adminCommandError, "opencli", "admin", "rename", body.Username, body.NewUsername)
+		ok, out = runOpenCLI(adminCommandError, by(r, "opencli", "admin", "rename", body.Username, body.NewUsername)...)
 		message = opencliResultMessage(ok, out)
 
 	case "suspend":
 		var out string
-		ok, out = runOpenCLI(adminCommandError, "opencli", "admin", "suspend", body.Username)
+		ok, out = runOpenCLI(adminCommandError, by(r, "opencli", "admin", "suspend", body.Username)...)
 		message = opencliResultMessage(ok, out)
 
 	case "unsuspend":
 		var out string
-		ok, out = runOpenCLI(adminCommandError, "opencli", "admin", "unsuspend", body.Username)
+		ok, out = runOpenCLI(adminCommandError, by(r, "opencli", "admin", "unsuspend", body.Username)...)
 		message = opencliResultMessage(ok, out)
 
 	case "delete":
 		var out string
-		ok, out = runOpenCLI(adminCommandError, "opencli", "admin", "delete", body.Username)
+		ok, out = runOpenCLI(adminCommandError, by(r, "opencli", "admin", "delete", body.Username)...)
 		message = opencliResultMessage(ok, out)
 	}
 

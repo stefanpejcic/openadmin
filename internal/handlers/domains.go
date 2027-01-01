@@ -347,7 +347,7 @@ func (d *Domains) HandleAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	args := []string{"opencli", "domains-add", domain, username}
+	args := by(r, "opencli", "domains-add", domain, username)
 	// custom docroot is an Enterprise feature, Community always gets /var/www/html/<domain>
 	docroot := strings.TrimSpace(r.FormValue("docroot"))
 	if domain == newOnionDomain && docroot == docrootPrefix {
@@ -542,7 +542,7 @@ func (d *Domains) HandleToggleFeature(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	success, output := runOpenCLI(fallbackErr, cliArgs...)
+	success, output := runOpenCLI(fallbackErr, by(r, cliArgs...)...)
 	if success {
 		auth.AddFlash(w, r, d.Sessions, "Successfully "+action+" "+strings.ToUpper(feature)+" for domain "+domain, "info")
 	} else {

@@ -42,6 +42,7 @@ func stubOpencliSSL(t *testing.T, responses map[string]struct {
 	t.Helper()
 	orig := opencliSSLRun
 	opencliSSLRun = func(args ...string) (string, string, int, error) {
+		args = withoutActor(args)
 		key := strings.Join(args, " ")
 		if resp, ok := responses[key]; ok {
 			return resp.stdout, resp.stderr, resp.exitCode, resp.err
@@ -407,6 +408,7 @@ func TestSSLPagePostCustomInstallsViaOpencliForOwnedDomain(t *testing.T) {
 	var sawCertContent, sawKeyContent string
 	orig := opencliSSLRun
 	opencliSSLRun = func(args ...string) (string, string, int, error) {
+		args = withoutActor(args)
 		switch strings.Join(args, " ") {
 		case "example.com custom /var/www/html/example.com_tmp.crt /var/www/html/example.com_tmp.key":
 			b, _ := os.ReadFile(expectedCertPath)
@@ -488,6 +490,7 @@ func TestSSLPagePostCustomEditsCaddyfileForUnownedDomain(t *testing.T) {
 	opencliCalled := false
 	origOpencli := opencliSSLRun
 	opencliSSLRun = func(args ...string) (string, string, int, error) {
+		args = withoutActor(args)
 		opencliCalled = true
 		return "", "not stubbed: " + strings.Join(args, " "), 1, nil
 	}

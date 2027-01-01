@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,6 +33,9 @@ type notifView struct {
 	Art               *notifArt // drawing next to an alert
 	Small             bool      // an action someone did, only a short row
 	Email             string    // only when the message has it
+	Who               string    // who did it, where and from which address
+	Facts             []notifItem
+	Help              notifHelp
 }
 
 type notifItem struct {
@@ -142,7 +146,7 @@ func newNotifView(n Notification, key string) notifView {
 	msg := strings.TrimSpace(strings.ReplaceAll(n.Message, "\r", ""))
 
 	if text, logs, ok := strings.Cut(msg, "\n\nLast log lines:\n"); ok {
-		msg, v.PreLabel, v.Pre = text, "log", strings.TrimSpace(logs)
+		msg, v.PreLabel, v.Pre = text, "log", cleanNotifLog(logs)
 	}
 	msg = strings.TrimSpace(strings.TrimSuffix(msg, "\n\nNo log output."))
 	full := msg
@@ -182,6 +186,10 @@ func newNotifView(n Notification, key string) notifView {
 	v.Text = strings.TrimSpace(v.Text)
 	v.addLinks(n, key, full)
 	v.setArt(n)
+	if n.Details != nil && n.Source != resellerNotificationSource {
+		v.Who = n.Details.Actor.Text()
+	}
+	v.Facts, v.Help = notifServiceFacts(n), notifHelpFor(n)
 	switch {
 	case len(v.Commands) > 0 && v.Pre != "":
 		v.PreLabel += " and commands"
@@ -191,6 +199,24 @@ func newNotifView(n Notification, key string) notifView {
 		v.PreLabel = "commands"
 	}
 	return v
+}
+
+// dropRepeated removes commands and buttons that the steps already have
+func (v *notifView) dropRepeated(msg string) {
+	if !v.Help.Open {
+		return
+	}
+	inSteps, hasCmd := map[string]bool{}, false
+	for _, s := range v.Help.Steps {
+		hasCmd = hasCmd || s.Cmd != ""
+		if s.Link != nil {
+			inSteps[s.Link.Href] = true
+		}
+	}
+	if hasCmd && strings.Contains(msg, "Check with: ") {
+		v.Commands, v.PreLabel = nil, strings.TrimSuffix(v.PreLabel, " and commands")
+	}
+	v.Actions = slices.DeleteFunc(v.Actions, func(l notifLink) bool { return inSteps[l.Href] })
 }
 
 func (v *notifView) ring(pct, limit int) {
@@ -881,6 +907,8 @@ func (v *notifView) fillAction(n Notification, msg string) {
 			}
 		case "user_delete":
 			v.ValueHref = ""
+		case "user_plan":
+			v.Note = at(1) + " → " + at(2)
 		case "user_password":
 			v.Note = strings.TrimSuffix(rest, ".")
 		case "user_status":

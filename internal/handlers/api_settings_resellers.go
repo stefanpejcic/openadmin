@@ -150,7 +150,7 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 	var message string
 	switch action {
 	case "reset_password":
-		ok = admins.updatePasswordForUser(username, body.NewPassword, actingUser)
+		ok = admins.updatePasswordForUser(r, username, body.NewPassword, actingUser)
 		if ok {
 			message = "Password changed for reseller user: " + username
 		} else {
@@ -179,7 +179,7 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 			message = "Resellers are disabled. Enable them first via POST /api/settings/resellers/enabled."
 			break
 		}
-		args := []string{"opencli", "admin", "new", username, body.Password, "--reseller"}
+		args := by(r, "opencli", "admin", "new", username, body.Password, "--reseller")
 		if body.Plan != "" {
 			if _, exists := readResellerPlan(body.Plan); !exists {
 				message = "Reseller package '" + body.Plan + "' does not exist."
@@ -196,11 +196,11 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 
 	case "rename_user":
 		var out string
-		ok, out = runOpenCLI(adminCommandError, "opencli", "admin", "rename", username, body.NewUsername)
+		ok, out = runOpenCLI(adminCommandError, by(r, "opencli", "admin", "rename", username, body.NewUsername)...)
 		message = opencliResultMessage(ok, out)
 
 	case "update":
-		args := []string{"opencli", "admin", "update", username}
+		args := by(r, "opencli", "admin", "update", username)
 		if body.AllowedPlans != "" {
 			args = append(args, "--allowed_plans="+body.AllowedPlans)
 		}
@@ -219,16 +219,16 @@ func (a *APISettingsResellers) handlePost(w http.ResponseWriter, r *http.Request
 
 	case "suspend":
 		var out string
-		ok, out = runOpenCLI(adminCommandError, "opencli", "admin", "suspend", username)
+		ok, out = runOpenCLI(adminCommandError, by(r, "opencli", "admin", "suspend", username)...)
 		message = opencliResultMessage(ok, out)
 
 	case "unsuspend":
 		var out string
-		ok, out = runOpenCLI(adminCommandError, "opencli", "admin", "unsuspend", username)
+		ok, out = runOpenCLI(adminCommandError, by(r, "opencli", "admin", "unsuspend", username)...)
 		message = opencliResultMessage(ok, out)
 
 	case "delete":
-		args := []string{"opencli", "admin", "delete", username}
+		args := by(r, "opencli", "admin", "delete", username)
 		// without it the reseller's accounts move to admin
 		if body.WithUsers {
 			args = append(args, "--with-users")

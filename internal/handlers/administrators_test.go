@@ -180,12 +180,12 @@ func TestUpdatePasswordForUserPermissions(t *testing.T) {
 	plainuser, _ := db.UserByUsername("plainuser")
 
 	// a plain "user" may not reset the Super Administrator's password
-	if admins.updatePasswordForUser("superadmin", "newpw123", plainuser) {
+	if admins.updatePasswordForUser(nil, "superadmin", "newpw123", plainuser) {
 		t.Fatal("expected a 'user' role to be denied resetting the admin's password")
 	}
 
 	// the admin can reset anyone's password
-	if !admins.updatePasswordForUser("plainuser", "newpw123", superadmin) {
+	if !admins.updatePasswordForUser(nil, "plainuser", "newpw123", superadmin) {
 		t.Fatal("expected the admin role to be able to reset another account's password")
 	}
 	updated, _ := db.UserByUsername("plainuser")

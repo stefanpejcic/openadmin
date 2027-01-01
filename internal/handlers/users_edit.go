@@ -82,7 +82,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 	}
 
 	if newIP != "" && newIP != oldIP {
-		success, output := runOpenCLI("", "opencli", "user-ip", username, newIP, "-y")
+		success, output := runOpenCLI("", by(r, "opencli", "user-ip", username, newIP, "-y")...)
 		if !opencliChangeSucceeded(success, output) {
 			fail("changing IP address", output)
 			return
@@ -113,7 +113,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 	}
 
 	if newEmail != "" && newEmail != oldEmail {
-		success, output := runOpenCLI("", "opencli", "user-email", username, newEmail)
+		success, output := runOpenCLI("", by(r, "opencli", "user-email", username, newEmail)...)
 		if !opencliChangeSucceeded(success, output) {
 			fail("changing email", output)
 			return
@@ -123,7 +123,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 	}
 
 	if newPassword != "" {
-		success, output := runOpenCLI("", "opencli", "user-password", username, newPassword)
+		success, output := runOpenCLI("", by(r, "opencli", "user-password", username, newPassword)...)
 		if !opencliChangeSucceeded(success, output) {
 			fail("changing password", output)
 			return
@@ -133,7 +133,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 	}
 
 	if newPlanName != "" && newPlanName != oldPlanName {
-		success, output := runOpenCLI("", "opencli", "user-change_plan", username, newPlanName)
+		success, output := runOpenCLI("", by(r, "opencli", "user-change_plan", username, newPlanName)...)
 		if !opencliChangeSucceeded(success, output) {
 			fail("changing plan", output)
 			return
@@ -144,7 +144,7 @@ func (u *Users) handleEditUser(w http.ResponseWriter, r *http.Request, username 
 	}
 
 	if newUsername != "" && newUsername != username {
-		success, output := runOpenCLI("", "opencli", "user-rename", username, newUsername)
+		success, output := runOpenCLI("", by(r, "opencli", "user-rename", username, newUsername)...)
 		if !opencliChangeSucceeded(success, output) {
 			fail("renaming user", output)
 			return

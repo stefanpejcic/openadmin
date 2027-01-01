@@ -28,8 +28,7 @@ const sslCustomKeysHomeDir = "/var/www/html/"
 
 // runs opencli domains-ssl and captures output and exit code, swapped in tests
 var opencliSSLRun = func(args ...string) (stdout, stderr string, exitCode int, err error) {
-	cmdArgs := append([]string{"domains-ssl"}, args...)
-	cmd := exec.Command("opencli", cmdArgs...)
+	cmd := openCLICommand(afterActor(args, "opencli", "domains-ssl")...)
 	var outBuf, errBuf bytes.Buffer
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
@@ -66,7 +65,7 @@ func domainOwnerContext(domainName string) (context string, err error) {
 var sslCustomDataHomeRoot = "/home"
 
 // installCustomSSL writes the pasted cert and key into the owner's html volume where opencli domains-ssl custom expects them, like the user panel does, and removes them after
-func installCustomSSL(domainName, certificate, privateKey string) (stdout, stderr string, exitCode int, err error) {
+func installCustomSSL(r *http.Request, domainName, certificate, privateKey string) (stdout, stderr string, exitCode int, err error) {
 	context, ownerErr := domainOwnerContext(domainName)
 	if ownerErr != nil {
 		return "", "", 0, ownerErr
@@ -94,7 +93,7 @@ func installCustomSSL(domainName, certificate, privateKey string) (stdout, stder
 	}
 	defer func() { _ = root.Remove(keyFile) }()
 
-	return opencliSSLRun(domainName, "custom", sslCustomKeysHomeDir+certFile, sslCustomKeysHomeDir+keyFile)
+	return opencliSSLRun(by(r, domainName, "custom", sslCustomKeysHomeDir+certFile, sslCustomKeysHomeDir+keyFile)...)
 }
 
 // resolveSSLKeyPath makes the path absolute and cleans . and .., no symlink resolving but .. is what matters for the check below
@@ -149,7 +148,7 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 						auth.AddFlash(w, r, h.Sessions, message, "success")
 					}
 				} else {
-					stdout, stderr, exitCode, installErr := installCustomSSL(domainName, certificate, privateKey)
+					stdout, stderr, exitCode, installErr := installCustomSSL(r, domainName, certificate, privateKey)
 					switch {
 					case installErr != nil:
 						auth.AddFlash(w, r, h.Sessions, "An error occurred: "+installErr.Error(), "error")
@@ -173,7 +172,7 @@ func (h *SSLPage) ServeSSL(w http.ResponseWriter, r *http.Request) {
 					auth.AddFlash(w, r, h.Sessions, message, "success")
 				}
 			} else {
-				stdout, stderr, exitCode, err := opencliSSLRun(domainName, "auto")
+				stdout, stderr, exitCode, err := opencliSSLRun(by(r, domainName, "auto")...)
 				switch {
 				case err != nil:
 					auth.AddFlash(w, r, h.Sessions, "An error occurred: "+err.Error(), "error")

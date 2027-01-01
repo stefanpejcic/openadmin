@@ -90,7 +90,7 @@ func (a *APISettings) ServeAPISettings(w http.ResponseWriter, r *http.Request) {
 			cmdRepr := "['opencli', 'config', 'update', 'api', '" + action + "']"
 			auth.AddFlash(w, r, a.Sessions, "Error executing opencli: '"+cmdRepr+"': "+string(out), "error")
 		} else if strings.Contains(string(out), "Updated api to") {
-			notifySentinel("admin_api", "OpenAdmin API is "+action, "API access for the administrator-level panel is now: "+action+".")
+			notifySentinel(r, "admin_api", "OpenAdmin API is "+action, "API access for the administrator-level panel is now: "+action+".")
 
 			// no restart needed since openpanel.config is read fresh, restarting admin here used to kill this very POST mid response
 			http.Redirect(w, r, "/settings/api", http.StatusSeeOther)

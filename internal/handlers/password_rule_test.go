@@ -23,14 +23,14 @@ func TestPasswordChangeNeedsAPassword(t *testing.T) {
 	u, _ := db.UserByUsername("root1")
 	a := &Administrators{DB: db}
 	for _, bad := range []string{"", "short", "with a space", "0123456789012345678901234567890"} {
-		if a.updatePasswordForUser("root1", bad, u) {
+		if a.updatePasswordForUser(nil, "root1", bad, u) {
 			t.Errorf("%q was taken", bad)
 		}
 	}
 	if now, _ := db.UserByUsername("root1"); now.PasswordHash != "old" {
 		t.Fatal("the password changed")
 	}
-	if !a.updatePasswordForUser("root1", "G00d-passw0rd", u) {
+	if !a.updatePasswordForUser(nil, "root1", "G00d-passw0rd", u) {
 		t.Fatal("a good password was refused")
 	}
 }

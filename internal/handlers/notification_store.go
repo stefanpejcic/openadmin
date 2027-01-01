@@ -58,6 +58,23 @@ type NotificationDetails struct {
 	BadSectors int64  `json:"bad_sectors,omitempty"`
 	Unreadable int64  `json:"unreadable,omitempty"`
 	Wear       *int64 `json:"wear,omitempty"`
+
+	// who did it, only for what people do
+	Actor *NotificationActor `json:"actor,omitempty"`
+
+	// a service that didn't start, Service is its container or systemd unit
+	Service   string `json:"service,omitempty"`
+	State     string `json:"state,omitempty"`
+	ExitCode  *int   `json:"exit_code,omitempty"`
+	OOMKilled bool   `json:"oom_killed,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+// NotificationActor is who started the command, Via is where: openadmin, api, whmcs, panel, terminal, webterminal or cluster
+type NotificationActor struct {
+	Via  string `json:"via"`
+	Name string `json:"name,omitempty"`
+	IP   string `json:"ip,omitempty"`
 }
 
 type NotificationIP struct {

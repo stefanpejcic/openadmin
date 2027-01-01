@@ -177,7 +177,7 @@ func (s *SecurityToggles) ServeBlacklistUseragents(w http.ResponseWriter, r *htt
 
 // runOpenCLICaptured returns stdout and stderr with a plain error, for callers that just want the output of something like opencli config get
 func runOpenCLICaptured(args ...string) (stdout, stderr string, err error) {
-	cmd := exec.Command(args[0], args[1:]...)
+	cmd := openCLICommand(args...)
 	outBuf, errBuf := &strings.Builder{}, &strings.Builder{}
 	cmd.Stdout, cmd.Stderr = outBuf, errBuf
 	err = cmd.Run()

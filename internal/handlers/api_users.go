@@ -8,7 +8,6 @@ import (
 	"mime"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -36,7 +35,7 @@ func isJSONRequest(r *http.Request) bool {
 
 // stdout only on purpose, opencli errors go to stderr so a failure often returns "" and callers pass that on as is
 var apiCheckOutputRun = func(args ...string) (output string, runErr error) {
-	cmd := exec.Command(args[0], args[1:]...)
+	cmd := openCLICommand(args...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = os.Stderr
@@ -367,7 +366,7 @@ func (a *APIUsers) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	args := []string{"opencli", "user-add", body.Username, body.Password, body.Email, body.PlanName}
+	args := by(r, "opencli", "user-add", body.Username, body.Password, body.Email, body.PlanName)
 	// a reseller always creates for themselves so opencli checks their limits, same as the GUI
 	if acting := APIUserFromContext(r); acting != nil && acting.Role == "reseller" {
 		args = append(args, "--reseller="+acting.Username)
@@ -416,7 +415,7 @@ func (a *APIUsers) handleChangePlan(w http.ResponseWriter, r *http.Request, user
 		return
 	}
 
-	output, runErr := apiCheckOutputRun("opencli", "user-change_plan", username, body.PlanName)
+	output, runErr := apiCheckOutputRun(by(r, "opencli", "user-change_plan", username, body.PlanName)...)
 	if runErr == nil {
 		dropOpenpanelFeaturesCache()
 		writeJSONStatus(w, http.StatusCreated, map[string]interface{}{
@@ -447,7 +446,7 @@ func (a *APIUsers) handlePatch(w http.ResponseWriter, r *http.Request, username 
 		writeJSONError(w, http.StatusBadRequest, "Invalid password.")
 
 	case body.Password != "":
-		output, runErr := apiCheckOutputRun("opencli", "user-password", username, body.Password)
+		output, runErr := apiCheckOutputRun(by(r, "opencli", "user-password", username, body.Password)...)
 		if runErr == nil {
 			writeJSONStatus(w, http.StatusCreated, map[string]interface{}{
 				"success":  true,
@@ -469,9 +468,9 @@ func (a *APIUsers) handlePatch(w http.ResponseWriter, r *http.Request, username 
 		var output string
 		var runErr error
 		if body.Action == "suspend" {
-			output, runErr = apiCheckOutputRun("opencli", "user-suspend", username, "-y")
+			output, runErr = apiCheckOutputRun(by(r, "opencli", "user-suspend", username, "-y")...)
 		} else {
-			output, runErr = apiCheckOutputRun("opencli", "user-unsuspend", username)
+			output, runErr = apiCheckOutputRun(by(r, "opencli", "user-unsuspend", username)...)
 		}
 
 		if runErr == nil {
@@ -502,7 +501,7 @@ func (a *APIUsers) handleDelete(w http.ResponseWriter, r *http.Request, username
 		return
 	}
 
-	output, runErr := apiCheckOutputRun("opencli", "user-delete", username, "-y")
+	output, runErr := apiCheckOutputRun(by(r, "opencli", "user-delete", username, "-y")...)
 	if runErr == nil {
 		writeJSONStatus(w, http.StatusCreated, map[string]interface{}{
 			"success":  true,

@@ -313,7 +313,7 @@ func (t *Terminal) ServeHostTerminalWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	terminalRunPTYSessionRun(conn, []string{init.Shell}, init.Rows, init.Cols,
-		[]string{"OPENPANEL_HIDE_WELCOME=true"}, TerminalPTYCwd)
+		[]string{"OPENPANEL_HIDE_WELCOME=true", actorEnv + "=" + strings.Replace(requestActor(r), "openadmin|", "webterminal|", 1)}, TerminalPTYCwd)
 }
 
 // access rule is the same as ServeHostTerminalPage

@@ -146,6 +146,23 @@ document.addEventListener('keydown', function (e) {
     // next to the list only the picked one is open, on phones they are all under each other
     document.addEventListener('DOMContentLoaded', function () {
         var list = document.querySelector('.nt-list'), rows = Array.from(document.querySelectorAll('tr[data-n]')), items = Array.from(document.querySelectorAll('article[data-n]')), sel = -1, held = 0, wide = matchMedia('(min-width: 64rem)'), panes = document.querySelector('.nt-panes'), nav = document.querySelector('.nt-nav');
+        // how it is now is asked for once, when a notification stays open, on a phone only with the button
+        function now(box) {
+            if (!box || box.dataset.asked) return;
+            box.dataset.asked = '1';
+            var out = box.querySelector('[data-now-out]'), b = box.querySelector('button');
+            b.hidden = true;
+            out.textContent = 'Checking...';
+            function line(name, text, tone) { var p = document.createElement('p'), t = document.createElement('b'), s = document.createElement('span'); p.dataset.tone = tone || ''; t.textContent = name; s.textContent = text; p.append(t, s); out.append(p); }
+            fetch(box.dataset.now, { headers: { Accept: 'application/json' } }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error); return d; }); }).then(function (d) {
+                out.textContent = '';
+                (d.lines || []).forEach(function (l) { line(l.name, l.text, l.tone); });
+                if (!out.firstChild) out.textContent = 'Nothing more was found about this.';
+                if (d.log) { var pre = document.createElement('pre'); pre.textContent = d.log; pre.tabIndex = 0; pre.setAttribute('aria-label', 'Last log lines'); out.append(pre); }
+            }).catch(function (e) { out.textContent = (e && e.message) || 'Could not check.'; b.hidden = false; delete box.dataset.asked; });
+        }
+        panes.addEventListener('click', function (e) { var b = e.target.closest('.nt-now button'); if (b) now(b.parentNode); });
+        var nowLater = 0;
         function one() { return nav && wide.matches; }
         // always start at the top, the browser would go back to where it was after a reload
         history.scrollRestoration = 'manual';
@@ -155,6 +172,8 @@ document.addEventListener('keydown', function (e) {
             if (asked >= 0) unask();
             if (rows[sel]) rows[sel].setAttribute('aria-selected', 'false');
             rows[sel = i].setAttribute('aria-selected', 'true');
+            clearTimeout(nowLater);
+            if (one()) nowLater = setTimeout(function () { now(items[i].querySelector('[data-now]')); }, 600);
             items.forEach(function (a, n) { a.toggleAttribute('data-on', n === i); });
             if (nav) {
                 nav.querySelector('span').textContent = (i + 1) + ' of ' + rows.length;
@@ -247,6 +266,30 @@ document.addEventListener('keydown', function (e) {
 })();
 </script>
 <style>
+.nt-more > * + * { margin-top: .75rem; }
+.nt-facts { display: grid; gap: .25rem; max-width: 42rem; }
+.nt-facts > div { display: flex; gap: .75rem; }
+.nt-facts dt { flex: 0 0 6.5rem; font-size: .75rem; line-height: 1.25rem; color: var(--color-gray-500); }
+.nt-facts dd { min-width: 0; overflow-wrap: anywhere; color: var(--color-gray-900); }
+.dark .nt-facts dd { color: var(--color-gray-50); }
+.nt-help { max-width: 42rem; }
+.nt-help summary { width: fit-content; cursor: pointer; border-radius: .25rem; font-weight: 600; color: var(--color-gray-900); }
+.dark .nt-help summary { color: var(--color-gray-50); }
+.nt-help:not([open]) summary { font-size: .75rem; font-weight: 500; color: var(--color-gray-500); }
+.nt-help p { margin-top: .5rem; }
+.nt-help ol { margin-top: .5rem; padding-left: 1.25rem; list-style: decimal; }
+.nt-help li { padding-left: .25rem; }
+.nt-help li + li { margin-top: .5rem; }
+.nt-help li::marker { color: var(--color-gray-500); font-variant-numeric: tabular-nums; }
+.nt-cmd { margin-top: .375rem; }
+.nt-now [data-now-out] p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .5rem; }
+.nt-now [data-now-out] b { font-weight: 600; color: var(--color-gray-900); }
+.dark .nt-now [data-now-out] b { color: var(--color-gray-50); }
+.nt-now [data-tone]::before { content: ""; align-self: center; width: .5rem; height: .5rem; border-radius: 50%; background: var(--color-gray-400); }
+.nt-now [data-tone="ok"]::before { background: var(--color-emerald-500); }
+.nt-now [data-tone="bad"]::before { background: var(--color-red-500); }
+.nt-now pre { margin-top: .5rem; max-height: 16rem; max-width: 42rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: .375rem; padding: .75rem; font-size: .75rem; line-height: 1.25rem; background: var(--color-gray-100); }
+.dark .nt-now pre { background: var(--color-gray-900); }
 .nt-list #bulk-actions-bar { padding-left: 1rem; padding-right: 1rem; gap: .5rem; white-space: nowrap; }
 /* no room for icons in the narrow list */
 .nt-list #bulk-actions-bar [data-bulk-action] svg { display: none; }
@@ -483,6 +526,7 @@ document.addEventListener('keydown', function (e) {
 					{{if not .View.OneLine}}<div class="mt-4 text-sm text-gray-600 sm:pl-14 dark:text-gray-400">
 						{{template "notif_view" .View}}
 					</div>{{end}}
+					{{template "notif_more" .}}
 				</article>
 {{end}}
 				{{if bold}}<div class="nt-nav" aria-label="Notifications on this page" role="group"><button type="button" data-step="-1" title="Arrow up" aria-keyshortcuts="ArrowUp">Previous</button><span aria-live="polite"></span><button type="button" data-step="1" title="Arrow down" aria-keyshortcuts="ArrowDown">Next</button></div>{{end}}
@@ -551,3 +595,17 @@ document.addEventListener('keydown', function (e) {
 {{end}}
 
 {{define "notif_text"}}{{if gt (len .) 320}}<p class="nt-full break-words"><span class="nt-full-short">{{jinjaTruncate . 280}}</span><span class="nt-full-text">{{.}}</span> <button type="button" aria-expanded="false" class="nt-full-switch rounded text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><span class="nt-full-more">Show full</span><span class="nt-full-less">Show less</span></button></p>{{else}}<p class="break-words">{{.}}</p>{{end}}{{end}}
+
+{{define "notif_more"}}{{$now := .NowHref}}{{with .View}}{{if or .Who .Facts .Help.Why .Help.Steps $now}}<div class="nt-more mt-3 text-sm text-gray-600 sm:pl-14 dark:text-gray-400">
+    {{if or .Who .Facts}}<dl class="nt-facts">
+        {{with .Who}}<div><dt>Done by</dt><dd data-who>{{.}}</dd></div>{{end}}
+        {{range .Facts}}<div><dt>{{.Name}}</dt><dd>{{.Text}}</dd></div>{{end}}
+    </dl>{{end}}
+    {{if $now}}<div class="nt-now" data-now="{{$now}}"><button type="button" class="cursor-pointer inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-900 shadow-xs transition hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{if .Small}}Who did this?{{else}}Check how it is now{{end}}</button><div data-now-out role="status"></div></div>{{end}}
+    {{if .Help.Steps}}<details class="nt-help"{{if .Help.Open}} open{{end}}>
+        <summary>{{if .Help.Open}}What to do next{{else}}More about this{{end}}</summary>
+        {{with .Help.Why}}<p>{{.}}</p>{{end}}
+        <ol>{{range .Help.Steps}}<li>{{.Text}}{{with .Link}}: <a href="{{.Href}}"{{if .External}} target="_blank" rel="noopener"{{end}} class="rounded underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:decoration-gray-700 dark:hover:decoration-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Text}}</a>{{end}}
+            {{if .Cmd}}<div class="nt-cmd flex items-start gap-2 rounded-md border border-gray-200 bg-gray-50 py-1 pl-3 pr-1 dark:border-gray-800 dark:bg-gray-900"><code class="min-w-0 flex-1 break-words py-1 font-mono text-xs leading-5 text-gray-800 dark:text-gray-200">{{.Cmd}}</code><button type="button" data-copy="{{.Cmd}}" aria-label="Copy command" title="Copy" class="inline-flex size-7 shrink-0 items-center justify-center rounded text-gray-500 transition hover:bg-gray-200 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"><svg class="remixicon size-4" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6.9998 6V3C6.9998 2.44772 7.44752 2 7.9998 2H19.9998C20.5521 2 20.9998 2.44772 20.9998 3V17C20.9998 17.5523 20.5521 18 19.9998 18H16.9998V20.9991C16.9998 21.5519 16.5499 22 15.993 22H4.00666C3.45059 22 3 21.5554 3 20.9991L3.0026 7.00087C3.0027 6.44811 3.45264 6 4.00942 6H6.9998ZM5.00242 8L5.00019 20H14.9998V8H5.00242ZM8.9998 6H16.9998V16H18.9998V4H8.9998V6Z"/></svg></button></div>{{end}}</li>{{end}}</ol>
+    </details>{{else}}{{with .Help.Why}}<p class="nt-why">{{.}}</p>{{end}}{{end}}
+</div>{{end}}{{end}}{{end}}

@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"net/http"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 
@@ -168,7 +167,7 @@ func (a *Administrators) runAction(action, username, password string, r *http.Re
 	switch action {
 	case "reset_password":
 		newPassword := r.FormValue("new_password")
-		if a.updatePasswordForUser(username, newPassword, currentUser) {
+		if a.updatePasswordForUser(r, username, newPassword, currentUser) {
 			return true, "Password changed for admin user: " + username
 		}
 		return false, "Failed changing password for admin user: " + username + ". It must be 6-30 characters without spaces."
@@ -196,14 +195,14 @@ func (a *Administrators) runAction(action, username, password string, r *http.Re
 		if err := a.DB.CreateUser(username, hash, "user"); err != nil {
 			return false, "Failed creating a new admin user: " + username
 		}
-		notifySentinel("admin_create", "Administrator created", "Administrator account '"+username+"' has been created.")
+		notifySentinel(r, "admin_create", "Administrator created", "Administrator account '"+username+"' has been created.")
 		return true, "Successfully created a new admin user: " + username
 
 	case "rename_user":
-		return runOpenCLI(adminCommandError, "opencli", "admin", "rename", username, r.FormValue("new_username"))
+		return runOpenCLI(adminCommandError, by(r, "opencli", "admin", "rename", username, r.FormValue("new_username"))...)
 
 	case "suspend":
-		ok, msg := runOpenCLI(adminCommandError, "opencli", "admin", "suspend", username)
+		ok, msg := runOpenCLI(adminCommandError, by(r, "opencli", "admin", "suspend", username)...)
 		if ok {
 			// a suspended admin shouldn't keep a live root shell
 			closeWebTerminalsForAdmin(username)
@@ -211,10 +210,10 @@ func (a *Administrators) runAction(action, username, password string, r *http.Re
 		return ok, msg
 
 	case "unsuspend":
-		return runOpenCLI(adminCommandError, "opencli", "admin", "unsuspend", username)
+		return runOpenCLI(adminCommandError, by(r, "opencli", "admin", "unsuspend", username)...)
 
 	case "delete":
-		ok, msg := runOpenCLI(adminCommandError, "opencli", "admin", "delete", username)
+		ok, msg := runOpenCLI(adminCommandError, by(r, "opencli", "admin", "delete", username)...)
 		if ok {
 			closeWebTerminalsForAdmin(username)
 		}
@@ -226,7 +225,7 @@ func (a *Administrators) runAction(action, username, password string, r *http.Re
 }
 
 // updatePasswordForUser checks roles, admin can reset anyone, user can't touch the Super Administrator, reseller can't touch any admin account even though this route is admin only already
-func (a *Administrators) updatePasswordForUser(username, newPassword string, currentUser *admindb.User) bool {
+func (a *Administrators) updatePasswordForUser(r *http.Request, username, newPassword string, currentUser *admindb.User) bool {
 	target, err := a.DB.UserByUsername(username)
 	if err != nil {
 		return false
@@ -260,7 +259,7 @@ func (a *Administrators) updatePasswordForUser(username, newPassword string, cur
 	if err := a.DB.UpdatePasswordHash(username, hash); err != nil {
 		return false
 	}
-	notifySentinel("admin_password", "Administrator password changed", "Administrator account '"+username+"' has password changed.")
+	notifySentinel(r, "admin_password", "Administrator password changed", "Administrator account '"+username+"' has password changed.")
 	return true
 }
 
@@ -340,7 +339,7 @@ func (a *Administrators) ServeEditForm(w http.ResponseWriter, r *http.Request) {
 // --- shared helpers ---
 
 func runOpenCLI(fallbackError string, args ...string) (bool, string) {
-	cmd := exec.Command(args[0], args[1:]...)
+	cmd := openCLICommand(args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -366,8 +365,8 @@ func firstLine(s string) string {
 	return s
 }
 
-func notifySentinel(action, title, message string) {
-	cmd := exec.Command("opencli", "sentinel", "--action="+action, "--title="+title, "--message="+message)
+func notifySentinel(r *http.Request, action, title, message string) {
+	cmd := openCLICommand(by(r, "opencli", "sentinel", "--action="+action, "--title="+title, "--message="+message)...)
 	_ = cmd.Start() // fire-and-forget: we don't wait for or care about the child process's exit
 }
 

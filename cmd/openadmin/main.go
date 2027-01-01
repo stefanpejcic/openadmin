@@ -896,6 +896,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /security/passkeys/delete", auth.RequireLogin(sessions, authOpts, passkeys.HandleDelete))
 
 	mux.HandleFunc("GET /notifications", auth.RequireLogin(sessions, authOpts, notifications.ServeView))
+	mux.HandleFunc("GET /notifications/now/{line_number}", auth.RequireAdmin(sessions, authOpts, notifications.ServeNow))
 	mux.HandleFunc("POST /notifications/delete/{line_number}", auth.RequireLogin(sessions, authOpts, notifications.HandleDelete))
 	mux.HandleFunc("POST /notifications/mark_as_read/{line_number}", auth.RequireLogin(sessions, authOpts, notifications.HandleMarkAsRead))
 	mux.HandleFunc("POST /notifications/mark_as_unread/{line_number}", auth.RequireLogin(sessions, authOpts, notifications.HandleMarkAsUnread))

@@ -143,7 +143,7 @@ func TestCustomSSLFilesIgnoreSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustSymlink(t, secret, filepath.Join(data, "example.com_tmp.crt"))
-	if _, _, _, err := installCustomSSL("example.com", "cert", "key"); err == nil {
+	if _, _, _, err := installCustomSSL(nil, "example.com", "cert", "key"); err == nil {
 		t.Fatal("cert was written through a link")
 	}
 	assertUntouched(t, secret)

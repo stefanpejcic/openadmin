@@ -18,7 +18,7 @@ type APIDomains struct {
 
 // apiRunCapture always returns stdout, stderr and the exit code
 var apiRunCapture = func(args ...string) (stdout, stderr string, returncode int) {
-	cmd := exec.Command(args[0], args[1:]...)
+	cmd := openCLICommand(args...)
 	var outBuf, errBuf bytes.Buffer
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
@@ -78,7 +78,7 @@ func (a *APIDomains) HandleAddDomain(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusForbidden, "Forbidden: you do not own this account")
 		return
 	}
-	args := []string{"opencli", "domains-add", body.Domain, body.Username}
+	args := by(r, "opencli", "domains-add", body.Domain, body.Username)
 	if body.Docroot != "" {
 		if errMsg := validateDocroot(body.Docroot); errMsg != "" {
 			writeJSONError(w, http.StatusBadRequest, errMsg)
@@ -117,7 +117,7 @@ func (a *APIDomains) HandleDomainAction(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	args := []string{"opencli", cliCmd, domain}
+	args := by(r, "opencli", cliCmd, domain)
 	switch cliCmd {
 	case "domains-suspend":
 		// body is optional, {"template": "dmca", "comment": "...", "services": ["web", "mail", "ftp"]}

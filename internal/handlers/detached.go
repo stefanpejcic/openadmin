@@ -13,6 +13,10 @@ var systemdRunPath = func() (string, error) { return exec.LookPath("systemd-run"
 
 // startDetached runs args in its own transient systemd unit so restarting the admin service doesn't kill it, stdout/stderr go to logPath when set
 func startDetached(unitPrefix, logPath string, args []string) (int, error) {
+	// the unit doesn't get our environment, env passes the account on
+	if len(args) > 0 && strings.HasPrefix(args[0], actorEnv+"=") {
+		args = append([]string{"env"}, args...)
+	}
 	// bash does the redirect so the log path doesn't depend on systemd's StandardOutput support
 	bashArgs := append([]string{"-c", `log="$1"; shift; if [ -n "$log" ]; then exec "$@" > "$log" 2>&1; else exec "$@" > /dev/null 2>&1; fi`, "_", logPath}, args...)
 

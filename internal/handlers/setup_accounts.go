@@ -247,7 +247,7 @@ func (s *Setup) ServeBilling(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "The login could not be created.")
 		return
 	}
-	notifySentinel("admin_create", "Administrator created", "Administrator account '"+username+"' has been created.")
+	notifySentinel(r, "admin_create", "Administrator created", "Administrator account '"+username+"' has been created.")
 	if _, err := setIniValues(config.OpenpanelConfigPath, map[string]map[string]string{"PANEL": {"api": "on"}}); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "The login "+username+" is created, but the API could not be turned on.")
 		return

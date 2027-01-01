@@ -328,10 +328,10 @@ func TestUpdatePasswordForUserResellerCannotTouchOthers(t *testing.T) {
 	}
 
 	admins := &Administrators{DB: db}
-	if admins.updatePasswordForUser("reseller-b", "newpass123", callerA) {
+	if admins.updatePasswordForUser(nil, "reseller-b", "newpass123", callerA) {
 		t.Fatal("expected a reseller to be rejected when targeting a different account")
 	}
-	if !admins.updatePasswordForUser("reseller-a", "newpass123", callerA) {
+	if !admins.updatePasswordForUser(nil, "reseller-a", "newpass123", callerA) {
 		t.Fatal("expected a reseller to be allowed to change their own password")
 	}
 }

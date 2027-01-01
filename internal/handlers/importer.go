@@ -808,7 +808,7 @@ func (im *Importer) ServeImportTransfer(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 
-		args := []string{"opencli", "user-transfer", "--account", openpanelUsername, "--host", server, "--username", username}
+		args := by(r, "opencli", "user-transfer", "--account", openpanelUsername, "--host", server, "--username", username)
 		if password != "" {
 			args = append(args, "--password", password)
 		}

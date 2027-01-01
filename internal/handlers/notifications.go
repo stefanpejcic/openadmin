@@ -211,8 +211,15 @@ func notificationWhen(stamp string, now time.Time) string {
 	return t.Format("Jan 2, 2006, 15:04")
 }
 
-// DisplayTitle has "2 users" where the log has "2 user(s)"
-func (r notificationRow) DisplayTitle() string { return oneOrMany(r.Title) }
+// DisplayTitle has "2 users" where the log has "2 user(s)", and says that a service works again in place of the old alarm
+func (r notificationRow) DisplayTitle() string {
+	if r.ResolvedAt != "" {
+		if s, ok := notifServiceOf(strings.TrimSpace(r.Title)); ok {
+			return s.Name + " works again"
+		}
+	}
+	return oneOrMany(r.Title)
+}
 
 // ShortWhen is only the time for today and only the date for older ones, the list is narrow
 func (r notificationRow) ShortWhen() string {
@@ -245,7 +252,11 @@ func newNotificationRow(n Notification, index int) notificationRow {
 	row.ManageText, row.ManageHref = notificationPageLink(n)
 	row.SettingKey = notificationSettingKey(n)
 	row.View = newNotifView(n, row.SettingKey)
+	row.View.dropRepeated(n.Message)
 	row.When = notificationWhen(n.Time, time.Now())
+	if _, ok := notifServiceOf(strings.TrimSpace(n.Title)); ok && n.ResolvedAt != "" {
+		row.View.Text = "Works again since " + notificationWhen(n.ResolvedAt, time.Now()) + ". The alarm said: " + row.View.Text
+	}
 	if until, snoozed := currentNotificationSnooze(n.Title); snoozed {
 		row.Snoozed = true
 		row.SnoozedUntil = until.Format("Jan 2, 15:04")
@@ -601,7 +612,7 @@ func (n *Notifications) ServeView(w http.ResponseWriter, r *http.Request) {
 		perPage = n
 	}
 
-	var rows []notificationRow
+	var found []int
 	var counts notificationCounts
 	seenCategory := map[string]bool{}
 	var categories []string
@@ -627,7 +638,7 @@ func (n *Notifications) ServeView(w http.ResponseWriter, r *http.Request) {
 		}
 		if notificationMatches(e, query, status, severity, category) {
 			// the index stays the position in the whole log, bulk actions key on it
-			rows = append(rows, newNotificationRow(e, i+1))
+			found = append(found, i)
 		}
 	}
 	sort.Strings(categories)
@@ -638,11 +649,15 @@ func (n *Notifications) ServeView(w http.ResponseWriter, r *http.Request) {
 		pausedUntilLabel = pausedUntil.Format("Jan 2, 15:04")
 	}
 
-	matched := len(rows)
+	matched := len(found)
 	totalPages := max(1, (matched+perPage-1)/perPage)
 	page, _ := strconv.Atoi(q.Get("page"))
 	page = min(max(page, 1), totalPages)
-	rows = rows[min((page-1)*perPage, matched):min(page*perPage, matched)]
+	// only the ones on this page are made into rows, that's the slow part
+	var rows []notificationRow
+	for _, i := range found[min((page-1)*perPage, matched):min(page*perPage, matched)] {
+		rows = append(rows, newNotificationRow(entries[i], i+1))
+	}
 	pageURL := func(p int) string {
 		v := url.Values{}
 		for k, val := range map[string]string{"q": query, "status": status, "severity": severity, "category": category} {
