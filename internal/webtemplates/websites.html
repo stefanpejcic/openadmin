@@ -314,7 +314,7 @@
         <input type="hidden" name="id" :value="menu.id">
         <input type="hidden" name="back" value="/websites">
     </form>
-    <div x-show="menuOpen" x-ref="menu" x-cloak role="menu" @click.outside="menuOpen = false" @keydown.escape.window="closeMenu(true)" @keydown.down.prevent="menuMove(1)" @keydown.up.prevent="menuMove(-1)" @keydown.tab="closeMenu(true)" @scroll.window="menuOpen = false" :style="menuPos" class="fixed min-w-48 text-left z-50 rounded-md border border-gray-200 bg-white p-1 text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">
+    <div x-show="menuOpen" x-ref="menu" x-cloak role="menu" @click.outside="menuOpen = false" @keydown.escape.window="closeMenu(true)" @keydown.down.prevent="menuMove(1)" @keydown.up.prevent="menuMove(-1)" @keydown.tab="closeMenu(true)" @scroll.window="if (Date.now() - menuAt > 250) menuOpen = false" :style="menuPos" class="fixed min-w-48 text-left z-50 rounded-md border border-gray-200 bg-white p-1 text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">
         <ul role="none">
             <li class="flex" role="none"><a :href="'http://' + menu.name" target="_blank" rel="noopener" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Visit site</a></li>
             <template x-if="menu.wp && menu.owner"><li class="flex" role="none"><a :href="'/websites/login/' + menu.id" target="_blank" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Log in to wp-admin</a></li></template>
@@ -428,6 +428,7 @@ document.addEventListener('alpine:init', () => {
         vulnLoading: false,
         menu: {},
         menuOpen: false,
+        menuAt: 0,
         menuPos: '',
         speed: null,
         speedSite: 0,
@@ -457,6 +458,8 @@ document.addEventListener('alpine:init', () => {
             const left = 'left:' + Math.max(8, r.right - 200) + 'px';
             this.menuPos = 'top:' + (r.bottom + 4) + 'px;' + left;
             this.menuOpen = true;
+            // the page can still move a little from before the click, that doesn't close the menu
+            this.menuAt = Date.now();
             // flip above the button when it would run off the bottom of the window
             this.$nextTick(() => {
                 const h = this.$refs.menu.offsetHeight;

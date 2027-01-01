@@ -631,14 +631,15 @@ document.addEventListener('submit', function (e) {
             menu.classList.remove('hidden');
             place(btn, menu);
             btn.setAttribute('aria-expanded', 'true');
-            open = { btn: btn, menu: menu };
+            open = { btn: btn, menu: menu, at: Date.now() };
             return;
         }
         if (open && !open.menu.contains(e.target)) close();
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && open) { const b = open.btn; close(); b.focus(); } });
     window.addEventListener('resize', close);
-    window.addEventListener('scroll', function (e) { if (open && !open.menu.contains(e.target)) close(); }, true);
+    // the page can still move a little from before the click, that doesn't close what was just opened
+    window.addEventListener('scroll', function (e) { if (open && Date.now() - open.at > 250 && !open.menu.contains(e.target)) close(); }, true);
 })();
 
 // the magnifier of a search field is a spinner while typing and until its results or page load
