@@ -363,7 +363,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         var ring = box.querySelector('[data-usage-ring]');
                         box.querySelector('[data-usage-value]').textContent = pct(now);
                         ring.setAttribute('stroke-dasharray', Math.min(100, now) + ' 100');
-                        ring.setAttribute('class', now >= 90 ? 'stroke-red-500' : now >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
+                        ring.setAttribute('class', opUse(now) === 'bad' ? 'stroke-red-500' : opUse(now) ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
                         box.querySelector('[data-usage-note]').textContent = i === undefined ? (many ? 'Average, peak ' : 'Peak ') + pct(Math.max.apply(null, values)) : span(snapshots[i]);
                     };
                     show();
@@ -501,7 +501,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-100 dark:bg-gray-900" aria-hidden="true">{{if .Favicon}}<img class="size-4 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}</span>
                         <span class="min-w-0"><a href="/domains?q={{.Domain}}" class="punycode block truncate font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">{{.Domain}}</a><a href="/users/{{.Username}}" class="block truncate text-xs text-gray-500 hover:underline">{{stripSuspendedPrefix .Username}}</a></span>
                     </span>
-                    <a href="/domains/log/{{.Domain}}" aria-label="{{.Graph.Total}} requests to {{.Domain}} in 24 hours, open access log" class="inline-flex shrink-0 items-center gap-3">{{template "traffic_graph" (dict "Graph" .Graph "Day" false "Attrs" (attrs `width="112" height="28" aria-hidden="true" class="shrink-0 text-gray-900 dark:text-gray-50"`))}}<span class="text-right tabular-nums text-blue-500 hover:underline hover:underline-offset-4" style="min-width:3rem">{{.Graph.Short}}</span></a>
+                    <a href="/domains/log/{{.Domain}}" aria-label="{{.Graph.Total}} requests to {{.Domain}} in 24 hours, open access log" class="inline-flex shrink-0 items-center gap-3">{{template "traffic_graph" (dict "Graph" .Graph "Attrs" (attrs `width="112" height="28" aria-hidden="true" class="shrink-0 text-gray-900 dark:text-gray-50"`))}}<span class="text-right tabular-nums text-blue-500 hover:underline hover:underline-offset-4" style="min-width:3rem">{{.Graph.Short}}</span></a>
                 </li>
                 {{end}}
             </ul>
@@ -602,13 +602,13 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<span class="flex items-center gap-1" title="' + esc(label) + '">' + inner + '</span>';
     }
     var warnBox = document.getElementById('cluster-health-warning');
-    // offline, a service down, or disk or ram over 90%, paused servers are left out on purpose
+    // offline, a service down, or disk or ram from 80%, paused servers are left out on purpose
     function problemOf(s) {
         if (s.paused) return '';
         if (!s.online) return 'offline' + (s.error ? ' (' + s.error + ')' : '');
         if (s.down && s.down.length) return s.down.join(', ') + ' down';
-        if (s.disk_pct >= 90) return 'disk ' + s.disk_pct + '% full';
-        if (s.mem_pct >= 90) return 'memory ' + s.mem_pct + '% used';
+        if (s.disk_pct >= 80) return 'disk ' + s.disk_pct + '% full';
+        if (s.mem_pct >= 80) return 'memory ' + s.mem_pct + '% used';
         return '';
     }
     function showWarning(servers) {
@@ -632,7 +632,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (s.paused) { state = 'Paused'; level = 'off'; }
         else if (!s.online) { state = 'Offline'; level = 'bad'; }
         else if (s.down && s.down.length) { state = 'Down: ' + s.down.join(', '); level = 'bad'; }
-        else if (s.disk_pct >= 90 || s.mem_pct >= 90) { state = 'Needs attention'; level = 'warn'; }
+        else if (s.disk_pct >= 80 || s.mem_pct >= 80) { state = 'Needs attention'; level = 'warn'; }
         else { state = 'Healthy'; level = 'ok'; }
         // load, ram and disk are in the header already, this is what tells servers apart
         var version = s.version + (s.updating ? ' (updating)' : s.latest ? ' \u2192 ' + s.latest : '');

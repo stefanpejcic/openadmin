@@ -166,7 +166,7 @@
     <div>
         <h2 id="tour-tab-disk" class="{{$h2}}">Disk usage</h2>
         <p class="{{$p}}">Space on the root filesystem.</p>
-        <p id="disk_measured" class="{{$p}}"></p><p id="disk_checked" class="{{$p}}"></p>
+        <p id="disk_checked" class="{{$p}}"></p>
     </div>
     <div class="min-w-0 lg:col-span-2">
         <div class="us-stage" id="dk">
@@ -189,6 +189,20 @@
             </div>
             <div id="disk_health" hidden></div>
         </div>
+        {{with .Space}}<div id="disk_space" class="us-space" data-measuring="{{if .Measuring}}1{{end}}">
+            <div class="us-space-h">
+                <h3>What takes the space</h3>
+                <p>{{if .Measuring}}Measuring now, this can take a few minutes. You can leave the page.{{else if .Measured}}Measured {{.Measured}}.{{else}}Folders and images are not measured yet.{{end}}</p>
+                <button type="button" {{if .Measuring}}disabled {{end}}class="{{$btn}}" id="disk_measure">{{if .Measuring}}Measuring…{{else if .Measured}}Measure again{{else}}Measure now{{end}}</button>
+            </div>
+            <ul>
+                {{range .Rows}}<li data-space="{{.Key}}">
+                    <div><b>{{.Name}}</b>{{if .Links}}<span>{{range $i, $a := .Links}}{{if $i}}, {{end}}<a href="{{$a.Href}}">{{$a.Name}}</a> {{$a.Size}}{{end}}</span>{{else}}<span>{{.Note}}</span>{{end}}</div>
+                    <strong>{{if .Size}}{{.Size}}{{else}}<span aria-hidden="true">-</span>{{end}}</strong>
+                    <a class="{{$btn}}" href="{{.Href}}">{{.Action}}</a>
+                </li>{{end}}
+            </ul>
+        </div>{{end}}
     </div>
 </div>
 <div class="{{$sep}}"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>

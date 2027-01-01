@@ -11,7 +11,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div x-url="{ q: 'searchQuery', ssl: 'sslFilter', owner: null }" x-data="{ showSection: window.location.hash === '#add', ...domainsTable() }" x-init="init()" x-cloak>
+<div x-url="{ q: 'searchQuery', ssl: 'sslFilter', owner: null }" x-data="{ showSection: window.location.hash === '#add', ...domainsTable() }" x-init="init()" @hashchange.window="if (location.hash === '#add') showSection = true" x-cloak>
     <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -501,7 +501,7 @@ function userSearch() {
         }
     }" @open-bulk-suspend.window="openBulkSuspend($event.detail.items)" class="relative overflow-y-auto min-h-screen" id="domains">
                 {{template "bulk_open" (dict "Table" "#domains_table" "Endpoint" "/domains/bulk")}}
-                <table class="op-rows w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="domains_table">
+                <table class="op-rows op-tight w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="domains_table" data-none="domains">
                     <thead class="">
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -572,7 +572,7 @@ function userSearch() {
 
                         <td x-show="columns.id" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left">{{index . "domain_id"}}</td>
 
-                        <td x-show="columns.domain" class="op-name relative px-4 py-2.5 text-sm whitespace-nowrap text-left"><a href="http://{{$domainURL}}" class="domain_name_in_table " title="Open {{if hasSuffix $domainURL ".onion"}}http{{else}}https{{end}}://{{$domainURL}}" target="_blank"><span class="punycode">{{$domainURL}}</span></a>{{if or (isSuspended $username) (eq $status "suspended")}}<span class="sr-only">, suspended</span>{{end}}{{if index . "cloudflare"}} <span title="Restricted to Cloudflare IPs only" class="inline-flex align-middle"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#F38020" aria-label="Cloudflare" class="size-4"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span>{{end}}
+                        <td x-show="columns.domain" class="op-name relative px-4 py-2.5 text-sm whitespace-nowrap text-left"><a href="http://{{$domainURL}}" class="domain_name_in_table op-cut inline-block align-bottom" title="Open {{if hasSuffix $domainURL ".onion"}}http{{else}}https{{end}}://{{$domainURL}}" target="_blank"><span class="punycode">{{$domainURL}}</span></a>{{if or (isSuspended $username) (eq $status "suspended")}}<span class="sr-only">, suspended</span>{{end}}{{if index . "cloudflare"}} <span title="Restricted to Cloudflare IPs only" class="inline-flex align-middle"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#F38020" aria-label="Cloudflare" class="size-4"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span>{{end}}
                             {{if eq $status "suspended"}}<span class="op-bad" x-show="!columns.status">Suspended</span>{{else if and (eq $status "active") (not (isSuspended $username))}}<i class="op-ok" x-show="!columns.status" title="Active"></i>{{end}}
                             <div class="op-under">
                                 <p class="op-sub"><span x-show="!columns.owner">{{lastSegment $username "_"}}{{if isSuspended $username}} <span class="op-bad">account suspended</span>{{end}}</span><span x-show="columns.owner">{{index . "docroot"}}</span></p>
@@ -600,7 +600,7 @@ function userSearch() {
             <td x-show="columns.requests" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 text-left">
                 {{with index $root.Traffic $domainURL}}
                 {{if not $root.IsReseller}}<a href="/domains/log/{{$domainURL}}" aria-label="{{.Total}} requests to {{$domainURL}} in 24 hours, open access log" class="inline-flex items-center gap-3 rounded outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{else}}<span class="inline-flex items-center gap-3">{{end}}
-                    {{template "traffic_graph" (dict "Graph" . "Day" false "Attrs" (attrs `width="112" height="28" aria-hidden="true" class="shrink-0 text-gray-900 dark:text-gray-50"`))}}
+                    {{template "traffic_graph" (dict "Graph" . "Attrs" (attrs `width="112" height="28" aria-hidden="true" class="shrink-0 text-gray-900 dark:text-gray-50"`))}}
                     <span class="tabular-nums {{if not $root.IsReseller}}text-blue-500 hover:underline hover:underline-offset-4{{else}}text-gray-900 dark:text-gray-50{{end}}" title="{{.Total}} requests{{if .Errors}}, {{.Errors}} with a server error (5xx){{end}}">{{.Short}}</span>
                 {{if not $root.IsReseller}}</a>{{else}}</span>{{end}}
                 {{else}}<span class="text-gray-400 dark:text-gray-600" title="Not counted yet">—</span>{{end}}
@@ -608,55 +608,12 @@ function userSearch() {
 
             <td x-show="columns.php" class="group relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left" data-refresh="php {{$username}} {{$domainURL}}" data-php-domain="{{$domainURL}}" data-php-owner="{{$username}}" data-php-version="{{index . "php_version"}}">
 {{$phpVer := index . "php_version"}}
-{{$phpData := index $root.PHPVersions $phpVer}}
+{{$php := index . "php_support"}}
             <div class="php-view flex items-center gap-1.5">
-                                        {{if $phpData}}
-                                        {{if or (index $phpData "isLatestVersion") (index $phpData "isFutureVersion") (index $phpData "isNextVersion")}}
-                                        <div>
-                                            <dd title="Supported version" class="flex items-center gap-2">
-                                                <div class="flex gap-0.5">
-                                                    <div class="h-3.5 w-1 rounded-sm bg-emerald-500 dark:bg-emerald-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-emerald-500 dark:bg-emerald-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-emerald-500 dark:bg-emerald-500"></div>
-                                                </div>
-                                                <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$phpVer}}</p>
-                                            </dd>
-                                        </div>
-                                            {{else if index $phpData "isSecureVersion"}}
-                                        <div>
-                                            <dd title="Gets only security fixes" class="flex items-center gap-2">
-                                                <div class="flex gap-0.5">
-                                                    <div class="h-3.5 w-1 rounded-sm bg-yellow-500 dark:bg-yellow-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-yellow-500 dark:bg-yellow-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
-                                                </div>
-                                                <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$phpVer}}</p>
-                                            </dd>
-                                        </div>
-                                            {{else}}
-                                        <div>
-                                            <dd title="No longer gets security fixes" class="flex items-center gap-2">
-                                                <div class="flex gap-0.5">
-                                                    <div class="h-3.5 w-1 rounded-sm bg-red-500 dark:bg-red-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
-                                                </div>
-                                                <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$phpVer}}</p><span class="text-xs text-red-600 dark:text-red-500">Outdated</span>
-                                            </dd>
-                                        </div>
-                                        {{end}}
-                                        {{else}}
-                                    <div>
-                                            <dd class="flex items-center gap-2">
-                                                <div class="flex gap-0.5">
-                                                    <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
-                                                    <div class="h-3.5 w-1 rounded-sm bg-gray-500 dark:bg-gray-500"></div>
-                                                </div>
-                                                <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$phpVer}}</p>
-                                            </dd>
-                                        </div>
-                                        {{end}}
+                <div data-php-support="{{$php.Level}}" title="{{$php.Title}}" class="flex items-center gap-2">
+                    <div class="flex gap-0.5" aria-hidden="true">{{range $php.Bars}}<div class="h-3.5 w-1 rounded-sm {{.}}"></div>{{end}}</div>
+                    <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{$phpVer}}</p>{{if eq $php.Level "unsupported"}}<span class="text-xs text-red-600 dark:text-red-500">Outdated</span>{{else if eq $php.Level "patched"}}<span class="text-xs text-gray-500 dark:text-gray-400">Patched</span>{{end}}{{if $php.Title}}<span class="sr-only">{{$php.Title}}</span>{{end}}
+                </div>
                 <button type="button" class="php-edit inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" aria-label="Change PHP version for {{$domainURL}}"><svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12.8995 6.85453L17.1421 11.0972L7.24264 20.9967H3V16.754L12.8995 6.85453ZM14.3137 5.44032L16.435 3.319C16.8256 2.92848 17.4587 2.92848 17.8492 3.319L20.6777 6.14743C21.0682 6.53795 21.0682 7.17112 20.6777 7.56164L18.5563 9.68296L14.3137 5.44032Z"/></svg></button>
             </div>
             </td>
@@ -730,12 +687,12 @@ function userSearch() {
                     {{if eq $sslProblem "expired"}}
                     <span class="whitespace-nowrap text-xs font-semibold text-red-600 dark:text-red-500">Expired</span>
                     {{else if eq $sslProblem "expiring"}}
-                    <span class="whitespace-nowrap text-xs font-semibold text-orange-500 dark:text-orange-500">Expiring</span>
+                    <span class="whitespace-nowrap text-xs font-semibold text-yellow-700 dark:text-yellow-500">Expiring</span>
                     {{else if eq $sslProblem "missing"}}
                     {{else if eq $sslProblem "unreadable"}}
-                    <span class="whitespace-nowrap text-xs font-semibold text-orange-500 dark:text-orange-500">Unreadable</span>
+                    <span class="whitespace-nowrap text-xs font-semibold text-yellow-700 dark:text-yellow-500">Unreadable</span>
                     {{else if $sslExpires}}
-                    <span class="whitespace-nowrap text-xs text-gray-500 dark:text-gray-500">until {{$sslExpires}}</span>
+                    <span class="whitespace-nowrap text-xs text-gray-500 dark:text-gray-500">{{index . "ssl_left"}}</span>
                     {{end}}
                 </a>
             </td>
@@ -790,7 +747,6 @@ function userSearch() {
 
                             <td class="op-act">
                                 <div class="op-acts">
-                                    <a href="{{if hasSuffix $domainURL ".onion"}}http{{else}}https{{end}}://{{$domainURL}}" target="_blank" rel="noopener" aria-label="Open {{$domainURL}}">Open site</a>
                                     {{if hasModule $root.EnabledModules "dns"}}<a href="/domains/dns/{{$domainURL}}" aria-label="DNS records of {{$domainURL}}">DNS</a>{{end}}
                                     <a href="/users/{{$username}}" aria-label="Account of {{$domainURL}}">Account</a>
                                     <button type="button" class="domain-menu-btn" aria-label="Actions for {{$domainURL}}" aria-expanded="false" data-domain="{{$domainURL}}" data-owner="{{$username}}" data-status="{{$status}}"{{if $locked}} data-locked{{end}}{{if index . "cloudflare"}} data-cloudflare{{end}} data-webserver="{{if eq $webserver "apache"}}Apache{{else if eq $webserver "nginx"}}NGINX{{else if eq $webserver "openresty"}}OpenResty{{else if or (eq $webserver "openlitespeed") (eq $webserver "litespeed")}}OpenLiteSpeed{{else}}Main{{end}}" aria-haspopup="menu">More</button>
@@ -821,6 +777,7 @@ function userSearch() {
 <!-- one actions menu shared by all rows, filled in from the clicked row's button -->
 <div id="domain-menu" role="menu" style="position:fixed;z-index:50" class="hidden min-w-40 text-left z-50 rounded-md border border-gray-200 bg-white p-1 text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">
     <ul role="none">
+    <li class="flex" role="none"><a data-href="http://{domain}" target="_blank" rel="noopener" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Open site</a></li>
     {{if hasModule .EnabledModules "dns"}}
     <li data-caddy class="flex" role="none"><a data-href="/domains/dns/{domain}" target="_blank" role="menuitem" class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full">Edit DNS zone</a></li>
     {{end}}

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/csrf"
@@ -24,6 +25,13 @@ type LicensePage struct {
 	MySQL *sql.DB
 	// Servers knows the servers of the cluster by ip, may be nil
 	Servers func() []LicenseServer
+	// lastInfo is the last answer of my.openpanel.com, the page starts with it so nothing moves when the fresh one comes
+	lastInfo atomic.Pointer[licenseAnswer]
+}
+
+type licenseAnswer struct {
+	Info    string          `json:"info"`
+	Servers []LicenseServer `json:"servers"`
 }
 
 // LicenseServer is what the page shows for an ip the license works on
@@ -82,7 +90,7 @@ func (l *LicensePage) ServeLicense(w http.ResponseWriter, r *http.Request) {
 	}
 	up := enterpriseFeatures(r.Context())
 	if key != nil && key != "" {
-		data["Upgrade"], data["Counts"] = up, l.counts()
+		data["Upgrade"], data["Counts"], data["LastInfo"] = up, l.counts(), l.lastInfo.Load()
 	} else {
 		usage := l.communityUsage(up)
 		data["Upgrade"], data["Usage"], data["LimitReached"] = up, usage, anyLimitReached(usage)
@@ -269,6 +277,7 @@ func (l *LicensePage) ServeLicenseKey(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusInternalServerError, "License key validation failed")
 			return
 		}
+		l.lastInfo.Store(nil)
 		writeJSON(w, map[string]string{"response": strings.TrimSpace(stdout)})
 	}
 }
@@ -284,7 +293,9 @@ func (l *LicensePage) ServeLicenseInfo(w http.ResponseWriter, r *http.Request) {
 	if l.Servers != nil {
 		servers = append(servers, l.Servers()...)
 	}
-	writeJSON(w, map[string]interface{}{"info": strings.TrimSpace(stdout), "servers": servers})
+	answer := &licenseAnswer{Info: strings.TrimSpace(stdout), Servers: servers}
+	l.lastInfo.Store(answer)
+	writeJSON(w, answer)
 }
 
 // ServeLicenseVerify handles POST /license/verify.
@@ -304,6 +315,7 @@ func (l *LicensePage) ServeLicenseDelete(w http.ResponseWriter, r *http.Request)
 		writeJSONError(w, http.StatusInternalServerError, "Failed to delete license")
 		return
 	}
+	l.lastInfo.Store(nil)
 	writeJSON(w, map[string]string{"delete": strings.TrimSpace(stdout)})
 }
 

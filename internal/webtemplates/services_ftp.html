@@ -53,7 +53,7 @@
         <div class="space-y-3">
             <div class="relative overflow-y-auto">
                 {{template "bulk_open" (dict "Table" "#ftp_accounts_table" "Endpoint" "/services/ftp/bulk")}}
-                <table id="ftp_accounts_table" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+                <table id="ftp_accounts_table" data-none="FTP accounts" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                     <thead class="">
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -108,7 +108,7 @@
                                         {{if .OverQuota}}<span class="font-medium text-red-600 dark:text-red-500">Over quota</span>{{end}}
                                     </div>
                                     <div role="meter" aria-label="Quota used by {{.User}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.UsedPercent}}" class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
-                                        <div class="h-1.5 rounded-full {{if or .OverQuota (ge .UsedPercent 90)}}bg-red-500{{else if ge .UsedPercent 70}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.UsedPercent}}%"></div>
+                                        <div class="h-1.5 rounded-full {{if .OverQuota}}bg-red-500{{else}}{{useBar .UsedPercent}}{{end}}" style="width: {{.UsedPercent}}%"></div>
                                     </div>
                                 </div>
                                 {{else}}Unlimited{{end}}

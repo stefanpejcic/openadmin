@@ -158,7 +158,7 @@
         <div class="relative overflow-x-auto">
                         <!-- column toggles are one class on the table instead of an x-show per cell -->
             <style>#websites_table.hide-type [data-col="type"],#websites_table.hide-owner [data-col="owner"],#websites_table.hide-version [data-col="version"],#websites_table.hide-git [data-col="git"],#websites_table.hide-vulns [data-col="vulns"],#websites_table.hide-imunify [data-col="imunify"],#websites_table.hide-speed [data-col="speed"],#websites_table.hide-created [data-col="created"]{display:none}</style>
-            <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="websites_table" :class="hiddenColumns">
+            <table class="op-tight w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="websites_table" data-none="websites" :class="hiddenColumns">
                 <thead>
                     <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -191,8 +191,8 @@
                                     {{if $root.FaviconBase}}<img class="size-4 rounded-full" src="{{$root.FaviconBase}}{{.SiteName}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{else}}<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4 text-gray-400"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>{{end}}
                                 </span>
                                 <div>
-                                    <a href="http://{{.SiteName}}" target="_blank" rel="noopener" class="font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">{{.SiteName}}</a>
-                                    {{if .HostDocroot}}<p class="text-xs font-normal text-gray-500 dark:text-gray-500" title="{{.Docroot}} in the container">{{.HostDocroot}}</p>{{end}}
+                                    <a href="http://{{.SiteName}}" title="{{.SiteName}}" target="_blank" rel="noopener" class="op-cut block font-medium text-gray-900 hover:underline hover:underline-offset-4 dark:text-gray-50">{{.SiteName}}</a>
+                                    {{if .HostDocroot}}<p class="op-cut text-xs font-normal text-gray-500 dark:text-gray-500" title="{{.HostDocroot}}, {{.Docroot}} in the container">{{.HostDocroot}}</p>{{end}}
                                 </div>
                             </div>
                         </td>

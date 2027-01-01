@@ -134,7 +134,7 @@ document.getElementById("togglePassword").addEventListener("click", function() {
             </div>
             <div class="relative overflow-auto min-h-[90vh]">
                 {{template "bulk_open" (dict "Table" "#exiting_users" "Endpoint" "/resellers/bulk")}}
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users">
+                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users" data-none="resellers">
                     <thead class="">
                         <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -195,7 +195,7 @@ document.getElementById("togglePassword").addEventListener("click", function() {
                                     max: {{.MaxDiskBlocks}},
                                     get percentage() { return this.max > 0 ? Math.min((this.current / this.max) * 100, 100) : 0; },
                                     get label() { return this.max > 0 ? this.max : '∞'; },
-                                    progressBarClass(p) { return p >= 90 ? 'bg-red-500 dark:bg-red-500' : p >= 70 ? 'bg-yellow-500 dark:bg-yellow-500' : 'bg-usage-500 dark:bg-usage-500'; }
+                                    progressBarClass(p) { return opUse(p) === 'bad' ? 'bg-red-500 dark:bg-red-500' : opUse(p) ? 'bg-yellow-500 dark:bg-yellow-500' : 'bg-usage-500 dark:bg-usage-500'; }
                                 }">
                                 <div class="w-full">
                                     <div class="mt-2 flex w-full items-center">

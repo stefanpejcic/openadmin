@@ -48,15 +48,6 @@ type summaryWAFIP struct {
 	Domains int
 }
 
-// BlockedLabel and the CountLabels are the numbers with thousands separators for the page
-func (w summaryWAF) BlockedLabel() string     { return countWord(w.Blocked, "request", "requests") }
-func (r summaryWAFRule) CountLabel() string   { return commaNum(r.Count) }
-func (d summaryWAFDomain) CountLabel() string { return commaNum(d.Count) }
-func (ip summaryWAFIP) CountLabel() string    { return commaNum(ip.Count) }
-
-// Favicon is the website's icon, same source as the websites table
-func (d summaryWAFDomain) Favicon() string { return faviconURL(d.Name) }
-
 var (
 	wafRuleRe = regexp.MustCompile(`\[id "(\d+)"\].*?\[msg "((?:[^"\\]|\\.)*)"\]`)
 	// the anomaly score checks only say that the rules above them added up, they're not a reason of their own

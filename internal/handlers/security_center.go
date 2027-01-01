@@ -383,14 +383,16 @@ var secDefaultPHPLayer = func() (secLayer, bool) {
 			latest = v
 		}
 	}
-	st := status[current]
+	support := phpSupportOf(current, status, defaultPHPImages()[current], time.Now())
 	// only versions with an ini file can be picked on /settings/defaults
 	installed, _ := discoverPHPVersions(phpIniDir)
 	available := slices.Contains(installed, latest)
-	l := secLayer{ID: "default_php", Facts: map[string]any{"current": current, "latest": latest, "eol": st.IsEOLVersion, "available": available}}
+	l := secLayer{ID: "default_php", Facts: map[string]any{"current": current, "latest": latest, "eol": support.Level == "unsupported", "patched": support.Level == "patched", "available": available}}
 	switch {
-	case st.IsEOLVersion:
+	case support.Level == "unsupported":
 		l.State = "warn"
+	case support.Level == "patched":
+		l.State = "partial"
 	case latest != "" && current != latest && available:
 		l.State = "partial"
 	default:
@@ -1133,7 +1135,7 @@ func (s *SecurityCenter) ServeSecurityCenter(w http.ResponseWriter, r *http.Requ
 			rows = secInsertAfter(rows, "user_passwords", row)
 		}
 		if status, err := phpWatchStatuses(); err == nil {
-			if row, ok := secEOLPHPRow(s.domainPHPVersions(), status); ok {
+			if row, ok := secEOLPHPRow(s.domainPHPVersions(), status, s.patchedPHPDomains(status, time.Now())); ok {
 				rows = secInsertAfter(rows, "default_php", row)
 			}
 		}
@@ -1674,21 +1676,22 @@ func (s *SecurityCenter) domainPHPVersions() map[string]int {
 	return out
 }
 
-// secEOLPHPRow lists domains on PHP versions php.watch marks as end of life, like the Domains page does
-func secEOLPHPRow(counts map[string]int, status map[string]phpVersionStatus) (SecRow, bool) {
+// secEOLPHPRow lists domains on PHP versions without support from php.net, patched are the ones on images we add fixes to
+func secEOLPHPRow(counts map[string]int, status map[string]phpVersionStatus, patched map[string]int) (SecRow, bool) {
 	if len(counts) == 0 || status == nil {
 		return SecRow{}, false
 	}
 	r := SecRow{ID: "eol_php", State: "on", Stage: "web", Name: "End-of-life PHP versions", Optional: true,
 		Does: "Domains that use a PHP version that has reached its end of life.",
-		Why:  "OpenPanel keeps patching end-of-life PHP versions, but they no longer get new fixes upstream and many plugins and libraries drop support for them.",
+		Why:  "php.net no longer fixes these versions and many plugins and libraries drop support for them. OpenPanel adds security fixes to its own PHP images, other images get none.",
 		Rec:  "Optional. Plan to move these domains to a supported PHP version on the [Domains](/domains) page, and test the websites after the change."}
 	var versions []string
-	total := 0
+	total, safe := 0, 0
 	for v, n := range counts {
-		if status[v].IsEOLVersion {
+		if phpEnded(v, status, time.Now()) {
 			versions = append(versions, v)
 			total += n
+			safe += min(patched[v], n)
 		}
 	}
 	slices.SortFunc(versions, compareVersionTags)
@@ -1697,8 +1700,22 @@ func secEOLPHPRow(counts map[string]int, status map[string]phpVersionStatus) (Se
 	} else {
 		r.State = "partial"
 		r.Now = secPlural(total, "domain uses", "domains use") + " an end-of-life PHP version."
+		switch {
+		case safe == total:
+			r.Now += " OpenPanel still adds security fixes to the image."
+		case safe == 0 && patched != nil:
+			r.Now += " " + map[bool]string{true: "It gets", false: "They get"}[total == 1] + " no security fixes, the image isn't from OpenPanel."
+		case safe > 0:
+			r.Now += " " + secPlural(total-safe, "domain gets", "domains get") + " no security fixes, the image isn't from OpenPanel."
+		}
 		for _, v := range versions {
-			r.ActLines = append(r.ActLines, "PHP "+v+": "+secPlural(counts[v], "domain", "domains"))
+			line := "PHP " + v + ": " + secPlural(counts[v], "domain", "domains")
+			if patched[v] > 0 && patched[v] < counts[v] {
+				line += ", " + strconv.Itoa(patched[v]) + " with security fixes by OpenPanel"
+			} else if patched[v] > 0 {
+				line += ", security fixes by OpenPanel"
+			}
+			r.ActLines = append(r.ActLines, line)
 		}
 		r.Act = strings.Join(r.ActLines, ", ")
 	}
@@ -2328,7 +2345,7 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 	add("default_php", func(f secFacts, r *SecRow) {
 		*r = SecRow{ID: r.ID, State: r.State, Stage: "web", Name: "Default PHP version", Tool: "PHP " + f.str("current"),
 			Does: "The PHP version used for new accounts and new websites.",
-			Why:  "PHP versions past their end of life no longer receive security fixes, and new websites should start on the latest version.",
+			Why:  "PHP versions past their end of life get no more fixes from php.net, and new websites should start on the latest version.",
 			Rec:  "Set the default to the latest PHP version in [Defaults](/settings/defaults#default-php). Existing websites keep their own PHP version."}
 		cur, latest := f.str("current"), f.str("latest")
 		switch {
@@ -2336,6 +2353,8 @@ func securityRows(rep *secReport, admins2FA, admins, sites int) []SecRow {
 			r.Now = "PHP " + cur + " is the default. Its support status could not be checked."
 		case f.flag("eol"):
 			r.Now = "PHP " + cur + " is the default and has reached its end of life."
+		case f.flag("patched"):
+			r.Now = "PHP " + cur + " is the default. php.net ended its support, OpenPanel still adds security fixes to its image."
 		case r.State == "partial":
 			r.Now = "PHP " + cur + " is the default, the latest version is " + latest + "."
 		case latest != "" && cur != latest:

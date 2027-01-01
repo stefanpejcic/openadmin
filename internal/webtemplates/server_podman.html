@@ -299,7 +299,7 @@ function podmanHas(row, text) {
                 <p class="text-sm text-gray-500 dark:text-gray-500">Storage</p>
                 <p class="mt-1 text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.StorageUsed}}</p>
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-500">of {{.StorageTotal}} on the container storage disk ({{.StoragePct}}%)</p>
-                <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><div class="h-1.5 rounded-full {{if ge .StoragePct 90}}bg-red-500{{else if ge .StoragePct 75}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.StoragePct}}%"></div></div>
+                <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><div class="h-1.5 rounded-full {{useBar .StoragePct}}" style="width: {{.StoragePct}}%"></div></div>
             </div>
             <div class="rounded-md border border-gray-200 p-4 dark:border-gray-800">
                 <p class="text-sm text-gray-500 dark:text-gray-500">Podman</p>
@@ -353,7 +353,7 @@ function podmanHas(row, text) {
         <div class="overflow-x-auto">
             <div class="w-full overflow-auto whitespace-nowrap">
                 {{if .Images}}
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+                <table data-none="images" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                     <thead>
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
                             {{template "podman_sort_th" (dict "Label" "Repository" "StateVar" "sortImages" "TbodyID" "podman-images-tbody" "Key" "repository")}}
@@ -479,7 +479,7 @@ function podmanHas(row, text) {
         <div class="overflow-x-auto">
             <div class="w-full overflow-auto whitespace-nowrap">
                 {{if .Volumes}}
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+                <table data-none="volumes" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                     <thead>
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
                             {{template "podman_sort_th" (dict "Label" "Name" "StateVar" "sortVolumes" "TbodyID" "podman-volumes-tbody" "Key" "name")}}
@@ -523,7 +523,7 @@ function podmanHas(row, text) {
         <div class="overflow-x-auto">
             <div class="w-full overflow-auto whitespace-nowrap">
                 {{if .Networks}}
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+                <table data-none="networks" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
                     <thead>
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
                             {{template "podman_sort_th" (dict "Label" "Name" "StateVar" "sortNetworks" "TbodyID" "podman-networks-tbody" "Key" "name")}}

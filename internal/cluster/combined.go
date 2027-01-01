@@ -425,10 +425,13 @@ func (m *Manager) handleWebsiteSearch(w http.ResponseWriter, r *http.Request, u 
 	json.NewEncoder(w).Encode(out)
 }
 
-const emailSearchPrefix = "/search/emails/"
+const (
+	emailSearchPrefix  = "/search/emails/"
+	domainSearchPrefix = "/search/domains/"
+)
 
-// handleEmailSearch is the email part of the search box, rows are [address, owner, server]
-func (m *Manager) handleEmailSearch(w http.ResponseWriter, r *http.Request, u *admindb.User, next http.Handler) {
+// handleOwnedSearch is the email and the domain part of the search box, rows are [name, owner, server]
+func (m *Manager) handleOwnedSearch(w http.ResponseWriter, r *http.Request, u *admindb.User, next http.Handler) {
 	out := [][]string{}
 	for _, p := range m.allPages(r, u, next, false) {
 		var rows [][]string

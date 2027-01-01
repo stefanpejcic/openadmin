@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"openadmin/internal/webtemplates"
 )
 
 // notifUsage is the circle of a RAM, CPU or disk notification
@@ -43,7 +45,7 @@ func newNotifUsage(d *NotificationDetails, message string) *notifUsage {
 	if u.Note != "" {
 		u.Note = strings.ToUpper(u.Note[:1]) + u.Note[1:]
 	}
-	if u.Percent >= 90 {
+	if u.Percent >= webtemplates.UseBad {
 		u.Color = "stroke-red-500"
 	} else if u.Percent >= limit {
 		u.Color = "stroke-yellow-500"

@@ -96,9 +96,9 @@ func TestNotifArt(t *testing.T) {
 		}
 	}
 
-	// 90% and more is red in the circle and in the drawing
-	v, a := art(Notification{Source: "sentinel", Severity: "warning", Category: "resources", Title: "High Memory Usage!", Message: "RAM usage is 91% (8133MB of 8937MB, threshold 85%).", Details: &NotificationDetails{Kind: "ram", Percent: 91}})
-	if a == nil || a.Type != "ram" || a.State != "bad" || v.Color != "stroke-red-500" || len(a.Squares) != 48 || a.Squares[43].Class == "" || a.Squares[44].Class != "" {
+	// 95% and more is red in the circle and in the drawing
+	v, a := art(Notification{Source: "sentinel", Severity: "warning", Category: "resources", Title: "High Memory Usage!", Message: "RAM usage is 95% (8490MB of 8937MB, threshold 85%).", Details: &NotificationDetails{Kind: "ram", Percent: 95}})
+	if a == nil || a.Type != "ram" || a.State != "bad" || v.Color != "stroke-red-500" || len(a.Squares) != 48 || a.Squares[45].Class == "" || a.Squares[46].Class != "" {
 		t.Errorf("ram: %+v %+v", v, a)
 	}
 }

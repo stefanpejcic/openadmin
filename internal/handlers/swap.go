@@ -3,6 +3,7 @@
 package handlers
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"net/http"
@@ -93,13 +94,7 @@ func (s swapStatus) SwapText() string { return usedOf(s.UsedMB, s.TotalMB) }
 
 // swapSquares is the color of each of the 100 squares, one is 1%
 func swapSquares(percent int) [100]string {
-	color := "on"
-	switch {
-	case percent >= 90:
-		color = "bad"
-	case percent >= 75:
-		color = "warn"
-	}
+	color := cmp.Or(webtemplates.UseLevel(float64(percent)), "on")
 	var out [100]string
 	for i := 0; i < min(percent, 100); i++ {
 		out[i] = color

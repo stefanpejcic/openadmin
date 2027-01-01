@@ -48,6 +48,8 @@ var funcMap = template.FuncMap{
 		return iplookup.Off(config.Load(config.OpenpanelConfigPath).Get("PANEL", key, ""))
 	},
 	"asset":       assetURL,
+	"useBar":      useBar,
+	"useLimits":   func() []int { return []int{UseWarn, UseBad} },
 	"attrs":       func(s string) template.HTMLAttr { return template.HTMLAttr(s) }, // only for text written in a template
 	"contains":    strings.Contains,
 	"pagesInMenu": pagesInMenu,

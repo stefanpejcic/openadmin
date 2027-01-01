@@ -14,8 +14,8 @@ function formatBytes(bytes) {
 }
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const toneText = pct => pct >= 100 ? "text-red-600 dark:text-red-500" : pct >= 70 ? "text-yellow-600 dark:text-yellow-500" : "text-gray-900 dark:text-gray-50";
-const toneStroke = pct => pct >= 100 ? "stroke-red-500 dark:stroke-red-500" : pct >= 70 ? "stroke-yellow-500 dark:stroke-yellow-500" : "stroke-gray-900 dark:stroke-gray-50";
+const toneText = pct => opUse(pct) === "bad" ? "text-red-600 dark:text-red-500" : opUse(pct) ? "text-yellow-600 dark:text-yellow-500" : "text-gray-900 dark:text-gray-50";
+const toneStroke = pct => opUse(pct) === "bad" ? "stroke-red-500 dark:stroke-red-500" : opUse(pct) ? "stroke-yellow-500 dark:stroke-yellow-500" : "stroke-gray-900 dark:stroke-gray-50";
 
 // label on the left, value on the right, a percent colours the value
 function tipRow(label, value, pct = 0) {
@@ -40,22 +40,22 @@ function showCard(key, { title, pct, tone = pct, value, note, rows }) {
 }
 const coresText = n => n + (n === 1 ? " core" : " cores");
 
-// a number turns yellow from 70% and red from 100%, its icon stays as it is
+// the limits are in opUse, the icon stays as it is
 const TONES = ["text-yellow-600", "dark:text-yellow-500", "text-red-600", "dark:text-red-500"];
 function toneByPercent(el, pct) {
     if (!el) return;
     el.classList.remove(...TONES);
-    if (pct >= 100) el.classList.add("text-red-600", "dark:text-red-500");
-    else if (pct >= 70) el.classList.add("text-yellow-600", "dark:text-yellow-500");
+    if (opUse(pct) === "bad") el.classList.add("text-red-600", "dark:text-red-500");
+    else if (opUse(pct)) el.classList.add("text-yellow-600", "dark:text-yellow-500");
 }
 
-// the reason for a warning goes first in the card, yellow from 90% and red from 100%
+// the reason for a warning goes first in the card
 function flagUsage(key, level, message) {
     const value = document.getElementById('sse_' + key);
     const tip = document.querySelector('#tooltip-sse_' + key + ' [data-usage-body]');
     if (!value || !tip) return;
     // load has no percent of its own, its colour comes from the level
-    if (key === 'load') toneByPercent(value, level === 'error' ? 100 : level ? 70 : 0);
+    if (key === 'load') toneByPercent(value, level === 'error' ? 100 : level ? 80 : 0);
     const old = tip.querySelector('[data-usage-alert]');
     if (old) old.remove();
     if (level) {
@@ -66,7 +66,7 @@ function flagUsage(key, level, message) {
         tip.firstElementChild.after(p);
     }
 }
-function usageLevel(pct) { return pct >= 100 ? 'error' : pct >= 90 ? 'warning' : ''; }
+function usageLevel(pct) { return { bad: 'error', warn: 'warning' }[opUse(pct)] || ''; }
 
 // load is compared to the cpu cores, as many as the cores means busy and twice as many means things are queueing
 let usageCores = {};
@@ -90,7 +90,7 @@ function flagLoad(data) {
 }
 
 // more load than cores is yellow and twice as much red
-const loadTone = pct => pct >= 200 ? 100 : pct >= 100 ? 70 : 0;
+const loadTone = pct => pct >= 200 ? 100 : pct >= 100 ? 80 : 0;
 function showLoad() {
     if (!shownLoad) return;
     document.getElementById("sse_load").textContent = shownLoad.load1min.toFixed(2);

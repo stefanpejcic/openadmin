@@ -7,13 +7,16 @@ import (
 // Palette is the order new servers get their color in, after the last one it starts over, no green or red since those read as up/down
 var Palette = []string{"blue", "violet", "amber", "cyan", "fuchsia", "indigo", "sky", "purple", "yellow", "slate"}
 
-// colorClasses is spelled out so tailwind keeps every one of them in output.css
-var colorClasses = map[string]string{
-	"blue": "bg-blue-500", "violet": "bg-violet-500", "amber": "bg-amber-500", "cyan": "bg-cyan-500", "fuchsia": "bg-fuchsia-500",
-	"indigo": "bg-indigo-500", "sky": "bg-sky-500", "purple": "bg-purple-500", "yellow": "bg-yellow-400", "slate": "bg-slate-500",
-}
+// colorClasses are the little cubes in p-pages.css, soft tones so they don't read as a status
+var colorClasses = func() map[string]string {
+	m := map[string]string{}
+	for _, c := range Palette {
+		m[c] = "op-srv op-srv-" + c
+	}
+	return m
+}()
 
-// ColorClass is the background class of a palette color, an unknown one falls back to the first
+// ColorClass is the class of a palette color, an unknown one falls back to the first
 func ColorClass(color string) string {
 	if c, ok := colorClasses[color]; ok {
 		return c

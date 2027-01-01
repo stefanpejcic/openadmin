@@ -198,7 +198,8 @@ var setupLanguages = []setupLanguage{
 
 type setupPHP struct {
 	Version string `json:"version"`
-	Until   string `json:"until,omitempty"` // end of security fixes, empty when there are none any more
+	Until   string `json:"until,omitempty"`   // end of security fixes from php.net, empty when there are none any more
+	Patched bool   `json:"patched,omitempty"` // our image still gets them, LiteSpeed has its own PHP
 }
 
 // options are the lists the page offers
@@ -206,12 +207,13 @@ func (s *Setup) options() map[string]interface{} {
 	phps := []setupPHP{}
 	status, _ := phpWatchStatuses()
 	if versions, err := discoverPHPVersions(phpIniDir); err == nil {
-		today := time.Now().Format("2006-01-02")
+		today, patched := time.Now().Format("2006-01-02"), patchedPHPVersions(templatePHPImages(""))
 		for _, v := range slices.Backward(versions) {
 			p := setupPHP{Version: v}
 			if d := status[v].EOLDate; len(d) >= 10 && d[:10] >= today {
 				p.Until = d[:10]
 			}
+			p.Patched = patched[v]
 			phps = append(phps, p)
 		}
 	}

@@ -45,7 +45,7 @@
 {{$td := "border-b border-gray-200 dark:border-gray-800 align-top px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400"}}
 
 {{if and .NoTwoFA (eq .Role "master")}}
-<div data-cluster-bottom class="mb-6 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><p>This login can reach root on every server in the cluster. Turn on <a class="font-medium underline underline-offset-4" href="/security/2fa">two-factor authentication</a> for it.</p></div>
+<div data-cluster-notice="twofa" hidden data-title="Turn on two-factor authentication" data-href="/security/2fa" data-link="Set it up">This login can reach root on every server in the cluster.</div>
 {{end}}
 
 {{if eq .Role "slave"}}
@@ -164,22 +164,15 @@
             {{range .Health}}
             <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
                 <td class="{{$td}}">
-                    <span class="flex items-center gap-2 font-medium whitespace-nowrap text-gray-900 dark:text-gray-50"><span class="inline-flex flex-none items-center gap-0.5" role="img" aria-label="{{if .Paused}}Paused{{else if not .Online}}Offline{{else if .Down}}Service down{{else}}Healthy{{end}}" title="{{if .Paused}}Paused{{else if not .Online}}Offline{{else if .Down}}Service down{{else}}Healthy{{end}}">{{if .Paused}}<span class="h-3.5 w-1 rounded-sm bg-gray-300 dark:bg-gray-800"></span><span class="h-3.5 w-1 rounded-sm bg-gray-300 dark:bg-gray-800"></span><span class="h-3.5 w-1 rounded-sm bg-gray-300 dark:bg-gray-800"></span>{{else if or (not .Online) .Down}}<span class="h-3.5 w-1 rounded-sm bg-red-500"></span><span class="h-3.5 w-1 rounded-sm bg-gray-300 dark:bg-gray-800"></span><span class="h-3.5 w-1 rounded-sm bg-gray-300 dark:bg-gray-800"></span>{{else}}<span class="h-3.5 w-1 rounded-sm bg-emerald-500"></span><span class="h-3.5 w-1 rounded-sm bg-emerald-500"></span><span class="h-3.5 w-1 rounded-sm bg-emerald-500"></span>{{end}}</span>{{$color := index $.Colors .ID}}<span class="relative inline-flex" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
-                        <button type="button" @click="open = !open" class="inline-flex size-5 cursor-pointer items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" :aria-expanded="open" aria-label="Color of {{.Name}}: {{$color}}" title="Color of {{.Name}} in the Server column"><span class="size-2.5 rounded-xs {{index $.ColorClasses .ID}}" aria-hidden="true"></span></button>
-                        <form x-show="open" x-cloak method="post" action="/server/cluster/color" class="absolute left-0 top-6 z-20 grid w-max grid-cols-5 gap-1 rounded-md border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-800 dark:bg-gray-950">
-                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                            <input type="hidden" name="id" value="{{.ID}}">
-                            {{range $.Palette}}<button type="submit" name="color" value="{{.Name}}" title="{{.Name}}" aria-label="{{.Name}}" class="inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800{{if eq .Name $color}} ring-2 ring-gray-400 dark:ring-gray-600{{end}}"><span class="size-3.5 rounded-xs {{.Class}}" aria-hidden="true"></span></button>{{end}}
-                        </form>
-                    </span>{{.Name}}</span>
+                    <span class="flex items-center gap-2 font-medium whitespace-nowrap text-gray-900 dark:text-gray-50"><span class="size-2 flex-none rounded-full {{if .Paused}}bg-gray-400 dark:bg-gray-600{{else if or (not .Online) .Down}}bg-red-500{{else}}bg-emerald-500{{end}}" role="img" aria-label="{{if .Paused}}Paused{{else if not .Online}}Offline{{else if .Down}}Service down{{else}}Healthy{{end}}" title="{{if .Paused}}Paused{{else if not .Online}}Offline{{else if .Down}}Service down{{else}}Healthy{{end}}"></span>{{if .Logo}}<img src="{{.Logo}}" width="18" height="18" alt="{{.OS}}" title="{{.OS}}" class="flex-none">{{else}}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" class="flex-none text-gray-500"><path d="M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.01M7.5 16.5h.01"/></svg>{{end}}{{.Name}}</span>
                     <span class="block text-xs text-gray-500 dark:text-gray-500">{{.Address}}{{if .Master}} · master{{end}}{{if .Paused}} · paused{{end}}</span>
                     {{if .Paused}}{{else if not .Online}}<span class="block text-xs text-red-600 dark:text-red-500 break-all">{{.Error}}</span>{{else if .Down}}<span class="block text-xs text-red-600 dark:text-red-500">Down: {{range .Down}}{{.}} {{end}}</span>{{end}}
                 </td>
                 {{if .Online}}
                 <td class="{{$td}}">{{.Users}}</td>
                 <td class="{{$td}} whitespace-nowrap">{{printf "%.2f" .Load}}{{if .CPUs}} <span class="text-xs text-gray-500 dark:text-gray-500">/ {{.CPUs}}</span>{{end}}</td>
-                <td class="{{$td}}"><span class="block text-xs tabular-nums">{{.MemPct}}%</span><span role="meter" aria-label="RAM usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.MemPct}}" class="block h-1.5 w-18 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .MemPct 90}}bg-red-500{{else if ge .MemPct 70}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width:{{.MemPct}}%"></span></span></td>
-                <td class="{{$td}}"><span class="block text-xs tabular-nums">{{.DiskPct}}%</span><span role="meter" aria-label="Disk usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.DiskPct}}" class="block h-1.5 w-18 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .DiskPct 90}}bg-red-500{{else if ge .DiskPct 70}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width:{{.DiskPct}}%"></span></span></td>
+                <td class="{{$td}}"><span class="block text-xs tabular-nums">{{.MemPct}}%</span><span role="meter" aria-label="RAM usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.MemPct}}" class="block h-1.5 w-18 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{useBar .MemPct}}" style="width:{{.MemPct}}%"></span></span></td>
+                <td class="{{$td}}"><span class="block text-xs tabular-nums">{{.DiskPct}}%</span><span role="meter" aria-label="Disk usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.DiskPct}}" class="block h-1.5 w-18 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{useBar .DiskPct}}" style="width:{{.DiskPct}}%"></span></span></td>
                 <td class="{{$td}} whitespace-nowrap">{{.Version}}
                     {{if .Updating}}<span class="block text-xs text-gray-500 dark:text-gray-500">Updating…</span>
                     {{else if .Latest}}<form method="post" action="/server/cluster/update">
@@ -191,7 +184,14 @@
                 {{else}}
                 <td class="{{$td}}" colspan="5">{{if .Paused}}Paused, left out of lists and settings applied to all servers{{else}}Offline{{end}}</td>
                 {{end}}
-                <td class="{{$td}} whitespace-nowrap"><div class="flex items-center justify-end gap-1">{{if .Paused}}
+                <td class="{{$td}} whitespace-nowrap"><div class="flex items-center justify-end gap-1">{{$color := index $.Colors .ID}}<span class="relative inline-flex" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+                        <button type="button" @click="open = !open" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" :aria-expanded="open" aria-label="Color of {{.Name}}: {{$color}}" title="Color of {{.Name}} in the Server column"><span class="size-2.5 rounded-xs {{index $.ColorClasses .ID}}" aria-hidden="true"></span></button>
+                        <form x-show="open" x-cloak method="post" action="/server/cluster/color" class="op-srv-pick absolute z-20 grid w-max rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-800 dark:bg-gray-950">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            {{range $.Palette}}<button type="submit" name="color" value="{{.Name}}" title="{{.Name}}" aria-label="{{.Name}}" class="inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800{{if eq .Name $color}} ring-2 ring-gray-400 dark:ring-gray-600{{end}}"><span class="size-3.5 {{.Class}}" aria-hidden="true"></span></button>{{end}}
+                        </form>
+                    </span>{{if .Paused}}
                     <form method="post" action="/server/cluster/pause" class="inline">
                         <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                         <input type="hidden" name="id" value="{{.ID}}">

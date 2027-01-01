@@ -1,10 +1,11 @@
 /* notices: a quiet surface over the whole width, the colour is only in the sign */
 main{--n-warn:#b45309;--n-bad:#dc2626;--n-info:var(--color-gray-500)}.dark main{--n-warn:#fbbf24;--n-bad:#f87171;--n-info:#a3a3a3}
-main :is(div,p,section)[class~="rounded-md"]:is([class~="bg-yellow-50"],[class~="bg-red-50"],[class~="bg-blue-50"],[class~="bg-amber-50"]):not([class*="ring-inset"],[class~="p-1"]){--n:var(--n-warn);width:auto;max-width:none;align-items:center;border:0;border-radius:1rem;padding:1rem 1.25rem;background:var(--card);color:var(--color-gray-900);box-shadow:var(--soft),inset 0 0 0 1px var(--line);font-size:.9375rem;line-height:1.5rem}
-.dark main :is(div,p,section)[class~="rounded-md"]:is([class~="bg-yellow-50"],[class~="bg-red-50"],[class~="bg-blue-50"],[class~="bg-amber-50"]):not([class*="ring-inset"],[class~="p-1"]){background:#202020;color:#ededed;box-shadow:none}
+main :is(div,p,section)[class~="rounded-md"]:is([class~="bg-yellow-50"],[class~="bg-red-50"],[class~="bg-blue-50"],[class~="bg-amber-50"],[class~="bg-emerald-50"]):not([class*="ring-inset"],[class~="p-1"]){--n:var(--n-warn);width:auto;max-width:none;align-items:center;border:0;border-radius:1rem;padding:1rem 1.25rem;background:var(--card);color:var(--color-gray-900);box-shadow:var(--soft),inset 0 0 0 1px var(--line);font-size:.9375rem;line-height:1.5rem}
+.dark main :is(div,p,section)[class~="rounded-md"]:is([class~="bg-yellow-50"],[class~="bg-red-50"],[class~="bg-blue-50"],[class~="bg-amber-50"],[class~="bg-emerald-50"]):not([class*="ring-inset"],[class~="p-1"]){background:#202020;color:#ededed;box-shadow:none}
+main :is(div,p,section)[class~="rounded-md"][class~="bg-emerald-50"]:not([class*="ring-inset"],[class~="p-1"]){--n:#10b981}
 main :is(div,p,section)[class~="rounded-md"][class~="bg-red-50"]{--n:var(--n-bad)}main :is(div,p,section)[class~="rounded-md"][class~="bg-blue-50"]{--n:var(--n-info)}
-main :is(div,p,section)[class~="rounded-md"]:is([class~="bg-yellow-50"],[class~="bg-red-50"],[class~="bg-blue-50"],[class~="bg-amber-50"]):not([class*="ring-inset"])>svg:first-child{width:1.375rem;height:1.375rem;color:var(--n)}
-main :is(div,p,section)[class~="rounded-md"]:is([class~="bg-yellow-50"],[class~="bg-red-50"],[class~="bg-blue-50"],[class~="bg-amber-50"]):not([class*="ring-inset"]) a:not([class*="border"]){color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+main :is(div,p,section)[class~="rounded-md"]:is([class~="bg-yellow-50"],[class~="bg-red-50"],[class~="bg-blue-50"],[class~="bg-amber-50"],[class~="bg-emerald-50"]):not([class*="ring-inset"])>svg:first-child{width:1.375rem;height:1.375rem;color:var(--n)}
+main :is(div,p,section)[class~="rounded-md"]:is([class~="bg-yellow-50"],[class~="bg-red-50"],[class~="bg-blue-50"],[class~="bg-amber-50"],[class~="bg-emerald-50"]):not([class*="ring-inset"]) a:not([class*="border"]){color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 /* a line under a field */
 main :is(p,span)[class~="text-xs"][class~="text-yellow-700"]:not([class*="ring-inset"]){position:relative;padding-inline-start:.9375rem;color:var(--color-gray-700);font-size:.8125rem;line-height:1.25rem}
 .dark main :is(p,span)[class~="text-xs"][class~="text-yellow-700"]:not([class*="ring-inset"]){color:#c4c4c4}
@@ -37,3 +38,39 @@ main :is(p,span)[class~="text-xs"][class~="text-yellow-700"]:not([class*="ring-i
 .op-bold #toast-container .op-toast-x{display:grid;place-items:center;width:1.75rem;height:1.75rem;margin:-.1875rem 0;padding:0;border-radius:.5rem}.op-bold #toast-container .op-toast-line{opacity:0}
 @media(max-width:639.98px){.op-bold #toast-container{right:.75rem;bottom:3.25rem;width:calc(100% - 1.5rem)}}
 @media(prefers-reduced-motion:reduce){.op-bold #toast-container .op-toast{animation:none;transition:none}.op-toast-dot svg{stroke-dashoffset:0}.op-toast-dot svg>*{animation:none}}
+
+/* recent messages: the same signs and surface as the results at the bottom */
+.op-bold #op-messages{--c:#ededed;--m:#a3a3a3;--l:rgb(255 255 255/.08);top:4rem;right:.75rem;width:26.25rem;border:0;border-radius:1.125rem;overflow:hidden;background:#202020;box-shadow:0 0 0 1px rgb(255 255 255/.1),0 24px 60px -12px rgb(0 0 0/.75)}
+.op-bold #op-messages:not([hidden]){animation:pr-fade .18s}
+.op-bold #op-messages header{border:0;padding:1rem 1.25rem .625rem;font-size:1.0625rem;letter-spacing:-.02em}
+.op-bold #op-messages ul{max-height:min(30rem,65vh);padding:0 .5rem}
+.op-bold #op-messages li{--t:#d4d4d4;border:0!important;border-radius:.75rem;padding:.6875rem .75rem}.op-bold #op-messages li:hover{background:rgb(255 255 255/.045)}
+.op-bold #op-messages li[data-type=success]{--t:#34d399}.op-bold #op-messages li[data-type=warning]{--t:#fbbf24}.op-bold #op-messages li[data-type=error]{--t:#f87171}
+.op-bold #op-messages .op-toast-row{gap:.75rem}.op-bold #op-messages .op-toast-dot{width:1.25rem;height:1.25rem;margin:.0625rem 0 0;background:none!important}
+.op-bold #op-messages .op-toast-dot svg{stroke-dashoffset:0}.op-bold #op-messages .op-toast-dot svg>*{animation:none}
+.op-bold #op-messages .op-toast-text{line-height:1.375rem}.op-bold #op-messages small{margin-top:.0625rem;font-size:.8125rem;line-height:1.25rem}.op-bold #op-messages small a{color:inherit;text-decoration:none}.op-bold #op-messages small a:hover{color:#fafafa;text-decoration:underline;text-underline-offset:3px}
+.op-bold #op-messages .op-toast-details{margin-inline-start:2rem}
+.op-bold #op-messages footer{margin-top:.375rem;padding:.75rem 1.25rem;font-size:.8125rem}.op-bold #op-messages>p{padding:2.5rem 1.25rem}
+@media(max-width:639.98px){.op-bold #op-messages{right:.5rem;left:.5rem;width:auto;max-width:none}}
+
+/* the picked notification next to the list */
+.nt-nav{display:none}
+@media(min-width:64rem){
+.op-bold .nt-panes{position:relative;display:flex;flex-direction:column}
+.op-bold .nt-panes:has([data-on])>article:not([data-on]),.op-bold .nt-panes:not(:has([data-on]))>article:not(:first-of-type){display:none}
+.op-bold .nt-panes>article{flex:1;border:0!important;padding:2.25rem 2.5rem 2rem}
+.op-bold .nt-panes>article>.flex:first-child{flex-wrap:wrap;align-items:flex-start;gap:0 1.75rem}
+.op-bold .nt-panes>article .no-obj{width:8rem;height:8rem;margin:-.75rem -.5rem 0 -1rem}
+.op-bold .nt-panes>article h2{font-size:1.75rem;line-height:1.15;letter-spacing:-.035em;text-wrap:balance}
+.op-bold .nt-panes>article h2 .nt-who{display:block;margin-top:.375rem;font-size:1rem;line-height:1.5rem;letter-spacing:0}
+.op-bold .nt-panes>article>div.mt-4{margin-top:1.75rem;padding-inline-start:0;padding-top:1.75rem;border-top:1px solid var(--color-gray-200);font-size:.9375rem;line-height:1.5rem}
+.dark.op-bold .nt-panes>article>div.mt-4{border-color:rgb(255 255 255/.08)}
+.op-bold .nt-panes>article>div.mt-4 .max-w-2xl{max-width:none}
+.op-bold .nt-nav{display:flex;align-items:center;justify-content:space-between;gap:1rem;position:sticky;bottom:0;padding:.875rem 2.5rem;border-top:1px solid var(--color-gray-200)!important;background:var(--card,#fff);font-size:.875rem;color:var(--color-gray-500)}
+.dark.op-bold .nt-nav{border-color:rgb(255 255 255/.08)!important;background:#171717;color:#a3a3a3}
+.nt-nav button{border-radius:.5rem;padding:.375rem .75rem;font-weight:500;color:var(--color-gray-900);cursor:pointer}.dark .nt-nav button{color:#fafafa}
+.nt-nav button:hover:not(:disabled){background:rgb(127 127 127/.14)}.nt-nav button:disabled{opacity:.35;cursor:default}.nt-nav button:focus-visible{outline:2px solid currentColor}
+}
+.nt-nav.is-asked span{font-weight:500;color:var(--color-red-600)}.dark .nt-nav.is-asked span{color:#f87171}
+/* on a phone the snoozed button goes under the title, next to it there is no room */
+@media(max-width:639px){.nt-top:has(.nt-snoozed){flex-wrap:wrap}.nt-top:has(.nt-snoozed)>div:last-child{flex-basis:100%;justify-content:space-between}}

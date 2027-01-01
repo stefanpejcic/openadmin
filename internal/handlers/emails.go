@@ -151,7 +151,7 @@ var (
 
 // emailsWebmailSwitchRun swaps only the webmail container, a few seconds unless the image has to be pulled first
 var emailsWebmailSwitchRun = func(client string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "opencli", "email-webmail", "client", client).CombinedOutput()
 	return string(out), err
@@ -635,7 +635,7 @@ func (e *Emails) ServeEmailsSettings(w http.ResponseWriter, r *http.Request) {
 		case webmailSoftware != "":
 			if webmailClients[webmailSoftware] {
 				// the first switch to golub pulls its image, which can outlast the 30s write timeout
-				longStream(w, 5*time.Minute)
+				longStream(w, 16*time.Minute)
 				if out, err := emailsWebmailSwitchRun(webmailSoftware); err != nil {
 					auth.AddFlash(w, r, e.Sessions, "Failed to switch the webmail client to "+webmailClientNames[webmailSoftware]+": "+lastLine(out), "danger")
 				} else {

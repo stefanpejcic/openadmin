@@ -36,9 +36,9 @@
         <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Template displayed on new domains without any content.</p>
     </div>
     <div>
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2{{if .DefaultPage}} pv{{end}}" data-view="{{if .DefaultPage}}page{{end}}">
             {{template "file_editor" (dict "ID" "default_page" "Name" "default_page" "LabelledBy" "default-page" "Rows" "25" "Dir" "/etc/openpanel/nginx/" "File" "default_page.html" "Restore" "Restore default" "Value" .DefaultPage)}}
-            <div class="flex flex-col overflow-hidden rounded-md border border-gray-200 dark:border-gray-800">
+            <div class="{{if .DefaultPage}}pv-page {{end}}flex flex-col overflow-hidden rounded-md border border-gray-200 dark:border-gray-800">
                 <p class="border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-500">Preview</p>
                 <iframe id="preview_default_page" sandbox title="Preview of default page" class="block min-h-96 w-full flex-1 bg-white"></iframe>
             </div>
@@ -54,9 +54,9 @@
         <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Template displayed on websites (domains) that user suspends.</p>
     </div>
     <div>
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2{{if .SuspendedWebsite}} pv{{end}}" data-view="{{if .SuspendedWebsite}}page{{end}}">
             {{template "file_editor" (dict "ID" "suspended_website" "Name" "suspended_website" "LabelledBy" "suspended-website" "Rows" "25" "Dir" "/etc/openpanel/caddy/templates/" "File" "suspended_domain.html" "Restore" "Restore default" "Value" .SuspendedWebsite)}}
-            <div class="flex flex-col overflow-hidden rounded-md border border-gray-200 dark:border-gray-800">
+            <div class="{{if .SuspendedWebsite}}pv-page {{end}}flex flex-col overflow-hidden rounded-md border border-gray-200 dark:border-gray-800">
                 <p class="border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-500">Preview</p>
                 <iframe id="preview_suspended_website" sandbox title="Preview of suspended website" class="block min-h-96 w-full flex-1 bg-white"></iframe>
             </div>
@@ -85,9 +85,9 @@
                     </div>
                     <button type="button" value="{{.Slug}}" onclick="const b = this; opConfirm('Delete this suspension reason?').then(yes => { if (!yes) return; const i = document.createElement('input'); i.type = 'hidden'; i.name = 'delete_reason'; i.value = b.value; b.form.appendChild(i); b.form.requestSubmit(); })" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-3 py-2 text-sm border-transparent bg-red-600 text-white shadow-xs hover:bg-red-700 disabled:bg-red-300 dark:bg-red-700 dark:hover:bg-red-600 dark:disabled:bg-red-950 dark:disabled:text-red-400">Delete</button>
                 </div>
-                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2{{if .Content}} pv{{end}}" data-view="{{if .Content}}page{{end}}">
                     {{template "file_editor" (dict "Inner" true "Name" (printf "reason_content__%v" .Slug) "Label" (printf "HTML of %v" .Name) "Rows" "18" "Model" "html" "Dir" "/etc/openpanel/caddy/templates/suspended/" "File" (printf "%s.html" .Slug) "Value" .Content)}}
-                    <div class="flex flex-col overflow-hidden rounded-md border border-gray-200 dark:border-gray-800"><p class="border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-500">Preview</p><iframe :srcdoc="html" sandbox title="Preview of {{.Name}}" class="block min-h-72 w-full flex-1 bg-white"></iframe></div>
+                    <div class="{{if .Content}}pv-page {{end}}flex flex-col overflow-hidden rounded-md border border-gray-200 dark:border-gray-800"><p class="border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-500">Preview</p><iframe :srcdoc="html" sandbox title="Preview of {{.Name}}" class="block min-h-72 w-full flex-1 bg-white"></iframe></div>
                 </div>
             </div>
         </details>
@@ -119,9 +119,9 @@
         <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Template displayed on all websites (domains) that suspended user owns.</p>
     </div>
     <div>
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2{{if .SuspendedUser}} pv{{end}}" data-view="{{if .SuspendedUser}}page{{end}}">
             {{template "file_editor" (dict "ID" "suspended_user" "Name" "suspended_user" "LabelledBy" "suspended-user" "Rows" "25" "Dir" "/etc/openpanel/caddy/templates/" "File" "suspended_user.html" "Restore" "Restore default" "Value" .SuspendedUser)}}
-            <div class="flex flex-col overflow-hidden rounded-md border border-gray-200 dark:border-gray-800">
+            <div class="{{if .SuspendedUser}}pv-page {{end}}flex flex-col overflow-hidden rounded-md border border-gray-200 dark:border-gray-800">
                 <p class="border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-500">Preview</p>
                 <iframe id="preview_suspended_user" sandbox title="Preview of suspended user" class="block min-h-96 w-full flex-1 bg-white"></iframe>
             </div>

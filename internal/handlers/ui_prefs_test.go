@@ -94,8 +94,11 @@ func TestServeFTPInstall(t *testing.T) {
 }
 
 func TestDiskFolders(t *testing.T) {
-	origPath, origList, origRun := DiskFoldersPath, diskFolderList, diskFolderSizeRun
-	t.Cleanup(func() { DiskFoldersPath, diskFolderList, diskFolderSizeRun = origPath, origList, origRun })
+	origPath, origList, origRun, origPodman := DiskFoldersPath, diskFolderList, diskFolderSizeRun, diskPodmanRun
+	t.Cleanup(func() {
+		DiskFoldersPath, diskFolderList, diskFolderSizeRun, diskPodmanRun = origPath, origList, origRun, origPodman
+	})
+	diskPodmanRun = func(context.Context, string, ...string) (string, error) { return "", errors.New("no podman") }
 	DiskFoldersPath = filepath.Join(t.TempDir(), "sub", "folders.json")
 	diskFolderList = []string{"/usr", "/etc", "/proc", "/missing"}
 	calls := 0
@@ -118,9 +121,10 @@ func TestDiskFolders(t *testing.T) {
 		}
 		return d
 	}
-	if d := get(); d.Folders == nil || d.MeasuredAt != "" {
-		t.Fatalf("nothing is measured yet, got %+v", d)
+	if d := get(); d.Folders == nil || d.MeasuredAt != "" || d.Measuring {
+		t.Fatalf("nothing is measured by opening the page, got %+v", d)
 	}
+	(&Dashboard{}).startDiskMeasure()
 	for i := 0; i < 200 && diskFoldersRunning.Load(); i++ {
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -129,7 +133,7 @@ func TestDiskFolders(t *testing.T) {
 		t.Fatalf("want the biggest first, no /proc and no second scan, got %+v after %d calls", d, calls)
 	}
 	diskFolderSizeRun = func(context.Context, string) (int64, error) { return 0, errors.New("boom") }
-	measureDiskFolders()
+	(&Dashboard{}).measureDiskFolders()
 	if d := readDiskFolders(); len(d.Folders) != 0 {
 		t.Fatalf("got %+v", d)
 	}
@@ -140,7 +144,7 @@ func TestSwapSquares(t *testing.T) {
 	if st.RAMUsedPercent() != 93 || st.SwapText() != "0.2 of 4 GB" {
 		t.Fatalf("got %d %q", st.RAMUsedPercent(), st.SwapText())
 	}
-	if r := st.RAMSquares(); r[92] != "bad" || r[93] != "" {
+	if r := st.RAMSquares(); r[92] != "warn" || r[93] != "" {
 		t.Fatalf("got %v", r)
 	}
 	if s := st.SwapSquares(); s[3] != "on" || s[4] != "" {

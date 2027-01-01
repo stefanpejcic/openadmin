@@ -71,6 +71,8 @@ type summaryProblem struct {
 	Resolved               bool
 	// the addresses of alerts that only differ by IP, like an admin logging in from new IPs, merged into one row
 	IPs []string
+	// the page where the admin can look into it
+	Link, LinkText string
 }
 
 // adminNewIPRe is one admin's new IP alert, several admins on the same address get one row
@@ -125,7 +127,7 @@ func loadSummaryDay(db *sql.DB, day string) *summaryDay {
 		return nil
 	}
 	out := &summaryDay{Health: summaryHealthFor(day), Mail: summaryMailFor(d), Malware: summaryMalwareFor(db, day), Backup: summaryBackupFor(day), Speeds: summarySpeedsFor(db, day), WAF: summaryWAFFor(db, day), RBL: summaryRBLFor(day), Usage: summaryUsageFor(db, d), PanelErrors: summaryPanelErrorsFor(day, 8), Traffic: summaryTrafficFor(db, day)}
-	out.Problems, out.MoreProblems = summaryProblemsFor(day, 8)
+	out.Problems, out.MoreProblems = summaryProblemsFor(day, 30)
 	if out.empty() {
 		return nil
 	}
@@ -315,6 +317,7 @@ func summaryProblemsFor(day string, limit int) ([]summaryProblem, int) {
 		p := byTitle[title]
 		if p == nil {
 			p = &summaryProblem{Title: title, Severity: n.Severity, Resolved: true}
+			p.LinkText, p.Link = notificationPageLink(parseNotification(line))
 			byTitle[title] = p
 		}
 		if strings.HasPrefix(n.Time, day) && len(n.Time) >= 16 && (p.First == "" || n.Time[11:16] < p.First) {

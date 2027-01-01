@@ -400,7 +400,7 @@ type databasesPageData struct {
 	Stopped       []databaseUser
 	Failed        []databaseUser
 	CheckedAt     string
-	PHPMyAdmin    bool // phpmyadmin module is on, shows the per-database link
+	PHPMyAdmin    bool   // phpmyadmin module is on, shows the per-database link
 	Gavran        string // where Gavran opens a database of this engine in the panel, empty when it is off
 	UserCount     int
 	TotalSize     string

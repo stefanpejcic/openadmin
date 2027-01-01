@@ -80,7 +80,7 @@
             <div class="min-h-[90vh]">
                 <div class="relative overflow-y-auto min-h-[90vh]">
                     {{template "bulk_open" (dict "Table" "#exiting_users" "Endpoint" "/plans/bulk")}}
-                    <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users">
+                    <table class="op-tight w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users" data-none="plans">
                         <thead class="">
                             <tr class="[&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-6 lg:[&_td:last-child]:pr-8 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-6 lg:[&_td:first-child]:pl-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -269,7 +269,7 @@
                 <div class="flex items-center gap-x-6 lg:gap-x-8">
 <p class="text-sm tabular-nums text-gray-500 dark:text-gray-500 sm:block">
   Showing
-  <span class="font-medium text-gray-900 dark:text-gray-50" x-text="count"></span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{len .Plans}}</span>
+  <span class="font-medium text-gray-900 dark:text-gray-50" x-text="count" @op-rows.window="if ($event.detail.shown !== undefined) count = $event.detail.shown"></span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{len .Plans}}</span>
 </p>
                 </div>
             </div>

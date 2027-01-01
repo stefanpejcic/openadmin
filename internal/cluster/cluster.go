@@ -131,6 +131,7 @@ type Manager struct {
 	health   map[string]NodeHealth
 	fails    map[string]int
 	updating map[string]time.Time
+	osSeen   map[string]string
 
 	clientMu sync.Mutex
 	clients  map[string]*http.Client

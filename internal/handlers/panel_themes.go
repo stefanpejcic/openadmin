@@ -27,6 +27,7 @@ import (
 
 	"openadmin/internal/auth"
 	"openadmin/internal/config"
+	"openadmin/static"
 )
 
 // PanelThemesDir holds one folder per user panel theme, template= in openpanel.config names one of them
@@ -47,7 +48,13 @@ type PanelTheme struct {
 	HasSettings bool
 	// UpdateVersion is the newer version themes.yml lists, "" when it's up to date
 	UpdateVersion string
+	// BuiltIn: comes with OpenPanel and has no folder, so there is nothing to uninstall
+	BuiltIn bool
 }
+
+// builtinPanelTheme is part of the OpenPanel image since 2.2.0, a folder with the same name is used instead of it
+var builtinPanelTheme = PanelTheme{Folder: "graphite", Name: "Graphite", URI: "https://github.com/stefanpejcic/graphite-openpanel-theme",
+	Author: "Stefan Pejcic", AuthorURI: "https://pejcic.rs", Description: "The same design as OpenAdmin, in light and dark. Comes with OpenPanel.", BuiltIn: true}
 
 var themeReadmeHeaders = map[string]func(*PanelTheme, string){
 	"theme name":  func(t *PanelTheme, v string) { t.Name = v },
@@ -64,6 +71,9 @@ var themeReadmeHeaders = map[string]func(*PanelTheme, string){
 func readPanelTheme(folder string) (PanelTheme, bool) {
 	f, err := os.Open(filepath.Join(PanelThemesDir, folder, "readme.txt"))
 	if err != nil {
+		if folder == builtinPanelTheme.Folder {
+			return builtinPanelTheme, true
+		}
 		return PanelTheme{}, false
 	}
 	defer func() { _ = f.Close() }()
@@ -93,12 +103,9 @@ func readPanelTheme(folder string) (PanelTheme, bool) {
 	return t, true
 }
 
-// listPanelThemes returns every folder in PanelThemesDir that has a readme.txt, sorted by name
+// listPanelThemes returns every folder in PanelThemesDir that has a readme.txt and the theme OpenPanel comes with, sorted by name
 func listPanelThemes() []PanelTheme {
-	entries, err := os.ReadDir(PanelThemesDir)
-	if err != nil {
-		return nil
-	}
+	entries, _ := os.ReadDir(PanelThemesDir)
 	var themes []PanelTheme
 	for _, e := range entries {
 		// .update- and .old- are half done updates
@@ -108,6 +115,9 @@ func listPanelThemes() []PanelTheme {
 		if t, ok := readPanelTheme(e.Name()); ok {
 			themes = append(themes, t)
 		}
+	}
+	if t, ok := readPanelTheme(builtinPanelTheme.Folder); ok && t.BuiltIn {
+		themes = append(themes, t)
 	}
 	sort.Slice(themes, func(i, j int) bool { return strings.ToLower(themes[i].Name) < strings.ToLower(themes[j].Name) })
 	return themes
@@ -127,6 +137,11 @@ func ServeThemeScreenshot(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("theme")
 	if !validPanelThemeFolder(name) {
 		http.NotFound(w, r)
+		return
+	}
+	if t, _ := readPanelTheme(name); t.BuiltIn {
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFileFS(w, r, static.Files, "images/setup/"+name+".jpg")
 		return
 	}
 	path := filepath.Join(PanelThemesDir, name, "screenshot.png")
@@ -265,7 +280,7 @@ func fetchRemoteList(ctx context.Context, listURL, key string) ([]RemoteTheme, e
 	return parseRemoteList(data, key)
 }
 
-// defaultThemeFolder is the built-in templates as a theme, themes.yml has it for the website but here it's the same as Default
+// defaultThemeFolder is the built-in templates as a theme, themes.yml has it for the website, here it's shown without a download
 const defaultThemeFolder = "bootstrap"
 
 // availableThemes are listed themes that aren't installed yet
@@ -471,7 +486,10 @@ func themeUpdates(ctx context.Context, installed []PanelTheme) map[string]string
 	out := map[string]string{}
 	have := map[string]string{}
 	for _, t := range installed {
-		have[t.Folder] = t.Version
+		// the built-in one is updated with OpenPanel
+		if !t.BuiltIn {
+			have[t.Folder] = t.Version
+		}
 	}
 	for _, t := range loadThemesList(ctx) {
 		if v, ok := have[t.Folder]; ok && newerVersion(t.Version, v) {
@@ -499,7 +517,7 @@ func newerVersion(remote, local string) bool {
 	return false
 }
 
-// deletes the theme folder, users on it go back to the server theme, and if it was the server theme that goes back to Default
+// deletes the theme folder, users on it go back to the server theme, and if it was the server theme that goes back to Bootstrap
 func (o *OpenpanelSettings) ServeUninstallTheme(w http.ResponseWriter, r *http.Request) {
 	folder := r.PostFormValue("theme")
 	t, ok := readPanelTheme(folder)
@@ -508,8 +526,21 @@ func (o *OpenpanelSettings) ServeUninstallTheme(w http.ResponseWriter, r *http.R
 		http.Redirect(w, r, "/settings/open-panel#display", http.StatusSeeOther)
 		return
 	}
+	if t.BuiltIn {
+		_ = auth.AddFlash(w, r, o.Sessions, fmt.Sprintf("Theme %s comes with OpenPanel and can't be uninstalled.", t.Name), "info")
+		http.Redirect(w, r, "/settings/open-panel#display", http.StatusSeeOther)
+		return
+	}
 	if err := os.RemoveAll(filepath.Join(PanelThemesDir, folder)); err != nil {
 		_ = auth.AddFlash(w, r, o.Sessions, fmt.Sprintf("Error removing theme %s: %v", t.Name, err), "error")
+		http.Redirect(w, r, "/settings/open-panel#display", http.StatusSeeOther)
+		return
+	}
+
+	if folder == builtinPanelTheme.Folder {
+		// the built-in copy takes over, nobody loses the theme
+		applyPanelSettings(OpenpanelSettingsRestartFlagPath)
+		_ = auth.AddFlash(w, r, o.Sessions, fmt.Sprintf("The separate copy of %s was removed, the one that comes with OpenPanel is used.", t.Name), "success")
 		http.Redirect(w, r, "/settings/open-panel#display", http.StatusSeeOther)
 		return
 	}
@@ -527,9 +558,9 @@ func (o *OpenpanelSettings) ServeUninstallTheme(w http.ResponseWriter, r *http.R
 	if cfg.Get("PANEL", "template", "") == folder {
 		cfg.Set("PANEL", "template", "")
 		if err := config.Save(OpenpanelSettingsConfigPath, cfg); err != nil {
-			_ = auth.AddFlash(w, r, o.Sessions, "Error: the theme was removed but template= still points at it, select Default and save.", "error")
+			_ = auth.AddFlash(w, r, o.Sessions, "Error: the theme was removed but template= still points at it, select Bootstrap and save.", "error")
 		} else {
-			msg += " It was the server theme, OpenPanel now uses Default."
+			msg += " It was the server theme, OpenPanel now uses Bootstrap."
 		}
 	}
 	if users > 0 {
@@ -559,7 +590,7 @@ func (o *OpenpanelSettings) ServeUpdateTheme(w http.ResponseWriter, r *http.Requ
 			break
 		}
 	}
-	if remote == nil || !newerVersion(remote.Version, installed.Version) {
+	if installed.BuiltIn || remote == nil || !newerVersion(remote.Version, installed.Version) {
 		_ = auth.AddFlash(w, r, o.Sessions, fmt.Sprintf("Theme %s is up to date.", installed.Name), "info")
 		return
 	}

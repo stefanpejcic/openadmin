@@ -139,7 +139,7 @@ function queueManager() {
     </div>
 
     <div class="relative overflow-x-auto">
-        <table id="email_queue" class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
+        <table id="email_queue" class="op-tight w-full caption-bottom border-b border-gray-200 dark:border-gray-800">
             <thead>
                 <tr class="[&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-6 lg:[&_th:last-child]:pr-8 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-6 lg:[&_th:first-child]:pl-8 border-y border-gray-200 dark:border-gray-800">
                     <th scope="col" class="w-10 py-2.5 pl-4 border-b border-gray-200 dark:border-gray-800">
@@ -162,8 +162,8 @@ function queueManager() {
                     <td class="w-10 py-2.5 pl-4 align-top"><input type="checkbox" value="{{.ID}}" x-model="selected" aria-label="Select message {{.ID}}"></td>
                     <td class="px-4 py-2.5 align-top text-sm font-mono font-medium whitespace-nowrap text-gray-900 dark:text-gray-50"><a href="/emails/queue?view={{.ID}}" class="text-blue-500 hover:underline hover:underline-offset-4">{{.ID}}</a></td>
                     <td class="px-4 py-2.5 align-top text-sm whitespace-nowrap"><span class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset {{if eq .Queue "deferred"}}bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20{{else if eq .Queue "active"}}bg-blue-50 text-blue-900 ring-blue-600/30 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/20{{else if eq .Queue "hold"}}bg-red-50 text-red-900 ring-red-600/30 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20{{else}}bg-gray-50 text-gray-900 ring-gray-600/30 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20{{end}}">{{.Queue}}</span></td>
-                    <td class="px-4 py-2.5 align-top text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{if .Sender}}{{.Sender}}{{else}}<span class="text-gray-400 dark:text-gray-600" title="Bounce or notification from the mail server">&lt;&gt;</span>{{end}}</td>
-                    <td class="px-4 py-2.5 align-top text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">{{with .Recipients}}{{(index . 0).Address}}{{if gt (len .) 1}} <span class="text-xs text-gray-500" title="{{sub (len .) 1}} more recipients, open the message for the full list">+{{sub (len .) 1}}</span>{{end}}{{end}}</td>
+                    <td class="op-cut px-4 py-2.5 align-top text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"{{with .Sender}} title="{{.}}"{{end}}>{{if .Sender}}{{.Sender}}{{else}}<span class="text-gray-400 dark:text-gray-600" title="Bounce or notification from the mail server">&lt;&gt;</span>{{end}}</td>
+                    <td class="op-cut px-4 py-2.5 align-top text-sm whitespace-nowrap text-gray-600 dark:text-gray-400"{{with .Recipients}} title="{{range $i, $r := .}}{{if $i}}, {{end}}{{$r.Address}}{{end}}"{{end}}>{{with .Recipients}}{{(index . 0).Address}}{{if gt (len .) 1}} <span class="text-xs text-gray-500" title="{{sub (len .) 1}} more recipients, open the message for the full list">+{{sub (len .) 1}}</span>{{end}}{{end}}</td>
                     <td class="px-4 py-2.5 align-top text-sm whitespace-nowrap tabular-nums text-gray-600 dark:text-gray-400">{{kbRound1 .Size}} KB</td>
                     <td class="px-4 py-2.5 align-top text-sm whitespace-nowrap tabular-nums text-gray-600 dark:text-gray-400">{{unixDateTimeUTC .Arrival}}</td>
                     <td class="min-w-64 max-w-xl px-4 py-2.5 align-top text-sm text-gray-600 dark:text-gray-400">{{if .Summary}}<span class="line-clamp-2 break-words" title="{{.Reason}}">{{.Summary}}</span>{{else}}<span class="text-gray-400 dark:text-gray-600">—</span>{{end}}</td>

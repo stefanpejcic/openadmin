@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"openadmin/internal/config"
+	"openadmin/internal/webtemplates"
 )
 
 // notifView is how a notification looks on the page: a circle with an icon, the main fact, what happened and what to do about it
@@ -194,7 +195,7 @@ func newNotifView(n Notification, key string) notifView {
 
 func (v *notifView) ring(pct, limit int) {
 	v.Ring, v.Percent = true, max(0, min(100, pct))
-	if v.Percent >= 90 {
+	if v.Percent >= webtemplates.UseBad {
 		v.Color = "stroke-red-500"
 	} else if v.Percent >= limit {
 		v.Color = "stroke-yellow-500"

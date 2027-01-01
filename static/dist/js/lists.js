@@ -228,3 +228,40 @@ main:has([x-url]) [data-list-pager] form, main:has([data-list-pager]) [data-list
         input.setSelectionRange(value.length, value.length);
     });
 })();
+
+// a search or filter that leaves no row says so under the table, <table data-none="users"> turns it on
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('main table[data-none]').forEach(table => {
+        let note = null, last = -1, later = 0;
+        const input = () => { for (let el = table.parentElement; el; el = el.parentElement) { const i = el.querySelector('input[type=search]:not([data-list-pager] *)'); if (i || el.tagName === 'MAIN') return i; } };
+        const all = () => {
+            const i = input();
+            if (i && i.value) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus({ preventScroll: true }); return; }
+            const tab = new URLSearchParams(location.search).get('tab');
+            location.href = location.pathname + (tab ? '?tab=' + encodeURIComponent(tab) : '');
+        };
+        const look = () => {
+            later = 0;
+            const rows = [...table.querySelectorAll(':scope>tbody>tr')].filter(r => !(r.cells[0] && r.cells[0].hasAttribute('colspan')));
+            const shown = rows.filter(r => r.style.display !== 'none').length;
+            if (shown !== last) dispatchEvent(new CustomEvent('op-rows', { detail: { table, shown } }));
+            last = shown;
+            // the server searches a list with pages and says it itself
+            if (!rows.length || shown || document.querySelector('[data-list-pager]')) { if (note) note.hidden = true; return; }
+            if (!note) {
+                note = document.createElement('p');
+                note.className = 'op-nomatch px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500';
+                note.setAttribute('role', 'status');
+                note.append(document.createElement('span'), ' ', Object.assign(document.createElement('button'), { type: 'button', textContent: 'Show all', className: 'text-blue-500 hover:underline hover:underline-offset-4', onclick: all }));
+                table.after(note);
+            }
+            const i = input(), q = i ? i.value.trim() : '', text = 'No ' + table.dataset.none + (q ? ' match "' + q + '".' : ' match these filters.');
+            if (note.firstChild.textContent !== text) note.firstChild.textContent = text;
+            note.hidden = false;
+        };
+        const soon = () => { later = later || requestAnimationFrame(look); };
+        new MutationObserver(soon).observe(table, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
+        document.addEventListener('input', e => { if (e.target === input()) soon(); });
+        soon();
+    });
+});

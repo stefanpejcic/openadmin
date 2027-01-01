@@ -163,9 +163,7 @@ function verifyLicense() {
         document.getElementById('license-renews').hidden = true;
         box.innerHTML = `<p class="text-sm text-gray-600 dark:text-gray-400">${escapeHtml(text)}</p>`;
     };
-    fetch('/license/info')
-    .then(response => response.json())
-    .then(response => {
+    const show = response => {
         if (!response.info) return problem();
         let info;
         try { info = JSON.parse(response.info); } catch (e) { return problem(); }
@@ -189,13 +187,20 @@ function verifyLicense() {
         document.getElementById('license-servers').classList.toggle('hidden', !ips.length);
         // free accounts don't get ticket support, they go to github discussions like the community edition
         const supportLink = document.getElementById('license-support-link');
-        if (supportLink && /free/i.test(info['Billing Cycle'] || '')) {
-            supportLink.href = 'https://github.com/stefanpejcic/OpenPanel/discussions';
-            supportLink.textContent = 'Ask on GitHub Discussions';
+        if (supportLink) {
+            const free = /free/i.test(info['Billing Cycle'] || '');
+            supportLink.dataset.paid ||= JSON.stringify([supportLink.href, supportLink.textContent]);
+            [supportLink.href, supportLink.textContent] = free ? ['https://github.com/stefanpejcic/OpenPanel/discussions', 'Ask on GitHub Discussions'] : JSON.parse(supportLink.dataset.paid);
         }
         document.getElementById('license-due-warning').classList.toggle('hidden', !due);
         document.getElementById('license-due-warning-title').textContent = due;
-    })
+    };
+    // the answer from last time first, then the fresh one
+    const last = document.getElementById('license-last');
+    if (last) { show(JSON.parse(last.textContent)); last.remove(); }
+    fetch('/license/info')
+    .then(response => response.json())
+    .then(show)
     .catch(error => {
         console.error('Error verifying license:', error);
         problem();

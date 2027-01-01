@@ -93,7 +93,7 @@
             {{if .Username}}<input type="hidden" name="username" value="{{.Username}}">{{end}}
             <div role="radiogroup" aria-label="Theme" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {{template "theme_pick" (dict "Name" "Same as the server" "Folder" .ServerThemeFolder "Value" "" "On" (or (eq $s.Theme "") .ThemeMissing) "Text" (printf "Now %s. Follows the server when its theme changes." .ServerTheme))}}
-                {{template "theme_pick" (dict "Name" "Default" "Folder" "" "Value" "default" "On" (eq $s.Theme "default") "Text" "The look OpenPanel comes with.")}}
+                {{template "theme_pick" (dict "Name" "Bootstrap" "Folder" "" "Value" "default" "On" (eq $s.Theme "default") "Text" "The classic look of OpenPanel.")}}
                 {{range .PanelThemes}}{{template "theme_pick" (dict "Name" .Name "Folder" .Folder "Value" .Folder "On" (eq $s.Theme .Folder) "Text" .Description)}}
                 {{end}}
             </div>

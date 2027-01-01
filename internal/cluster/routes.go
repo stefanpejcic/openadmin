@@ -64,6 +64,7 @@ func (m *Manager) routes() http.Handler {
 	mux.HandleFunc("GET /_cluster/image", m.handleImage)
 	mux.HandleFunc("GET /_cluster/file", m.handleFile)
 	mux.HandleFunc("GET /_cluster/switcher.js", m.handleSwitcherJS)
+	mux.HandleFunc("GET /_cluster/os/{file}", m.handleOSLogo)
 	mux.HandleFunc("GET /_cluster/state", m.handleState)
 	mux.HandleFunc("POST /_cluster/switch", m.handleSwitch)
 	mux.HandleFunc("GET /_cluster/search", m.handleSearch)
@@ -306,6 +307,8 @@ type serverEntry struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Address string `json:"address,omitempty"`
+	OS      string `json:"os,omitempty"`
+	Logo    string `json:"logo,omitempty"`
 	Online  *bool  `json:"online,omitempty"`
 	Paused  bool   `json:"paused,omitempty"`
 	Down    bool   `json:"down,omitempty"`
@@ -323,9 +326,9 @@ func (m *Manager) handleState(w http.ResponseWriter, r *http.Request) {
 	if n, ok := m.activeNode(r); ok {
 		active = n.ID
 	}
-	servers := []serverEntry{{ID: LocalNode, Name: m.displayName(), Address: m.PublicIP}}
+	servers := []serverEntry{{ID: LocalNode, Name: m.displayName(), Address: m.PublicIP, OS: localOS()}}
 	for _, n := range st.Nodes {
-		e := serverEntry{ID: n.ID, Name: n.Name, Address: hostOnly(n.URL), Paused: n.Paused}
+		e := serverEntry{ID: n.ID, Name: n.Name, Address: hostOnly(n.URL), OS: m.osOf(n.ID), Paused: n.Paused}
 		if h, ok := m.nodeHealth(n.ID); ok && !n.Paused {
 			online := h.Online
 			e.Online = &online
@@ -333,6 +336,9 @@ func (m *Manager) handleState(w http.ResponseWriter, r *http.Request) {
 			e.Unread = h.Unread
 		}
 		servers = append(servers, e)
+	}
+	for i := range servers {
+		servers[i].Logo = OSLogo(servers[i].OS)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

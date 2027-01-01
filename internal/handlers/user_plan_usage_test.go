@@ -10,7 +10,7 @@ func TestCountMainDomainsSkipsSubdomains(t *testing.T) {
 
 func TestPlanUsageItem(t *testing.T) {
 	p := planUsageItem{Used: 9, Limit: 10}
-	if p.Percent() != 90 || p.RingColor() != "stroke-red-500" {
+	if p.Percent() != 90 || p.RingColor() != "stroke-yellow-500" {
 		t.Fatalf("got %d %s", p.Percent(), p.RingColor())
 	}
 	if (planUsageItem{Used: 12, Limit: 10}).Percent() != 100 {

@@ -15,8 +15,6 @@
 
     var CHEVRON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5.2 7.2a.75.75 0 0 1 1.06.04L10 11.1l3.74-3.86a.75.75 0 1 1 1.08 1.04l-4.28 4.42a.75.75 0 0 1-1.08 0L5.16 8.28a.75.75 0 0 1 .04-1.08z"/></svg>';
 
-    function isDark() { return document.documentElement.classList.contains('dark'); }
-
     function css(el, styles) {
         Object.keys(styles).forEach(function (k) { el.style[k] = styles[k]; });
         return el;
@@ -66,16 +64,33 @@
         }).catch(function () { location.href = path; });
     };
 
-    // same three bars as the php versions on settings > defaults, 3 green is fine, 1 red is down, all grey paused or unknown
-    var BAR_COLORS = { ok: ['#10b981', '#10b981', '#10b981'], warn: ['#f97316', '#f97316', '#6b7280'], bad: ['#ef4444', '#6b7280', '#6b7280'], off: ['#6b7280', '#6b7280', '#6b7280'] };
-    function statusBars(level) {
-        var wrap = css(document.createElement('span'), { flex: 'none', display: 'inline-flex', gap: '2px', alignItems: 'center' });
-        (BAR_COLORS[level] || BAR_COLORS.off).forEach(function (c) {
-            wrap.appendChild(css(document.createElement('span'), { width: '4px', height: '14px', borderRadius: '2px', background: c }));
-        });
-        return wrap;
+    // a dot like in the servers table: green is fine, red is down, gray paused or unknown
+    var DOTS = { ok: ['#34d399', 'Healthy'], bad: ['#f87171', 'Down'], off: ['#737373', 'Paused'] };
+    function statusDot(level) {
+        var dot = css(document.createElement('span'), { flex: 'none', width: '.5rem', height: '.5rem', borderRadius: '9999px', background: DOTS[level][0] });
+        dot.setAttribute('role', 'img');
+        dot.setAttribute('aria-label', DOTS[level][1]);
+        dot.title = DOTS[level][1];
+        return dot;
     }
-    window.clusterStatusBars = statusBars;
+
+    // what the server runs, one we have no picture for or an older version gets a plain server
+    function osLogo(name, src) {
+        var box = css(document.createElement('span'), { flex: 'none', display: 'flex', width: '18px', height: '18px', color: '#a3a3a3' });
+        if (src) {
+            var img = css(document.createElement('img'), { width: '18px', height: '18px' });
+            img.src = src;
+            // its dark red is hard to see on the dark menu
+            if (/debian/.test(src)) { img.style.filter = 'brightness(1.9)'; }
+            img.alt = name;
+            img.title = name;
+            box.appendChild(img);
+        } else {
+            box.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.01M7.5 16.5h.01"/></svg>';
+            if (name) { box.title = name; }
+        }
+        return box;
+    }
 
     function statusLevel(s) {
         if (s.paused) { return 'off'; }
@@ -86,18 +101,18 @@
 
     function menuItem(label, onClick, opts) {
         opts = opts || {};
-        var dark = isDark();
         var item = css(document.createElement('button'), {
-            display: 'flex', alignItems: 'center', gap: '.5rem', width: '100%', padding: '.4rem .75rem', border: '0', background: 'transparent',
-            textAlign: 'left', cursor: 'pointer', fontSize: '13px', lineHeight: '1.4', color: dark ? '#f9fafb' : '#111827', fontWeight: opts.active ? '600' : '400'
+            display: 'flex', alignItems: 'center', gap: '.75rem', width: '100%', padding: '.5rem .75rem', border: '0', borderRadius: '.625rem', background: 'transparent',
+            textAlign: 'left', cursor: 'pointer', fontSize: '13px', lineHeight: '1.4', color: '#ededed', fontWeight: opts.active ? '600' : '500'
         });
         item.type = 'button';
         item.setAttribute('role', 'menuitem');
         if (opts.level) {
-            item.appendChild(statusBars(opts.level));
+            item.appendChild(statusDot(opts.level));
         } else if (opts.color) {
             item.appendChild(css(document.createElement('span'), { flex: 'none', width: '.5rem', height: '.5rem', borderRadius: '9999px', background: opts.color }));
         }
+        if (opts.level) { item.appendChild(osLogo(opts.os, opts.logo)); }
         if (opts.paused) {
             item.style.cursor = 'default';
             item.disabled = true;
@@ -108,28 +123,28 @@
         name.textContent = label;
         text.appendChild(name);
         if (opts.sub) {
-            var sub = css(document.createElement('span'), { display: 'block', fontSize: '11px', color: '#6b7280' });
+            var sub = css(document.createElement('span'), { display: 'block', fontSize: '12px', fontWeight: '400', color: '#a3a3a3', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
             sub.textContent = opts.sub;
             text.appendChild(sub);
         }
         item.appendChild(text);
         if (opts.active) {
-            var check = css(document.createElement('span'), { flex: 'none' });
-            check.textContent = '✓';
+            var check = css(document.createElement('span'), { flex: 'none', display: 'flex', color: '#a3a3a3' });
+            check.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+            item.setAttribute('aria-current', 'true');
             item.appendChild(check);
         }
-        item.addEventListener('mouseenter', function () { if (!item.disabled) { item.style.background = dark ? '#1f2937' : '#f3f4f6'; } });
+        item.addEventListener('mouseenter', function () { if (!item.disabled) { item.style.background = 'rgb(255 255 255/.06)'; } });
         item.addEventListener('mouseleave', function () { item.style.background = 'transparent'; });
         item.addEventListener('click', onClick);
         return item;
     }
 
     function buildMenu(state) {
-        var dark = isDark();
         // fixed and on body because the sidebar header clips its overflow
         var menu = css(document.createElement('div'), {
-            position: 'fixed', zIndex: '100', minWidth: '15rem', maxWidth: '20rem', maxHeight: '70vh', overflowY: 'auto', padding: '.25rem 0', borderRadius: '.5rem',
-            background: dark ? '#111827' : '#fff', border: '1px solid ' + (dark ? '#1f2937' : '#e5e7eb'), boxShadow: '0 10px 25px rgba(0,0,0,.18)', display: 'none'
+            position: 'fixed', zIndex: '100', minWidth: '17rem', maxWidth: '22rem', maxHeight: '70vh', overflowY: 'auto', padding: '.375rem', borderRadius: '1rem',
+            background: '#202020', border: '0', boxShadow: '0 0 0 1px rgb(255 255 255/.1),0 24px 60px -12px rgb(0 0 0/.75)', display: 'none'
         });
         menu.id = 'cluster-menu';
         menu.setAttribute('role', 'menu');
@@ -141,9 +156,9 @@
             menu.appendChild(menuItem(s.name, function () {
                 if (s.id === state.active) { closeMenu(menu); return; }
                 switchTo(s.id, samePage);
-            }, { active: s.id === state.active, level: statusLevel(s), sub: sub, paused: s.paused }));
+            }, { active: s.id === state.active, level: statusLevel(s), os: s.os || '', logo: s.logo, sub: sub, paused: s.paused }));
         });
-        menu.appendChild(css(document.createElement('div'), { height: '1px', margin: '.25rem 0', background: dark ? '#1f2937' : '#e5e7eb' }));
+        menu.appendChild(css(document.createElement('div'), { height: '1px', margin: '.375rem .75rem', background: 'rgb(255 255 255/.1)' }));
         if (state.unsynced > 0) {
             menu.appendChild(menuItem(state.unsynced + ' unsynced setting(s)', function () { switchTo('local', '/server/cluster#sync'); }, { color: '#d97706' }));
         }
@@ -195,7 +210,7 @@
                 css(sub, { color: '#d97706', fontWeight: '500' });
             }
         }
-        var chevron = css(document.createElement('span'), { flex: 'none', display: 'flex', opacity: '.7' });
+        var chevron = css(document.createElement('span'), { flex: 'none', display: 'flex', color: '#a3a3a3' });
         chevron.innerHTML = CHEVRON;
         chevron.id = 'cluster-chevron';
         row.appendChild(chevron);
@@ -380,27 +395,22 @@
         }
     }
 
-    // notices sit in a strip at the bottom of the window, lined up with the page next to the sidebar
-    function bottomStrip() {
-        var strip = document.getElementById('cluster-bottom');
-        if (strip) { return strip; }
-        var main = document.getElementById('no_margin_for_iframe') || document.body;
-        strip = css(document.createElement('div'), { position: 'fixed', bottom: '0', right: '0', left: main.getBoundingClientRect().left + 'px', zIndex: '40', display: 'flex', flexDirection: 'column', boxShadow: '0 -1px 3px rgba(0,0,0,.08)' });
-        strip.id = 'cluster-bottom';
-        document.body.appendChild(strip);
-        new ResizeObserver(function () { strip.style.left = main.getBoundingClientRect().left + 'px'; }).observe(main);
-        return strip;
+    // notices are the messages at the bottom right, the same one at most once a day
+    function notice(key, type, text, more) {
+        if (key) {
+            try {
+                if (Date.now() - localStorage.getItem('op-notice-' + key) < 864e5) { return; }
+                localStorage.setItem('op-notice-' + key, Date.now());
+            } catch (e) { /* no storage, show it */ }
+        }
+        if (typeof showToast === 'function') { showToast(text, type, type !== 'success', false, '', more); }
     }
 
     function showApplied(state) {
         if (state.applied && state.applied.length) {
             var bad = state.applied.filter(function (a) { return !a.ok; });
-            var note = css(document.createElement('div'), { padding: '.5rem 1rem', fontSize: '13px', cursor: 'pointer', background: bad.length ? '#fee2e2' : '#dcfce7', color: bad.length ? '#7f1d1d' : '#14532d' });
-            note.title = 'Dismiss';
-            note.textContent = state.applied.map(function (a) { return a.server + ': ' + (a.note || (a.ok ? 'applied' : 'failed, ' + a.error)); }).join('  |  ');
-            note.addEventListener('click', function () { note.remove(); });
-            var strip = bottomStrip();
-            strip.insertBefore(note, strip.firstChild);
+            var lines = state.applied.map(function (a) { return a.server + ': ' + (a.note || (a.ok ? 'applied' : 'failed, ' + a.error)); });
+            notice('', bad.length ? 'error' : 'success', lines.join(' · '), { title: bad.length ? 'Not applied on every server' : 'Applied on the other servers' });
         }
         if (state.apply_pending) {
             setTimeout(function () {
@@ -585,26 +595,15 @@
         if (!renderInSidebar(state, current, menu)) { renderStandalone(current, menu); }
 
         if (state.active === 'local' && state.unsynced > 0 && location.pathname.indexOf('/settings/') === 0) {
-            var note = css(document.createElement('div'), { padding: '.4rem .9rem', fontSize: '13px', background: '#fef3c7', color: '#78350f' });
-            note.id = 'cluster-unsynced';
-            note.textContent = state.unsynced + ' setting(s) changed on the master since the last sync. ';
-            var link = document.createElement('a');
-            link.href = '/server/cluster#sync';
-            link.textContent = 'Review and sync to other servers';
-            link.style.textDecoration = 'underline';
-            note.appendChild(link);
-            bottomStrip().appendChild(note);
+            notice('unsynced-' + state.unsynced, 'warning', state.unsynced + (state.unsynced === 1 ? ' setting' : ' settings') + ' changed on the master since the last sync.', { title: 'Other servers are not up to date', link: { href: '/server/cluster#sync', text: 'Review and sync' } });
         }
     }
 
     document.addEventListener('DOMContentLoaded', function () {
         // CSF, reports and other pages inside a page, the one around them has all this
         if (window.self !== window.top) { return; }
-        // page warnings marked for it move to the strip at the bottom of the window
-        document.querySelectorAll('[data-cluster-bottom]').forEach(function (el) {
-            el.classList.remove('mb-6', 'rounded');
-            css(el, { margin: '0', padding: '.4rem .9rem', fontSize: '13px' });
-            bottomStrip().appendChild(el);
+        document.querySelectorAll('[data-cluster-notice]').forEach(function (el) {
+            notice(el.dataset.clusterNotice, 'warning', el.textContent, { title: el.dataset.title, link: { href: el.dataset.href, text: el.dataset.link } });
         });
         fetch('/_cluster/state', { credentials: 'same-origin' })
             .then(function (r) { return r.ok ? r.json() : null; })

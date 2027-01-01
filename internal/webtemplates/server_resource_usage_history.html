@@ -299,7 +299,7 @@
                   <td x-show="columns.ts" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-mono text-gray-500 dark:text-gray-500 first:w-10 text-left" x-text="s.ts"></td>
 
                   <td x-show="columns.cpu" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium first:w-10 text-left"
-                      :class="s.cpu_pct >= 90 ? 'text-red-600 dark:text-red-500' : s.cpu_pct >= 70 ? 'text-yellow-700 dark:text-yellow-500' : 'text-gray-900 dark:text-gray-50'"
+                      :class="opUse(s.cpu_pct) === 'bad' ? 'text-red-600 dark:text-red-500' : opUse(s.cpu_pct) ? 'text-yellow-700 dark:text-yellow-500' : 'text-gray-900 dark:text-gray-50'"
                       x-text="s.cpu_pct + '%'"></td>
 
                   <td x-show="columns.load1"  class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left" x-text="s.load['1m']"></td>
@@ -307,7 +307,7 @@
                   <td x-show="columns.load15" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left" x-text="s.load['15m']"></td>
 
                   <td x-show="columns.mem" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium first:w-10 text-left"
-                      :class="s.mem.pct >= 90 ? 'text-red-600 dark:text-red-500' : s.mem.pct >= 70 ? 'text-yellow-700 dark:text-yellow-500' : 'text-gray-900 dark:text-gray-50'"
+                      :class="opUse(s.mem.pct) === 'bad' ? 'text-red-600 dark:text-red-500' : opUse(s.mem.pct) ? 'text-yellow-700 dark:text-yellow-500' : 'text-gray-900 dark:text-gray-50'"
                       x-text="s.mem.pct + '%'"></td>
 
                   <td x-show="columns.memused" class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400 first:w-10 text-left" x-text="fmtMb(s.mem.used_mb)"></td>
@@ -315,7 +315,7 @@
                   <td x-show="columns.swap"   class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left" x-text="s.swap.pct + '%'"></td>
 
                   <td x-show="columns.disk" class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium first:w-10 text-left"
-                      :class="s.disk_pct >= 90 ? 'text-red-600 dark:text-red-500' : s.disk_pct >= 70 ? 'text-yellow-700 dark:text-yellow-500' : 'text-gray-900 dark:text-gray-50'"
+                      :class="opUse(s.disk_pct) === 'bad' ? 'text-red-600 dark:text-red-500' : opUse(s.disk_pct) ? 'text-yellow-700 dark:text-yellow-500' : 'text-gray-900 dark:text-gray-50'"
                       x-text="s.disk_pct + '%'"></td>
 
                   <td x-show="columns.conn"   class="relative px-4 py-2.5 text-sm whitespace-nowrap font-medium text-gray-900 dark:text-gray-50 first:w-10 text-left" x-text="s.web_conn"></td>
@@ -449,7 +449,7 @@
       box.querySelector("[data-usage-note]").textContent = i === undefined ? "Peak " + Math.round(peak * 10) / 10 + "%" : "At " + view.labels[i];
       ring.setAttribute("stroke-dasharray", Math.min(100, v) + " 100");
       // full swap is normal on many servers, so it never goes red
-      ring.setAttribute("class", v >= 90 && k !== "swap" ? "stroke-red-500" : v >= 70 ? "stroke-yellow-500" : "stroke-gray-900 dark:stroke-gray-50");
+      ring.setAttribute("class", opUse(v) === "bad" && k !== "swap" ? "stroke-red-500" : opUse(v) ? "stroke-yellow-500" : "stroke-gray-900 dark:stroke-gray-50");
     });
   }
 

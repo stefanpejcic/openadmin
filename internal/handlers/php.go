@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorilla/csrf"
 
@@ -256,13 +257,13 @@ func missingPHPVersions(installed []string) []string {
 	if err != nil {
 		return nil
 	}
-	have := map[string]bool{}
+	now, have := time.Now(), map[string]bool{}
 	for _, v := range installed {
 		have[v] = true
 	}
 	var missing []string
 	for v, st := range statuses {
-		if have[v] || st.IsEOLVersion || st.IsFutureVersion {
+		if have[v] || phpEnded(v, statuses, now) || st.IsFutureVersion {
 			continue
 		}
 		missing = append(missing, v)

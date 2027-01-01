@@ -290,7 +290,7 @@ func (s *Setup) setupReady(step string, now map[string]string) bool {
 	case "server":
 		return now["domain"] != ""
 	case "services":
-		return now["mail"]+now["ftp"]+now["gavran"] != ""
+		return now["mail"]+now["ftp"] != ""
 	case "security":
 		return now["crowdsec"]+now["ssh"]+now["scanner"]+now["twofa"] != ""
 	case "notifications":
@@ -298,7 +298,7 @@ func (s *Setup) setupReady(step string, now map[string]string) bool {
 	case "defaults":
 		return now["webserver"] != "" && now["webserver"] != "apache" || now["database"] != "" && now["database"] != "mariadb"
 	case "look":
-		return now["brand"] == "1" || now["theme"] != "default"
+		return now["brand"] == "1" || now["theme"] != "default" && now["theme"] != builtinPanelTheme.Folder
 	case "languages":
 		return strings.Contains(now["installed"], ",")
 	case "backups":

@@ -325,7 +325,7 @@ NGINX_ENABLED="true"
 	origPHP := defaultsPHPWatchRun
 	defaultsPHPWatchRun = func() (map[string]phpVersionStatus, error) {
 		return map[string]phpVersionStatus{
-			"8.2": {StatusLabel: "Latest", IsLatestVersion: true, ActiveSupportEndDate: "2026-12-31"},
+			"8.2": {StatusLabel: "Latest", IsLatestVersion: true, ActiveSupportEndDate: "2098-12-31"},
 		}, nil
 	}
 	resetPHPWatchCache()
@@ -351,7 +351,7 @@ NGINX_ENABLED="true"
 		`value="1.5" required`, // PHP_FPM CPU stripped of trailing G
 		`value="1" required`,   // PHP_FPM 7.4 CPU stripped, no status
 		`value="2" required`,   // NGINX CPU stripped
-		"<h3>PHP 8.2</h3>", "Supported until 2026-12-31", "Percona",
+		"<h3>PHP 8.2</h3>", "Supported until 2098-12-31", "Percona",
 		"NGINX", "</html>",
 	} {
 		if !strings.Contains(got, want) {

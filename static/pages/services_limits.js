@@ -21,7 +21,7 @@ function limSend(form) {
 addEventListener('pageshow', () => document.querySelectorAll('.lim-form input[type=number]').forEach(f => { f.disabled = false; }));
 
 (function () {
-    const rows = [...document.querySelectorAll('tbody[data-limits-row]')], tone = p => p >= 95 ? 'is-bad' : p >= 80 ? 'is-warn' : '';
+    const rows = [...document.querySelectorAll('tbody[data-limits-row]')], tone = p => opUse(p) && 'is-' + opUse(p);
     const limitOf = (row, kind) => Number(row.querySelector('[data-limit="' + kind + '"]')?.dataset.value) || 0;
     const size = b => { if (!b) return '0 MB'; const mb = b / 1048576; return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + ' MB'; };
 
@@ -92,7 +92,7 @@ addEventListener('pageshow', () => document.querySelectorAll('.lim-form input[ty
                 row.dataset.sortRam = s.mem_usage;
                 row.dataset.sortPids = s.pids;
                 const worst = Math.max(pct.cpu || 0, pct.ram || 0);
-                dot.className = 'size-2 shrink-0 rounded-full ' + (worst >= 95 ? 'bg-red-500' : worst >= 80 ? 'bg-yellow-500' : 'bg-emerald-500');
+                dot.className = 'size-2 shrink-0 rounded-full ' + (opUse(worst) === 'bad' ? 'bg-red-500' : opUse(worst) ? 'bg-yellow-500' : 'bg-emerald-500');
                 status.textContent = worst >= 80 ? 'close to its limit' : 'running';
             });
             totals();

@@ -149,6 +149,7 @@ func main() {
 	webtemplates.LoadEmailOverrides(appLog)
 	go handlers.DomainTrafficLoop()
 	go handlers.LimitsSuggestionsLoop()
+	go handlers.NewLookLoop()
 
 	hostname := bootstrap.ReadHostnameBlock(appLog)
 	host := hostname.Domain
@@ -856,6 +857,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /json/combined_activity", auth.RequireLogin(sessions, authOpts, dash.ServeCombinedActivity))
 	mux.HandleFunc("GET /server/resource-usage", auth.RequireLogin(sessions, authOpts, dash.ServeResourceUsagePage))
 	mux.HandleFunc("GET /server/resource-usage/folders", auth.RequireAdmin(sessions, authOpts, dash.ServeDiskFolders))
+	mux.HandleFunc("POST /server/resource-usage/folders", auth.RequireAdmin(sessions, authOpts, dash.HandleDiskMeasure))
 	mux.HandleFunc("GET /server/resource-usage/disks", auth.RequireAdmin(sessions, authOpts, dash.ServeDisks))
 	mux.HandleFunc("GET /server/resource-usage/memory", auth.RequireAdmin(sessions, authOpts, dash.ServeMemoryModules))
 	mux.HandleFunc("GET /server/resource-usage/cpu", auth.RequireAdmin(sessions, authOpts, dash.ServeCPUDetails))
@@ -1119,6 +1121,9 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/general", auth.RequireAdmin(sessions, authOpts, general.ServeGeneral))
 	mux.HandleFunc("GET /settings/locales", auth.RequireLogin(sessions, authOpts, locales.ServeLocales))
 	mux.HandleFunc("POST /settings/locales", auth.RequireLogin(sessions, authOpts, locales.ServeLocales))
+	mux.HandleFunc("GET /settings/new-look", auth.RequireAdmin(sessions, authOpts, modules.ServeNewLook))
+	mux.HandleFunc("POST /settings/new-look", auth.RequireAdmin(sessions, authOpts, modules.ServeNewLookApply))
+	mux.HandleFunc("GET /settings/new-look/status", auth.RequireAdmin(sessions, authOpts, modules.ServeNewLookStatus))
 	mux.HandleFunc("GET /settings/modules", auth.RequireAdmin(sessions, authOpts, modules.ServeModules))
 	mux.HandleFunc("POST /settings/modules", auth.RequireAdmin(sessions, authOpts, modules.ServeModules))
 	mux.HandleFunc("POST /settings/modules/plugins/install", auth.RequireAdmin(sessions, authOpts, modules.ServeInstallPlugin))
@@ -1238,6 +1243,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("GET /search/pages", auth.RequireLogin(sessions, authOpts, search.ServeSearchFilter))
 	mux.HandleFunc("GET /search/websites", auth.RequireLogin(sessions, authOpts, search.ServeSearchWebsites))
 	mux.HandleFunc("GET /search/websites/{site_name}", auth.RequireLogin(sessions, authOpts, search.ServeSearchWebsites))
+	mux.HandleFunc("GET /search/domains/{query}", auth.RequireLogin(sessions, authOpts, search.ServeSearchDomains))
 	mux.HandleFunc("GET /search/users", auth.RequireLogin(sessions, authOpts, search.ServeSearchUsers))
 	mux.HandleFunc("GET /search/users/{username}", auth.RequireLogin(sessions, authOpts, search.ServeSearchUsers))
 	mux.HandleFunc("GET /search/emails/{query}", license.RequireEnterprise(d.LicenseChecker, auth.RequireLogin(sessions, authOpts, emails.ServeSearchEmails)))

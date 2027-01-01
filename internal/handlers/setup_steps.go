@@ -172,6 +172,10 @@ func applySetupServices(v map[string]string) error {
 	if setupOn(v, "gavran") != hasModule(mods, "gavran") && pick("gavran", "gavran") {
 		// one database tool, Gavran takes over from phpMyAdmin and gives it back when it's turned off
 		if setupOn(v, "gavran") {
+			// plans made before Gavran don't have it, their users would be left with neither
+			if err := featuresAddNextTo("phpmyadmin", "gavran"); err != nil {
+				return err
+			}
 			off = append(off, "phpmyadmin")
 		} else {
 			on = append(on, "phpmyadmin")
@@ -678,8 +682,8 @@ func applySetupDefaults(v map[string]string) error {
 	return nil
 }
 
-// setupThemes are the themes on the Look step, default is what's built into OpenPanel
-var setupThemes = []setupTheme{{"default", "Default"}, {"modern", "Modern"}, {"saturn", "Saturn"}, {"minimal", "Minimal"}}
+// setupThemes are the themes on the Look step, graphite and default are built into OpenPanel
+var setupThemes = []setupTheme{{"graphite", "Graphite"}, {"default", "Bootstrap"}, {"modern", "Modern"}, {"saturn", "Saturn"}, {"minimal", "Minimal"}}
 
 type setupTheme struct{ Folder, Name string }
 

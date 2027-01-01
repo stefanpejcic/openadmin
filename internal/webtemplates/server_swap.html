@@ -126,12 +126,12 @@ function swapResize() {
                     <div><div class="sw-h"><b>Swap on disk</b><span>{{if .Swap.TotalMB}}{{.Swap.SwapText}} · {{.Swap.UsedPercent}}%{{else}}none{{end}}</span></div><div class="sw-g" aria-hidden="true">{{range .Swap.SwapSquares}}<i class="{{.}}"></i>{{end}}</div></div>
                 </div>
                 <p class="sw-say">{{if not .Swap.TotalMB}}<b>There is no swap.</b> When RAM fills up, the system has to kill a process, often the database. Add swap below.
-                {{else if ge .Swap.RAMUsedPercent 90}}<b>RAM is almost full.</b> The server keeps moving data to disk and back, which is much slower than RAM. See below what uses the most, or add RAM.
-                {{else if ge .Swap.UsedPercent 90}}<b>Swap is almost full.</b> RAM still has room, but there is little left for when it doesn't.
+                {{else if ge .Swap.RAMUsedPercent 95}}<b>RAM is almost full.</b> The server keeps moving data to disk and back, which is much slower than RAM. See below what uses the most, or add RAM.
+                {{else if ge .Swap.UsedPercent 80}}<b>Swap is {{if ge .Swap.UsedPercent 95}}almost full{{else}}filling up{{end}}.</b> RAM still has room, but there is little left for when it doesn't.
                 {{else if .Swap.UsedMB}}<b>Healthy.</b> Data that no process touched for a while waits on disk, so RAM stays free for the rest.
                 {{else}}<b>Healthy.</b> Everything fits in RAM, nothing waits on disk.{{end}}</p>
             </div>
-            {{if gt .Swap.UsedPercent 90}}<div class="mt-3 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><p>Swap is {{.Swap.UsedPercent}}% used, so the server is short on memory and slows down while it swaps. Recommended: add RAM, find and lower what's using it on <a href="/server/processes" class="font-medium underline hover:no-underline">Processes</a>, or increase swap below.</p></div>{{end}}
+            {{if ge .Swap.UsedPercent 80}}<div class="mt-3 flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg><p>Swap is {{.Swap.UsedPercent}}% used, so the server is short on memory and slows down while it swaps. Recommended: add RAM, find and lower what's using it on <a href="/server/processes" class="font-medium underline hover:no-underline">Processes</a>, or increase swap below.</p></div>{{end}}
 
             <div class="mt-4 relative overflow-x-auto">
                 <table class="pg-table w-full caption-bottom">

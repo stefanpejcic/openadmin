@@ -43,7 +43,7 @@ function updateHomeUsage(data) {
     const percent = Math.round(home.percent);
 
     $('#current_disk_usage_percentage_also, .home_usage').text(percent + '%');
-    setUsageWarning('disk', percent >= 90 ? `Disk / is ${percent}% full. Free up space or add disk before it fills up, services and databases stop when it does.` : '');
+    setUsageWarning('disk', percent >= 80 ? `Disk / is ${percent}% full. Free up space or add disk before it fills up, services and databases stop when it does.` : '');
 
     updateTile('disk', percent, `${formatDiskSize(home.used)} / ${formatDiskSize(home.total)}`);
 
@@ -61,7 +61,7 @@ function updateHomeUsage(data) {
 // --- Disk drawing ---
 const partColors = ['var(--p0)', 'var(--p1)', 'var(--p2)', 'var(--p3)'];
 // the same limits as the circles at the top
-const usageTone = percent => percent >= 90 ? 'full' : percent >= 70 ? 'warm' : '';
+const usageTone = percent => ({ bad: 'full', warn: 'warm' }[opUse(percent)] || '');
 function setTone(el, percent) { ['full', 'warm'].forEach(c => el.classList.toggle(c, c === usageTone(percent))); }
 let rootDisk = null, diskFolders = [];
 function sizeText(bytes) {
@@ -239,17 +239,37 @@ function setupDisk() {
     const show = styleMenu(menu, style => { pick(style); savePref('disk_style', style === 'hdd' ? 'hdd' : '').catch(saveFailed); });
     const pick = style => { if (serverDisks.length < 2) ['ssd', 'hdd'].forEach(s => { document.getElementById('v-' + s).hidden = s !== style; }); show(style); };
     pick(menu.dataset.pref.split(':')[1] || 'ssd');
-    if (document.getElementById('disk_measured')) { fetchDiskFolders(); fetchDisks(); }
+    if (document.getElementById('disk_space')) { fetchDiskFolders(); fetchDisks(); }
 }
 const saveFailed = () => showToast("Couldn't save your choice.", 'error');
 
-// measured once a day on the server, the first time takes a few minutes
+// the list with its button comes from the server again when a measurement starts or ends
+async function refreshSpace() {
+    const page = new DOMParser().parseFromString(await (await fetch(location.pathname)).text(), 'text/html').getElementById('disk_space');
+    if (page) document.getElementById('disk_space').replaceWith(page);
+}
+document.addEventListener('click', async e => {
+    const button = e.target.closest('#disk_measure');
+    if (!button) return;
+    button.disabled = true;
+    try {
+        const r = await fetch('/server/resource-usage/folders', { method: 'POST', headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content } });
+        if (!r.ok) throw new Error(r.status);
+        await refreshSpace();
+        fetchDiskFolders();
+    } catch {
+        button.disabled = false;
+        showToast("Couldn't start measuring. Try again.", 'error');
+    }
+});
+
+// the sizes of the last measurement, asked again while a new one runs
 function fetchDiskFolders() {
     $.getJSON('/server/resource-usage/folders', data => {
         diskFolders = data.folders;
         drawDisk();
-        $('#disk_measured').text(data.measured_at ? `Folder sizes from ${data.measured_at}${data.measuring ? ', measuring again…' : '.'}` : data.measuring ? 'Measuring folder sizes, this can take a few minutes…' : '');
         if (data.measuring) setTimeout(fetchDiskFolders, 10000);
+        else if (document.querySelector('#disk_space[data-measuring="1"]')) refreshSpace();
     });
 }
 
@@ -338,7 +358,7 @@ function setupRam() {
     box.addEventListener('mousemove', ramTip);
     box.addEventListener('mouseleave', () => window.opChart?.hideTip());
     // a virtual server has no modules, a reseller doesn't see them
-    if (document.getElementById('disk_measured')) $.getJSON('/server/resource-usage/memory', data => { ramModules = data; showRamModules(); });
+    if (document.getElementById('disk_space')) $.getJSON('/server/resource-usage/memory', data => { ramModules = data; showRamModules(); });
 }
 
 // --- RAM Info ---
@@ -357,8 +377,8 @@ function updateRamInfo() {
         if (before !== ramSquares().join()) drawRam();
         else setTone(document.getElementById('rk'), ramPercent);
         const swapPercent = parseInt(swap.percent);
-        setUsageWarning('ram', ramPercent >= 90 ? `RAM is ${ramPercent}% used. Find what's using it on Processes, or add RAM before processes get killed.` : '');
-        setUsageWarning('swap', swapPercent >= 90 ? `Swap is ${swapPercent}% used, so the server is short on memory. Add RAM, lower memory usage or increase swap.` : '');
+        setUsageWarning('ram', ramPercent >= 80 ? `RAM is ${ramPercent}% used. Find what's using it on Processes, or add RAM before processes get killed.` : '');
+        setUsageWarning('swap', swapPercent >= 80 ? `Swap is ${swapPercent}% used, so the server is short on memory. Add RAM, lower memory usage or increase swap.` : '');
         $("#swap-human-readable-info").html(`<b>${swapPercent || 0}%</b><small>${toGB(swap.total) ? `${swap.used} / ${swap.total}` : 'No swap'}</small>`);
         updateRamChart(data.human_readable);
         updateTile('ram', ramPercent, `${ram.used} / ${ram.total}`);
@@ -422,8 +442,8 @@ function updateTile(key, percent, note) {
     tile.querySelector('[data-usage-note]').textContent = note;
     ring.setAttribute('stroke-dasharray', Math.min(100, percent) + ' 100');
     // full swap is normal on many servers, so it never goes red
-    tile.dataset.tone = key === 'swap' && percent >= 90 ? 'warm' : usageTone(percent);
-    ring.setAttribute('class', percent >= 90 && key !== 'swap' ? 'stroke-red-500' : percent >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
+    tile.dataset.tone = key === 'swap' && usageTone(percent) ? 'warm' : usageTone(percent);
+    ring.setAttribute('class', opUse(percent) === 'bad' && key !== 'swap' ? 'stroke-red-500' : opUse(percent) ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
 }
 
 let chartRam, chartLoad, chartCpu, chartIO, chartNet;
@@ -587,7 +607,7 @@ function fetchCpuUsage() {
         document.getElementById('ck').style.setProperty('--use', Math.min(1, avg / 100));
         const top = cpuNow.indexOf(Math.max(...cpuNow));
         cpuRow('cpu_busy', count > 1 && `#${top + 1}, ${cpuNow[top].toFixed(0)}%`);
-        setUsageWarning('cpu', avg >= 90 ? `CPU is ${avg}% used. Check Processes for what's using it.` : '');
+        setUsageWarning('cpu', avg >= 80 ? `CPU is ${avg}% used. Check Processes for what's using it.` : '');
         $('#cpu_total').text(avg + '%');
         addReading(chartCpu, [+avg]);
         updateTile('cpu', +avg, count === 1 ? '1 core' : count + (cpuInfo && cpuCores().length < count ? ' threads' : ' cores'));
@@ -653,7 +673,7 @@ function setupCpu() {
     box.addEventListener('mousemove', cpuTip);
     box.addEventListener('mouseleave', () => window.opChart?.hideTip());
     // a reseller sees the load without the details
-    if (document.getElementById('disk_measured')) $.getJSON('/server/resource-usage/cpu', data => { cpuInfo = data; drawCpu(); });
+    if (document.getElementById('disk_space')) $.getJSON('/server/resource-usage/cpu', data => { cpuInfo = data; drawCpu(); });
 }
 
 // --- IO + Network ---

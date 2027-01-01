@@ -174,7 +174,7 @@
             </div>
             <div class="relative overflow-y-auto">
                 {{template "bulk_open" (dict "Table" "#exiting_users" "Endpoint" "/users/bulk")}}
-                <table class="op-rows w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users">
+                <table class="op-rows w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="exiting_users" data-none="users">
                     <thead class="">
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -572,7 +572,7 @@ function bulkTransferModal() {
                 <div class="flex items-center gap-x-6 lg:gap-x-8">
 <p class="text-sm tabular-nums text-gray-500 sm:block dark:text-gray-500">
   Showing
-  <span class="font-medium text-gray-900 dark:text-gray-50" x-text="count"></span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{len .Users}}</span>
+  <span class="font-medium text-gray-900 dark:text-gray-50" x-text="count" @op-rows.window="if ($event.detail.shown !== undefined) count = $event.detail.shown"></span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{len .Users}}</span>
 </p>
                 </div>
             </div>

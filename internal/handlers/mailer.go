@@ -543,7 +543,7 @@ func (m *Mailer) ServeSendEmail(w http.ResponseWriter, r *http.Request) {
 		summary, days := dailyReportSummary(m.MySQL, serverHostname)
 		var traffic *summaryTrafficView
 		if summary != nil {
-			traffic = combinedTraffic(days, summary.Date, time.Now())
+			traffic = combinedTraffic(days)
 		}
 		emailTemplate, renderErr = webtemplates.RenderToString("email_daily_system_report.html", map[string]interface{}{
 			"Traffic":                  traffic,

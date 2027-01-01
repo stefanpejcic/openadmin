@@ -133,12 +133,12 @@ func arcOffset(percent float64) string {
 	return strconv.FormatFloat(arcCircumference*(1-percent/100), 'f', -1, 64)
 }
 
-// usageColorClass gives a usage ring's fill arc its full stroke class, blue below 70%, yellow from 70%, red from 90%
+// usageColorClass gives a usage ring's fill arc its full stroke class
 func usageColorClass(pct float64) string {
-	switch {
-	case pct >= 90:
+	switch webtemplates.UseLevel(pct) {
+	case "bad":
 		return "stroke-red-500"
-	case pct >= 70:
+	case "warn":
 		return "stroke-yellow-500"
 	default:
 		return "stroke-blue-500"
@@ -248,7 +248,7 @@ type detailStatsWidget struct {
 	RAMHumanUsage     string
 	RAMHumanTotal     string
 
-	// names of the resource rings at 90% or more, the tab then suggests checking usage and the plan limits; count limits like domains or emails are soft and left out
+	// names of the resource rings at 80% or more, the tab then suggests checking usage and the plan limits; count limits like domains or emails are soft and left out
 	OverLimit []string
 }
 
@@ -257,7 +257,7 @@ func (w detailStatsWidget) withOverLimit() detailStatsWidget {
 		{"Disk", w.DiskUsageRounded}, {"Inodes", w.InodesUsageRounded},
 		{"CPU", w.CPURatioRounded}, {"Memory", w.RAMPercentRounded},
 	} {
-		if v, err := strconv.ParseFloat(ring.value, 64); err == nil && v >= 90 {
+		if v, err := strconv.ParseFloat(ring.value, 64); err == nil && v >= webtemplates.UseWarn {
 			w.OverLimit = append(w.OverLimit, ring.name)
 		}
 	}
@@ -527,7 +527,7 @@ type usersListPageData struct {
 	Flashes       []auth.Flash
 }
 
-// usersUsageAlerts groups accounts at 100% of a limit (Over, shown as an error) apart from ones at 90% (Near, a warning)
+// usersUsageAlerts groups accounts at 100% of a limit (Over, shown as an error) apart from ones at 80% (Near, a warning)
 type usersUsageAlerts struct {
 	Over, Near         []userUsageAlert
 	MoreOver, MoreNear int
@@ -567,7 +567,7 @@ func buildUsersUsageAlerts(widgets map[string]usageWidgetData) usersUsageAlerts 
 		var parts []string
 		over, disk, res := false, false, false
 		for _, m := range metrics {
-			if !m.on || m.pct < 90 {
+			if !m.on || m.pct < webtemplates.UseWarn {
 				continue
 			}
 			over = over || m.pct >= 100
@@ -1012,7 +1012,7 @@ func (u *Users) ServeDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	tasks := readUserTasks(userData.Context, planRAM, livePtr, parsedStats).withNow(livePtr, planCPU, planRAM)
 	widget = widget.withOverLimit()
-	if v, err := strconv.ParseFloat(tasks.Pct, 64); err == nil && v >= 90 {
+	if v, err := strconv.ParseFloat(tasks.Pct, 64); err == nil && v >= webtemplates.UseWarn {
 		widget.OverLimit = append(widget.OverLimit, "Processes")
 	}
 	webtemplates.Render(w, "user_detail.html", userDetailPageData{

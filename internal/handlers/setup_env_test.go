@@ -180,6 +180,7 @@ func newSetupEnv(t *testing.T, edition string) *setupEnv {
 	swapSetup(t, &chromeSite.PublicIP, setupTestIP)
 	swapSetup(t, &ChromeLicenseValid, nil)
 	swapSetup(t, &NotificationsConfigPath, e.write("notifications.ini", setupTestNotifications))
+	swapSetup(t, &FeaturesDir, filepath.Dir(e.write("features/default.txt", "phpmyadmin\n"))+"/")
 	swapSetup(t, &SetupStatePath, e.path("setup.json"))
 	swapSetup(t, &SetupResumeHiddenPath, e.path("card"))
 	swapSetup(t, &SetupLoginPath, e.path("login.json"))

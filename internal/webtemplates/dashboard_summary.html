@@ -10,16 +10,16 @@
         {{template "chrome_flashes" .}}
 {{with .Summary}}
 <!-- every account's day added up, page header like the other pages and the two lists as widgets -->
+{{$jobs := 0}}{{with $.View}}{{$jobs = len .Jobs}}{{end}}
 {{if bold}}
-<div class="op-page-header op-hero op-day dark is-{{if not .AttentionTotal}}ok{{else if ge .AttentionTotal 5}}bad{{else}}warn{{end}}">
+<div class="op-page-header op-hero op-day dark is-{{if not $jobs}}ok{{else if $.View.Bad}}bad{{else}}warn{{end}}">
     {{with $.Traffic}}{{template "device_defs"}}<a href="#traffic" class="op-hero-art" tabindex="-1" aria-hidden="true">{{template "hero_day" .}}</a>{{end}}
     <header>
         <div class="grow min-w-0">
             <h1>Daily summary, {{.DayLabel}}{{if gt .Servers 1}}, {{.Servers}} servers{{end}}</h1>
-            <p class="op-hero-say">{{if .AttentionTotal}}{{.AttentionTotal}} {{if eq .AttentionTotal 1}}thing needs{{else}}things need{{end}} attention{{else if .LookCount}}Nothing urgent{{else}}All quiet{{end}}<span aria-hidden="true">.</span></p>
+            <p class="op-hero-say">{{if $jobs}}{{$jobs}} {{if eq $jobs 1}}thing needs{{else}}things need{{end}} attention{{else if .LookCount}}Nothing urgent{{else}}All quiet{{end}}<span aria-hidden="true">.</span></p>
             <p>{{.Overview}}{{with $.Traffic}} The busiest hour was {{.PeakHour}} with {{.PeakCount}}.{{end}}</p>
-            {{with .MainProblem}}<p>{{.}}</p>{{end}}
-            {{if .AttentionTotal}}<div class="op-hero-do"><a href="#needs-attention">See what to fix</a>{{if .LookCount}}<span>{{.LookCount}} more worth a look</span>{{end}}</div>{{end}}
+            {{if $jobs}}<div class="op-hero-do"><a href="#to-fix">See what to fix</a></div>{{end}}
             <ul class="op-hero-now" aria-label="That day">
                 <li><span>Requests</span><b>{{.Requests}}{{if .Delta}}<small class="{{if .DeltaUp}}up{{else}}down{{end}}">{{.Delta}}</small>{{end}}</b></li>
                 <li><span>Visitors</span><b>{{.Visitors}}</b></li>
@@ -35,7 +35,7 @@
     <header class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div class="grow">
             <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Daily summary</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-500">{{.DayLabel}}{{if gt .Servers 1}} &middot; {{.Servers}} servers{{end}} &middot; {{.Accounts}} {{if eq .Accounts 1}}account{{else}}accounts{{end}}{{if .AttentionTotal}} &middot; <span class="font-medium text-yellow-700 dark:text-yellow-500">{{.AttentionTotal}} {{if eq .AttentionTotal 1}}needs{{else}}need{{end}} attention</span>{{end}}</p>
+            <p class="text-sm text-gray-500 dark:text-gray-500">{{.DayLabel}}{{if gt .Servers 1}} &middot; {{.Servers}} servers{{end}} &middot; {{.Accounts}} {{if eq .Accounts 1}}account{{else}}accounts{{end}}{{if $jobs}} &middot; <span class="font-medium text-yellow-700 dark:text-yellow-500">{{$jobs}} {{if eq $jobs 1}}needs{{else}}need{{end}} attention</span>{{end}}</p>
         </div>
     <dl class="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-5 lg:flex lg:flex-wrap lg:gap-x-12">
         <div>
@@ -63,216 +63,13 @@
 </div>
 {{end}}
 
-<!-- sections like the settings pages: title and note on the left, content on the right -->
-<div class="px-4 py-6 sm:px-6 lg:px-8">
-<div class="max-w-7xl sm-grid">
-    {{/* five or more findings is a red box, fewer a yellow one, nothing urgent stays a plain line */}}
-    {{if .AttentionTotal}}
-    <div role="{{if ge .AttentionTotal 5}}alert{{else}}status{{end}}" class="mb-6 flex gap-3 rounded-md p-4 text-sm {{if ge .AttentionTotal 5}}bg-red-50 text-red-900 dark:bg-red-950/70 dark:text-red-500{{else}}bg-yellow-50 text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500{{end}}"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
-        <div class="min-w-0">
-            <p class="font-medium">{{.AttentionTotal}} {{if eq .AttentionTotal 1}}thing needs{{else}}things need{{end}} attention</p>
-            <p class="mt-1">{{.Overview}}{{with .MainProblem}} <strong class="font-semibold">{{.}}</strong>{{end}} Each one is listed under <a href="#needs-attention" class="font-medium underline underline-offset-4">Needs attention</a> with a link to the account.</p>
-        </div>
-    </div>
-    {{else}}
-    <p class="mb-6 text-sm text-gray-700 dark:text-gray-300">{{.Headline}}</p>
-    {{end}}
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 id="needs-attention" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Needs attention</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Issues found on accounts that day, each links to the account.</p>
-        </div>
-        <div class="lg:col-span-2">
-            {{if .Attention}}
-            <div x-data="{ all: false }">
-            <ul role="list" class="divide-y divide-gray-200 dark:divide-gray-800">
-                {{range $i, $g := .AttentionGroups}}
-                <li class="sm-acc py-3 text-sm"{{if ge $i 8}} x-show="all" x-cloak{{end}}>
-                    <div class="flex items-baseline justify-between gap-3">
-                        <span><a href="{{if $g.Link}}{{$g.Link}}{{else}}/users/{{$g.Username}}{{end}}" class="font-medium text-blue-500 hover:underline hover:underline-offset-4 dark:text-blue-500">{{stripSuspendedPrefix $g.Username}}</a>{{if $g.Server}} <span class="text-xs text-gray-500 dark:text-gray-500">{{$g.Server}}</span>{{end}}</span>
-                        <span class="shrink-0 text-xs text-gray-500 dark:text-gray-500">{{$g.Count}} {{if eq $g.Count 1}}issue{{else}}issues{{end}}</span>
-                    </div>
-                    {{range $g.General}}
-                    <div class="sm-issue mt-1.5"><span class="text-gray-900 dark:text-gray-50">{{.Title}}</span>{{if .Detail}}<p class="text-gray-500 dark:text-gray-500 [overflow-wrap:anywhere]">{{.Detail}}</p>{{end}}</div>
-                    {{end}}
-                    {{range $g.Domains}}
-                    <div class="mt-2 ml-1 border-l-2 border-gray-200 pl-3 dark:border-gray-800">
-                        <p class="flex items-center gap-1 font-medium text-gray-900 dark:text-gray-50"><span class="text-gray-400 dark:text-gray-600" aria-hidden="true">&#8627;</span>{{if .Favicon}}<img class="size-4 shrink-0 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}{{.Name}}</p>
-                        <ul role="list" class="mt-0.5 space-y-1">
-                            {{range .Items}}
-                            <li><span class="text-gray-900 dark:text-gray-50">{{.Title}}</span>{{if .Detail}}<span class="block text-gray-500 dark:text-gray-500 [overflow-wrap:anywhere]">{{.Detail}}</span>{{end}}</li>
-                            {{end}}
-                        </ul>
-                    </div>
-                    {{end}}
-                </li>
-                {{end}}
-            </ul>
-            {{if gt (len .AttentionGroups) 8}}<button type="button" @click="all = !all" :aria-expanded="all" class="mt-2 text-sm text-blue-500 hover:underline hover:underline-offset-4"><span x-show="!all">Show all {{len .AttentionGroups}} accounts ({{sub (len .AttentionGroups) 8}} more)</span><span x-show="all" x-cloak>Show fewer</span></button>{{end}}
-            </div>
-            {{else}}
-            <p class="text-sm text-gray-500 dark:text-gray-500">Nothing needs attention.</p>
-            {{end}}
-            {{if .LookCount}}<p class="mt-2 text-sm text-gray-500 dark:text-gray-500">{{.LookCount}} {{if eq .LookCount 1}}thing is{{else}}things are{{end}} worth a look on {{.LookAccounts}} {{if eq .LookAccounts 1}}account{{else}}accounts{{end}}.</p>{{end}}
-        </div>
-    </div>
-
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
-
-    {{with $.Traffic}}
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 id="traffic" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Traffic</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Requests to all websites per hour, in server time. Red are server errors (5xx).</p>
-        </div>
-        <div class="space-y-6 lg:col-span-2" id="summary-traffic">
-            <div>
-                <p class="sm-peak mb-3 text-sm text-gray-900 dark:text-gray-50">Busiest at {{.PeakHour}} with {{.PeakCount}} requests in an hour, quietest at {{.QuietHour}}.</p>
-                {{template "traffic_graph" (dict "Graph" .Graph "Day" true "Attrs" (attrs `style="height:6rem" class="w-full text-gray-900 dark:text-gray-50" role="img" aria-label="Requests per hour"`))}}
-                <div class="mt-1 flex justify-between border-t border-gray-200 text-xs tabular-nums text-gray-500 dark:border-gray-800" style="padding-top:.25rem" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
-            </div>
-            {{if .Failing}}
-            <div>
-                <h3 class="text-xs font-medium text-gray-500 dark:text-gray-500">Websites with the most server errors</h3>
-                <ul role="list" class="mt-2 space-y-1.5">
-                    {{range .Failing}}<li class="flex items-center justify-between gap-2 text-sm"><span class="flex min-w-0 items-center gap-2 truncate text-gray-900 dark:text-gray-50">{{if .Favicon}}<img class="size-4 shrink-0 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}<span class="truncate">{{.Domain}}</span>{{if .Server}} <span class="text-xs text-gray-500">{{.Server}}</span>{{end}}</span><a href="{{.Link}}" class="shrink-0 tabular-nums text-blue-500 hover:underline hover:underline-offset-4" aria-label="Server errors of {{.Domain}} in the access log">{{.ErrorsLabel}}</a></li>{{end}}
-                </ul>
-            </div>
-            {{end}}
-        </div>
-    </div>
-
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
-    {{end}}
-
-    <div class="sm-sec grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Busiest websites</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Websites with the most requests that day.</p>
-        </div>
-        <div class="lg:col-span-2">
-            {{if .Sites}}
-            <ul role="list" class="space-y-3">
-                {{range .Sites}}
-                <li class="text-sm">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="flex min-w-0 items-center gap-2 truncate text-gray-900 dark:text-gray-50">{{if .Favicon}}<img class="size-4 shrink-0 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}<span class="truncate">{{.Name}}</span> <a href="{{if .Link}}{{.Link}}{{else}}/users/{{.Username}}{{end}}" class="text-gray-500 hover:text-gray-900 hover:underline dark:hover:text-gray-50">{{stripSuspendedPrefix .Username}}</a></span>
-                        <span class="flex shrink-0 items-center gap-3">{{if $.Traffic}}{{with index $.Traffic.SiteGraphs .Name}}{{template "traffic_graph" (dict "Graph" . "Day" true "Attrs" (attrs `width="112" height="28" aria-hidden="true" class="shrink-0 text-gray-900 dark:text-gray-50"`))}}{{end}}{{end}}<span class="tabular-nums text-gray-500 dark:text-gray-500">{{.Requests}}</span></span>
-                    </div>
-                    <div class="mt-1 flex w-full items-center" role="img" aria-label="{{.Share}}% of requests">
-                        <div class="relative flex h-2 w-full items-center rounded-full bg-blue-200 dark:bg-blue-500/30">
-                            <div class="h-full flex-col rounded-full bg-blue-500 dark:bg-blue-500" style="width: {{.Share}}%;"></div>
-                        </div>
-                    </div>
-                </li>
-                {{end}}
-            </ul>
-            {{else}}
-            <p class="text-sm text-gray-500 dark:text-gray-500">No website had visitors.</p>
-            {{end}}
-        </div>
-    </div>
-
-    {{with $.Slowest}}
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
-
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Slowest websites</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Lowest Google PageSpeed scores from that day's checks, mobile first since most visitors are on phones.</p>
-        </div>
-        <div class="lg:col-span-2">
-            <ul role="list" id="summary-slowest" class="space-y-3">
-                {{range .}}
-                <li class="text-sm">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="flex min-w-0 items-center gap-2 truncate text-gray-900 dark:text-gray-50">{{if .Favicon}}<img class="size-4 shrink-0 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}<span class="truncate">{{.Name}}</span>{{if .Username}} <a href="{{.Link}}" class="text-gray-500 hover:text-gray-900 hover:underline dark:hover:text-gray-50">{{stripSuspendedPrefix .Username}}</a>{{end}}{{if .Server}} <span class="text-xs text-gray-400 dark:text-gray-600">{{.Server}}</span>{{end}}</span>
-                        <span class="flex shrink-0 items-center gap-1 tabular-nums text-gray-500 dark:text-gray-500" title="{{if .MobileFCP}}Mobile: first paint {{.MobileFCP}}{{if .MobileInteractive}}, interactive {{.MobileInteractive}}{{end}}. {{end}}{{if .DesktopFCP}}Desktop: first paint {{.DesktopFCP}}. {{end}}Checked {{.Checked}}"><span class="inline-flex items-center" title="Mobile"><svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4V20H17V4H7ZM6 2H18C18.5523 2 19 2.44772 19 3V21C19 21.5523 18.5523 22 18 22H6C5.44772 22 5 21.5523 5 21V3C5 2.44772 5.44772 2 6 2ZM12 17C12.5523 17 13 17.4477 13 18C13 18.5523 12.5523 19 12 19C11.4477 19 11 18.5523 11 18C11 17.4477 11.4477 17 12 17Z"></path></svg><span class="sr-only">Mobile</span></span><span class="w-8 text-right font-medium {{.MobileColor}}">{{.Mobile}}</span><span class="px-1">·</span><span class="inline-flex items-center" title="Desktop"><svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 16H20V5H4V16ZM13 18V20H17V22H7V20H11V18H2.9918C2.44405 18 2 17.5511 2 16.9925V4.00748C2 3.45107 2.45531 3 2.9918 3H21.0082C21.556 3 22 3.44892 22 4.00748V16.9925C22 17.5489 21.5447 18 21.0082 18H13Z"></path></svg><span class="sr-only">Desktop</span></span><span class="w-8 text-right font-medium {{.DesktopColor}}">{{.Desktop}}</span></span>
-                    </div>
-                    {{if .MobileInteractive}}<p class="mt-0.5 text-xs text-gray-500 dark:text-gray-500">On mobile the first content shows after {{.MobileFCP}}, the page is usable after {{.MobileInteractive}}.</p>{{end}}
-                </li>
-                {{end}}
-            </ul>
-        </div>
-    </div>
-    {{end}}
-
-    {{if .Databases}}
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
-
-    <div class="sm-sec grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Busiest databases</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Database servers with the most queries that day.</p>
-        </div>
-        <div class="lg:col-span-2">
-            <ul role="list" id="summary-databases" class="space-y-3">
-                {{range .Databases}}
-                <li class="text-sm">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="flex min-w-0 items-center gap-2 truncate text-gray-900 dark:text-gray-50">{{$engine := .Engine}}{{with .EngineIcon}}<span title="{{$engine}}" class="flex shrink-0">{{.}}</span><span class="sr-only">{{$engine}}</span>{{else}}{{$engine}}{{end}} <a href="{{if .Link}}{{.Link}}{{else}}/users/{{.Username}}{{end}}" class="text-gray-500 hover:text-gray-900 hover:underline dark:hover:text-gray-50">{{stripSuspendedPrefix .Username}}</a>{{if .HasErrors}}<span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset bg-red-50 text-red-900 ring-red-600/20 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20">{{.Errors}}</span>{{end}}</span>
-                        <span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-500">{{if .Queries}}{{.Queries}} · {{end}}{{.Size}}</span>
-                    </div>
-                    {{if .Share}}
-                    <div class="mt-1 flex w-full items-center" role="img" aria-label="{{.Share}}% of queries">
-                        <div class="relative flex h-2 w-full items-center rounded-full bg-blue-200 dark:bg-blue-500/30">
-                            <div class="h-full flex-col rounded-full bg-blue-500 dark:bg-blue-500" style="width: {{.Share}}%;"></div>
-                        </div>
-                    </div>
-                    {{end}}
-                </li>
-                {{end}}
-            </ul>
-        </div>
-    </div>
-    {{end}}
-
-    {{with $.WAF}}
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
-
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Web firewall</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">{{.BlockedLabel}} blocked that day: the rules that caught the most, the websites attacked the most and the addresses behind it (the visitor's real IP, not Cloudflare's).</p>
-        </div>
-        <div class="sm-cols lg:col-span-2 space-y-6" id="summary-waf">
-            {{if .Rules}}
-            <div>
-                <h3 class="text-xs font-medium text-gray-500 dark:text-gray-500">Top rules</h3>
-                <ul role="list" class="mt-2 space-y-1.5">
-                    {{range .Rules}}<li class="flex items-center justify-between gap-2 text-sm"><span class="min-w-0 truncate text-gray-900 dark:text-gray-50" title="{{.Msg}}">{{.Msg}} <span class="font-mono text-xs text-gray-400 dark:text-gray-600">{{.ID}}</span></span><span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-500">{{.CountLabel}}</span></li>{{end}}
-                </ul>
-            </div>
-            {{end}}
-            {{if .Domains}}
-            <div>
-                <h3 class="text-xs font-medium text-gray-500 dark:text-gray-500">Most attacked websites</h3>
-                <ul role="list" class="mt-2 space-y-1.5">
-                    {{range .Domains}}<li class="flex items-center justify-between gap-2 text-sm"><span class="flex min-w-0 items-center gap-2 truncate text-gray-900 dark:text-gray-50">{{if .Favicon}}<img class="size-4 shrink-0 rounded-full" src="{{.Favicon}}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">{{end}}<span class="truncate">{{.Name}}</span>{{if .Username}} <a href="{{.Link}}" class="text-gray-500 hover:text-gray-900 hover:underline dark:hover:text-gray-50">{{stripSuspendedPrefix .Username}}</a>{{end}}{{if .Server}} <span class="text-xs text-gray-400 dark:text-gray-600">{{.Server}}</span>{{end}}</span><span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-500">{{.CountLabel}}</span></li>{{end}}
-                </ul>
-            </div>
-            {{end}}
-            {{if .IPs}}
-            <div>
-                <h3 class="text-xs font-medium text-gray-500 dark:text-gray-500">Top blocked addresses</h3>
-                <ul role="list" class="mt-2 space-y-1.5">
-                    {{range .IPs}}<li class="flex items-center justify-between gap-2 text-sm"><span class="min-w-0 truncate font-mono text-gray-900 dark:text-gray-50">{{.IP}}{{if .Country}} <span class="font-sans text-xs text-gray-500 dark:text-gray-500">{{.Country}}</span>{{end}}{{if gt .Domains 1}} <span class="font-sans text-xs text-gray-500 dark:text-gray-500">on {{.Domains}} websites</span>{{end}}</span><span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-500">{{.CountLabel}}</span></li>{{end}}
-                </ul>
-            </div>
-            {{end}}
-        </div>
-    </div>
-    {{end}}
-
-    {{with $.SummaryDays}}{{template "summary_day_sections" .}}{{end}}
-</div>
-</div>
+{{with $.View}}{{template "summary_view" .}}{{end}}
 {{else}}{{if and .Nav .Nav.Picked}}
 <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Daily summary</h1>
     <p class="text-sm text-gray-500 dark:text-gray-500">No account has a summary for {{.Nav.Label}}. Pick another day at the top right.</p>
 </div>
-{{with .SummaryDays}}<div class="p-4 sm:p-6 lg:p-8"><div class="sm-grid">{{template "summary_day_sections" .}}</div></div>{{end}}
+{{if .SummaryDays}}{{with .View}}{{template "summary_view" .}}{{end}}{{end}}
 {{else}}
 <div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
     <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">Daily summary</h1>
@@ -283,242 +80,84 @@
     {{template "chrome_after_main" .}}
     </div>
 </div>
-{{if .Traffic}}<script src="{{asset "/static/dist/js/charts.js"}}"></script><script src="{{asset "/static/dist/js/traffic-graph.js"}}"></script>{{end}}
+{{if .View}}<script src="{{asset "/static/dist/js/charts.js"}}"></script><script src="{{asset "/static/dist/js/summary.js"}}"></script>{{end}}
 {{template "chrome_scripts_bottom" .}}
 </body>
 </html>
 
-{{define "summary_day_sections"}}{{$multi := gt (len .) 1}}
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+{{define "summary_arrow"}}<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>{{end}}
 
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Server health</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">Peaks from the 5 minute checks and the alerts raised that day{{if $multi}}, for every server in the cluster{{else}}{{with index . 0}} on {{.Name}}{{end}}{{end}}.</p>
+{{define "summary_server"}}<span class="srv">{{if .Color}}<span class="{{.Color}}" aria-hidden="true"></span>{{end}}{{.Server}}</span>{{end}}
+
+{{define "summary_fact"}}<span>{{.Name}}</span><b>{{with .Tone}}<i class="dot {{.}}" aria-hidden="true"></i>{{end}}{{.Value}}</b><small>{{.Text}}</small>{{end}}
+
+{{define "summary_facts"}}<div class="qu">{{range .}}{{if .Link}}<a href="{{.Link}}">{{template "summary_fact" .}}</a>{{else}}<div>{{template "summary_fact" .}}</div>{{end}}{{end}}</div>{{end}}
+
+{{define "summary_view"}}
+<div class="ds">
+    {{if .Meters}}
+    <section class="mo" id="traffic">
+        <div class="mo-h"><div><h2>{{.Title}}</h2><p>{{.Text}}</p></div></div>
+        <div class="mt" role="tablist" aria-label="Numbers of that day" aria-orientation="vertical">
+            {{range $i, $m := .Meters}}<button type="button" role="tab" id="{{.Key}}-tab" aria-controls="{{.Key}}" aria-selected="{{if $i}}false{{else}}true{{end}}"{{if $i}} tabindex="-1"{{end}}><span>{{.Name}}</span><b>{{.Value}}</b><small>{{if .Usual}}<i class="dot {{.Tone}}" aria-hidden="true"></i>{{end}}{{.Word}}</small></button>{{end}}
         </div>
-        <div class="lg:col-span-2 space-y-6">
-            {{range .}}
-            <div class="space-y-3">
-                {{if $multi}}<h3 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-50"><span class="inline-block size-2.5 rounded-xs {{.Color}}" aria-hidden="true"></span>{{.Name}}</h3>{{end}}
-                {{with .Day.Health}}
-                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {{template "summary_ring" (dict "Icon" "load" "Label" "Peak load" "Pct" .LoadPct "Value" .PeakLoad "Sub" (printf "at %s, %d cores" .PeakLoadAt .Cores))}}
-                    {{template "summary_ring" (dict "Icon" "cpu" "Label" "Peak CPU" "Pct" .PeakCPU "Value" (printf "%d%%" .PeakCPU) "Sub" (printf "at %s" .PeakCPUAt))}}
-                    {{template "summary_ring" (dict "Icon" "ram" "Label" "Peak memory" "Pct" .PeakRAM "Value" (printf "%d%%" .PeakRAM) "Sub" (printf "at %s" .PeakRAMAt))}}
-                    {{template "summary_ring" (dict "Icon" "disk" "Label" "Disk" "Pct" .Disk "Value" (printf "%d%%" .Disk) "Sub" (or (and .FailedRuns (printf "%d of %d checks failed" .FailedRuns .Runs)) (printf "all %d checks passed" .Runs)))}}
+        <div>
+            {{range $i, $m := .Meters}}
+            <div class="mc" id="{{.Key}}" role="tabpanel" aria-labelledby="{{.Key}}-tab"{{if $i}} hidden{{end}}>
+                <div class="mc-t"><span>{{.Name}}, last 30 days</span><span>{{or .Usual "The usual range comes after a week"}}</span></div>
+                <div class="d30">{{if .Usual}}<span class="bnd" style="bottom:{{.BandFrom}}%;height:{{.BandHeight}}%"></span>{{end}}
+                    {{range .Bars}}{{if .Empty}}<span class="no"></span>{{else}}<a href="{{.Link}}" class="{{if .Current}}{{$m.Tone}}{{if .Left}} lft{{end}}{{else if .After}}aft{{end}}"{{if .Current}} aria-current="date"{{end}} data-v="{{.Value}}" style="--v:{{.Height}}" data-tip="{{.Label}}|{{$m.Name}}|{{.Value}}" aria-label="{{.Label}}, {{.Value}}"><i style="height:{{.Height}}%"></i></a>{{end}}{{end}}
                 </div>
-                {{end}}
-                {{if .Day.Problems}}
-                <ul role="list" class="divide-y divide-gray-200 rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-                    {{range .Day.Problems}}
-                    <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                        <span class="flex min-w-0 items-center gap-2"><span class="size-2 shrink-0 rounded-full {{if eq .Severity "critical"}}bg-red-500{{else}}bg-yellow-500{{end}}" aria-hidden="true"></span><span class="min-w-0"><span class="block truncate text-gray-900 dark:text-gray-50" title="{{.Title}}">{{.Title}}</span>{{if .IPs}}<span class="block [overflow-wrap:anywhere] font-mono text-xs text-gray-500 dark:text-gray-500">{{join .IPs ", "}}</span>{{end}}</span>{{if .Resolved}}<span class="shrink-0 text-xs text-gray-500 dark:text-gray-500">resolved</span>{{end}}</span>
-                        <span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{if gt .Count 1}}{{.Count}}× {{end}}{{if .First}}from {{.First}}{{end}}</span>
-                    </li>
-                    {{end}}
-                </ul>
-                {{if .Day.MoreProblems}}<p class="text-xs text-gray-500 dark:text-gray-500">and {{.Day.MoreProblems}} more</p>{{end}}
-                {{else}}
-                <p class="text-sm text-gray-500 dark:text-gray-500">No warnings or critical alerts that day.</p>
-                {{end}}
+                <div class="dts" aria-hidden="true">{{range .Bars}}<span>{{if .Current}}<b>{{.Axis}}</b>{{else}}{{.Axis}}{{end}}</span>{{end}}</div>
+                <p class="mc-n">{{.Note}}</p>
             </div>
             {{end}}
-            <p class="text-sm"><a href="/notifications" class="text-blue-500 hover:underline hover:underline-offset-4">See all notifications</a></p>
         </div>
-    </div>
-
-    {{$panelErrors := false}}{{range .}}{{if .Day.PanelErrors}}{{$panelErrors = true}}{{end}}{{end}}
-    {{if $panelErrors}}
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
-
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Panel errors</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">OpenPanel pages and API calls that failed with a 5xx error that day, and who ran into them. A * stands for a domain, file or id.</p>
-        </div>
-        <div class="lg:col-span-2 space-y-6" id="summary-panel-errors">
-            {{range .}}{{$sd := .}}{{with .Day.PanelErrors}}
-            <div class="space-y-3">
-                {{if $multi}}<h3 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-50"><span class="inline-block size-2.5 rounded-xs {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</h3>{{end}}
-                <p class="text-sm text-gray-900 dark:text-gray-50">{{.TotalLabel}}.</p>
-                <ul role="list" class="divide-y divide-gray-200 rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-                    {{range .Pages}}
-                    <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                        <span class="min-w-0"><span class="block truncate font-mono text-xs text-gray-900 dark:text-gray-50" title="{{.Method}} {{.Path}}">{{.Method}} {{.Path}}</span>{{if .Users}}<span class="block truncate text-xs text-gray-500 dark:text-gray-500">{{.UsersLabel}}</span>{{end}}</span>
-                        <span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">{{.Status}} · {{.CountLabel}}× · last at {{.Last}}</span>
-                    </li>
-                    {{end}}
-                </ul>
-                {{if .MorePages}}<p class="text-xs text-gray-500 dark:text-gray-500">and {{.MorePages}} more</p>{{end}}
-                <p class="text-sm"><a href="{{.Link}}" class="text-blue-500 hover:underline hover:underline-offset-4">Open the OpenPanel error log</a></p>
-            </div>
-            {{end}}{{end}}
-        </div>
-    </div>
+    </section>
     {{end}}
 
-    {{$backup := false}}{{range .}}{{if .Day.Backup}}{{$backup = true}}{{end}}{{end}}
-    {{if $backup}}
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
-
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Backups</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">The account backups you configured centrally, from that day's run.</p>
-        </div>
-        <div class="lg:col-span-2 space-y-6">
-            {{range .}}{{$sd := .}}{{with .Day.Backup}}
-            <div class="space-y-3">
-                {{if $multi}}<h3 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-50"><span class="inline-block size-2.5 rounded-xs {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</h3>{{end}}
-                <p class="flex items-start gap-2 text-sm text-gray-900 dark:text-gray-50"><span class="mt-1.5 size-2 shrink-0 rounded-full {{if eq .Tone "ok"}}bg-emerald-500{{else if eq .Tone "warn"}}bg-yellow-500{{else}}bg-red-500{{end}}" aria-hidden="true"></span><span>{{.Status}} <span class="text-gray-500 dark:text-gray-500">{{.Schedule}} schedule.</span></span></p>
-                {{if .Ran}}
-                <dl class="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
-                    <div><dt class="text-sm text-gray-500 dark:text-gray-500">Started</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.Started}}</dd></div>
-                    <div><dt class="text-sm text-gray-500 dark:text-gray-500">Took</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{or .Duration "-"}}</dd></div>
-                    <div><dt class="text-sm text-gray-500 dark:text-gray-500">Accounts</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.Done}}<span class="text-sm font-normal text-gray-500"> / {{.Accounts}}</span></dd></div>
-                    <div><dt class="text-sm text-gray-500 dark:text-gray-500">Size</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{or .Size "-"}}</dd></div>
-                </dl>
-                {{if or .Contents .Excluded .SelfManaged}}<p class="text-sm text-gray-500 dark:text-gray-500">{{with .Contents}}Backed up {{.}}.{{end}}{{if .Excluded}} {{.Excluded}} excluded with backup.off.{{end}}{{if .SelfManaged}} {{.SelfManaged}} run their own backups.{{end}}</p>{{end}}
-                {{if or .Failed .Locked}}
-                <ul role="list" class="divide-y divide-gray-200 rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-                    {{range .Failed}}
-                    <li class="flex items-start justify-between gap-3 px-3 py-2 text-sm">
-                        <span class="flex min-w-0 items-start gap-2"><span class="mt-1.5 size-2 shrink-0 rounded-full bg-red-500" aria-hidden="true"></span><span class="min-w-0"><span class="block text-gray-900 dark:text-gray-50">{{stripSuspendedPrefix .Username}}</span>{{if .Error}}<span class="block break-words text-xs text-gray-500 dark:text-gray-500">{{.Error}}</span>{{end}}</span></span>
-                        <span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-500">failed{{if ne .Duration "0s"}} after {{.Duration}}{{end}}</span>
-                    </li>
-                    {{end}}
-                    {{range .Locked}}
-                    <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                        <span class="flex min-w-0 items-center gap-2"><span class="size-2 shrink-0 rounded-full bg-yellow-500" aria-hidden="true"></span><span class="truncate text-gray-900 dark:text-gray-50">{{stripSuspendedPrefix .}}</span></span>
-                        <span class="shrink-0 text-xs text-gray-500 dark:text-gray-500">skipped, already running</span>
-                    </li>
-                    {{end}}
-                </ul>
-                {{end}}
-                {{if .Largest}}
-                <table class="w-full text-sm">
-                    <thead><tr class="border-b border-gray-200 text-left text-xs text-gray-500 dark:border-gray-800 dark:text-gray-500"><th scope="col" class="py-2 pr-4 font-medium">Largest backups</th><th scope="col" class="py-2 pr-4 text-right font-medium">Took</th><th scope="col" class="py-2 text-right font-medium">Size</th></tr></thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-                    {{range .Largest}}
-                    <tr class="tabular-nums text-gray-900 dark:text-gray-50"><td class="py-2 pr-4">{{stripSuspendedPrefix .Username}}</td><td class="py-2 pr-4 text-right text-gray-500 dark:text-gray-500">{{.Duration}}</td><td class="py-2 text-right">{{or .Size "-"}}</td></tr>
-                    {{end}}
-                    </tbody>
-                </table>
-                {{end}}
-                {{end}}
-                <p class="text-sm"><a href="{{.Link}}" class="text-blue-500 hover:underline hover:underline-offset-4">See the backup log</a></p>
-            </div>
-            {{end}}{{end}}
-        </div>
-    </div>
+    {{if .Jobs}}
+    <section class="sec" id="to-fix" x-data="{ all: false }">
+        <h2>{{.JobsTitle}}</h2>
+        <ul class="td">
+            {{range $i, $j := .Jobs}}<li{{if ge $i 9}} x-show="all" x-cloak{{end}}><h3><span class="dot {{.Tone}}" aria-hidden="true"></span>{{.Title}}</h3>{{if .Server}}{{template "summary_server" .}}{{end}}<p>{{.Text}}</p>{{if .Link}}<a class="go" href="{{.Link}}">{{.LinkText}}{{template "summary_arrow"}}</a>{{end}}</li>{{end}}
+        </ul>
+        {{if or (gt (len .Jobs) 9) .OtherAlerts}}<p class="td-m">{{if gt (len .Jobs) 9}}<button type="button" class="go" @click="all = !all" :aria-expanded="all"><span x-show="!all">Show all {{len .Jobs}}</span><span x-show="all" x-cloak>Show fewer</span></button>{{end}}{{if .OtherAlerts}}{{template "summary_others" .}}{{end}}</p>{{end}}
+    </section>
+    {{else if .OtherAlerts}}<p class="td-m">{{template "summary_others" .}}</p>
     {{end}}
 
-    {{$mail := false}}{{range .}}{{if or .Day.Mail .Day.RBL}}{{$mail = true}}{{end}}{{end}}
-    {{if $mail}}
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+    {{if .Servers}}
+    <section class="sec">
+        <h2>The servers</h2>
+        {{range .Servers}}<div class="sv"><h3><span class="{{.Color}}" aria-hidden="true"></span>{{if .Link}}<a href="{{.Link}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</h3>{{template "summary_facts" .Facts}}</div>{{end}}
+    </section>
+    {{end}}
 
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Mail</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">From each mail server's summary report for that day. Deferrals count delivery retries, not messages. When the server sends its own mail, its IP is checked on mail blocklists once a day.</p>
-        </div>
-        <div class="lg:col-span-2 overflow-x-auto">
-            {{$anyMail := false}}{{range .}}{{if .Day.Mail}}{{$anyMail = true}}{{end}}{{end}}
-            {{if $anyMail}}
-            <table class="w-full text-sm">
-                <thead><tr class="border-b border-gray-200 text-left text-xs text-gray-500 dark:border-gray-800 dark:text-gray-500">
-                    {{if $multi}}<th scope="col" class="py-2 pr-4 font-medium">Server</th>{{end}}
-                    <th scope="col" class="py-2 pr-4 text-right font-medium">Received</th><th scope="col" class="py-2 pr-4 text-right font-medium">Delivered</th><th scope="col" class="py-2 pr-4 text-right font-medium">Deferrals</th><th scope="col" class="py-2 pr-4 text-right font-medium">Bounced</th><th scope="col" class="py-2 pr-4 text-right font-medium">Rejected</th><th scope="col" class="py-2 text-right font-medium"><span class="sr-only">Report</span></th>
-                </tr></thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-                {{range .}}{{$sd := .}}{{if .Day.Mail}}{{with .Day.Mail}}
-                <tr class="tabular-nums text-gray-900 dark:text-gray-50">
-                    {{if $multi}}<td class="py-2 pr-4 whitespace-nowrap font-medium"><span class="mr-1.5 inline-block size-2.5 rounded-xs align-middle {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</td>{{end}}
-                    <td class="py-2 pr-4 text-right">{{.Received}}</td><td class="py-2 pr-4 text-right">{{.Delivered}}</td><td class="py-2 pr-4 text-right">{{.Deferred}}</td>
-                    <td class="py-2 pr-4 text-right {{if ge .BouncePct 20}}font-semibold text-yellow-700 dark:text-yellow-500{{end}}">{{.Bounced}} <span class="text-xs font-normal text-gray-500">({{.BouncePct}}%)</span></td>
-                    <td class="py-2 pr-4 text-right">{{.Rejected}}</td>
-                    <td class="py-2 text-right whitespace-nowrap"><a href="{{$sd.MailLink}}" target="_blank" class="text-blue-500 hover:underline hover:underline-offset-4">Report</a></td>
-                </tr>
-                {{end}}{{end}}{{end}}
-                </tbody>
-            </table>
+    {{if .Facts}}
+    <section class="sec">
+        <h2>The rest of the day</h2>
+        {{template "summary_facts" .Facts}}
+    </section>
+    {{end}}
+
+    {{if .Sites}}
+    <section class="sec">
+        <h2>Busiest websites</h2>
+        <ul class="st">
+            {{range .Sites}}
+            <li><div>{{if .Link}}<a class="go" href="{{.Link}}">{{.Name}}</a>{{else}}<b>{{.Name}}</b>{{end}}<small>{{if .UserLink}}<a href="{{.UserLink}}">{{.Username}}</a>{{else}}{{.Username}}{{end}}{{if .Server}}{{template "summary_server" .}}{{end}}</small></div>
+                <div class="h24" aria-hidden="true">{{range .Hours}}<span data-tip="{{.Tip}}"><i style="height:{{.Height}}%">{{if .Bad}}<u style="height:{{.Bad}}%"></u>{{end}}</i></span>{{end}}</div>
+                <span class="n">{{.Requests}}</span><span class="e{{if .ManyErrors}} bad{{end}}">{{if .ErrorsLink}}<a href="{{.ErrorsLink}}">{{.Errors}}</a>{{else}}{{.Errors}}{{end}}</span></li>
             {{end}}
-            {{$anyRBL := false}}{{range .}}{{if .Day.RBL}}{{$anyRBL = true}}{{end}}{{end}}
-            {{if $anyRBL}}
-            <h3 class="{{if $anyMail}}mt-6 {{end}}text-xs font-medium text-gray-500 dark:text-gray-500">Blocklists</h3>
-            <ul role="list" class="mt-1 divide-y divide-gray-200 text-sm dark:divide-gray-800">
-                {{range .}}{{$sd := .}}{{with .Day.RBL}}
-                <li class="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-2 text-gray-900 dark:text-gray-50">
-                    {{if $multi}}<span class="whitespace-nowrap font-medium"><span class="mr-1.5 inline-block size-2.5 rounded-xs align-middle {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</span>{{end}}
-                    <span class="font-mono text-xs text-gray-500">{{.IP}}</span>
-                    {{if .Listed}}
-                    <span class="font-semibold text-red-600 dark:text-red-500">listed on {{len .Listed}} of {{.Answered}}:</span>
-                    <span>{{range $i, $l := .Listed}}{{if $i}}, {{end}}{{$l.Zone}}{{end}}</span>
-                    <a href="https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3a{{.IP}}" target="_blank" rel="noopener noreferrer" class="text-blue-500 hover:underline hover:underline-offset-4">Look up</a>
-                    {{else}}
-                    <span class="text-emerald-700 dark:text-emerald-500">not listed on any of {{.Answered}} lists</span>
-                    {{end}}
-                    {{if .Refused}}<span class="w-full text-xs text-gray-500">{{range $i, $z := .Refused}}{{if $i}}, {{end}}{{$z}}{{end}} could not be checked, it refuses or doesn't answer queries from this server.</span>{{end}}
-                </li>
-                {{end}}{{end}}
-            </ul>
-            {{end}}
-        </div>
-    </div>
+        </ul>
+    </section>
     {{end}}
-
-    {{$usage := false}}{{range .}}{{if .Day.Usage}}{{$usage = true}}{{end}}{{end}}
-    {{if $usage}}
-    <div class="my-8 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
-
-    <div class="sm-sec sm-wide grid grid-cols-1 gap-x-14 gap-y-8 lg:grid-cols-3">
-        <div>
-            <h2 id="module-usage" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Module usage</h2>
-            <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">What users opened in their panel that day. Your own visits with Login as user aren't counted.</p>
-        </div>
-        <div class="lg:col-span-2 space-y-6">
-            {{range .}}{{$sd := .}}{{with .Day.Usage}}
-            <div class="space-y-3">
-                {{if $multi}}<h3 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-50"><span class="inline-block size-2.5 rounded-xs {{$sd.Color}}" aria-hidden="true"></span>{{$sd.Name}}</h3>{{end}}
-                <p class="text-sm text-gray-900 dark:text-gray-50">{{.Active}} {{if eq .Active 1}}user was{{else}}users were{{end}} active{{if .OptedOut}}<span class="text-gray-500 dark:text-gray-500">, {{.OptedOut}} opted out</span>{{end}}.</p>
-                {{if .Features}}
-                <table class="w-full text-sm">
-                    <thead><tr class="border-b border-gray-200 text-left text-xs text-gray-500 dark:border-gray-800 dark:text-gray-500">
-                        <th scope="col" class="py-2 pr-4 font-medium">Module</th><th scope="col" class="py-2 pr-4 text-right font-medium">Users</th><th scope="col" class="py-2 text-right font-medium">Changes made</th>
-                    </tr></thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
-                        {{range .Features}}<tr class="tabular-nums text-gray-900 dark:text-gray-50"><td class="py-2 pr-4">{{.Title}}</td><td class="py-2 pr-4 text-right">{{.Users}}</td><td class="py-2 text-right">{{.Writes}}</td></tr>
-                        {{end}}
-                    </tbody>
-                </table>
-                {{end}}
-                {{if .Failing}}<p class="text-xs text-yellow-700 dark:text-yellow-500">Failed requests: {{range $i, $f := .Failing}}{{if $i}}, {{end}}{{$f.Title}} ({{$f.Errors}}){{end}}.</p>{{end}}
-            </div>
-            {{end}}{{end}}
-        </div>
-    </div>
-    {{end}}
+</div>
 {{end}}
 
-{{/* the user panel dashboard's usage icons (remix icon), dashboard-3 for load which the panel doesn't show */}}
-{{define "usage_icon"}}{{if eq . "load"}}M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2ZM12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4ZM15.8329 7.33748C16.0697 7.17128 16.3916 7.19926 16.5962 7.40381C16.8002 7.60784 16.8267 7.92955 16.6587 8.16418C14.479 11.2095 13.2796 12.8417 13.0607 13.0607C12.4749 13.6464 11.5251 13.6464 10.9393 13.0607C10.3536 12.4749 10.3536 11.5251 10.9393 10.9393C11.3126 10.5661 12.9438 9.36549 15.8329 7.33748ZM17.5 11C18.0523 11 18.5 11.4477 18.5 12C18.5 12.5523 18.0523 13 17.5 13C16.9477 13 16.5 12.5523 16.5 12C16.5 11.4477 16.9477 11 17.5 11ZM6.5 11C7.05228 11 7.5 11.4477 7.5 12C7.5 12.5523 7.05228 13 6.5 13C5.94772 13 5.5 12.5523 5.5 12C5.5 11.4477 5.94772 11 6.5 11ZM8.81802 7.40381C9.20854 7.79433 9.20854 8.4275 8.81802 8.81802C8.4275 9.20854 7.79433 9.20854 7.40381 8.81802C7.01328 8.4275 7.01328 7.79433 7.40381 7.40381C7.79433 7.01328 8.4275 7.01328 8.81802 7.40381ZM12 5.5C12.5523 5.5 13 5.94772 13 6.5C13 7.05228 12.5523 7.5 12 7.5C11.4477 7.5 11 7.05228 11 6.5C11 5.94772 11.4477 5.5 12 5.5Z{{else if eq . "cpu"}}M6 18H18V6H6V18ZM14 20H10V22H8V20H5C4.44772 20 4 19.5523 4 19V16H2V14H4V10H2V8H4V5C4 4.44772 4.44772 4 5 4H8V2H10V4H14V2H16V4H19C19.5523 4 20 4.44772 20 5V8H22V10H20V14H22V16H20V19C20 19.5523 19.5523 20 19 20H16V22H14V20ZM8 8H16V16H8V8Z{{else if eq . "ram"}}M3 7H21V17H19V15H17V17H15V15H13V17H11V15H9V17H7V15H5V17H3V7ZM2 5C1.44772 5 1 5.44772 1 6V18C1 18.5523 1.44772 19 2 19H22C22.5523 19 23 18.5523 23 18V6C23 5.44772 22.5523 5 22 5H2ZM11 9H5V12H11V9ZM13 9H19V12H13V9Z{{else}}M4.50772 2.87597C4.57028 2.37554 4.99568 2 5.5 2H18.5C19.0043 2 19.4297 2.37554 19.4923 2.87597L20.9923 14.876C20.9974 14.9171 21 14.9585 21 15V21C21 21.5523 20.5523 22 20 22H4C3.44772 22 3 21.5523 3 21V15C3 14.9585 3.00258 14.9171 3.00772 14.876L4.50772 2.87597ZM6.38278 4L5.13278 14H18.8672L17.6172 4H6.38278ZM19 16H5V20H19V16ZM15 17H17V19H15V17ZM13 17H11V19H13V17Z{{end}}{{end}}
+{{define "summary_others"}}{{.OtherAlerts}} {{if eq .OtherAlerts 1}}more alert{{else}}more alerts{{end}} that day.{{with .OtherAlertsLink}} <a class="go" href="{{.}}">Notifications</a>{{end}}{{end}}
 
-{{/* the usage ring from the user panel's dashboard: blue, yellow from 70%, red from 90% */}}
-{{define "summary_ring"}}<div class="flex min-w-0 items-center gap-3 rounded-md bg-gray-50 p-2.5 dark:bg-gray-900">
-    <span class="relative inline-grid size-12 shrink-0 place-items-center">
-        <svg viewBox="0 0 36 36" class="size-12 -rotate-90" aria-hidden="true">
-            <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-800"></circle>
-            <circle cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.5" stroke-dasharray="{{.Pct}} 100" class="{{if ge .Pct 90}}stroke-red-500{{else if ge .Pct 70}}stroke-yellow-500{{else}}stroke-blue-500{{end}}"></circle>
-        </svg>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="absolute size-5 text-gray-500 dark:text-gray-400" aria-hidden="true"><path d="{{template "usage_icon" .Icon}}"/></svg>
-    </span>
-    <span class="min-w-0 flex-1">
-        <span class="flex items-baseline justify-between gap-3 text-sm"><span class="text-gray-600 dark:text-gray-400">{{.Label}}</span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-50">{{.Value}}</span></span>
-        <span class="mt-0.5 block truncate text-xs tabular-nums text-gray-500">{{if eq .Icon "load"}}{{.Pct}}% of the cores, {{end}}{{.Sub}}</span>
-    </span>
-</div>{{end}}
-
-{{/* the summary's day picker at the right of the tab bar, same look as the user panel's activity date filter but one day at a time, only days with a saved summary can be picked */}}
 {{define "summary_day_picker"}}
 <style>
 .dr { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; --dr-border: var(--color-gray-200); --dr-bg: var(--color-white); --dr-bg-hover: var(--color-gray-50); --dr-text: var(--color-gray-900); --dr-muted: var(--color-gray-500); --dr-accent: var(--color-blue-500); --dr-accent-text: var(--color-on-accent); --dr-range: var(--color-blue-50); --dr-range-text: var(--color-blue-900); --dr-shadow: 0 1px 2px rgb(0 0 0 / 0.05); --dr-pop-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.25), 0 4px 6px -4px rgb(0 0 0 / 0.1); }

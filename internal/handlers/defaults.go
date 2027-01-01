@@ -13,8 +13,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -350,6 +350,7 @@ type defaultsGroupView struct {
 	IsPHPFPM bool
 	Version  string
 	Status   *phpVersionStatus
+	Support  phpSupport
 	Rows     []defaultsFieldView
 }
 
@@ -384,7 +385,7 @@ func buildDefaultsFields(prefix string, items map[string]interface{}, isPHPFPM b
 }
 
 // buildPHPFPMGroups groups PHP-FPM settings by version, newest first.
-func buildPHPFPMGroups(phpFPM map[string]interface{}, phpVersionsData map[string]phpVersionStatus) []defaultsGroupView {
+func buildPHPFPMGroups(phpFPM map[string]interface{}, phpVersionsData map[string]phpVersionStatus, ours map[string]bool) []defaultsGroupView {
 	versions := make([]string, 0, len(phpFPM))
 	for v := range phpFPM {
 		versions = append(versions, v)
@@ -401,7 +402,7 @@ func buildPHPFPMGroups(phpFPM map[string]interface{}, phpVersionsData map[string
 			status = &s
 		}
 		groups = append(groups, defaultsGroupView{
-			Name: v, IsPHPFPM: true, Version: v, Status: status,
+			Name: v, IsPHPFPM: true, Version: v, Status: status, Support: phpSupportOf(v, phpVersionsData, ours[v], time.Now()),
 			Rows: buildDefaultsFields(prefix, items, true),
 		})
 	}
@@ -429,7 +430,7 @@ func buildOtherDefaultsGroups(defaults map[string]map[string]interface{}) []defa
 }
 
 // buildPHPVersionOptions builds the option labels up front, versions come from phpIniDir so a new PHP shows up once its ini exists, newest first
-func buildPHPVersionOptions(current string, phpVersionsData map[string]phpVersionStatus) []phpVersionOption {
+func buildPHPVersionOptions(current string, phpVersionsData map[string]phpVersionStatus, ours map[string]bool) []phpVersionOption {
 	versionList, err := discoverPHPVersions(phpIniDir)
 	if err != nil {
 		versionList = nil
@@ -438,8 +439,8 @@ func buildPHPVersionOptions(current string, phpVersionsData map[string]phpVersio
 	for i := len(versionList) - 1; i >= 0; i-- {
 		v := versionList[i]
 		label := v
-		if status, ok := phpVersionsData[v]; ok {
-			label += " (" + status.StatusLabel + ")"
+		if s := phpSupportOf(v, phpVersionsData, ours[v], time.Now()); s.Label != "" {
+			label += " (" + s.Label + ")"
 		}
 		selected := current == v
 		if selected {
@@ -728,24 +729,26 @@ func (d *Defaults) ServeDefaults(w http.ResponseWriter, r *http.Request) {
 	}
 	activeJSON, _ := json.Marshal(activeServices)
 	siteTypes := defaultsSiteTypesRun(d.MySQL)
-	phpOptions := buildPHPVersionOptions(phpVersion, phpVersionsData)
+	ourPHP := templatePHPImages(webServer)
+	phpOptions := buildPHPVersionOptions(phpVersion, phpVersionsData, ourPHP)
 	planMins := defaultsPlanMinimumsRun(d.MySQL)
 
 	webtemplates.Render(w, "settings_defaults.html", mergeChrome(map[string]interface{}{
-		"WebServer":            webServer,
-		"Webservers":           userCreateWebserverOptions(),
-		"SQLOptions":           append(slices.Clone(userCreateSQLOptions), perconaOption),
-		"WebserverAdvice":      adviseWebserver(siteTypes),
-		"WordPressSites":       countSitesOfType(siteTypes, "wordpress"),
-		"MySQLType":            mysqlType,
-		"VarnishEnabled":       varnishEnabled,
-		"PHPVersionOptions":    phpOptions,
-		"LatestPHPVersion":     latestPHPOption(phpOptions, phpVersionsData),
-		"PHPSupport":           phpSupportDates(phpVersionsData),
-		"AvailableServices":    availableServices,
+		"WebServer":         webServer,
+		"Webservers":        userCreateWebserverOptions(),
+		"SQLOptions":        append(slices.Clone(userCreateSQLOptions), perconaOption),
+		"WebserverAdvice":   adviseWebserver(siteTypes),
+		"WordPressSites":    countSitesOfType(siteTypes, "wordpress"),
+		"MySQLType":         mysqlType,
+		"VarnishEnabled":    varnishEnabled,
+		"PHPVersionOptions": phpOptions,
+		"LatestPHPVersion":  latestPHPOption(phpOptions, phpVersionsData),
+		"PHPSupport":        phpSupportDates(phpVersionsData),
+		"PHPPatched":        patchedPHPVersions(ourPHP),
+		"AvailableServices": availableServices,
 		// template.JS or the escaper quotes the array again, JSON.parse gives a string and new Set splits it into characters
 		"ActiveServicesJSON": htmltemplate.JS(activeJSON),
-		"PHPFPMGroups":       applyPlanMinimums(buildPHPFPMGroups(phpFPM, phpVersionsData), planMins),
+		"PHPFPMGroups":       applyPlanMinimums(buildPHPFPMGroups(phpFPM, phpVersionsData, ourPHP), planMins),
 		"OtherGroups":        applyPlanMinimums(buildOtherDefaultsGroups(defaults), planMins),
 		"CSRFToken":          csrf.Token(r),
 		"Flashes":            auth.PopFlashes(w, r, d.Sessions),

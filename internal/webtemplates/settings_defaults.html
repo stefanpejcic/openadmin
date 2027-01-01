@@ -260,7 +260,7 @@
 
   {{range .PHPFPMGroups}}
     <div class="df-svc">
-      <div class="df-name"><h3>PHP {{.Version}}</h3>{{with .Status}}<p>{{if .IsEOLVersion}}<i class="is-bad"></i>No fixes since {{.EOLDate}}{{else if or .IsNextVersion .IsFutureVersion}}<i></i>Released {{.ReleaseDate}}{{else if .IsLatestVersion}}<i class="is-good"></i>Supported until {{.ActiveSupportEndDate}}{{else}}<i class="{{if eq .StatusLabel "Supported"}}is-good{{else}}is-old{{end}}"></i>{{.StatusLabel}}{{end}}</p>{{end}}</div>
+      <div class="df-name"><h3>PHP {{.Version}}</h3>{{$st := .Status}}{{with .Support}}{{if .Label}}<p title="{{.Title}}">{{if and $st (or $st.IsNextVersion $st.IsFutureVersion)}}<i></i>Released {{$st.ReleaseDate}}{{else if eq .Level "good"}}<i class="is-good"></i>{{if $st.ActiveSupportEndDate}}Supported until {{$st.ActiveSupportEndDate}}{{else}}{{.Label}}{{end}}{{else if eq .Level "unsupported"}}<i class="is-bad"></i>No security fixes{{if $st}}{{with $st.EOLDate}} since {{.}}{{end}}{{end}}{{else}}<i class="is-old"></i>{{.Label}}{{end}}</p>{{end}}{{end}}</div>
       <div class="lim-fields">{{range .Rows}}{{template "df_field" .}}{{end}}</div>
     </div>
   {{end}}
@@ -293,7 +293,8 @@ const pidStep = (value, way) => String(Math.max(10, (Number(value) || 0) + way *
 </script>
 <script>
 // when a php release stops getting fixes, the server already has the dates
-const phpSupport = {{toJSON .PHPSupport}} || {};
+const phpSupport = {{toJSON .PHPSupport}} || {}, phpPatched = {{toJSON .PHPPatched}} || {};
+const today = () => new Date().toLocaleDateString('en-CA');
 function phpEol(initial) {
     return {
         v: initial, was: initial, level: '', title: '', text: '',
@@ -301,7 +302,8 @@ function phpEol(initial) {
             const d = phpSupport[this.v];
             if (!d) return '';
             const day = new Date(d.eol + 'T00:00:00'), when = day.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-            return day < new Date() ? 'No security fixes since ' + when : 'Security fixes until ' + when;
+            if (d.eol < today() && phpPatched[this.v]) return 'Security fixes by OpenPanel, php.net stopped in ' + when;
+            return d.eol < today() ? 'No security fixes since ' + when : 'Security fixes until ' + when;
         },
         check() {
             this.level = '';
@@ -310,7 +312,11 @@ function phpEol(initial) {
             if (!d) return;
             const now = new Date(), eol = new Date(d.eol + 'T00:00:00'), days = Math.round((eol - now) / 86400000);
             const activeOver = d.support && new Date(d.support + 'T00:00:00') < now;
-            if (days < 0) {
+            if (d.eol < today() && phpPatched[cycle]) {
+                this.level = 'warning';
+                this.title = 'php.net ended support for PHP ' + cycle;
+                this.text = 'OpenPanel adds security fixes to its image since ' + d.eol + ', but a newer version is a better default for new domains.';
+            } else if (d.eol < today()) {
                 this.level = 'error';
                 this.title = 'PHP ' + cycle + ' no longer gets security fixes';
                 this.text = 'Support ended on ' + d.eol + '. New domains would start on an unsupported version, pick a newer one as the default.';

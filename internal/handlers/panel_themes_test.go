@@ -48,10 +48,10 @@ Description: The redesigned user panel.
 	os.WriteFile(filepath.Join(dir, "bare", "readme.txt"), []byte("just text\n"), 0o644)
 
 	themes := listPanelThemes()
-	if len(themes) != 2 {
-		t.Fatalf("expected 2 themes, got %+v", themes)
+	if len(themes) != 3 || themes[1] != builtinPanelTheme {
+		t.Fatalf("expected 2 themes and the built-in one, got %+v", themes)
 	}
-	m := themes[1]
+	m := themes[2]
 	if themes[0].Folder != "bare" || themes[0].Name != "bare" {
 		t.Fatalf("theme without headers should use the folder name: %+v", themes[0])
 	}
@@ -349,5 +349,27 @@ func TestAvailableThemesSkipsBootstrapAndInstalled(t *testing.T) {
 	got := availableThemes(t.Context(), []PanelTheme{{Folder: "modern"}})
 	if len(got) != 1 || got[0].Folder != "minimal" {
 		t.Fatalf("available = %+v, want only minimal", got)
+	}
+}
+
+func TestBuiltInTheme(t *testing.T) {
+	dir := withPanelThemes(t)
+	if !validPanelThemeFolder("graphite") || validPanelThemeFolder("modern") {
+		t.Fatal("graphite needs no folder, the rest do")
+	}
+	if v, ok, _ := validateOpenpanelValue("template", "graphite"); !ok || v != "graphite" {
+		t.Fatal("graphite can be the server theme")
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /shot/{theme}", ServeThemeScreenshot)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/shot/graphite", nil))
+	if w.Code != 200 || w.Header().Get("Content-Type") != "image/jpeg" || w.Body.Len() < 1000 {
+		t.Fatalf("picture: %d %s %d", w.Code, w.Header().Get("Content-Type"), w.Body.Len())
+	}
+	os.MkdirAll(filepath.Join(dir, "graphite"), 0o755)
+	os.WriteFile(filepath.Join(dir, "graphite", "readme.txt"), []byte("Theme Name: Mine\nVersion: 9\n"), 0o644)
+	if got, _ := readPanelTheme("graphite"); got.Name != "Mine" || got.BuiltIn || len(listPanelThemes()) != 1 {
+		t.Fatalf("a folder is used instead of the built-in one: %+v", got)
 	}
 }

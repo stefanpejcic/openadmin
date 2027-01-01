@@ -29,6 +29,7 @@ type NodeHealth struct {
 	Online     bool      `json:"online"`
 	Error      string    `json:"error,omitempty"`
 	Version    string    `json:"version,omitempty"`
+	OS         string    `json:"os,omitempty"`
 	Users      int       `json:"users"`
 	Domains    int       `json:"domains"`
 	Load       float64   `json:"load"`
@@ -50,7 +51,7 @@ var coreServices = []string{"openpanel", "openpanel_mysql", "openpanel_redis", "
 
 func (m *Manager) localHealth() NodeHealth {
 	st := m.State()
-	h := NodeHealth{ID: LocalNode, Name: m.displayName(), Address: m.PublicIP, Online: true, Version: m.Version, CheckedAt: time.Now(), Mode: st.Mode}
+	h := NodeHealth{ID: LocalNode, Name: m.displayName(), Address: m.PublicIP, Online: true, Version: m.Version, OS: localOS(), CheckedAt: time.Now(), Mode: st.Mode}
 	h.License = m.Licensed != nil && m.Licensed()
 	h.Updating = updateRunning()
 	h.Unread = m.localNotifications().Unread
@@ -181,7 +182,16 @@ func (m *Manager) storeHealth(fresh map[string]NodeHealth) map[string]NodeHealth
 	if m.updating == nil {
 		m.updating = map[string]time.Time{}
 	}
+	if m.osSeen == nil {
+		m.osSeen = map[string]string{}
+	}
 	for id, h := range fresh {
+		if h.OS != "" {
+			m.osSeen[id] = h.OS
+		} else {
+			h.OS = m.osSeen[id]
+			fresh[id] = h
+		}
 		since, updating := m.updating[id]
 		updating = updating && time.Since(since) < updateGrace
 		if h.Online {
@@ -217,6 +227,13 @@ func (m *Manager) nodeHealth(id string) (NodeHealth, bool) {
 	return h, ok
 }
 
+// osOf is the system a server had at its last answer, a paused or offline one keeps it
+func (m *Manager) osOf(id string) string {
+	m.healthMu.RLock()
+	defer m.healthMu.RUnlock()
+	return m.osSeen[id]
+}
+
 // Health lists the master first, then every slave from the last poll
 func (m *Manager) Health() []NodeHealth {
 	local := m.localHealth()
@@ -232,7 +249,7 @@ func (m *Manager) Health() []NodeHealth {
 	}()
 	for _, n := range m.State().Nodes {
 		if n.Paused {
-			out = append(out, NodeHealth{ID: n.ID, Name: n.Name, Address: hostOnly(n.URL), Paused: true})
+			out = append(out, NodeHealth{ID: n.ID, Name: n.Name, Address: hostOnly(n.URL), OS: m.osOf(n.ID), Paused: true})
 			continue
 		}
 		if h, ok := m.nodeHealth(n.ID); ok {

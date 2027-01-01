@@ -862,13 +862,21 @@ func TestSecClusterLayer(t *testing.T) {
 
 func TestSecEOLPHPRow(t *testing.T) {
 	status := map[string]phpVersionStatus{"7.4": {IsEOLVersion: true}, "8.0": {IsEOLVersion: true}, "8.4": {}}
-	if _, ok := secEOLPHPRow(nil, status); ok {
+	if _, ok := secEOLPHPRow(nil, status, nil); ok {
 		t.Error("no domains, no row")
 	}
-	if r, _ := secEOLPHPRow(map[string]int{"8.4": 5}, status); r.Status != "ok" || r.Now != "No domain uses an end-of-life PHP version." {
+	if r, _ := secEOLPHPRow(map[string]int{"8.4": 5}, status, nil); r.Status != "ok" || r.Now != "No domain uses an end-of-life PHP version." {
 		t.Errorf("none: %+v", r)
 	}
-	r, _ := secEOLPHPRow(map[string]int{"8.4": 5, "8.0": 1, "7.4": 2}, status)
+	counts := map[string]int{"8.4": 5, "8.0": 1, "7.4": 2}
+	if r, _ := secEOLPHPRow(counts, status, map[string]int{"8.0": 1, "7.4": 2}); r.Now != "3 domains use an end-of-life PHP version. OpenPanel still adds security fixes to the image." {
+		t.Errorf("all patched: %+v", r)
+	}
+	if r, _ := secEOLPHPRow(counts, status, map[string]int{"7.4": 1}); !strings.Contains(r.Now, "2 domains get no security fixes") ||
+		strings.Join(r.ActLines, "|") != "PHP 7.4: 2 domains, 1 with security fixes by OpenPanel|PHP 8.0: 1 domain" {
+		t.Errorf("some patched: %+v", r)
+	}
+	r, _ := secEOLPHPRow(counts, status, nil)
 	if r.Status != "optional" || r.Now != "3 domains use an end-of-life PHP version." ||
 		strings.Join(r.ActLines, "|") != "PHP 7.4: 2 domains|PHP 8.0: 1 domain" || !strings.Contains(string(r.RecHTML), `href="/domains"`) {
 		t.Errorf("eol: %+v", r)

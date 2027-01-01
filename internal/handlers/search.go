@@ -41,7 +41,7 @@ func ResolveSearchJSONFilePath() string {
 
 // uses the external index if there, else the one embedded at build time so binary-only deploys still have search
 func (s *Search) ServeSearchFilter(w http.ResponseWriter, r *http.Request) {
-	const limitResults = 100
+	const limitResults = 200
 
 	raw, err := os.ReadFile(s.JSONFilePath)
 	if err != nil {
@@ -67,6 +67,8 @@ func (s *Search) ServeSearchFilter(w http.ResponseWriter, r *http.Request) {
 			Link string `json:"link"`
 		}
 		bad := json.Unmarshal(e, &entry) != nil
+		// "/domains#add" is a part of the page /domains
+		entry.Link, _, _ = strings.Cut(entry.Link, "#")
 		if allowed != nil {
 			return bad || !allowed[strings.TrimSuffix(entry.Link, "/")] || webtemplates.SuperAdminOnly(entry.Link)
 		}
@@ -149,6 +151,22 @@ func (s *Search) ServeSearchWebsites(w http.ResponseWriter, r *http.Request) {
 	rows := make([][]string, len(names))
 	for i, n := range names {
 		rows[i] = []string{n}
+	}
+	writeJSON(w, rows)
+}
+
+// ServeSearchDomains handles GET /search/domains/{query}, rows are [domain, account]
+func (s *Search) ServeSearchDomains(w http.ResponseWriter, r *http.Request) {
+	rows := [][]string{}
+	query := strings.ToLower(strings.TrimSpace(r.PathValue("query")))
+	// one letter is in every domain
+	if len(query) > 1 && s.MySQL != nil {
+		found, err := paneldb.SearchDomains(s.MySQL, query, actingReseller(r))
+		if err == nil {
+			for _, d := range found {
+				rows = append(rows, []string{d.Name, d.Owner})
+			}
+		}
 	}
 	writeJSON(w, rows)
 }

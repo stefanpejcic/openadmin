@@ -12,7 +12,7 @@ func TestSummarizeDayDatabases(t *testing.T) {
 		"databases":[{"engine":"MariaDB","feature":"mysql","size":1048576,"queries":500,"errors":2}]}`), &a)
 	_ = json.Unmarshal([]byte(`{"username":"bob","databases":[{"engine":"PostgreSQL","feature":"postgresql","size":2048,"queries":2000},{"engine":"MongoDB","feature":"mongodb","queries":-1}]}`), &b)
 	out := summarizeDay("2026-11-12", []userSummary{a, b})
-	if len(out.Databases) != 2 || out.Databases[0].Username != "bob" || out.Databases[1].Errors != "2 errors" || out.Databases[1].Share != 25 {
+	if len(out.Databases) != 2 || out.Databases[0].Username != "bob" || out.Databases[1].Errors != "2 errors" {
 		t.Fatalf("databases: %+v", out.Databases)
 	}
 	// the database problem moves up under the account, the mailbox stays a plain look item

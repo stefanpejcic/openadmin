@@ -19,8 +19,6 @@ import (
 // DiskFoldersPath keeps the last measured sizes, so opening the page doesn't scan the disk
 var DiskFoldersPath = "/var/lib/openpanel/disk_folders.json"
 
-const diskFoldersMaxAge = 24 * time.Hour
-
 // diskFolderList are the folders worth measuring on a server, the biggest ones are shown
 var diskFolderList = []string{"/home", "/root", "/usr", "/opt", "/srv", "/backup", "/backups", "/var/lib", "/var/log", "/var/cache"}
 
@@ -32,6 +30,8 @@ type diskFolder struct {
 type diskFolders struct {
 	MeasuredAt time.Time    `json:"measured_at"`
 	Folders    []diskFolder `json:"folders"`
+	// Images is nil when podman didn't answer
+	Images *unusedImages `json:"images,omitempty"`
 }
 
 var diskFoldersRunning atomic.Bool
@@ -69,10 +69,10 @@ func onRootDisk(path string) bool {
 	return st.Mode&syscall.S_IFMT == syscall.S_IFDIR && st.Dev == root.Dev
 }
 
-func measureDiskFolders() {
+func (d *Dashboard) measureDiskFolders() {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
 	defer cancel()
-	d := diskFolders{Folders: []diskFolder{}}
+	m := diskFolders{Folders: []diskFolder{}}
 	for _, path := range diskFolderList {
 		if !onRootDisk(path) {
 			continue
@@ -85,11 +85,12 @@ func measureDiskFolders() {
 			}
 			continue
 		}
-		d.Folders = append(d.Folders, diskFolder{path, n})
+		m.Folders = append(m.Folders, diskFolder{path, n})
 	}
-	sort.SliceStable(d.Folders, func(i, j int) bool { return d.Folders[i].Bytes > d.Folders[j].Bytes })
-	d.MeasuredAt = time.Now()
-	raw, err := json.Marshal(d)
+	sort.SliceStable(m.Folders, func(i, j int) bool { return m.Folders[i].Bytes > m.Folders[j].Bytes })
+	m.Images = d.measureUnusedImages(ctx)
+	m.MeasuredAt = time.Now()
+	raw, err := json.Marshal(m)
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(DiskFoldersPath), 0o755)
 	}
@@ -101,21 +102,35 @@ func measureDiskFolders() {
 	}
 }
 
-// ServeDiskFolders handles GET /server/resource-usage/folders, sizes older than a day are measured again in the background
+// startDiskMeasure measures in the background, false when it's already running
+func (d *Dashboard) startDiskMeasure() bool {
+	if !diskFoldersRunning.CompareAndSwap(false, true) {
+		return false
+	}
+	go func() {
+		defer diskFoldersRunning.Store(false)
+		d.measureDiskFolders()
+	}()
+	return true
+}
+
+// HandleDiskMeasure handles POST /server/resource-usage/folders, the only way to start a measurement since it reads the whole disk
+func (d *Dashboard) HandleDiskMeasure(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]any{"started": d.startDiskMeasure(), "measuring": true})
+}
+
+// ServeDiskFolders handles GET /server/resource-usage/folders, the sizes of the last measurement
 func (d *Dashboard) ServeDiskFolders(w http.ResponseWriter, r *http.Request) {
 	last := readDiskFolders()
-	if time.Since(last.MeasuredAt) > diskFoldersMaxAge && diskFoldersRunning.CompareAndSwap(false, true) {
-		go func() {
-			defer diskFoldersRunning.Store(false)
-			measureDiskFolders()
-		}()
-	}
-	measured := ""
-	if !last.MeasuredAt.IsZero() {
-		measured = last.MeasuredAt.Format("2006-01-02 15:04")
-	}
 	if last.Folders == nil {
 		last.Folders = []diskFolder{}
 	}
-	writeJSON(w, map[string]any{"folders": last.Folders, "measured_at": measured, "measuring": diskFoldersRunning.Load()})
+	writeJSON(w, map[string]any{"folders": last.Folders, "measured_at": last.when(), "measuring": diskFoldersRunning.Load()})
+}
+
+func (m diskFolders) when() string {
+	if m.MeasuredAt.IsZero() {
+		return ""
+	}
+	return m.MeasuredAt.Local().Format("2006-01-02 15:04")
 }

@@ -1,7 +1,7 @@
 // the search of the sidebar opens in the middle of the screen, with the usual actions before anything is typed
 (function () {
     const root = document.documentElement;
-    const actions = [['/user/new', 'Create an account'], ['/domains/new', 'Add a domain'], ['/plans/new', 'Create a hosting plan'], ['/services', 'Restart a service'], ['/server/resource-usage', 'See what the server is doing'], ['/terminal', 'Open the terminal'], ['/backups/system', 'Back up the server'], ['/settings/updates', 'Update OpenPanel'], ['/user/import', 'Import an account']];
+    const actions = [['/user/new', 'Create an account'], ['/domains#add', 'Add a domain'], ['/plans/new', 'Create a hosting plan'], ['/services', 'Restart a service'], ['/server/resource-usage', 'See what the server is doing'], ['/terminal', 'Open the terminal'], ['/backups/system', 'Back up the server'], ['/settings/updates', 'Update OpenPanel'], ['/user/import', 'Import an account']];
     try { localStorage.removeItem('recent_pages'); localStorage.removeItem('show_recent_links'); } catch { /* storage is off */ }
     let box, input, home, back, pages;
     const open = () => root.classList.contains('op-pal');

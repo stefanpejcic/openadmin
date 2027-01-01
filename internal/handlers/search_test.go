@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -44,6 +45,7 @@ func newSearchTestServer(t *testing.T, s *Search, role string) (*httptest.Server
 	mux.HandleFunc("GET /search/pages", s.ServeSearchFilter)
 	mux.HandleFunc("GET /search/websites", s.ServeSearchWebsites)
 	mux.HandleFunc("GET /search/websites/{site_name}", s.ServeSearchWebsites)
+	mux.HandleFunc("GET /search/domains/{query}", s.ServeSearchDomains)
 	mux.HandleFunc("GET /search/users", s.ServeSearchUsers)
 	mux.HandleFunc("GET /search/users/{username}", s.ServeSearchUsers)
 	mux.HandleFunc("GET /domains/{domain_name...}", s.ServeDomainOwner)
@@ -89,7 +91,7 @@ func TestServeSearchFilterReturnsCappedResults(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "filter.json")
 	var items []string
-	for i := 0; i < 150; i++ {
+	for i := 0; i < 250; i++ {
 		items = append(items, `{"title":"page"}`)
 	}
 	os.WriteFile(path, []byte("["+strings.Join(items, ",")+"]"), 0644)
@@ -106,8 +108,8 @@ func TestServeSearchFilterReturnsCappedResults(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, truncate(string(body)))
 	}
-	if strings.Count(string(body), `"title"`) != 100 {
-		t.Fatalf("expected results capped at 100, got %d occurrences", strings.Count(string(body), `"title"`))
+	if strings.Count(string(body), `"title"`) != 200 {
+		t.Fatalf("expected results capped at 200, got %d occurrences", strings.Count(string(body), `"title"`))
 	}
 }
 
@@ -395,5 +397,83 @@ func TestServeSearchPagesHidesUsageReport(t *testing.T) {
 		if strings.Contains(string(body), `"/reports/usage"`) || !strings.Contains(string(body), `"/domains"`) {
 			t.Errorf("%s: wrong pages in the search", role)
 		}
+	}
+}
+
+func TestServeSearchDomains(t *testing.T) {
+	const from = `SELECT d.domain_url, u.username FROM domains d JOIN users u ON u.id = d.user_id WHERE d.domain_url LIKE ?`
+	const order = ` ORDER BY d.domain_url = ? DESC, d.domain_url LIKE ? DESC, LENGTH(d.domain_url), d.domain_url LIMIT ?`
+	for _, c := range []struct {
+		name, role, path, want string
+		expect                 func(sqlmock.Sqlmock)
+	}{
+		{"admin", "admin", "Shop", `[["shop.example.com","alice"]]`, func(m sqlmock.Sqlmock) {
+			m.ExpectQuery("^"+regexp.QuoteMeta(from+order)+"$").WithArgs("%shop%", "shop", "shop%", 8).
+				WillReturnRows(sqlmock.NewRows([]string{"d", "u"}).AddRow("shop.example.com", "alice"))
+		}},
+		{"reseller gets only the domains of their accounts", "reseller", "shop", `[["shop.example.com","bob"]]`, func(m sqlmock.Sqlmock) {
+			m.ExpectQuery("^"+regexp.QuoteMeta(from+` AND u.owner = ?`+order)+"$").WithArgs("%shop%", "caller", "shop", "shop%", 8).
+				WillReturnRows(sqlmock.NewRows([]string{"d", "u"}).AddRow("shop.example.com", "bob"))
+		}},
+		{"wildcards are plain letters", "admin", "a_%25", `[]`, func(m sqlmock.Sqlmock) {
+			m.ExpectQuery(regexp.QuoteMeta(from)).WithArgs(`%a\_\%%`, "a_%", `a\_\%%`, 8).WillReturnRows(sqlmock.NewRows([]string{"d", "u"}))
+		}},
+		{"one letter asks nothing", "admin", "a", `[]`, func(sqlmock.Sqlmock) {}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			c.expect(mock)
+			srv, client := newSearchTestServer(t, &Search{MySQL: db}, c.role)
+			resp, err := client.Get(srv.URL + "/search/domains/" + c.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if got := strings.TrimSpace(string(body)); got != c.want {
+				t.Errorf("got %s, want %s", truncate(got), c.want)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// the words people type lead to a page, and "Add a domain" is there for resellers too
+func TestSearchPagesWords(t *testing.T) {
+	pages := func(role string) map[string]string {
+		srv, client := newSearchTestServer(t, &Search{JSONFilePath: filepath.Join(t.TempDir(), "none.json")}, role)
+		resp, err := client.Get(srv.URL + "/search/pages")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var list []struct {
+			Link, Name string
+			Keywords   []string
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, p := range list {
+			out[p.Link] = strings.ToLower(p.Name + " " + strings.Join(p.Keywords, " "))
+		}
+		return out
+	}
+	admin := pages("admin")
+	for word, link := range map[string]string{"ssl": "/domains", "certificate": "/domains", "password": "/server/root-password", "add a domain": "/domains#add", "unblock ip": "/security/firewall", "disk full": "/server/resource-usage"} {
+		if !strings.Contains(admin[link], word) {
+			t.Errorf("%q does not find %s: %q", word, link, admin[link])
+		}
+	}
+	reseller := pages("reseller")
+	if reseller["/domains#add"] == "" || reseller["/server/root-password"] != "" {
+		t.Errorf("reseller pages: %v", reseller)
 	}
 }

@@ -43,8 +43,8 @@
         const box = document.querySelector(`[data-tile="${key}"]`), ring = box.querySelector('[data-usage-ring]');
         box.querySelector('[data-usage-value]').textContent = Math.round(percent) + '%';
         ring.setAttribute('stroke-dasharray', Math.min(100, percent) + ' 100');
-        box.dataset.tone = percent >= 90 ? 'full' : percent >= 70 ? 'warm' : '';
-        ring.setAttribute('class', percent >= 90 ? 'stroke-red-500' : percent >= 70 ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
+        box.dataset.tone = { bad: 'full', warn: 'warm' }[opUse(percent)] || '';
+        ring.setAttribute('class', opUse(percent) === 'bad' ? 'stroke-red-500' : opUse(percent) ? 'stroke-yellow-500' : 'stroke-gray-900 dark:stroke-gray-50');
     }
 
     const load = chart('chart-load', [['1 min', s => +s.load['1m']], ['5 min', s => +s.load['5m']], ['15 min', s => +s.load['15m'], [4, 3]]], '', { suggestedMax: 1 });

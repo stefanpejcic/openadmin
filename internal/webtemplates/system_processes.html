@@ -66,7 +66,7 @@
 {{else}}It's a system process, <a href="/server/processes/{{(index .Processes 0).PID}}/strace" class="font-medium underline underline-offset-4">trace it</a> to see what it's doing or restart its service.{{end}}</p>{{end}}
 </div></div>
 {{end}}
-                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="processes_table">
+                <table class="w-full caption-bottom border-b border-gray-200 dark:border-gray-800" id="processes_table" data-none="processes">
                     <thead class="">
                         <tr class="*:first:pl-4 sm:*:first:pl-6 lg:*:first:pl-8 *:last:pr-4 sm:*:last:pr-6 lg:*:last:pr-8 border-y border-gray-200 dark:border-gray-800">
 {{template "bulk_head_checkbox" .}}
@@ -120,13 +120,13 @@
 
                             <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400">
                                 <div class="flex items-center gap-2">
-                                    <span role="meter" aria-label="CPU use of PID {{.PID}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.CPUPercent}}" class="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .CPUPercent 90.0}}bg-red-500{{else if ge .CPUPercent 70.0}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.CPUPercent}}%"></span></span><span class="tabular-nums">{{.CPUPercent}}</span>
+                                    <span role="meter" aria-label="CPU use of PID {{.PID}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.CPUPercent}}" class="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .CPUPercent 95.0}}bg-red-500{{else if ge .CPUPercent 80.0}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.CPUPercent}}%"></span></span><span class="tabular-nums">{{.CPUPercent}}</span>
                                 </div>
                             </td>
 
                             <td class="relative px-4 py-2.5 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400">
                                 <div class="flex items-center gap-2">
-                                    <span role="meter" aria-label="Memory use of PID {{.PID}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.MemoryPercent}}" class="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .MemoryPercent 90.0}}bg-red-500{{else if ge .MemoryPercent 70.0}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.MemoryPercent}}%"></span></span><span class="tabular-nums">{{printf "%.2f" .MemoryPercent}}</span>
+                                    <span role="meter" aria-label="Memory use of PID {{.PID}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.MemoryPercent}}" class="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{if ge .MemoryPercent 95.0}}bg-red-500{{else if ge .MemoryPercent 80.0}}bg-yellow-500{{else}}bg-usage-500{{end}}" style="width: {{.MemoryPercent}}%"></span></span><span class="tabular-nums">{{printf "%.2f" .MemoryPercent}}</span>
                                 </div>
                             </td>
 

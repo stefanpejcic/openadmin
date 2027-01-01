@@ -398,6 +398,7 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /server/memory_usage/drop-swap": func(r *http.Request) string { return "Cleared swap" },
 	"POST /server/crons":                  func(r *http.Request) string { return "Changed scheduled actions" },
 	"POST /server/reboot":                 func(r *http.Request) string { return "Rebooted the server" },
+	"POST /server/resource-usage/folders": func(r *http.Request) string { return "Measured disk usage" },
 	"POST /server/swap/action/{action}":   func(r *http.Request) string { return actJoin("Swap:", actPath(r, "action")) },
 	"POST /server/migrate":                func(r *http.Request) string { return "Started a server migration" },
 	"POST /server/processes/{pid}/{action}": func(r *http.Request) string {
@@ -470,6 +471,7 @@ var activityDescriptions = map[string]func(r *http.Request) string{
 	"POST /settings/custom-code":        func(r *http.Request) string { return "Edited custom code" },
 	"POST /settings/general":            func(r *http.Request) string { return "Changed general settings" },
 	"POST /settings/locales":            func(r *http.Request) string { return "Changed locales" },
+	"POST /settings/new-look":           func(r *http.Request) string { return newLookLogged(r.PostFormValue("item"), r.PostFormValue("to")) },
 	"POST /settings/modules":            func(r *http.Request) string { return "Changed enabled modules" },
 	"POST /settings/updates/update_now": func(r *http.Request) string { return "Started an OpenPanel update" },
 	"POST /settings/updates":            func(r *http.Request) string { return "Changed update settings" },

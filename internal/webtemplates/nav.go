@@ -463,6 +463,7 @@ var helpDocs = map[string]string{
 	"/server/cluster":                "admin/multi-server",
 	"/settings/general":              "admin/settings/general",
 	"/settings/open-panel":           "admin/settings/openpanel",
+	"/settings/new-look":             "admin/settings/openpanel",
 	"/settings/defaults":             "admin/settings/defaults",
 	"/settings/modules":              "admin/settings/modules",
 	"/settings/api":                  "admin/settings/api",

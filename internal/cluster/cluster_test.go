@@ -588,7 +588,7 @@ func TestMergeEmailsAddsServerDataAndRemoteDomains(t *testing.T) {
 	}
 	opts := mergeOptions{activeID: "local", servers: []serverEntry{{ID: "local", Name: "stefan"}, {ID: "n", Name: "petar"}}, filterURL: func(id string) string { return "/x?server=" + id }}
 	out := string(m.mergeEmails(page("L", `["a@x.com","1MB",1]`, "x.com"), "local", "stefan", []remotePage{{id: "n", name: "petar", body: page("R", `["b@y.com","2MB",2]`, "y.com")}}, opts, &admindb.User{ID: 1}))
-	for _, want := range []string{`["a@x.com","1MB",1,"","stefan","","","bg-blue-500"]`, `"b@y.com","2MB",2,"n","petar","/_cluster/open?`, `next=%2Femails%2Faccounts%3Finfo%3Db%2540y.com`, `<option value="y.com" data-action="/_cluster/n/n/emails/new" data-token="R">y.com (petar)</option>`, "cluster-dd"} {
+	for _, want := range []string{`["a@x.com","1MB",1,"","stefan","","","op-srv op-srv-blue"]`, `"b@y.com","2MB",2,"n","petar","/_cluster/open?`, `next=%2Femails%2Faccounts%3Finfo%3Db%2540y.com`, `<option value="y.com" data-action="/_cluster/n/n/emails/new" data-token="R">y.com (petar)</option>`, "cluster-dd"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %s: %s", want, out)
 		}
@@ -1284,7 +1284,7 @@ func TestNewServersGetTheNextFreeColor(t *testing.T) {
 	if got := nextColor(s); got != Palette[(len(s.Nodes)+1)%len(Palette)] {
 		t.Fatalf("all taken should go round, got %s", got)
 	}
-	if ColorClass("nope") != "bg-blue-500" || ColorClass("slate") != "bg-slate-500" {
+	if ColorClass("nope") != "op-srv op-srv-blue" || ColorClass("slate") != "op-srv op-srv-slate" {
 		t.Fatalf("color classes")
 	}
 }
@@ -1467,5 +1467,32 @@ func TestOnlyTheMasterMaySayWhoTheClientIs(t *testing.T) {
 	byURL.LearnMasterAddr()
 	if !byURL.IsMasterAddr(other) {
 		t.Fatal("address from the saved master url not learned")
+	}
+}
+
+// the switcher and the servers table show what a server runs, one that stops answering keeps its logo
+func TestServerLogos(t *testing.T) {
+	for name, want := range map[string]string{"Ubuntu 24.04.3 LTS": "ubuntu", "Debian GNU/Linux 13 (trixie)": "debian", "AlmaLinux 10.0 (Purple Lion)": "almalinux", "Rocky Linux 9.6 (Blue Onyx)": "rockylinux", "CentOS Stream 9": "centos", "Arch Linux": "", "": ""} {
+		if want != "" {
+			want = "/_cluster/os/" + want + ".png"
+		}
+		if got := OSLogo(name); got != want {
+			t.Errorf("OSLogo(%q) = %q, want %q", name, got, want)
+		}
+	}
+	m := &Manager{}
+	m.storeHealth(map[string]NodeHealth{"a": {ID: "a", Online: true, OS: "Debian GNU/Linux 13 (trixie)"}})
+	for range offlineAfter + 1 {
+		m.storeHealth(map[string]NodeHealth{"a": {ID: "a", Error: "timeout"}})
+	}
+	if h, _ := m.nodeHealth("a"); h.Online || h.Logo() == "" {
+		t.Errorf("an offline server lost its logo: %+v", h)
+	}
+	for file, code := range map[string]int{"debian.png": 200, "nope.png": 404} {
+		w := httptest.NewRecorder()
+		m.routes().ServeHTTP(w, httptest.NewRequest("GET", "/_cluster/os/"+file, nil))
+		if w.Code != code {
+			t.Errorf("%s: %d, want %d", file, w.Code, code)
+		}
 	}
 }

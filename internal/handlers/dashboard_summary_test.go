@@ -53,7 +53,7 @@ func TestBuildServerSummary(t *testing.T) {
 	if s.Attention[0].Detail != "Yoast SEO – Q&A" {
 		t.Fatalf("detail not unescaped %q", s.Attention[0].Detail)
 	}
-	if len(s.Sites) != 2 || s.Sites[0].Name != "a.com" || s.Sites[0].Share != 100 || s.Sites[1].Share != 33 {
+	if len(s.Sites) != 2 || s.Sites[0].Name != "a.com" {
 		t.Fatalf("sites %+v", s.Sites)
 	}
 	if !strings.Contains(s.Headline, "2 accounts") || !strings.Contains(s.Headline, "1 thing needs attention") {

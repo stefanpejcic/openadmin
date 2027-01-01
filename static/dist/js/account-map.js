@@ -22,11 +22,11 @@
         return `<g transform="${front(x, y + D, h)}"><rect width="${W}" height="${h}" class="b"/><path d="M0 .5H${W}" class="e"/><circle cx="9" cy="${h - 9}" r="3" class="led"/><path d="M18 ${h - 9}h${W - 27}" class="slot"/></g><g transform="${side(x + W, y + D, h)}"><rect width="${D}" height="${h}" class="c"/></g>${T}<text x="${f((x - y) * C)}" y="${f((x + y) * S - h - 9)}">${esc(text)}</text>`;
     }
 
-    // at 90% of a limit, the same as the warning over the services
+    // at 80% of a limit, the same as the warning over the services
     function near(c) {
         const row = document.querySelector('tr[data-svc="' + CSS.escape(c.Name) + '"]'), cores = parseFloat(row?.dataset.cpuLimit), pids = parseInt(row?.dataset.pidsLimit, 10);
         if (!row) return '';
-        return [cores > 0 && parseFloat(c.CPU) / cores >= 90 && 'CPU', parseFloat(c.MemPerc) >= 90 && 'memory', pids > 0 && (parseInt(c.PIDs ?? c.PIDS, 10) || 0) / pids >= .9 && 'process'].filter(Boolean).join(' and ');
+        return [cores > 0 && parseFloat(c.CPU) / cores >= 80 && 'CPU', parseFloat(c.MemPerc) >= 80 && 'memory', pids > 0 && (parseInt(c.PIDs ?? c.PIDS, 10) || 0) / pids >= .8 && 'process'].filter(Boolean).join(' and ');
     }
 
     function draw(stats) {

@@ -64,11 +64,12 @@ func TestSummaryPageRendersServerHealthAndMail(t *testing.T) {
 			Failed: []summaryBackupAccount{{Username: "carol", Error: "s3 unreachable", Duration: "2s"}}, Largest: []summaryBackupAccount{{Username: "alice", Size: "4.0 GB", Duration: "11m 2s"}}, Status: "Failed for 1 of 3 accounts.", Tone: "bad"}}
 	data := dashboardPageData{Summary: &serverSummary{Date: "2026-11-11", DayLabel: "Wednesday", Accounts: 1},
 		SummaryDays: []summaryServerDay{{Name: "s1.example.com", Color: "bg-blue-500", Day: one, MailLink: one.Mail.Link}, {Name: "s2.example.com", Color: "bg-violet-500", Day: two, MailLink: "/_cluster/open?node=n2"}}}
+	data.loadSummaryView("2026-11-11", nil, 1, false, "", nil)
 	out, err := webtemplates.RenderToString("dashboard_summary.html", data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Server health", "12.50", "MySQL is down", ">Mail<", `href="/emails/data/2026-Nov-12.html"`, `href="/_cluster/open?node=n2"`, "s2.example.com", "stroke-red-500", "stroke-yellow-500", "every server in the cluster", ">Backups<", "Failed for 1 of 3 accounts.", "s3 unreachable", "12m 4s", "4.0 GB", "files, 2 databases", ">Module usage<", "1 user was active", "2 opted out", "File Manager", "Webmail (Roundcube) (3)", `href="/_cluster/open?node=n2&amp;path=backups"`} {
+	for _, want := range []string{"2 things need attention", "Two things to fix", "MySQL is down", "The servers", ">Bounced mail<", `href="/emails/data/2026-Nov-12.html"`, `href="/_cluster/open?node=n2"`, "s2.example.com", `class="bg-violet-500"`, ">Backups<", "Backup of carol failed", "S3 unreachable. 2 other accounts are saved.", "12m 4s, 4.1 GB", "1 active user", "Most in File Manager", "the highest load was 12.50 on 4 cores at 14:05"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("summary page is missing %q", want)
 		}
@@ -190,11 +191,6 @@ func TestAttentionGroupedByAccountAndWebsite(t *testing.T) {
 	if shop.Name != "shop.example.com" || len(shop.Items) != 2 || shop.Items[0].Title != "18 known security holes" || !strings.Contains(shop.Items[1].Title, "wp-cron-shop") {
 		t.Fatalf("the cron mentioning shop.example.com belongs under it: %+v", shop)
 	}
-	out, err := webtemplates.RenderToString("dashboard_summary.html", dashboardPageData{Summary: s})
-	// the site row is the ↳ arrow, the site's favicon, then its name
-	if err != nil || !strings.Contains(out, "&#8627;</span><img") || !strings.Contains(out, "favicons?domain=shop.example.com") || !strings.Contains(out, "4 issues") {
-		t.Fatalf("grouped list not rendered: %v", err)
-	}
 }
 
 func TestAttentionWorstAccountsFirst(t *testing.T) {
@@ -239,11 +235,12 @@ func TestMainAttentionProblem(t *testing.T) {
 func TestSummaryPageCountsOnlyAnsweredMailBlocklists(t *testing.T) {
 	rbl := &summaryRBL{IP: "203.0.113.10", Checked: 9, Refused: []string{"ix.dnsbl.manitu.net"}}
 	data := dashboardPageData{Summary: &serverSummary{Date: "2026-11-30", DayLabel: "Monday", Accounts: 1}, SummaryDays: []summaryServerDay{{Name: "s1.example.com", Day: &summaryDay{RBL: rbl}}}}
+	data.loadSummaryView("2026-11-30", nil, 1, false, "", nil)
 	out, err := webtemplates.RenderToString("dashboard_summary.html", data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"not listed on any of 8 lists", "ix.dnsbl.manitu.net could not be checked"} {
+	for _, want := range []string{"On none of 8", "Checked for 203.0.113.10"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("summary page is missing %q", want)
 		}

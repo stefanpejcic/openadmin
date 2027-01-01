@@ -56,6 +56,7 @@ type backupArchiveRow struct {
 	Name    string
 	Size    string
 	ModTime string
+	When    string // what the page calls it
 
 	sizeBytes int64
 }
@@ -89,6 +90,18 @@ func backupsListRuns() []backupRun {
 	return runs
 }
 
+var backupNameTimeRe = regexp.MustCompile(`_(\d{4}-\d{2}-\d{2})[_-](\d{2})-?(\d{2})`)
+
+// backupWhen goes by the file name, a copied archive has the date of the copy
+func backupWhen(name string, modTime time.Time) string {
+	if m := backupNameTimeRe.FindStringSubmatch(name); m != nil {
+		if t, err := time.Parse("2006-01-02 15:04", m[1]+" "+m[2]+":"+m[3]); err == nil {
+			modTime = t
+		}
+	}
+	return modTime.Format("2 Jan 2006, 15:04")
+}
+
 // backupsListArchives lists *.tar.gz in destination newest first, empty if the dir isn't there yet
 func backupsListArchives(destination string) []backupArchiveRow {
 	if destination == "" {
@@ -117,6 +130,7 @@ func backupsListArchives(destination string) []backupArchiveRow {
 				Name:      e.Name(),
 				Size:      podmanFormatSize(float64(info.Size())),
 				ModTime:   info.ModTime().Format("2006-01-02 15:04:05"),
+				When:      backupWhen(e.Name(), info.ModTime()),
 				sizeBytes: info.Size(),
 			},
 			t: info.ModTime().Unix(),

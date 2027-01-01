@@ -12,7 +12,7 @@
         {{template "chrome_flashes" .}}
 
 <div id="error-page" class="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
-    {{if bold}}{{template "notif_objects"}}<svg class="op-err" data-tone="{{if .NotFound}}info{{else}}bad{{end}}" aria-hidden="true"><use href="#no-{{if eq .ErrorCode 403}}lock{{else if eq .ErrorCode 404}}globe{{else}}lamp{{end}}"/></svg>{{end}}
+    {{if bold}}{{if eq .ErrorCode 404}}<img src="/static/dist/img/art/offline.svg" alt="" width="220" height="138" class="op-err-art">{{else}}{{template "notif_objects"}}<svg class="op-err" data-tone="{{if .NotFound}}info{{else}}bad{{end}}" aria-hidden="true"><use href="#no-{{if eq .ErrorCode 403}}lock{{else}}lamp{{end}}"/></svg>{{end}}{{end}}
     <h1 id="error-code" class="text-lg font-semibold text-gray-900 dark:text-gray-50">{{.Title}}</h1>
     <p class="mt-1 max-w-md text-sm text-gray-500 dark:text-gray-500" style="overflow-wrap:anywhere">{{.ErrorMessage}}</p>
     <p class="op-err-no mt-1 text-xs tabular-nums text-gray-500">Error {{.ErrorCode}}</p>

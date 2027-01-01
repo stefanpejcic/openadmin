@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+
+<div class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
+    <header>
+        <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">New design</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-500">OpenAdmin has it already. Choose which of the apps your users open should have it too.</p>
+    </header>
+</div>
+
+<div class="px-4 py-6 sm:px-6 lg:px-8">
+    <div class="nl" data-running="{{.Running}}">
+        {{$csrf := .CSRFToken}}{{$follows := .Follows}}
+        {{with .theme}}
+        <section>
+            <a class="nl-pic" href="{{asset "/static/images/setup/graphite-big.jpg"}}" target="_blank" rel="noopener" aria-label="Open the picture of Graphite"><img src="{{asset "/static/images/setup/graphite-big.jpg"}}" alt="OpenPanel with the Graphite theme"></a>
+            <h2>Graphite for OpenPanel</h2>{{template "new_look_state" .}}
+            {{if eq .State "on"}}<p>Everybody sees OpenPanel with Graphite, except users and resellers who chose another theme.</p>
+            {{else if eq .State "off"}}<p>Users see OpenPanel with Graphite from their next click. {{.Old}} stays and you can go back at any time.</p>
+            <p>Users and resellers who chose a theme keep it. Your name, logo and custom code stay.</p>{{end}}
+            {{if not (and $follows (eq .State "on"))}}{{template "new_look_do" (dict "It" . "Csrf" $csrf "On" "Use Graphite" "Off" (printf "Go back to %s" .Old))}}{{end}}
+        </section>
+        {{end}}
+        {{with .webmail}}
+        <section>
+            <div class="nl-pic"><img src="{{asset "/static/dist/img/art/emails.svg"}}" alt=""></div>
+            <h2>Golub for webmail</h2>{{template "new_look_state" .}}
+            {{if eq .State "on"}}<p>Webmail opens Golub. Contacts and settings your users had in Roundcube are still there if you go back.</p>
+            {{else if eq .State "off"}}<p>Golub takes the place of Roundcube on the same address. Webmail is away for a few seconds and users have to log in again.</p>
+            <p>All mail and folders stay, they are on the mail server. Contacts and settings are not moved, they stay in Roundcube and are back when you go back to it. What users save in Golub stays in Golub.</p>{{end}}
+            {{template "new_look_do" (dict "It" . "Csrf" $csrf "On" "Use Golub" "Off" "Go back to Roundcube")}}
+        </section>
+        {{end}}
+        {{with .gavran}}
+        <section>
+            <div class="nl-pic"><img src="{{asset "/static/dist/img/art/databases.svg"}}" alt=""></div>
+            <h2>Gavran for databases</h2>{{template "new_look_state" .}}
+            {{if eq .State "on"}}<p>Users open their MySQL, MariaDB and PostgreSQL databases in Gavran.{{if $.PhpMyAdmin}} phpMyAdmin is on too.{{end}}</p>
+            {{else if eq .State "off"}}<p>One app for MySQL, MariaDB and PostgreSQL. Users get a Gavran link next to their databases, without another login.</p>
+            <p>Every feature set that has phpMyAdmin gets Gavran too, so users of your current plans can open it.</p>{{end}}
+            {{if not (and $follows (eq .State "on"))}}{{$back := "Go back to phpMyAdmin"}}{{if $.PhpMyAdmin}}{{$back = "Turn off Gavran"}}{{end}}{{template "new_look_do" (dict "It" . "Csrf" $csrf "On" "Turn on Gavran" "Off" $back "Only" $.PhpMyAdmin)}}{{end}}
+        </section>
+        {{end}}
+    </div>
+    <p class="nl-note">You can change all of this later in <a href="/settings/open-panel#display">OpenPanel settings</a>, <a href="/emails/settings">Email settings</a> and <a href="/settings/modules">Modules</a>.</p>
+</div>
+<script src="{{asset "/static/pages/new-look.js"}}"></script>
+    </main>
+
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>
+
+{{define "new_look_state"}}<p class="nl-st" data-s="{{.State}}" role="status">{{if eq .State "on"}}In use{{else if eq .State "run"}}Switching, this can take a few minutes{{else if eq .State "no"}}Not on this server{{else}}{{.Old}} is in use{{end}}</p>
+{{if and .Why (eq .State "no")}}<p>{{.Why}}</p>{{else if .Why}}<p class="nl-bad" role="alert">The last try failed: {{.Why}}</p>{{end}}{{end}}
+
+{{define "new_look_do"}}{{$s := .It.State}}{{if or (eq $s "on") (eq $s "off")}}<form method="POST" action="/settings/new-look">
+                <input type="hidden" name="csrf_token" value="{{.Csrf}}">
+                <input type="hidden" name="item" value="{{.It.Key}}">
+                <input type="hidden" name="to" value="{{if eq $s "on"}}off{{else}}on{{end}}">
+                {{if and .Only (eq $s "off")}}<label><input type="checkbox" name="only" value="1"> Turn phpMyAdmin off</label>{{end}}
+                <button type="submit"{{if eq $s "on"}} data-back{{end}}>{{if eq $s "on"}}{{.Off}}{{else}}{{.On}}{{end}}</button>
+            </form>{{end}}{{end}}

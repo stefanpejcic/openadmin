@@ -249,7 +249,7 @@
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     function month(d) { return MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
     (function () {
-        var sel = $('[name=php]'), groups = [['Supported', function (p) { return p.until; }], ['No security fixes', function (p) { return !p.until; }]];
+        var sel = $('[name=php]'), groups = [['Supported', function (p) { return p.until; }], ['No longer supported by php.net', function (p) { return !p.until; }]];
         groups.forEach(function (g) {
             var list = O.php.filter(g[1]), o = document.createElement('optgroup');
             o.label = g[0];
@@ -259,14 +259,14 @@
         all('[name=webserver]').forEach(function (x) { x.closest('label').hidden = O.webservers.indexOf(x.value) < 0; });
     })();
     function php() {
-        var v = $('[name=php]').value, p = O.php.filter(function (x) { return x.version === v; })[0] || {}, u = p.until, soon = u && new Date(u) - Date.now() < 730 * 864e5;
+        var v = $('[name=php]').value, p = O.php.filter(function (x) { return x.version === v; })[0] || {}, u = p.until, web = ($('[name=webserver]:checked') || {}).value || '', fixed = !u && p.patched && web.indexOf('litespeed') < 0, soon = u && new Date(u) - Date.now() < 730 * 864e5;
         $('#phpr>span').textContent = v;
-        $('#phpr').classList.toggle('is-old', !u);
+        $('#phpr').classList.toggle('is-old', !u && !fixed);
         $('#phps').textContent = v === NOW.defaults.php ? 'Default now' : 'New accounts start with';
         $('#phpv').textContent = 'PHP ' + v;
-        $('#phpb').className = 'ob-bars is-' + (!u ? 'unsupported' : soon ? 'secure' : 'good');
-        $('#phpu').textContent = u ? 'Security fixes until ' + month(u) : 'No security fixes';
-        hide('#phpo', !!u || !v);
+        $('#phpb').className = 'ob-bars is-' + (fixed ? 'patched' : !u ? 'unsupported' : soon ? 'secure' : 'good');
+        $('#phpu').textContent = u ? 'Security fixes until ' + month(u) : fixed ? 'Security fixes by OpenPanel' : 'No security fixes';
+        hide('#phpo', !!u || !v || fixed);
     }
 
     // --- look ---

@@ -777,7 +777,7 @@
                <div x-show="activeTab === 'stats'">
                   <div class="relative w-full overflow-hidden text-left">
                      <div class="p-4">
-                        {{if .StatsWidget.OverLimit}}<div class="flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"/></svg><div>{{range $i, $n := .StatsWidget.OverLimit}}{{if $i}}, {{end}}{{$n}}{{end}} {{if eq (len .StatsWidget.OverLimit) 1}}is{{else}}are{{end}} at 90% or more of the plan limit. Check the <a href="#usage" class="font-medium underline underline-offset-4">usage history</a> below{{if .PlanID}}, or <a href="/plans/{{.PlanID}}" class="font-medium underline underline-offset-4">edit the {{.PlanName}} plan limits</a>{{end}}.</div></div>{{end}}
+                        {{if .StatsWidget.OverLimit}}<div class="flex gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"/></svg><div>{{range $i, $n := .StatsWidget.OverLimit}}{{if $i}}, {{end}}{{$n}}{{end}} {{if eq (len .StatsWidget.OverLimit) 1}}is{{else}}are{{end}} at 80% or more of the plan limit. Check the <a href="#usage" class="font-medium underline underline-offset-4">usage history</a> below{{if .PlanID}}, or <a href="/plans/{{.PlanID}}" class="font-medium underline underline-offset-4">edit the {{.PlanName}} plan limits</a>{{end}}.</div></div>{{end}}
                         <style>
 /* light mode only, the empty part of a ring is the same gray as a hovered card */
 html:not(.dark) .op-ring-card:hover .op-ring-track { stroke: #fff; }
@@ -1809,7 +1809,7 @@ function limitRow(r) {
                 dispatchEvent(new CustomEvent('op-containers', { detail: Object.assign(response.container_stats || [], { states: response.container_states || {} }) }));
                 if (!response.container_stats || response.container_stats.length === 0) return;
 
-                // one warning for every service at 90% of a limit, cpu counts against its cores and pids against the process limit
+                // one warning for every service from 80% of a limit, cpu counts against its cores and pids against the process limit
                 var near = [];
                 response.container_stats.forEach(function (c) {
                     var row = document.querySelector('tr[data-svc="' + CSS.escape(c.Name) + '"]');
@@ -1817,12 +1817,12 @@ function limitRow(r) {
                     var hits = [];
                     var cores = parseFloat(row.dataset.cpuLimit);
                     var cpu = parseFloat(c.CPU) || 0;
-                    if (cores > 0 && cpu / cores >= 90) hits.push('CPU ' + Math.round(cpu / cores) + '%');
+                    if (cores > 0 && cpu / cores >= 80) hits.push('CPU ' + Math.round(cpu / cores) + '%');
                     var mem = parseFloat(c.MemPerc) || 0;
-                    if (mem >= 90) hits.push('memory ' + Math.round(mem) + '%');
+                    if (mem >= 80) hits.push('memory ' + Math.round(mem) + '%');
                     var pidsLimit = parseInt(row.dataset.pidsLimit, 10);
                     var pids = parseInt(c.PIDs !== undefined ? c.PIDs : c.PIDS, 10) || 0;
-                    if (pidsLimit > 0 && pids / pidsLimit >= 0.9) hits.push('processes ' + pids + ' of ' + pidsLimit);
+                    if (pidsLimit > 0 && pids / pidsLimit >= 0.8) hits.push('processes ' + pids + ' of ' + pidsLimit);
                     if (hits.length) near.push(c.Name + ': ' + hits.join(', ') + '.');
                 });
                 var warnBox = document.getElementById('services-limit-warning');
@@ -1868,7 +1868,7 @@ function limitRow(r) {
                     cpuText.html(`${cpuUsage.toFixed(2)}%`);
                     ramText.html(`${formatBytes(container.MemUsage)}`);
 
-                    var cpuColor = cpuUsage >= 90 ? 'stroke-red-500' : cpuUsage >= 70 ? 'stroke-yellow-500' : 'stroke-blue-500';
+                    var cpuColor = opUse(cpuUsage) === 'bad' ? 'stroke-red-500' : opUse(cpuUsage) ? 'stroke-yellow-500' : 'stroke-blue-500';
                     var cpuInfo = `
                         <div class="flex gap-2">
                             <div class="flex items-center gap-x-2.5">
@@ -1886,7 +1886,7 @@ function limitRow(r) {
                     `;
                     cpuCell.html(cpuInfo);
 
-                    var memColor = memUsage >= 90 ? 'stroke-red-500' : memUsage >= 70 ? 'stroke-yellow-500' : 'stroke-blue-500';
+                    var memColor = opUse(memUsage) === 'bad' ? 'stroke-red-500' : opUse(memUsage) ? 'stroke-yellow-500' : 'stroke-blue-500';
                     var ramInfo = `
                         <div class="flex gap-2">
                             <div class="flex items-center gap-x-2.5">
@@ -2468,7 +2468,7 @@ function limitRow(r) {
                         <tr><td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-500" x-text="!loaded ? 'Loading…' : (error || 'No usage recorded yet.')"></td></tr>
                     </template>
                     <template x-for="(row, i) in filtered" :key="i">
-                        <tr class="sm:[&_td:last-child]:pr-6 sm:[&_td:first-child]:pl-6 hover:bg-gray-50 dark:hover:bg-gray-900/60"><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400" x-text="row.date"></td><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 min-w-[180px]"><span class="tabular-nums" x-text="row.cpu + ' · ' + row.cpuPct + '%'"></span><div role="meter" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="row.cpuPct" aria-label="CPU usage" class="mt-1 h-1.5 w-32 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><div class="h-full rounded-full" :class="row.cpuPct >= 90 ? 'bg-red-500' : row.cpuPct >= 70 ? 'bg-yellow-500' : 'bg-usage-500'" :style="'width:' + Math.min(100, Math.max(0, Number(row.cpuPct) || 0)) + '%'"></div></div></td><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 min-w-[180px]"><span class="tabular-nums" x-text="row.mem + ' · ' + row.memPct + '%'"></span><div role="meter" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="row.memPct" aria-label="Memory usage" class="mt-1 h-1.5 w-32 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><div class="h-full rounded-full" :class="row.memPct >= 90 ? 'bg-red-500' : row.memPct >= 70 ? 'bg-yellow-500' : 'bg-usage-500'" :style="'width:' + Math.min(100, Math.max(0, Number(row.memPct) || 0)) + '%'"></div></div></td><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400" x-text="row.tasks"></td><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400" x-text="row.warning"></td></tr>
+                        <tr class="sm:[&_td:last-child]:pr-6 sm:[&_td:first-child]:pl-6 hover:bg-gray-50 dark:hover:bg-gray-900/60"><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400" x-text="row.date"></td><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 min-w-[180px]"><span class="tabular-nums" x-text="row.cpu + ' · ' + row.cpuPct + '%'"></span><div role="meter" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="row.cpuPct" aria-label="CPU usage" class="mt-1 h-1.5 w-32 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><div class="h-full rounded-full" :class="row.cpuPct >= 95 ? 'bg-red-500' : row.cpuPct >= 80 ? 'bg-yellow-500' : 'bg-usage-500'" :style="'width:' + Math.min(100, Math.max(0, Number(row.cpuPct) || 0)) + '%'"></div></div></td><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400 min-w-[180px]"><span class="tabular-nums" x-text="row.mem + ' · ' + row.memPct + '%'"></span><div role="meter" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="row.memPct" aria-label="Memory usage" class="mt-1 h-1.5 w-32 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><div class="h-full rounded-full" :class="row.memPct >= 95 ? 'bg-red-500' : row.memPct >= 80 ? 'bg-yellow-500' : 'bg-usage-500'" :style="'width:' + Math.min(100, Math.max(0, Number(row.memPct) || 0)) + '%'"></div></div></td><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400" x-text="row.tasks"></td><td class="p-4 text-sm whitespace-nowrap py-2.5 text-gray-600 dark:text-gray-400" x-text="row.warning"></td></tr>
                     </template>
                 </tbody>
             </table>

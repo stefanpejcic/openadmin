@@ -3,7 +3,7 @@
     const hero = document.querySelector('.op-hero'), srv = hero && hero.querySelector('.srv');
     if (!srv) return;
     const NS = 'http://www.w3.org/2000/svg';
-    const tone = p => p >= 95 ? 'is-bad' : p >= 80 ? 'is-warn' : '';
+    const tone = p => opUse(p) && 'is-' + opUse(p);
     const mark = (el, p) => { el.classList.remove('is-warn', 'is-bad'); if (tone(p)) el.classList.add(tone(p)); };
 
     // every digit is a strip of 0-9 that slides, screen readers get the plain number

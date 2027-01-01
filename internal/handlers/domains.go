@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -195,7 +196,6 @@ type domainsListPageData struct {
 	Pager         *listPager
 	Domains       []paneldb.RowMap
 	Traffic       map[string]*trafficSpark
-	PHPVersions   map[string]interface{}
 	MySQLIsDown   bool
 	Reasons       []suspensionTemplate
 	SortCol       string
@@ -273,6 +273,12 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 	domains, pager := pageRows(r, domains, func(row paneldb.RowMap) string { return rowText(row, "domain_url", "username") }, func(row paneldb.RowMap) bool {
 		return sslFilterMatches(row, ssl) && (owner == "" || strings.Contains(rowText(row, "username"), owner))
 	})
+	annotateDomainsWithPHPSupport(d.MySQL, domains)
+	for _, dom := range domains {
+		if end, ok := phpDay(fmt.Sprint(dom["ssl_expires"])); ok {
+			dom["ssl_left"] = sslTimeLeft(end, time.Now())
+		}
+	}
 	chrome := buildChrome(r, "Domains")
 	chrome.BulkActions = DomainsBulkActions(d.ownerPHPVersions(domains))
 	renderGzip(w, r, "domains_list.html", domainsListPageData{
@@ -280,7 +286,6 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 		Domains:       domains,
 		Pager:         pager,
 		Traffic:       sparks,
-		PHPVersions:   phpVersionsEOL(),
 		MySQLIsDown:   mysqlIsDown,
 		Reasons:       listSuspensionTemplates(),
 		SortCol:       r.URL.Query().Get("sort"),
@@ -288,6 +293,20 @@ func (d *Domains) ServeList(w http.ResponseWriter, r *http.Request) {
 		CSRFToken:     csrf.Token(r),
 		Flashes:       auth.PopFlashes(w, r, d.Sessions),
 	})
+}
+
+// sslTimeLeft is short enough for the list, the date itself is in the tooltip
+func sslTimeLeft(end, now time.Time) string {
+	days := daysBetween(now, end)
+	switch {
+	case days <= 0:
+		return "today"
+	case days == 1:
+		return "1 day"
+	case days >= 730:
+		return fmt.Sprintf("%d years", days/365)
+	}
+	return fmt.Sprintf("%d days", days)
 }
 
 // sslFilterMatches is the SSL filter of the page, same as sslRowMatches there
@@ -530,21 +549,4 @@ func (d *Domains) HandleToggleFeature(w http.ResponseWriter, r *http.Request) {
 		auth.AddFlash(w, r, d.Sessions, "Failed to "+action+" "+strings.ToUpper(feature)+" for domain: "+output, "error")
 	}
 	http.Redirect(w, r, "/domains", http.StatusSeeOther)
-}
-
-// phpVersionsEOL is the shared php.watch cache keyed by version, in the shape domains_list.html indexes
-func phpVersionsEOL() map[string]interface{} {
-	statuses, _ := phpWatchStatuses()
-	out := make(map[string]interface{}, len(statuses))
-	for name, v := range statuses {
-		out[name] = map[string]interface{}{
-			"statusLabel":     v.StatusLabel,
-			"isEOLVersion":    v.IsEOLVersion,
-			"isSecureVersion": v.IsSecureVersion,
-			"isLatestVersion": v.IsLatestVersion,
-			"isFutureVersion": v.IsFutureVersion,
-			"isNextVersion":   v.IsNextVersion,
-		}
-	}
-	return out
 }

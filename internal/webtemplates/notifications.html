@@ -143,21 +143,30 @@ document.addEventListener('keydown', function (e) {
         if (e.target.matches('form[data-undo]')) { e.preventDefault(); post(e.target).then(function () { show(n, false); }).catch(function () { location.reload(); }); }
     });
 
-    // the list on the left follows the scroll like on Security center, clicking a row scrolls to it
+    // next to the list only the picked one is open, on phones they are all under each other
     document.addEventListener('DOMContentLoaded', function () {
-        var list = document.querySelector('.nt-list'), rows = Array.from(document.querySelectorAll('tr[data-n]')), items = Array.from(document.querySelectorAll('article[data-n]')), sel = -1, held = 0;
+        var list = document.querySelector('.nt-list'), rows = Array.from(document.querySelectorAll('tr[data-n]')), items = Array.from(document.querySelectorAll('article[data-n]')), sel = -1, held = 0, wide = matchMedia('(min-width: 64rem)'), panes = document.querySelector('.nt-panes'), nav = document.querySelector('.nt-nav');
+        function one() { return nav && wide.matches; }
         // always start at the top, the browser would go back to where it was after a reload
         history.scrollRestoration = 'manual';
         if (!rows.length) return;
         function select(i) {
             if (i === sel) return;
+            if (asked >= 0) unask();
             if (rows[sel]) rows[sel].setAttribute('aria-selected', 'false');
             rows[sel = i].setAttribute('aria-selected', 'true');
+            items.forEach(function (a, n) { a.toggleAttribute('data-on', n === i); });
+            if (nav) {
+                nav.querySelector('span').textContent = (i + 1) + ' of ' + rows.length;
+                nav.querySelector('[data-step="-1"]').disabled = i === 0;
+                nav.querySelector('[data-step="1"]').disabled = i === rows.length - 1;
+            }
             var head = list.querySelector('thead').offsetHeight, top = rows[i].offsetTop, bottom = top + rows[i].offsetHeight;
             if (top - head < list.scrollTop) list.scrollTop = top - head;
             else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
         }
         function spy() {
+            if (one()) return sel < 0 ? select(0) : undefined;
             if (Date.now() < held) return;
             if (hovered()) return;
             if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) return select(items.length - 1);
@@ -167,6 +176,7 @@ document.addEventListener('keydown', function (e) {
         // the one under the mouse wins over the first one on the screen
         var mouse = null;
         function hovered() {
+            if (one()) return false;
             var el = mouse && document.elementFromPoint(mouse.x, mouse.y), a = el && el.closest('article[data-n]');
             if (a) select(items.indexOf(a));
             return !!a;
@@ -178,17 +188,60 @@ document.addEventListener('keydown', function (e) {
             hovered();
         }, { passive: true });
         document.documentElement.addEventListener('mouseleave', function () { mouse = null; });
-        function go(i) { select(i); held = Date.now() + 300; items[i].scrollIntoView({ block: 'start' }); }
+        function go(i) {
+            select(i); held = Date.now() + 300;
+            if (!one()) return items[i].scrollIntoView({ block: 'start' });
+            var top = panes.getBoundingClientRect().top;
+            if (top < 0) scrollBy(0, top - 80);
+        }
+        // opening a notification acknowledges it, with the arrows only the one you stop on
+        var seen = 0;
+        function open(i, wait) {
+            go(i); clearTimeout(seen);
+            seen = setTimeout(function () { if (sel === i && rows[i].hasAttribute('data-ack')) ack(rows[i].dataset.n); }, wait || 0);
+        }
+        if (nav) nav.addEventListener('click', function (e) { var b = e.target.closest('[data-step]'); if (b) open(sel + Number(b.dataset.step)); });
+        wide.addEventListener('change', function () { if (sel >= 0) go(sel); });
         addEventListener('scroll', spy, { passive: true });
         spy();
+        // after a delete the page loads again, the next one is open then
+        var next = sessionStorage.getItem('op-notif-next');
+        sessionStorage.removeItem('op-notif-next');
+        if (next !== null && one()) open(Math.min(Number(next), rows.length - 1), 500);
+        // Delete removes the open notification, or the selected ones, both ask first
+        var asked = -1, askedEnd = 0;
+        function unask() { clearTimeout(askedEnd); if (asked < 0) return; asked = -1; nav.classList.remove('is-asked'); nav.querySelector('span').textContent = (sel + 1) + ' of ' + rows.length; }
+        function remove() {
+            if (document.querySelector('.bulk-select-box:checked')) { var b = document.querySelector('.nt-list [data-bulk-action="delete"]'); if (b) b.click(); return; }
+            var i = sel, form = items[i].querySelector('form[data-delete]');
+            if (!form) return;
+            if (asked !== i) {
+                unask(); asked = i; nav.classList.add('is-asked');
+                nav.querySelector('span').textContent = 'Press Delete again to delete';
+                askedEnd = setTimeout(unask, 3000);
+                return;
+            }
+            unask(); stop();
+            post(form).then(function () { sessionStorage.setItem('op-notif-next', i); location.reload(); }).catch(function () { showToast("Couldn't delete the notification, reload the page and try again.", 'error'); });
+        }
         list.addEventListener('click', function (e) {
             var tr = e.target.closest('tr[data-n]');
-            if (tr && !e.target.closest('input, label')) go(rows.indexOf(tr));
+            if (tr && !e.target.closest('input, label')) open(rows.indexOf(tr));
         });
-        list.addEventListener('keydown', function (e) {
-            var i = rows.indexOf(e.target.closest('tr[data-n]')) + ({ ArrowDown: 1, ArrowUp: -1 }[e.key] || NaN);
+        // up, down, left and right go through the notifications from anywhere on the page, except while typing or in an open menu
+        document.addEventListener('keydown', function (e) {
+            var del = e.key === 'Delete' || e.key === 'Backspace';
+            if (del && !one()) return;
+            var inList = list.contains(e.target), step = { ArrowDown: 1, ArrowUp: -1 }[e.key] || (one() && { ArrowRight: 1, ArrowLeft: -1 }[e.key]);
+            if ((!step && !del) || e.repeat && del || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (!inList && !one())) return;
+            if (e.target.closest('textarea, select, input:not([type=checkbox]), [contenteditable], [role=menu], [role=dialog], [role=listbox], [aria-expanded=true], details[open], #sidebar')) return;
+            e.preventDefault();
+            if (del) return remove();
+            unask();
+            var i = sel + step;
             if (!rows[i]) return;
-            e.preventDefault(); go(i); rows[i].querySelector('.nt-title').focus({ preventScroll: true });
+            open(i, 500);
+            if (inList) rows[i].querySelector('.nt-title').focus({ preventScroll: true });
         });
     });
 })();
@@ -357,7 +410,7 @@ document.addEventListener('keydown', function (e) {
 			<div class="nt-panes min-w-0 flex-1 divide-y divide-gray-200 dark:divide-gray-800">
 {{range .Notifications}}
 				<article data-n="{{.Index}}" data-tone="{{if .ResolvedAt}}ok{{else}}{{.Severity}}{{end}}" {{if .Unread}}data-ack{{end}} aria-label="{{.DisplayTitle}}" style="scroll-margin-top:-1.5rem" class="p-4 sm:px-6 lg:px-8 {{if .View.Small}}nt-small{{else}}lg:py-6{{end}}">
-					<div class="flex items-start gap-4">
+					<div class="nt-top flex items-start gap-4">
 						{{template "notif_tile" .View}}
 						<div class="min-w-0 flex-1">
 							<h2 class="break-words text-base font-semibold text-gray-900 dark:text-gray-50">{{.DisplayTitle}}{{if .View.OneLine}}{{if and .View.Value (not (contains .DisplayTitle .View.Value))}} <span class="nt-who">{{if .View.ValueHref}}<a href="{{.View.ValueHref}}">{{.View.Value}}</a>{{else}}{{.View.Value}}{{end}}{{with .View.Label}} {{.}}{{end}}</span>{{end}}{{with .View.Note}} <span class="nt-who text-sm">{{.}}</span>{{end}}{{end}}</h2>
@@ -393,7 +446,7 @@ document.addEventListener('keydown', function (e) {
                                         <button type="submit" class="cursor-pointer font-medium text-gray-900 underline underline-offset-4 dark:text-gray-50">Undo</button>
                                     </form>
                                 {{end}}
-                                {{if and .Snoozed (not $.IsReseller)}}<form method="post" action="/notifications/unsnooze/{{.Index}}" class="inline">
+                                {{if and .Snoozed (not $.IsReseller)}}<form method="post" action="/notifications/unsnooze/{{.Index}}" class="nt-snoozed inline">
                                     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                                     <button type="submit" aria-label="Snoozed until {{.SnoozedUntil}}, unsnooze" class="inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-900 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/20 cursor-pointer hover:bg-yellow-100 dark:hover:bg-yellow-400/20 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="remixicon size-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M18.5859 20H4.00016C3.72401 20 3.50016 19.7762 3.50016 19.5C3.50016 19.3918 3.53525 19.2866 3.60016 19.2L4.00016 18.6667V10C4.00016 8.67022 4.32462 7.41619 4.8987 6.31279L1.39355 2.80765L2.80777 1.39343L22.6068 21.1924L21.1925 22.6066L18.5859 20ZM6.40776 7.82185C6.14458 8.49707 6.00016 9.23169 6.00016 10V18H16.5859L6.40776 7.82185ZM20.0002 15.7858L18.0002 13.7858V10C18.0002 6.68633 15.3139 4.00003 12.0002 4.00003C10.9117 4.00003 9.89096 4.28986 9.01087 4.79655L7.55919 3.34486C8.8297 2.49537 10.3571 2.00003 12.0002 2.00003C16.4184 2.00003 20.0002 5.58176 20.0002 10V15.7858ZM9.50016 21H14.5002C14.5002 22.3807 13.3809 23.5 12.0002 23.5C10.6194 23.5 9.50016 22.3807 9.50016 21Z"/></svg>
@@ -413,8 +466,9 @@ document.addEventListener('keydown', function (e) {
                                         {{end}}
                                         <div class="my-1 h-px bg-gray-200 dark:bg-gray-800"></div>
                                         <a role="menuitem" href="/settings/notifications{{with .SettingKey}}#{{.}}{{end}}" class="w-full flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 text-gray-900 dark:text-gray-50">{{if .SettingKey}}Turn off these alerts{{else}}Notification settings{{end}}</a>
-                                        <form method="post" id="notification_delete_{{.Index}}" action="/notifications/delete/{{.Index}}">
+                                        <form method="post" id="notification_delete_{{.Index}}" data-delete action="/notifications/delete/{{.Index}}">
                                             <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                                            <input type="hidden" name="id" value="{{.ID}}">
                                             <button type="submit" role="menuitem" class="nt-del w-full flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 text-red-600 dark:text-red-500">Delete</button>
                                         </form>
                                     </div>
@@ -431,6 +485,7 @@ document.addEventListener('keydown', function (e) {
 					</div>{{end}}
 				</article>
 {{end}}
+				{{if bold}}<div class="nt-nav" aria-label="Notifications on this page" role="group"><button type="button" data-step="-1" title="Arrow up" aria-keyshortcuts="ArrowUp">Previous</button><span aria-live="polite"></span><button type="button" data-step="1" title="Arrow down" aria-keyshortcuts="ArrowDown">Next</button></div>{{end}}
         {{if gt .TotalPages 1}}
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm sm:px-6 lg:px-8 text-gray-500 dark:text-gray-500 ">
             <p class="tabular-nums">Page <span class="font-medium text-gray-900 dark:text-gray-50">{{.Page}}</span> of <span class="font-medium text-gray-900 dark:text-gray-50">{{.TotalPages}}</span> &middot; <span class="font-medium text-gray-900 dark:text-gray-50">{{.Matched}}</span> notifications</p>

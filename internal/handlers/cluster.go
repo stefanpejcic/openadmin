@@ -32,7 +32,7 @@ func (c *Cluster) flashBack(w http.ResponseWriter, r *http.Request, msg, categor
 func (c *Cluster) SuperAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if u := auth.CurrentUser(r); u == nil || u.Role != "admin" {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			c.flashBack(w, r, "Only the main administrator can change Multi-server.", "error")
 			return
 		}
 		next(w, r)
@@ -126,9 +126,9 @@ func clusterProblems(health []cluster.NodeHealth) clusterProblemsNote {
 		case len(h.Down) > 0:
 			what = strings.Join(h.Down, ", ") + " down"
 			n.Down = true
-		case h.DiskPct >= 90:
+		case h.DiskPct >= webtemplates.UseWarn:
 			what = fmt.Sprintf("disk %d%% full", h.DiskPct)
-		case h.MemPct >= 90:
+		case h.MemPct >= webtemplates.UseWarn:
 			what = fmt.Sprintf("memory %d%% used", h.MemPct)
 		default:
 			continue

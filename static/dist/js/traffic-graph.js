@@ -1,4 +1,4 @@
-// hover for all the traffic graphs, needs charts.js, data-start is set when hours count from the start of a day in server time
+// hover for all the traffic graphs, needs charts.js
 (function () {
     const hh = h => String(h % 24).padStart(2, '0') + ':00';
     const number = n => Number(n).toLocaleString('en-US');
@@ -26,10 +26,9 @@
         }
         mark.setAttribute('d', `M${x} ${y}h.01`);
         if (bar) mark.remove(); else if (mark.parentNode !== svg) svg.append(mark);
-        const day = 'start' in svg.dataset;
-        const from = (day ? 0 : new Date(svg.dataset.from * 1000).getUTCHours()) + i;
+        const from = new Date(svg.dataset.from * 1000).getUTCHours() + i;
         const rows = [{ name: 'Requests', value: number(all), color: opChart.ink() }];
         if (bad) rows.push({ name: 'Server errors (5xx)', value: number(bad), color: '#ef4444' });
-        opChart.showTip(hh(from) + '–' + hh(from + 1) + (day ? '' : ' UTC'), rows, box.left + x / 96 * box.width, box.top + y / height * box.height);
+        opChart.showTip(hh(from) + '–' + hh(from + 1) + ' UTC', rows, box.left + x / 96 * box.width, box.top + y / height * box.height);
     });
 })();

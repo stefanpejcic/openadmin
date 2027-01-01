@@ -262,6 +262,9 @@ func notificationPageLink(n Notification) (text, href string) {
 	if n.Source == resellerNotificationSource {
 		return resellerNotificationLink(n)
 	}
+	if n.Source == newLookSource {
+		return "See what you can turn on", "/settings/new-look"
+	}
 	if text, href = notificationActionLink(n.Source, t, n.Message); href != "" {
 		return text, href
 	}
@@ -718,8 +721,7 @@ func (n *Notifications) HandleDelete(w http.ResponseWriter, r *http.Request) {
 
 	if r.FormValue("command") == "delete_all" {
 		lines = nil
-	} else if lineNumber >= 1 && lineNumber <= len(lines) {
-		idx := len(lines) - lineNumber
+	} else if idx := notificationLineIndex(r, lines, lineNumber); idx >= 0 {
 		lines = append(lines[:idx], lines[idx+1:]...)
 	} else {
 		http.Error(w, "Invalid line number", http.StatusBadRequest)
@@ -730,7 +732,7 @@ func (n *Notifications) HandleDelete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error deleting notification: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/notifications", http.StatusSeeOther)
+	notificationDone(w, r)
 }
 
 // HandleMarkAsRead handles POST /notifications/mark_as_read/{line_number}.

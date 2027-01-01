@@ -53,9 +53,9 @@
       <tr>
         {{if $.Multi}}<td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;font-weight:500;">{{$name}}</td>{{end}}
         <td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .LoadPct 90}}#dc2626{{else if ge .LoadPct 70}}#ca8a04{{else}}#171717{{end}};">{{.PeakLoad}}</span> <span style="font-size:12px;color:#737373;">{{.PeakLoadAt}}</span></td>
-        <td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .PeakCPU 90}}#dc2626{{else if ge .PeakCPU 70}}#ca8a04{{else}}#171717{{end}};">{{.PeakCPU}}%</span></td>
-        <td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .PeakRAM 90}}#dc2626{{else if ge .PeakRAM 70}}#ca8a04{{else}}#171717{{end}};">{{.PeakRAM}}%</span></td>
-        <td style="padding:8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .Disk 90}}#dc2626{{else if ge .Disk 70}}#ca8a04{{else}}#171717{{end}};">{{.Disk}}%</span>{{if .FailedRuns}} <span style="font-size:12px;color:#ca8a04;">{{.FailedRuns}} failed checks</span>{{end}}</td>
+        <td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .PeakCPU 95}}#dc2626{{else if ge .PeakCPU 80}}#ca8a04{{else}}#171717{{end}};">{{.PeakCPU}}%</span></td>
+        <td style="padding:8px 12px 8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .PeakRAM 95}}#dc2626{{else if ge .PeakRAM 80}}#ca8a04{{else}}#171717{{end}};">{{.PeakRAM}}%</span></td>
+        <td style="padding:8px 0;border-top:1px solid #ededea;"><span style="font-weight:600;color:{{if ge .Disk 95}}#dc2626{{else if ge .Disk 80}}#ca8a04{{else}}#171717{{end}};">{{.Disk}}%</span>{{if .FailedRuns}} <span style="font-size:12px;color:#ca8a04;">{{.FailedRuns}} failed checks</span>{{end}}</td>
       </tr>
       {{end}}{{end}}
     </table>

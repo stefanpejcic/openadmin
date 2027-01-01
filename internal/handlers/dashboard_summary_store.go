@@ -16,6 +16,8 @@ var DailySummaryDir = "/etc/openpanel/openadmin/summaries"
 
 const dailySummaryRetentionDays = 30
 
+func storedSummaryPath(day string) string { return filepath.Join(DailySummaryDir, day+".json") }
+
 // storedDailySummary is everything the summary page shows for one day, made by openadmin daily-summary
 type storedDailySummary struct {
 	Date        string             `json:"date"`
@@ -23,7 +25,6 @@ type storedDailySummary struct {
 	Summary     *serverSummary     `json:"summary"`
 	Days        []summaryServerDay `json:"days"`
 	Slowest     []summarySpeed     `json:"slowest"`
-	WAF         *summaryWAF        `json:"waf"`
 }
 
 // GenerateDailySummary builds day's summary the way the page used to on open (every member on a master) and saves it, older files than the retention go away
@@ -44,7 +45,7 @@ func GenerateDailySummary(db *sql.DB, day, hostname string) (string, error) {
 		s = cachedServerSummaryDay(db, "", day)
 	}
 	days := summaryServerDays(db, 0, day, hostname)
-	out := storedDailySummary{Date: day, GeneratedAt: time.Now(), Summary: withMalware(s, days), Days: days, Slowest: slowestSites(days, 5), WAF: combinedWAF(days)}
+	out := storedDailySummary{Date: day, GeneratedAt: time.Now(), Summary: withMalware(s, days), Days: days, Slowest: slowestSites(days, 5)}
 	raw, err := json.Marshal(out)
 	if err != nil {
 		return "", err
@@ -52,7 +53,7 @@ func GenerateDailySummary(db *sql.DB, day, hostname string) (string, error) {
 	if err := os.MkdirAll(DailySummaryDir, 0o750); err != nil {
 		return "", err
 	}
-	path := filepath.Join(DailySummaryDir, day+".json")
+	path := storedSummaryPath(day)
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, raw, 0o640); err != nil {
 		return "", err
@@ -68,7 +69,7 @@ func pruneDailySummaries(now time.Time) {
 	oldest := now.AddDate(0, 0, -dailySummaryRetentionDays).Format("2006-01-02")
 	for _, day := range storedDailySummaryDates() {
 		if day < oldest {
-			os.Remove(filepath.Join(DailySummaryDir, day+".json"))
+			os.Remove(storedSummaryPath(day))
 		}
 	}
 }
@@ -103,7 +104,7 @@ func loadStoredDailySummary(day string, userID int64) *storedDailySummary {
 	if !summaryDayRe.MatchString(day) {
 		return nil
 	}
-	raw, _ := storedSummaryCache.get(filepath.Join(DailySummaryDir, day+".json"), func(path string) []byte {
+	raw, _ := storedSummaryCache.get(storedSummaryPath(day), func(path string) []byte {
 		b, _ := os.ReadFile(path)
 		return b
 	})

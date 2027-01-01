@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -32,15 +31,12 @@ func TestSummaryTraffic(t *testing.T) {
 		t.Fatalf("got %+v", day)
 	}
 	days := []summaryServerDay{{Name: "srv", Day: &summaryDay{Traffic: day}}}
-	v := combinedTraffic(days, "2026-12-24", time.Date(2026, 12, 25, 7, 0, 0, 0, time.Local))
-	if v.Graph.Total != 530 || v.PeakHour != "14:00" || v.PeakCount != "520" || v.SiteGraphs["b.com"].Total != 20 {
+	v := combinedTraffic(days)
+	if v.PeakHour != "14:00" || v.PeakCount != "520" || v.hours[14] != [2]int{520, 25} {
 		t.Errorf("got %+v", v)
 	}
-	if v.Failing[0].Domain != "b.com" || v.Failing[0].ErrorsLabel() != "20 of 20 requests (100.0%)" || !strings.HasSuffix(v.Failing[0].Link, "?status=5&day=previous") {
-		t.Errorf("failing %+v", v.Failing)
-	}
-	if v := combinedTraffic(days, "2026-12-24", time.Date(2026, 12, 29, 7, 0, 0, 0, time.Local)); strings.Contains(v.Failing[0].Link, "previous") {
-		t.Error("an old day isn't in the previous log")
+	if top := failingSites(days); len(top) != 1 || top[0].Domain != "b.com" || top[0].Errors != 20 {
+		t.Errorf("most errors %+v", top)
 	}
 	if summaryTrafficFor(nil, "2026-12-20") != nil {
 		t.Error("a day with no counts has no traffic")

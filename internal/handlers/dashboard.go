@@ -75,8 +75,8 @@ type dashboardPageData struct {
 	Slowest []summarySpeed
 	// the saved day when it had no account summaries, the day picker still needs it
 	StoredDate string
-	// what the web firewall blocked that day, every server on a master
-	WAF *summaryWAF
+	// what the summary page shows under its header
+	View *summaryView
 	// requests per hour that day, every server on a master, admins only
 	Traffic *summaryTrafficView
 	// top of the last 24 hours on the dashboard, admins only
@@ -120,13 +120,13 @@ func blocksToGB(blocks interface{}) string {
 	return strconv.FormatFloat(gb, 'f', 2, 64)
 }
 
-// meterFillClass colors a usage meter, blue below 70%, yellow from 70%, red from 90%
+// meterFillClass colors a usage meter
 func meterFillClass(pct string) string {
 	p, _ := strconv.ParseFloat(pct, 64)
-	switch {
-	case p >= 90:
+	switch webtemplates.UseLevel(p) {
+	case "bad":
 		return "bg-red-500"
-	case p >= 70:
+	case "warn":
 		return "bg-yellow-500"
 	default:
 		return "bg-blue-500"
@@ -241,13 +241,13 @@ func (d *Dashboard) ServeSummary(w http.ResponseWriter, r *http.Request) {
 		Flashes: auth.PopFlashes(w, r, d.Sessions),
 	}
 	reseller := u != nil && u.Role == "reseller"
-	var dates []string
+	var dates, users []string
 	if !reseller {
 		// admins get the file openadmin daily-summary saved, nothing is worked out on open
 		if summaryEnabled() && u != nil {
 			if st := loadStoredDailySummary(picked, u.ID); st != nil {
-				data.Summary, data.SummaryDays, data.Slowest, data.WAF = st.Summary, st.Days, st.Slowest, st.WAF
-				data.Traffic = combinedTraffic(st.Days, st.Date, time.Now())
+				data.Summary, data.SummaryDays, data.Slowest = st.Summary, st.Days, st.Slowest
+				data.Traffic = combinedTraffic(st.Days)
 				if data.Summary == nil {
 					data.StoredDate = st.Date
 				}
@@ -260,8 +260,8 @@ func (d *Dashboard) ServeSummary(w http.ResponseWriter, r *http.Request) {
 		} else {
 			data.Summary = d.pageSummaryDay(r, picked)
 		}
-		if users, err := paneldb.ListUsernames(d.MySQL, u.Username); err == nil {
-			dates = summaryDates(users)
+		if list, err := paneldb.ListUsernames(d.MySQL, u.Username); err == nil {
+			users, dates = list, summaryDates(list)
 		}
 	}
 	// opening it clears the tab's mark until a newer day's summary comes in
@@ -274,6 +274,9 @@ func (d *Dashboard) ServeSummary(w http.ResponseWriter, r *http.Request) {
 			shown = data.Summary.Date
 		}
 		data.Nav = buildSummaryNav(dates, shown, picked)
+		if u != nil {
+			data.loadSummaryView(shown, dates, u.ID, reseller, u.Username, users)
+		}
 		// the day picker sits at the right of the tab bar
 		if data.Nav != nil {
 			if picker, err := webtemplates.RenderToString("summary_day_picker", data.Nav); err == nil {
@@ -291,12 +294,18 @@ func (d *Dashboard) SummaryNeedsAttention(r *http.Request) bool {
 	if !summaryEnabled() {
 		return false
 	}
-	s := d.pageSummary(r)
-	if s == nil || s.AttentionTotal == 0 {
+	u := auth.CurrentUser(r)
+	jobs := storedJobs{}
+	if u == nil || u.Role != "reseller" {
+		jobs = newestStoredJobs()
+	} else if s := d.pageSummary(r); s != nil {
+		jobs = storedJobs{date: s.Date, count: summaryJobCount(s, nil)}
+	}
+	if jobs.count == 0 {
 		return false
 	}
-	if u := auth.CurrentUser(r); u != nil && d.AdminDB != nil {
-		if seen, _ := d.AdminDB.Pref(u.ID, summarySeenPref); seen == s.Date {
+	if u != nil && d.AdminDB != nil {
+		if seen, _ := d.AdminDB.Pref(u.ID, summarySeenPref); seen == jobs.date {
 			return false
 		}
 	}
@@ -1459,7 +1468,12 @@ func (d *Dashboard) ServeResourceUsagePage(w http.ResponseWriter, r *http.Reques
 	if isResellerSession(r) {
 		page = "system_resources_reseller.html"
 	}
+	var space diskSpaceView
+	if !isResellerSession(r) {
+		space = d.diskSpace()
+	}
 	_ = webtemplates.Render(w, page, mergeChrome(map[string]interface{}{
+		"Space":      space,
 		"RecentJSON": template.JS(recent),
 		"DiskStyle":  uiPref(r, "disk_style"),
 		"IOStyle":    uiPref(r, "io_style"),

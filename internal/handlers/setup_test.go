@@ -226,7 +226,7 @@ func TestSetupTicksWhatIsAlreadySetUp(t *testing.T) {
 		return func(*setupEnv) { _, _ = setIniValues(path, map[string]map[string]string{sec: {key: val}}) }
 	}
 	for step, set := range map[string]func(*setupEnv){
-		"services":      func(*setupEnv) { _, _ = setupModules([]string{"gavran"}, nil) },
+		"services":      func(e *setupEnv) { _, _ = setupModules([]string{"ftp"}, nil); e.setContainer("openadmin_ftp", true) },
 		"security":      func(e *setupEnv) { e.write("imunify-installed", "") },
 		"notifications": ini(config.OpenpanelConfigPath, "DEFAULT", "email", "admin@example.com"),
 		"defaults": func(e *setupEnv) {
