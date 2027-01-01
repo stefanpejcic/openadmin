@@ -507,6 +507,10 @@ func cronsBulkRoute(jobs func() []CronJob) BulkRoute {
 			if strconv.Itoa(j.LineNumber) != line {
 				continue
 			}
+			// easy to catch with select all, and no user's cron job would run after it
+			if isUserCronsJob(j.Command) && (action == "schedule" || action == "disable") {
+				return BulkSkip("It runs the cron jobs of all users and has to stay on every minute.")
+			}
 			schedule, logging := j.Schedule, j.Log
 			switch action {
 			case "schedule":
