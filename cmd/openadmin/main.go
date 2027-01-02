@@ -1323,15 +1323,16 @@ func newHandler(d appDeps) (http.Handler, error) {
 	licensed := func() bool { return d.LicenseChecker != nil && d.LicenseChecker.Valid() }
 	clusterManager := &cluster.Manager{
 		Sessions: sessions, DB: d.AdminDB, MySQL: d.MySQL, Licensed: licensed, AdminPort: d.AdminPortValue,
-		UIPref:          handlers.UIPref,
-		DashboardLayout: func(userID int64) string { return handlers.DashboardLayoutJSON(d.AdminDB, userID) },
-		PublicIP:        d.PublicIP, Hostname: d.ServerHostname, Version: d.PanelVersion, ValidateSessionIP: d.ValidateSessionIP,
+		PublicIP: d.PublicIP, Hostname: d.ServerHostname, Version: d.PanelVersion, ValidateSessionIP: d.ValidateSessionIP,
 		Notifications: handlers.ClusterNotifications, LatestSource: handlers.ClusterLatestVersion,
 		Summaries:     handlers.ClusterSummaries(d.MySQL),
 		SummariesDay:  handlers.ClusterSummariesDay(d.MySQL),
 		SummaryHealth: handlers.ClusterSummaryHealth(d.MySQL),
 		DashCounts:    handlers.ClusterDashCounts(d.MySQL),
 		RspamdOn:      handlers.RspamdOn,
+	}
+	if err := cluster.UseTemplates(webtemplates.Files()); err != nil {
+		return nil, err
 	}
 	cluster.DropFeaturesCache = handlers.DropFeaturesCache
 	cluster.LowPrio = handlers.LowPrio

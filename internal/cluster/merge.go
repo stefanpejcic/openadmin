@@ -873,6 +873,9 @@ func (m *Manager) fetchNodePageOnce(ctx context.Context, n Node, uri string, u *
 	if err != nil {
 		return nil, false
 	}
+	if !anyType {
+		body = cleanRemote(body)
+	}
 	return body, false
 }
 
@@ -2029,19 +2032,12 @@ func (m *Manager) handleOpen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id != LocalNode {
-		if _, ok := m.liveNodeByID(id); !ok {
+		n, ok := m.liveNodeByID(id)
+		if !ok {
 			http.Error(w, "unknown server", http.StatusNotFound)
 			return
 		}
-	}
-	sess, err := m.Sessions.Get(r)
-	if err != nil {
-		http.Error(w, "no session", http.StatusForbidden)
-		return
-	}
-	sess.Values[sessionKeyNode] = id
-	if err := sess.Save(r, w); err != nil {
-		http.Error(w, "could not save session", http.StatusInternalServerError)
+		m.openNode(w, r, n, u, next)
 		return
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)

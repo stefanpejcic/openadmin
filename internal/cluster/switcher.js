@@ -20,40 +20,22 @@
         return el;
     }
 
+    // another server opens on its own address, the master only gives a link that logs in there once
     function switchTo(id, next) {
-        return fetch('/_cluster/switch', {
+        next = next || '/dashboard';
+        if (id === 'local') { location.href = next; return; }
+        fetch('/_cluster/link', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'X-Cluster-Switch': '1' },
-            body: JSON.stringify({ to: id })
+            body: JSON.stringify({ to: id, next: next })
         }).then(function (r) {
-            if (!r.ok) { throw new Error('switch failed'); }
-            return typeof next === 'function' ? next() : next;
-        }).then(function (url) {
-            var here = location.pathname + location.search;
-            url = url || '/dashboard';
-            location.href = url;
-            // same address with a #tab only scrolls, the page has to load again from the other server
-            if (url.indexOf('#') !== -1 && url.split('#')[0] === here) { location.reload(); }
-        }).catch(function () { alert('Could not switch server.'); });
+            if (!r.ok) { throw new Error('no link'); }
+            return r.json();
+        }).then(function (res) { location.href = res.url; }).catch(function () { alert('Could not open that server.'); });
     }
 
     window.clusterSwitchTo = switchTo;
-
-    // the page that is open now, on the server just switched to: without its filters if it refuses them, the dashboard if it doesn't have the page
-    function samePage() {
-        function has(url) {
-            return fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } }).then(function (r) {
-                return r.ok && new URL(r.url, location.href).pathname !== '/login';
-            }).catch(function () { return false; });
-        }
-        var path = location.pathname, full = path + location.search;
-        return has(full).then(function (ok) {
-            if (ok) { return full + location.hash; }
-            if (full === path) { return '/dashboard'; }
-            return has(path).then(function (ok) { return ok ? path : '/dashboard'; });
-        });
-    }
 
     // the search box lists users of every server as "name (server)", this opens one on its own server
     window.clusterGo = function (serverName, path) {
@@ -155,7 +137,7 @@
             if (s.unread) { sub += ' · ' + s.unread + ' unread'; }
             menu.appendChild(menuItem(s.name, function () {
                 if (s.id === state.active) { closeMenu(menu); return; }
-                switchTo(s.id, samePage);
+                switchTo(s.id, location.pathname + location.search);
             }, { active: s.id === state.active, level: statusLevel(s), os: s.os || '', logo: s.logo, sub: sub, paused: s.paused }));
         });
         menu.appendChild(css(document.createElement('div'), { height: '1px', margin: '.375rem .75rem', background: 'rgb(255 255 255/.1)' }));
@@ -705,6 +687,18 @@
         }, true);
     }
 
+    // on a slave, for an admin who came from the master
+    function renderBack(state) {
+        var host = document.getElementById('hostname');
+        var label = host && host.closest('div');
+        if (!label) { return; }
+        var a = css(document.createElement('a'), { display: 'block', marginTop: '.125rem', fontSize: '12px', color: '#a3a3a3', textDecoration: 'underline', textUnderlineOffset: '3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+        a.id = 'cluster-back';
+        a.href = state.master.url + '/server/cluster';
+        a.textContent = '← Back to ' + state.master.name;
+        label.appendChild(a);
+    }
+
     function render(state) {
         bindSearch();
         bindRowMenus();
@@ -733,7 +727,9 @@
         });
         fetch('/_cluster/state', { credentials: 'same-origin' })
             .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (state) { if (state && state.servers && state.servers.length) { render(state); } })
+            .then(function (state) {
+                if (state && state.master) { renderBack(state); } else if (state && state.servers && state.servers.length) { render(state); }
+            })
             .catch(function () {});
     });
 })();

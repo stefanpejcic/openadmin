@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,7 +22,6 @@ import (
 )
 
 const (
-	sessionKeyNode = "cluster_node"
 	LocalNode      = "local"
 	wsNodeParam    = "cluster_node"
 	maxHTMLBody    = 64 << 20
@@ -57,38 +56,15 @@ func (m *Manager) sessionUser(r *http.Request) *admindb.User {
 	return u
 }
 
-// activeNode is the server this admin is looking at, falling back to local if it was removed
-func (m *Manager) activeNode(r *http.Request) (Node, bool) {
-	sess, err := m.Sessions.Get(r)
-	if err != nil {
-		return Node{}, false
-	}
-	id, _ := sess.Values[sessionKeyNode].(string)
-	if id == "" || id == LocalNode {
-		return Node{}, false
-	}
-	n, ok := m.nodeByID(id)
-	if !ok || n.Paused {
-		return Node{}, false
-	}
-	return n, true
-}
-
-// neverProxied stays on the master no matter which server is active
+// neverProxied is never merged with other servers
 func neverProxied(path string) bool {
 	if strings.HasPrefix(path, "/login/token/") {
 		return false
 	}
-	// the dashboard layout and small choices are the admin's own, kept on the master so every server's dashboard looks the same
 	return path == "/login" || strings.HasPrefix(path, "/login/") || path == "/logout" || strings.HasPrefix(path, "/_cluster/") || path == "/dashboard/layout" || path == "/ui/pref"
 }
 
-// the admin's choices are kept on the master, a page of another server gets them from here
-var uiPrefRe = regexp.MustCompile(`data-pref="([a-z_-]+):[a-z0-9]*"`)
-
-var savedLayoutRe = regexp.MustCompile(`var saved = [^\n]*;\n`)
-
-// Middleware serves /_cluster/* and sends everything else to the active server
+// Middleware serves /_cluster/* and adds the other servers to the master's own pages
 func (m *Manager) Middleware(next http.Handler) http.Handler {
 	internal := m.routes()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -115,12 +91,11 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 		if r.URL.Path == "/logout" {
 			m.dropUserSessions(u.ID)
 		}
-		node, proxied := m.activeNode(r)
 		if neverProxied(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// the inner chain handles the ip mismatch logout, the proxy path would skip it
+		// the inner chain handles the ip mismatch logout, calls to other servers would skip it
 		if !m.sessionIPOK(r) {
 			next.ServeHTTP(w, r)
 			return
@@ -133,13 +108,9 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			m.handleRspamdServer(w, r, u, next)
 			return
 		}
-		// a terminal in a stale tab must not reconnect to whichever server is active now
+		// a terminal in a tab from before an update may be another server's
 		if r.Header.Get("Upgrade") != "" {
-			want := LocalNode
-			if proxied {
-				want = node.ID
-			}
-			if r.URL.Query().Get(wsNodeParam) != want {
+			if want := r.URL.Query().Get(wsNodeParam); want != LocalNode {
 				http.Error(w, "This page belongs to another server, reload it.", http.StatusConflict)
 				return
 			}
@@ -158,12 +129,8 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			}
 			r.Body = io.NopCloser(bytes.NewReader(raw))
 			var req bulkBody
-			activeID := LocalNode
-			if proxied {
-				activeID = node.ID
-			}
 			if json.Unmarshal(raw, &req) == nil {
-				if targets, remote := bulkTargets(req.Items, activeID); remote {
+				if targets, remote := bulkTargets(req.Items, LocalNode); remote {
 					m.handleClusterBulk(w, r, raw, req, targets, u, next)
 					return
 				}
@@ -182,79 +149,45 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if r.Method == http.MethodPost && userRoutedPaths[r.URL.Path] {
-			activeID := LocalNode
-			if proxied {
-				activeID = node.ID
-			}
-			if m.routeUserPost(w, r, activeID, u, next, func(rw http.ResponseWriter, req *http.Request) {
-				if proxied {
-					m.proxy(rw, req, node, u, next)
-				} else {
-					next.ServeHTTP(rw, req)
-				}
-			}) {
+			if m.routeUserPost(w, r, LocalNode, u, next, next.ServeHTTP) {
 				return
 			}
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/websites/scan" {
-			activeID := LocalNode
-			if proxied {
-				activeID = node.ID
-			}
-			m.handleWebsiteScan(w, r, activeID, u, next, func(rw http.ResponseWriter, req *http.Request) {
-				if proxied {
-					m.proxy(rw, req, node, u, next)
-				} else {
-					next.ServeHTTP(rw, req)
-				}
-			})
+			m.handleWebsiteScan(w, r, LocalNode, u, next, next.ServeHTTP)
 			return
 		}
 		if r.Method == http.MethodPost {
-			activeID := LocalNode
-			if proxied {
-				activeID = node.ID
-			}
-			targets, picked := applyTargets(r, activeID)
+			targets, picked := applyTargets(r, LocalNode)
 			everywhere := goesEverywhere(w, r)
 			if everywhere {
 				targets = nil
 			}
 			if everywhere || (picked && applyPath(r.URL.Path)) {
-				m.runWithApplyAll(w, r, activeID, targets, u, next, func(rw http.ResponseWriter, req *http.Request) {
-					if proxied {
-						m.proxy(rw, req, node, u, next)
-					} else {
-						next.ServeHTTP(rw, req)
-					}
-				})
+				m.runWithApplyAll(w, r, LocalNode, targets, u, next, next.ServeHTTP)
 				return
 			}
 		}
 		// a dashboard opened on one member shows that member, only the master's own adds them all up
-		if !proxied && r.Method == http.MethodGet && r.URL.Query().Get("cluster") == "all" {
+		if r.Method == http.MethodGet && r.URL.Query().Get("cluster") == "all" {
 			m.serveCombined(w, r, u, next)
 			return
 		}
-		if !proxied {
-			if !mergeable(r) {
-				next.ServeHTTP(w, r)
-				return
-			}
-			// some handlers compress their own html, this layer has to read it and the gzip layer outside compresses the result anyway
-			r = r.Clone(r.Context())
-			r.Header.Del("Accept-Encoding")
-			cw := &captureWriter{ResponseWriter: w}
-			next.ServeHTTP(cw, r)
-			if cw.capture {
-				out := m.mergePage(cw.body.Bytes(), r, LocalNode, m.displayName(), u, next)
-				w.Header().Del("Content-Length")
-				w.WriteHeader(cw.status)
-				w.Write(out)
-			}
+		if !mergeable(r) {
+			next.ServeHTTP(w, r)
 			return
 		}
-		m.proxy(w, r, node, u, next)
+		// some handlers compress their own html, this layer has to read it and the gzip layer outside compresses the result anyway
+		r = r.Clone(r.Context())
+		r.Header.Del("Accept-Encoding")
+		cw := &captureWriter{ResponseWriter: w}
+		next.ServeHTTP(cw, r)
+		if cw.capture {
+			out := m.mergePage(cw.body.Bytes(), r, LocalNode, m.displayName(), u, next)
+			w.Header().Del("Content-Length")
+			w.WriteHeader(cw.status)
+			w.Write(out)
+		}
 	})
 }
 
@@ -426,7 +359,7 @@ func (m *Manager) proxy(w http.ResponseWriter, r *http.Request, n Node, u *admin
 					}
 				}
 			}
-			return m.finishProxiedPage(resp, r, n, u, next)
+			return finishAnswer(resp, r)
 		},
 		ErrorHandler: func(rw http.ResponseWriter, _ *http.Request, err error) {
 			m.renderDown(rw, n, err)
@@ -445,7 +378,6 @@ func (m *Manager) absorbCookies(resp *http.Response, s *nodeSession) {
 	defer m.sessMu.Unlock()
 	for _, c := range cookies {
 		if !perNodeCookies[c.Name] {
-			resp.Header.Add("Set-Cookie", c.String())
 			continue
 		}
 		if c.MaxAge < 0 {
@@ -460,53 +392,50 @@ func switcherTag(nodeID string) string {
 	return `<script src="/_cluster/switcher.js?node=` + url.QueryEscape(nodeID) + `"></script>`
 }
 
-// SwitcherTag is for the master's own pages, proxied ones get theirs injected
+// SwitcherTag is the menu of servers, on a slave it only leads back to the master
 func (m *Manager) SwitcherTag() string {
-	if !m.IsMaster() {
+	if !m.IsMaster() && m.State().Role != RoleSlave {
 		return ""
 	}
 	return switcherTag(LocalNode)
 }
 
-func (m *Manager) finishProxiedPage(resp *http.Response, r *http.Request, n Node, u *admindb.User, next http.Handler) error {
-	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") || resp.Header.Get("Content-Encoding") != "" {
-		return nil
+// answers that are data, the browser can't take them for a page
+var dataAnswers = []string{"application/json", "text/plain", "text/event-stream"}
+
+// answerHeaders are all another server may set on an answer that the master's own page gets
+var answerHeaders = []string{"Content-Type", "Content-Length", "Cache-Control", "Location", "Retry-After"}
+
+// finishAnswer lets through the result of a form or a script call, a page of another server never opens on the master
+func finishAnswer(resp *http.Response, r *http.Request) error {
+	kept := http.Header{}
+	for _, name := range answerHeaders {
+		if v := resp.Header.Get(name); v != "" {
+			kept.Set(name, v)
+		}
 	}
-	// Rspamd's interface is a part of a page that has the server menu already
-	if strings.HasPrefix(r.URL.Path, rspamdGUIPath) {
-		return nil
+	kept.Set("X-Content-Type-Options", "nosniff")
+	resp.Header = kept
+	if loc := kept.Get("Location"); loc != "" {
+		kept.Set("Location", localNext(loc))
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxHTMLBody))
-	if err != nil {
-		return err
+	kind := strings.TrimSpace(strings.Split(kept.Get("Content-Type"), ";")[0])
+	if slices.Contains(dataAnswers, kind) {
+		return nil
 	}
 	resp.Body.Close()
-	if resp.StatusCode == http.StatusOK && mergeable(r) {
-		body = m.mergePage(body, r, n.ID, n.Name, u, next)
+	resp.Body, resp.ContentLength = http.NoBody, 0
+	kept.Del("Content-Type")
+	kept.Set("Content-Length", "0")
+	// a form that got a page back instead of a redirect, its message shows on the list it was sent from
+	if resp.StatusCode < 300 && r.Method == http.MethodPost && r.Header.Get("X-Requested-With") == "" && r.Header.Get("X-CSRFToken") == "" {
+		back := "/dashboard"
+		if ref, err := url.Parse(r.Referer()); err == nil {
+			back = localNext(ref.RequestURI())
+		}
+		resp.StatusCode, resp.Status = http.StatusSeeOther, ""
+		kept.Set("Location", back)
 	}
-	if m.DashboardLayout != nil && (r.URL.Path == "/dashboard" || r.URL.Path == "/") {
-		layout := m.DashboardLayout(u.ID)
-		body = savedLayoutRe.ReplaceAllLiteral(body, []byte("var saved = "+layout+";\n"))
-	}
-	if m.UIPref != nil {
-		body = uiPrefRe.ReplaceAllFunc(body, func(match []byte) []byte {
-			key := uiPrefRe.FindSubmatch(match)[1]
-			return fmt.Appendf(nil, `data-pref="%s:%s"`, key, m.UIPref(u.ID, string(key)))
-		})
-	}
-	nodeID := n.ID
-	if i := bytes.Index(body, []byte("<head>")); i >= 0 {
-		var out bytes.Buffer
-		out.Write(body[:i+6])
-		out.WriteString(switcherTag(nodeID))
-		out.Write(body[i+6:])
-		body = out.Bytes()
-	}
-	resp.Body = io.NopCloser(bytes.NewReader(body))
-	resp.ContentLength = int64(len(body))
-	resp.Header.Set("Content-Length", fmt.Sprint(len(body)))
-	resp.Header.Set("Cache-Control", "no-store")
-	resp.Header.Del("ETag")
 	return nil
 }
 

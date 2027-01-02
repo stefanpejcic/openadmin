@@ -28,6 +28,9 @@ import (
 //go:embed *.html
 var files embed.FS
 
+// Files are the templates as they are, the cluster knows our own scripts by them
+func Files() fs.FS { return files }
+
 var spaceUnitRe = regexp.MustCompile(`^([0-9.]+)([A-Za-z]+)$`)
 
 // an opencli command inside advice text, stopping before a sentence-ending period or comma

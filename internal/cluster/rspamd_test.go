@@ -71,21 +71,3 @@ func TestRspamdPageInACluster(t *testing.T) {
 		t.Error("the interface itself must stay as it is")
 	}
 }
-
-func TestRspamdInterfaceGetsNoServerMenu(t *testing.T) {
-	m, _ := slavePair(t)
-	page := func(path string) string {
-		resp := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/html"}}, Body: io.NopCloser(strings.NewReader("<html><head></head></html>"))}
-		if err := m.finishProxiedPage(resp, httptest.NewRequest("GET", path, nil), Node{ID: "n1"}, &admindb.User{ID: 1}, http.NotFoundHandler()); err != nil {
-			t.Fatal(err)
-		}
-		b, _ := io.ReadAll(resp.Body)
-		return string(b)
-	}
-	if p := page("/emails/rspamd/gui/"); strings.Contains(p, "switcher.js") {
-		t.Errorf("a second server menu: %s", p)
-	}
-	if p := page("/emails/queue"); !strings.Contains(p, "switcher.js") {
-		t.Errorf("the page around it lost its menu: %s", p)
-	}
-}

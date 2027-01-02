@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
 )
 
@@ -58,6 +59,7 @@ func (m *Manager) routes() http.Handler {
 	mux.HandleFunc("POST /_cluster/join", m.handleJoin)
 	mux.HandleFunc("POST /_cluster/enroll", m.handleEnroll)
 	mux.HandleFunc("POST /_cluster/sso", m.handleSSO)
+	mux.HandleFunc("POST /_cluster/login", m.handleLogin)
 	mux.HandleFunc("POST /_cluster/rpc", m.handleRPC)
 	mux.HandleFunc("GET /_cluster/snapshot", m.handleSnapshot)
 	mux.HandleFunc("GET /_cluster/image/info", m.handleImageInfo)
@@ -66,7 +68,7 @@ func (m *Manager) routes() http.Handler {
 	mux.HandleFunc("GET /_cluster/switcher.js", m.handleSwitcherJS)
 	mux.HandleFunc("GET /_cluster/os/{file}", m.handleOSLogo)
 	mux.HandleFunc("GET /_cluster/state", m.handleState)
-	mux.HandleFunc("POST /_cluster/switch", m.handleSwitch)
+	mux.HandleFunc("POST /_cluster/link", m.handleLink)
 	mux.HandleFunc("GET /_cluster/search", m.handleSearch)
 	mux.HandleFunc("GET /_cluster/late", m.handleLate)
 	mux.HandleFunc("GET /_cluster/open", m.handleOpen)
@@ -212,33 +214,9 @@ func (m *Manager) handleSSO(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.rememberMaster(r)
-	role := "user"
-	if c.Role == "admin" {
-		role = "admin"
-	}
-	name := "cluster_" + c.Sub
-	u, err := m.DB.UserByUsername(name)
-	// role changes in place, recreating the account would turn it back on after the local admin disabled it
-	if err == nil && u.Role != role {
-		if m.DB.SetRole(name, role) != nil {
-			http.Error(w, "could not update the cluster admin", http.StatusInternalServerError)
-			return
-		}
-		u.Role = role
-	}
-	if err != nil {
-		hash, hashErr := auth.GeneratePasswordHash(randomHex(32))
-		if hashErr != nil || m.DB.CreateUser(name, hash, role) != nil {
-			http.Error(w, "could not create the cluster admin", http.StatusInternalServerError)
-			return
-		}
-		if u, err = m.DB.UserByUsername(name); err != nil {
-			http.Error(w, "could not load the cluster admin", http.StatusInternalServerError)
-			return
-		}
-	}
-	if !u.IsActive {
-		http.Error(w, "cluster admin is disabled on this server", http.StatusForbidden)
+	u, status, msg := m.clusterUser(c)
+	if u == nil {
+		http.Error(w, msg, status)
 		return
 	}
 	if err := auth.LoginUser(w, r, m.Sessions, u, c.IP); err != nil {
@@ -248,9 +226,39 @@ func (m *Manager) handleSSO(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// clusterUser is the local account of a master's admin, made at the first login and with the role from the master
+func (m *Manager) clusterUser(c *Claims) (*admindb.User, int, string) {
+	role := "user"
+	if c.Role == "admin" {
+		role = "admin"
+	}
+	name := clusterUserPrefix + c.Sub
+	u, err := m.DB.UserByUsername(name)
+	// role changes in place, recreating the account would turn it back on after the local admin disabled it
+	if err == nil && u.Role != role {
+		if m.DB.SetRole(name, role) != nil {
+			return nil, http.StatusInternalServerError, "could not update the cluster admin"
+		}
+		u.Role = role
+	}
+	if err != nil {
+		hash, hashErr := auth.GeneratePasswordHash(randomHex(32))
+		if hashErr != nil || m.DB.CreateUser(name, hash, role) != nil {
+			return nil, http.StatusInternalServerError, "could not create the cluster admin"
+		}
+		if u, err = m.DB.UserByUsername(name); err != nil {
+			return nil, http.StatusInternalServerError, "could not load the cluster admin"
+		}
+	}
+	if !u.IsActive {
+		return nil, http.StatusForbidden, "cluster admin is disabled on this server"
+	}
+	return u, 0, ""
+}
+
 // forgetClusterAdmin drops the account an admin got here through sso, the master calls it when that admin is deleted there
 func (m *Manager) forgetClusterAdmin(name string) error {
-	return m.DB.DeleteUser("cluster_" + name)
+	return m.DB.DeleteUser(clusterUserPrefix + name)
 }
 
 func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
@@ -318,15 +326,16 @@ type serverEntry struct {
 
 func (m *Manager) handleState(w http.ResponseWriter, r *http.Request) {
 	u := m.sessionUser(r)
+	if u != nil && m.State().Role == RoleSlave && strings.HasPrefix(u.Username, clusterUserPrefix) {
+		m.slaveState(w, u)
+		return
+	}
 	if u == nil || u.Role == "reseller" || !m.IsMaster() {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	st := m.State()
 	active := LocalNode
-	if n, ok := m.activeNode(r); ok {
-		active = n.ID
-	}
 	servers := []serverEntry{{ID: LocalNode, Name: m.displayName(), Address: m.PublicIP, OS: localOS()}}
 	for _, n := range st.Nodes {
 		e := serverEntry{ID: n.ID, Name: n.Name, Address: hostOnly(n.URL), OS: m.osOf(n.ID), Paused: n.Paused}
@@ -388,52 +397,29 @@ func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleSwitch only needs the custom header and matching origin, a cross-site page can send neither
-func (m *Manager) handleSwitch(w http.ResponseWriter, r *http.Request) {
+// handleLink signs a link that opens another server for a script of the page, a cross-site page can't send the header or the origin
+func (m *Manager) handleLink(w http.ResponseWriter, r *http.Request) {
 	u := m.sessionUser(r)
-	if u == nil || u.Role == "reseller" || !m.IsMaster() {
+	ou, err := url.Parse(r.Header.Get("Origin"))
+	if u == nil || u.Role == "reseller" || !m.IsMaster() || r.Header.Get("X-Cluster-Switch") == "" || err != nil || ou.Host != r.Host {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
-	}
-	if r.Header.Get("X-Cluster-Switch") == "" {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	if o := r.Header.Get("Origin"); o != "" {
-		if ou, err := url.Parse(o); err != nil || ou.Host != r.Host {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
 	}
 	var body struct {
-		To string `json:"to"`
+		To   string `json:"to"`
+		Next string `json:"next"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if body.To != LocalNode {
-		n, ok := m.nodeByID(body.To)
-		if !ok {
-			http.Error(w, "unknown server", http.StatusNotFound)
-			return
-		}
-		if n.Paused {
-			http.Error(w, "server is paused", http.StatusConflict)
-			return
-		}
-	}
-	sess, err := m.Sessions.Get(r)
-	if err != nil {
-		http.Error(w, "no session", http.StatusForbidden)
+	if _, ok := m.liveNodeByID(body.To); !ok {
+		http.Error(w, "unknown server", http.StatusNotFound)
 		return
 	}
-	sess.Values[sessionKeyNode] = body.To
-	if err := sess.Save(r, w); err != nil {
-		http.Error(w, "could not save session", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]string{"url": m.openLink(u.ID, body.To, localNext(body.Next))})
 }
 
 func hostOnly(raw string) string {

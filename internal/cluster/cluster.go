@@ -94,14 +94,10 @@ type State struct {
 
 // Manager is the one cluster instance of this process
 type Manager struct {
-	Sessions *auth.Manager
-	DB       *admindb.DB
-	MySQL    *sql.DB
-	Licensed func() bool
-	// DashboardLayout is the admin's saved dashboard layout as json, "null" when there's none
-	DashboardLayout func(userID int64) string
-	// UIPref is one of the admin's small saved choices, like a closed section
-	UIPref            func(userID int64, key string) string
+	Sessions          *auth.Manager
+	DB                *admindb.DB
+	MySQL             *sql.DB
+	Licensed          func() bool
 	AdminPort         string
 	PublicIP          string
 	Hostname          string
@@ -454,9 +450,11 @@ func publicFromSeed(seedHex string) (string, error) {
 	return hex.EncodeToString(ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)), nil
 }
 
-func (m *Manager) sign(c Claims) ([]byte, error) {
+func (m *Manager) sign(c Claims) ([]byte, error) { return m.signFor(c, claimTTL) }
+
+func (m *Manager) signFor(c Claims, ttl time.Duration) ([]byte, error) {
 	now := time.Now()
-	c.Iat, c.Exp, c.Jti = now.Unix(), now.Add(claimTTL).Unix(), randomHex(12)
+	c.Iat, c.Exp, c.Jti = now.Unix(), now.Add(ttl).Unix(), randomHex(12)
 	body, err := json.Marshal(c)
 	if err != nil {
 		return nil, err
