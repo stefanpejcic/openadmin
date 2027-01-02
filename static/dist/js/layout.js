@@ -394,8 +394,8 @@ document.addEventListener('alpine:init', () => {
 
 // sidebar toggle
 function toggleSidebar(){const root=document.documentElement;const isOpen=root.classList.toggle('sidebar-open');if(window.innerWidth>=768){sessionStorage.setItem('sidebarOpen',isOpen);}}
-// on phones the sidebar is an overlay, a tap outside it or Escape closes it
-document.addEventListener('click',e=>{if(window.innerWidth<768&&document.documentElement.classList.contains('sidebar-open')&&!e.target.closest('#sidebar,#sidebar_toggle_button')){document.documentElement.classList.remove('sidebar-open');}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&window.innerWidth<768){document.documentElement.classList.remove('sidebar-open');}});window.addEventListener('resize',()=>{if(window.innerWidth<768){document.documentElement.classList.remove('sidebar-open');}});
+// on phones the sidebar is an overlay, a tap outside it or Escape closes it, a click made by a script doesn't
+document.addEventListener('click',e=>{if(e.isTrusted&&window.innerWidth<768&&document.documentElement.classList.contains('sidebar-open')&&!e.target.closest('#sidebar,#sidebar_toggle_button,[data-dock=menu]')){document.documentElement.classList.remove('sidebar-open');}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&window.innerWidth<768){document.documentElement.classList.remove('sidebar-open');}});window.addEventListener('resize',()=>{if(window.innerWidth<768){document.documentElement.classList.remove('sidebar-open');}});
 
 // forms with data-warn-unsaved get the "unsaved changes" bar and a prompt before leaving
 (function(){
