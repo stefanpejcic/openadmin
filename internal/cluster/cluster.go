@@ -40,6 +40,7 @@ const (
 
 	joinCodePrefix = "opjoin-"
 	joinCodeTTL    = 30 * time.Minute
+	syncTimeout    = 4 * time.Minute  // opencli makes the plans one by one
 	readTimeout    = 10 * time.Second // most a list or status read waits on one server, writes keep the client's own limit
 	claimTTL       = 60 * time.Second
 	offlineAfter   = 3               // failed health polls in a row before a server counts as offline
@@ -602,7 +603,13 @@ func (m *Manager) rpcContext(ctx context.Context, n Node, action string, data, o
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := m.client(n).Do(req)
+	c := m.client(n)
+	if action == "sync_now" && c.Timeout < syncTimeout {
+		slow := *c
+		slow.Timeout = syncTimeout
+		c = &slow
+	}
+	resp, err := c.Do(req)
 	if err != nil {
 		return err
 	}
@@ -703,7 +710,7 @@ func (m *Manager) addNode(rawURL, name, code, mode string) (Node, error) {
 		name = jr.Name
 	}
 	node := Node{ID: jr.NodeID, Name: name, URL: u, SPKI: spki, TLSName: tlsName, Secret: jr.Secret, AddedAt: time.Now(), Locked: true}
-	baseline, _ := BuildSnapshot()
+	baseline, _ := coreSnapshot()
 	err = m.update(func(s *State) error {
 		s.Role = RoleMaster
 		kept := s.Nodes[:0]

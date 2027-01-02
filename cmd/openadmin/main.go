@@ -1339,6 +1339,7 @@ func newHandler(d appDeps) (http.Handler, error) {
 		return nil, err
 	}
 	cluster.DropFeaturesCache = handlers.DropFeaturesCache
+	cluster.Extras = handlers.ClusterExtras(d.MySQL)
 	cluster.LowPrio = handlers.LowPrio
 	server.TrustedProxy = clusterManager.IsMasterAddr
 	go clusterManager.LearnMasterAddr()

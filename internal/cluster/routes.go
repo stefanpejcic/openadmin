@@ -186,6 +186,10 @@ func (m *Manager) handleJoin(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(groups) == 0 {
 			groups = []string{GroupCore}
+			// a fresh install has nothing of its own to keep, limits still depend on its hardware
+			if req.Mode == ModeFollow {
+				groups = []string{GroupCore, GroupPlans, GroupHosting}
+			}
 		}
 		*s = State{
 			Role: RoleSlave, NodeID: resp.NodeID, NodeSecret: resp.Secret, MasterName: req.MasterName, MasterURL: req.MasterURL,
@@ -280,6 +284,9 @@ func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
 		// the server's 30s write timeout would cut off opencli update and friends
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(opencliTimeout + time.Minute))
 	}
+	if c.Action == "sync_now" {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(syncTimeout + time.Minute))
+	}
 	out, err := m.handleAction(c.Action, c.Data)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -310,6 +317,7 @@ func (m *Manager) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not read configuration", http.StatusInternalServerError)
 		return
 	}
+	snap.Version = m.Version
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(snap)

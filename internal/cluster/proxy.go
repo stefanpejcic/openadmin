@@ -163,7 +163,7 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			if everywhere {
 				targets = nil
 			}
-			if everywhere || (picked && applyPath(r.URL.Path)) {
+			if everywhere || (picked && applyPath(r.URL.Path) && !oneServerAction(w, r)) {
 				m.runWithApplyAll(w, r, LocalNode, targets, u, next, next.ServeHTTP)
 				return
 			}

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -79,9 +80,15 @@ func classify(key string) string {
 	if key == imunifyIgnoreKey || isImunifySetting(key) {
 		return GroupCore
 	}
+	if e, _, ok := extraOf(key); ok {
+		return e.Group
+	}
 	if path, ok := strings.CutPrefix(key, filePrefix); ok {
 		if filepath.Clean(path) != path {
 			return ""
+		}
+		if matchesAny(versionedGlobs, path) || matchesAny(hostingGlobs, path) {
+			return GroupHosting
 		}
 		for _, g := range fileGlobs {
 			if ok, _ := filepath.Match(g, path); ok {
@@ -118,9 +125,15 @@ func classify(key string) string {
 type Snapshot struct {
 	Rev    string            `json:"rev"`
 	Values map[string]string `json:"values"`
+	// Version is empty from masters older than 2.2.1
+	Version string `json:"version,omitempty"`
 }
 
-func BuildSnapshot() (*Snapshot, error) {
+// BuildSnapshot has everything, coreSnapshot only what is cheap enough to read every few seconds
+func BuildSnapshot() (*Snapshot, error) { return buildSnapshot(true) }
+func coreSnapshot() (*Snapshot, error)  { return buildSnapshot(false) }
+
+func buildSnapshot(all bool) (*Snapshot, error) {
 	values := map[string]string{}
 	for _, file := range []string{"openpanel", "admin"} {
 		for section, kv := range config.Load(iniPath(file)) {
@@ -132,7 +145,12 @@ func BuildSnapshot() (*Snapshot, error) {
 			}
 		}
 	}
-	for _, g := range append(append([]string{}, fileGlobs...), secretFileGlobs...) {
+	globs := slices.Concat(fileGlobs, secretFileGlobs)
+	if all {
+		globs = slices.Concat(globs, hostingGlobs, versionedGlobs)
+		readExtras(values)
+	}
+	for _, g := range globs {
 		matches, err := filepath.Glob(g)
 		if err != nil {
 			return nil, err
@@ -214,7 +232,7 @@ func masked(changes []Change) []Change {
 				c.New = "********"
 			}
 		}
-		if strings.HasPrefix(c.Key, filePrefix) {
+		if strings.HasPrefix(c.Key, filePrefix) || (c.Key != imunifyIgnoreKey && strings.Contains(c.Old+c.New, "\n")) {
 			c.Old = fmt.Sprintf("(%d bytes)", len(c.Old))
 			c.New = fmt.Sprintf("(%d bytes)", len(c.New))
 		}
@@ -288,6 +306,7 @@ func (m *Manager) PreviewPull(groups []string) ([]Change, error) {
 	if len(groups) == 0 {
 		groups = st.Groups
 	}
+	fit(local.Values, remote.Values, remote.Version == m.Version)
 	values, _ := mergeFromMaster(local.Values, remote.Values, st.FromMaster)
 	return masked(diff(local.Values, values, groups, st.Pinned)), nil
 }
@@ -315,6 +334,7 @@ func (m *Manager) Pull(groups []string) (SyncResult, error) {
 	if err != nil {
 		return SyncResult{}, m.recordSync(st.LastRev, err)
 	}
+	fit(local.Values, remote.Values, remote.Version == m.Version)
 	values, fromMaster := mergeFromMaster(local.Values, remote.Values, st.FromMaster)
 	changes := diff(local.Values, values, groups, st.Pinned)
 	res := SyncResult{}
@@ -327,13 +347,19 @@ func (m *Manager) Pull(groups []string) (SyncResult, error) {
 		}
 	}
 	res.Applied = len(apply)
-	rev, failed, listFailed := followRev(remote.Rev), "", false
+	rev, failed, listFailed := m.fitRev(remote), "", false
 	if len(apply) > 0 {
 		var ie imunifyError
-		if err := applyChanges(apply, st.FromMaster); errors.As(err, &ie) {
+		var xe extrasError
+		err := applyChanges(apply, st.FromMaster)
+		if errors.As(err, &xe) {
+			res.Applied -= xe.failed
+			rev, failed = "", ", "+strings.ReplaceAll(xe.Error(), "\n", ", ")
+		}
+		if errors.As(err, &ie) {
 			res.Applied -= ie.failed
-			rev, failed, listFailed = "", ", "+ie.Error(), ie.list != nil
-		} else if err != nil {
+			rev, failed, listFailed = "", failed+", "+ie.Error(), ie.list != nil
+		} else if err != nil && len(xe.errs) == 0 {
 			return SyncResult{}, m.recordSync(st.LastRev, err)
 		}
 		res.Services = planApply(apply).run()
@@ -376,7 +402,7 @@ func (m *Manager) recordSync(rev string, cause error) error {
 func backupDir() string { return filepath.Join(Dir, "backups") }
 
 // backup copies every file a change touches, a file that didn't exist yet is listed so rollback removes it
-func backup(paths []string, imunify *imunifyBackup, before map[string][]string) error {
+func backup(paths []string, imunify *imunifyBackup, extras map[string]string, before map[string][]string) error {
 	dir := filepath.Join(backupDir(), time.Now().Format("20060102-150405.000"))
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -405,6 +431,11 @@ func backup(paths []string, imunify *imunifyBackup, before map[string][]string) 
 	if err := writeJSONFile(filepath.Join(dir, fromMasterName), before); err != nil {
 		return err
 	}
+	if len(extras) > 0 {
+		if err := writeJSONFile(filepath.Join(dir, extrasName), extras); err != nil {
+			return err
+		}
+	}
 	if imunify != nil {
 		if err := writeJSONFile(filepath.Join(dir, imunifyBackupName), imunify); err != nil {
 			return err
@@ -423,7 +454,7 @@ func backup(paths []string, imunify *imunifyBackup, before map[string][]string) 
 func applyChanges(changes []Change, before map[string][]string) error {
 	touched := map[string]bool{}
 	var ignored *Change
-	was, settings := map[string]string{}, map[string]string{}
+	was, settings, extras := map[string]string{}, map[string]string{}, map[string]string{}
 	for _, c := range changes {
 		if classify(c.Key) == "" {
 			return fmt.Errorf("refusing to sync %q", c.Key)
@@ -434,6 +465,10 @@ func applyChanges(changes []Change, before map[string][]string) error {
 		}
 		if isImunifySetting(c.Key) {
 			was[c.Key], settings[c.Key] = c.Old, c.New
+			continue
+		}
+		if _, _, ok := extraOf(c.Key); ok {
+			extras[c.Key] = c.Old
 			continue
 		}
 		if path, ok := strings.CutPrefix(c.Key, filePrefix); ok {
@@ -454,13 +489,13 @@ func applyChanges(changes []Change, before map[string][]string) error {
 			imunify.Old, imunify.New = ignored.Old, ignored.New
 		}
 	}
-	if err := backup(paths, imunify, before); err != nil {
+	if err := backup(paths, imunify, extras, before); err != nil {
 		return fmt.Errorf("could not back up current settings: %w", err)
 	}
 
 	loaded := map[string]config.Data{}
 	for _, c := range changes {
-		if c.Key == imunifyIgnoreKey || isImunifySetting(c.Key) {
+		if _, _, ok := extraOf(c.Key); ok || c.Key == imunifyIgnoreKey || isImunifySetting(c.Key) {
 			continue
 		}
 		if path, ok := strings.CutPrefix(c.Key, filePrefix); ok {
@@ -484,6 +519,7 @@ func applyChanges(changes []Change, before map[string][]string) error {
 			return err
 		}
 	}
+	extrasErr := applyExtras(changes)
 	// last, so a stopped ImunifyAV doesn't keep the other settings from applying
 	var ie imunifyError
 	if ignored != nil {
@@ -497,9 +533,9 @@ func applyChanges(changes []Change, before map[string][]string) error {
 		}
 	}
 	if ie.failed > 0 {
-		return ie
+		return errors.Join(extrasErr, ie)
 	}
-	return nil
+	return extrasErr
 }
 
 // Rollback restores the newest backup and says which panels reload for it
@@ -536,7 +572,7 @@ func (m *Manager) Rollback() (name, services string, err error) {
 			}
 		}
 	}
-	listErr := undoImunify(latest)
+	listErr := errors.Join(undoExtras(latest), undoImunify(latest))
 	var fromMaster map[string][]string
 	raw, ownedErr := os.ReadFile(filepath.Join(latest, fromMasterName))
 	if ownedErr == nil {
@@ -566,7 +602,7 @@ func (m *Manager) UnsyncedCount() int {
 	if st.Role != RoleMaster || st.LastSynced == nil {
 		return 0
 	}
-	snap, err := BuildSnapshot()
+	snap, err := coreSnapshot()
 	if err != nil {
 		return 0
 	}
@@ -599,7 +635,7 @@ func (m *Manager) markSyncedIfCaughtUp() {
 
 // MarkSynced records the current values as the baseline once a push went through
 func (m *Manager) MarkSynced() {
-	snap, err := BuildSnapshot()
+	snap, err := coreSnapshot()
 	if err != nil {
 		return
 	}
@@ -655,7 +691,7 @@ func (m *Manager) RunBackground() {
 			case RoleSlave:
 				if st.Mode == ModeFollow && time.Since(lastFollow) >= followPoll {
 					lastFollow = time.Now()
-					if remote, err := m.fetchMasterSnapshot(); err == nil && followRev(remote.Rev) != st.LastRev {
+					if remote, err := m.fetchMasterSnapshot(); err == nil && m.fitRev(remote) != st.LastRev {
 						_, _ = m.Pull(nil)
 					}
 				}

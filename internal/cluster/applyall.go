@@ -41,12 +41,13 @@ var (
 		"/domains/file-templates", "/domains/vhost-templates", "/domains/zone-templates", "/domains/ratelimit",
 		"/server/timezone", "/server/root-password", "/server/ssh", "/server/ssh/config",
 		"/features", "/plans", "/plans/new", "/api/docker-tags", "/settings/updates/update_now", "/security/blacklist-useragents",
+		"/security/bot-control", "/security/smtp-restrictions",
 	}
 	applyPrefixes = []string{"/features/", "/plan/delete/"}
 	applyDenied   = []string{"/settings/notifications/test-", "/settings/updates/log", "/settings/defaults/files"}
 	planEditRe    = regexp.MustCompile(`^/plans/(\d+)$`)
 	// these describe one machine or restart its mail server, so sending them everywhere is a choice and not the default
-	perServerDefault = map[string]bool{"/server/timezone": true, "/server/root-password": true, "/server/ssh": true, "/emails/rspamd": true}
+	perServerDefault = map[string]bool{"/server/timezone": true, "/server/root-password": true, "/server/ssh": true, "/emails/rspamd": true, "/security/bot-control": true, "/security/smtp-restrictions": true}
 )
 
 func applyPath(path string) bool {
@@ -91,6 +92,27 @@ func goesEverywhere(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	q, err := url.ParseQuery(string(body))
 	return err == nil && wafFleetActions[q.Get("action")]
+}
+
+// sharedActions are the only actions of these pages that go to other servers, the rest are about one domain or account
+var sharedActions = map[string]map[string]bool{
+	"/security/bot-control":       {"enable_module": true, "disable_module": true, "set_rate_limit": true, "apply_all": true},
+	"/security/smtp-restrictions": {"on": true, "off": true},
+}
+
+// oneServerAction is a post about a domain or account that only the server it's on can do
+func oneServerAction(w http.ResponseWriter, r *http.Request) bool {
+	actions, ok := sharedActions[r.URL.Path]
+	if !ok {
+		return false
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, applyMaxBody))
+	if err != nil {
+		return true
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	q, err := url.ParseQuery(string(body))
+	return err != nil || !actions[q.Get("action")]
 }
 
 // applyPage is where the choice of servers shows, the plan pages are included since ids get mapped by name

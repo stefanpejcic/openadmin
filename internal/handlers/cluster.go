@@ -100,6 +100,9 @@ func (c *Cluster) ServePage(w http.ResponseWriter, r *http.Request) {
 		data["Pinned"] = strings.Join(st.Pinned, "\n")
 		data["GroupSecrets"] = groupOn(st.Groups, cluster.GroupSecrets)
 		data["GroupNS"] = groupOn(st.Groups, cluster.GroupNameservers)
+		data["GroupPlans"] = groupOn(st.Groups, cluster.GroupPlans)
+		data["GroupHosting"] = groupOn(st.Groups, cluster.GroupHosting)
+		data["GroupLimits"] = groupOn(st.Groups, cluster.GroupLimits)
 		data["LastSyncAt"] = st.LastSyncAt
 		data["LastSyncMsg"] = st.LastSyncMsg
 		data["Locked"] = !c.Manager.MayLeave(r)
@@ -216,6 +219,9 @@ func (c *Cluster) HandleRemove(w http.ResponseWriter, r *http.Request) {
 	c.flashBack(w, r, "Server removed from the cluster.", "success")
 }
 
+// extraGroups are chosen one by one next to the secrets and the nameservers
+var extraGroups = []string{cluster.GroupPlans, cluster.GroupHosting, cluster.GroupLimits}
+
 func syncGroups(r *http.Request) []string {
 	groups := []string{cluster.GroupCore}
 	if r.PostFormValue("group_secrets") != "" {
@@ -223,6 +229,11 @@ func syncGroups(r *http.Request) []string {
 	}
 	if r.PostFormValue("group_ns") != "" {
 		groups = append(groups, cluster.GroupNameservers)
+	}
+	for _, g := range extraGroups {
+		if r.PostFormValue("group_"+g) != "" {
+			groups = append(groups, g)
+		}
 	}
 	return groups
 }
@@ -235,6 +246,7 @@ func (c *Cluster) HandleSync(w http.ResponseWriter, r *http.Request) {
 		c.flashBack(w, r, "Select at least one server to sync.", "warning")
 		return
 	}
+	longStream(w, 5*time.Minute)
 	ok, failed := c.Manager.PushSettings(ids, syncGroups(r))
 	var parts []string
 	for name, res := range ok {
@@ -260,6 +272,11 @@ func (c *Cluster) ServeDiff(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("ns") != "" {
 		groups = append(groups, cluster.GroupNameservers)
 	}
+	for _, g := range extraGroups {
+		if r.URL.Query().Get(g) != "" {
+			groups = append(groups, g)
+		}
+	}
 	changes, err := c.Manager.PreviewPush(r.URL.Query().Get("node"), groups)
 	if err != nil {
 		w.WriteHeader(http.StatusBadGateway)
@@ -279,6 +296,7 @@ func servicesNote(services string) string {
 
 // HandlePull handles POST /server/cluster/pull, the slave's "Sync from master"
 func (c *Cluster) HandlePull(w http.ResponseWriter, r *http.Request) {
+	longStream(w, 5*time.Minute)
 	res, err := c.Manager.Pull(syncGroups(r))
 	if err != nil {
 		c.flashBack(w, r, "Sync failed: "+err.Error(), "error")

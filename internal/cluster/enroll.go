@@ -131,6 +131,7 @@ func (m *Manager) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(syncTimeout + time.Minute))
 	res := EnrollResult{Name: n.Name, Master: m.displayName()}
 	ok, failed := m.PushSettings([]string{n.ID}, nil)
 	if msg, bad := failed[n.Name]; bad {
