@@ -68,6 +68,7 @@ func (m *Manager) routes() http.Handler {
 	mux.HandleFunc("GET /_cluster/state", m.handleState)
 	mux.HandleFunc("POST /_cluster/switch", m.handleSwitch)
 	mux.HandleFunc("GET /_cluster/search", m.handleSearch)
+	mux.HandleFunc("GET /_cluster/late", m.handleLate)
 	mux.HandleFunc("GET /_cluster/open", m.handleOpen)
 	mux.HandleFunc("POST /_cluster/move", m.handleMove)
 	mux.HandleFunc("POST /_cluster/move/check", m.handleMove)

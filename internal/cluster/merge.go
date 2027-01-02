@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"html/template"
@@ -1419,37 +1420,56 @@ func (m *Manager) otherPages(r *http.Request, activeID string, u *admindb.User, 
 		node := n
 		targets = append(targets, target{id: n.ID, name: n.Name, node: &node})
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), mergeFetchTimeout)
-	defer cancel()
 	uri = r.URL.RequestURI()
-	ip := clientIPOf(r)
-	remotes := make([]remotePage, len(targets))
-	var wg sync.WaitGroup
-	for i, t := range targets {
-		wg.Add(1)
-		go func(i int, t target) {
-			defer wg.Done()
-			var body []byte
-			if t.node != nil {
-				body = m.fetchNodePage(ctx, *t.node, uri, u, ip)
-			} else {
-				body = m.fetchLocalPage(r, next)
+	note, _ := r.Context().Value(lateNoteKey{}).(*lateNote)
+	key := lateKey(u.ID, activeID, only, uri)
+	late := m.takeLate(key)
+	if late == nil {
+		// not tied to the request, a slow server may answer after the page was sent
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), mergeFetchTimeout)
+		ip := clientIPOf(r)
+		pages := make([]remotePage, len(targets))
+		for i, t := range targets {
+			pages[i] = remotePage{id: t.id, name: t.name}
+		}
+		late = newLatePages(u.ID, pages, cancel)
+		var here sync.WaitGroup
+		for i, t := range targets {
+			if t.node == nil {
+				here.Go(func() { late.put(i, m.fetchLocalPage(r, next), false) })
+				continue
 			}
-			remotes[i] = remotePage{id: t.id, name: t.name, body: body}
-		}(i, t)
+			go func() {
+				body := m.fetchNodePage(ctx, *t.node, uri, u, ip)
+				late.put(i, body, errors.Is(ctx.Err(), context.DeadlineExceeded))
+			}()
+		}
+		here.Wait()
+		wait := mergeFetchTimeout
+		if note != nil {
+			wait = listWait
+		}
+		select {
+		case <-late.done:
+		case <-time.After(wait):
+		}
 	}
-	wg.Wait()
-	kept = remotes[:0]
-	for _, rp := range remotes {
-		if rp.body != nil {
-			kept = append(kept, rp)
+	finished := late.finished()
+	kept, missing := late.split()
+	if note != nil {
+		note.missing = missing
+		if !finished {
+			note.id = late.id
+			m.keepLate(key, late)
 		}
 	}
 	return kept, servers, only, uri
 }
 
 func (m *Manager) mergePage(page []byte, r *http.Request, activeID, activeName string, u *admindb.User, next http.Handler) []byte {
-	return m.decoratePage(m.mergePageBody(page, r, activeID, activeName, u, next), r.URL.Path, activeID, u)
+	note := &lateNote{}
+	r = r.WithContext(context.WithValue(r.Context(), lateNoteKey{}, note))
+	return markLate(m.decoratePage(m.mergePageBody(page, r, activeID, activeName, u, next), r.URL.Path, activeID, u), note)
 }
 
 func (m *Manager) mergePageBody(page []byte, r *http.Request, activeID, activeName string, u *admindb.User, next http.Handler) []byte {

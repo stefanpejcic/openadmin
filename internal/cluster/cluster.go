@@ -147,6 +147,9 @@ type Manager struct {
 	sizes  map[string]sizeResult
 
 	masterPeers sync.Map
+
+	lateMu sync.Mutex
+	late   map[string]*latePages
 }
 
 func statePath() string { return filepath.Join(Dir, "cluster.json") }

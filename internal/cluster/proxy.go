@@ -109,6 +109,9 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			m.dropLate(u.ID)
+		}
 		if r.URL.Path == "/logout" {
 			m.dropUserSessions(u.ID)
 		}

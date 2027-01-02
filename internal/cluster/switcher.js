@@ -462,6 +462,64 @@
         });
     }
 
+    // a list doesn't wait for a slow server, this says whose rows are missing and brings them when it answers
+    function bindLate() {
+        var tag = document.querySelector('[data-cluster-late]');
+        if (!tag) { return; }
+        var touched = false;
+        ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (type) {
+            window.addEventListener(type, function (e) { if (!bar.contains(e.target)) { touched = true; } }, { capture: true, passive: true });
+        });
+        var bar = css(document.createElement('div'), {
+            position: 'fixed', zIndex: '60', left: '50%', bottom: '5.5rem', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '.75rem', maxWidth: 'calc(100vw - 2rem)',
+            boxSizing: 'border-box', padding: '.5rem .75rem .5rem 1rem', borderRadius: '.75rem', background: '#202020', color: '#ededed', fontSize: '13px', lineHeight: '1.4', boxShadow: '0 0 0 1px rgb(255 255 255/.1),0 12px 32px -8px rgb(0 0 0/.6)'
+        });
+        bar.setAttribute('role', 'status');
+        bar.id = 'cluster-late';
+
+        function names(list) { return list.length > 2 ? list.length + ' servers' : list.join(' and '); }
+
+        function button(label, onClick) {
+            var b = css(document.createElement('button'), { flex: 'none', minHeight: '2rem', padding: '0 .625rem', border: '0', borderRadius: '.5rem', background: '#ededed', color: '#111', fontWeight: '500', cursor: 'pointer' });
+            b.type = 'button';
+            b.textContent = label;
+            b.addEventListener('click', onClick);
+            bar.appendChild(b);
+        }
+
+        function say(text) {
+            bar.textContent = '';
+            var span = document.createElement('span');
+            span.textContent = text;
+            span.style.minWidth = '0';
+            bar.appendChild(span);
+        }
+
+        function reload() { location.reload(); }
+
+        function noAnswer(list) {
+            say('No answer from ' + names(list) + ', ' + (list.length === 1 ? 'its' : 'their') + ' rows are missing.');
+            button('Try again', reload);
+            button('Close', function () { bar.remove(); });
+        }
+
+        var waiting = JSON.parse(tag.dataset.servers);
+        document.body.appendChild(bar);
+        if (!tag.dataset.clusterLate) { noAnswer(waiting); return; }
+        say('Waiting for ' + names(waiting) + '…');
+        fetch('/_cluster/late?id=' + encodeURIComponent(tag.dataset.clusterLate), { credentials: 'same-origin' }).then(function (r) {
+            if (!r.ok) { throw new Error('gone'); }
+            return r.json();
+        }).then(function (res) {
+            var came = waiting.filter(function (n) { return res.missing.indexOf(n) < 0; });
+            if (!came.length) { noAnswer(waiting); return; }
+            // whoever is already reading or selecting something decides when the list changes
+            if (!touched) { reload(); return; }
+            say(names(came) + ' answered.');
+            button('Show', reload);
+        }).catch(function () { noAnswer(waiting); });
+    }
+
     // notices are the messages at the bottom right, the same one at most once a day
     function notice(key, type, text, more) {
         if (key) {
@@ -653,6 +711,7 @@
         bindTransferPicker();
         bindMoveForm();
         bindApplyPickers();
+        bindLate();
         showApplied(state);
         bindEmailForm();
         closeDropdownsOnClickAway();
