@@ -1580,13 +1580,13 @@ func pickerPage(path string) bool {
 // pagePicker is for pages that show one server, reports, settings, logs and so on, picking another one opens the same page there
 func (m *Manager) pagePicker(page []byte, r *http.Request, activeID, activeName string, u *admindb.User) []byte {
 	if !pickerPage(r.URL.Path) {
-		// a plan's page has no twin at the same id elsewhere, it only gets the apply box
+		// a plan's page has no twin at the same id elsewhere, it only gets the choice of servers
 		if planEditRe.MatchString(r.URL.Path) {
 			if at := pickerAnchor(page); at >= 0 {
-				toggle := `<div class="mt-2">` + applyToggle(activeID == LocalNode) + `</div>`
+				toggle := `<div class="mt-2">` + m.applyPicker(activeID, activeID == LocalNode) + `</div>`
 				if save := rightAnchor(page); save >= 0 {
 					at = save
-					toggle = `<div class="mr-1 flex items-center">` + applyToggle(activeID == LocalNode) + `</div>`
+					toggle = `<div class="mr-1 flex items-center">` + m.applyPicker(activeID, activeID == LocalNode) + `</div>`
 				}
 				return []byte(string(page[:at]) + toggle + string(page[at:]))
 			}
@@ -1608,12 +1608,12 @@ func (m *Manager) pagePicker(page []byte, r *http.Request, activeID, activeName 
 	}
 	extra := ""
 	if applyPage(r.URL.Path) && !bottomTogglePages[r.URL.Path] && !formTogglePages[r.URL.Path] {
-		extra += applyToggle(activeID == LocalNode && !perServerDefault[r.URL.Path])
+		extra += m.applyPicker(activeID, activeID == LocalNode && !perServerDefault[r.URL.Path])
 	}
 	if bottomTogglePages[r.URL.Path] {
 		if submit := bytes.LastIndex(page, []byte(`type="submit"`)); submit >= 0 {
 			if btn := bytes.LastIndex(page[:submit], []byte("<button")); btn >= 0 {
-				toggle := `<div class="mb-3">` + applyToggle(activeID == LocalNode) + `</div>`
+				toggle := `<div class="mb-3">` + m.applyPicker(activeID, activeID == LocalNode) + `</div>`
 				page = []byte(string(page[:btn]) + toggle + string(page[btn:]))
 				at = pickerAnchor(page)
 			}
@@ -1674,7 +1674,7 @@ func (m *Manager) memberVersions(page []byte) []byte {
 	return installedVersionRe.ReplaceAll(page, []byte("${1}"+strings.ReplaceAll(b.String(), "$", "$$")+"${2}"))
 }
 
-// these keep Apply on all servers right above their submit button at the bottom of the page
+// these keep the choice of servers right above their submit button at the bottom of the page
 var bottomTogglePages = map[string]bool{"/services/ftp/settings": true}
 
 // these have several forms and only some are shared, so the box is inside those forms
@@ -1718,11 +1718,11 @@ func (m *Manager) decoratePage(page []byte, path, activeID string, u *admindb.Us
 	case "/websites":
 		return beforeSubmit(page, scanFormRe, m.scanServerSelect())
 	case "/domains/ratelimit":
-		return beforeSubmit(page, rateFormRe, `<div class="sm:self-center">`+applyToggle(activeID == LocalNode)+`</div>`)
+		return beforeSubmit(page, rateFormRe, `<div class="sm:self-center">`+m.applyPicker(activeID, activeID == LocalNode)+`</div>`)
 	case "/backups/user":
-		return beforeSubmit(page, backupConfigRe, `<div class="mb-2">`+applyToggle(activeID == LocalNode)+`</div>`)
+		return beforeSubmit(page, backupConfigRe, `<div class="mb-2">`+m.applyPicker(activeID, activeID == LocalNode)+`</div>`)
 	case "/emails/settings":
-		control := `<div class="mt-4 mb-2 flex flex-wrap items-center gap-3">` + m.serverMenu("/emails/settings", activeID, u) + applyToggle(activeID == LocalNode) + `</div>`
+		control := `<div class="mt-4 mb-2 flex flex-wrap items-center gap-3">` + m.serverMenu("/emails/settings", activeID, u) + m.applyPicker(activeID, activeID == LocalNode) + `</div>`
 		for _, marker := range []string{`id="save_path_btn"`, `>Enable Services<`, `id="relay-form"`} {
 			at := bytes.Index(page, []byte(marker))
 			if at < 0 {

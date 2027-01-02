@@ -376,23 +376,90 @@
         });
     }
 
-    // the box only counts for what's submitted from this page, the master replays those posts on the other servers
-    function bindApplyAll() {
-        function save(on) {
-            document.cookie = 'cluster_apply_all=' + (on ? '1; max-age=600' : '; max-age=0') + '; path=/; SameSite=Strict; Secure';
+    // the servers that get what's saved on this page, the master repeats those posts on them
+    function bindApplyPickers() {
+        var pickers = Array.prototype.slice.call(document.querySelectorAll('.cluster-apply'));
+        var inForms = !!document.querySelector('form .cluster-apply');
+
+        function choice(picker) {
+            var all = Array.prototype.slice.call(picker.querySelectorAll('.cluster-apply-server:not([data-this])'));
+            var open = all.filter(function (b) { return !b.disabled; });
+            return { all: all, open: open, on: open.filter(function (b) { return b.checked; }), off: open.filter(function (b) { return !b.checked; }) };
         }
-        var boxes = document.querySelectorAll('.cluster-apply-all');
-        save(boxes.length > 0 && boxes[0].checked);
-        boxes.forEach(function (box) {
-            box.addEventListener('change', function () { save(box.checked); });
+
+        function save(picker) {
+            var c = picker ? choice(picker) : null;
+            var value = '';
+            if (c && c.on.length) { value = c.on.length === c.all.length ? '1' : c.on.map(function (b) { return b.dataset.server; }).join('.'); }
+            document.cookie = 'cluster_apply_all=' + (value ? value + '; max-age=600' : '; max-age=0') + '; path=/; SameSite=Strict; Secure';
+        }
+
+        // one inside a form only speaks for that form, the page's other forms stay on this server
+        function pickerFor(el) {
+            var form = el && (el.form || (el.closest && el.closest('form')));
+            var own = form && form.querySelector('.cluster-apply');
+            return own || (form && inForms ? null : pickers[0]);
+        }
+
+        function paint(picker) {
+            var c = choice(picker);
+            var text = 'Apply on ' + (c.on.length + 1) + ' servers';
+            if (!c.on.length) {
+                text = 'Apply only on this server';
+            } else if (!c.off.length) {
+                text = 'Apply on all servers';
+            } else if (c.off.length === 1) {
+                text = 'Apply on all except ' + c.off[0].dataset.name;
+            } else if (c.off.length < c.on.length) {
+                text = 'Apply on all except ' + c.off.length + ' servers';
+            }
+            picker.querySelector('.cluster-apply-label').textContent = text;
+            picker.querySelector('[data-apply=all]').setAttribute('aria-pressed', String(c.on.length > 0 && !c.off.length));
+            picker.querySelector('[data-apply=this]').setAttribute('aria-pressed', String(!c.on.length));
+        }
+
+        // here and not in the stylesheet, a page of another server comes with that server's own one
+        var style = document.createElement('style');
+        style.textContent = '.cluster-apply-menu:popover-open{position:fixed;inset:auto;margin:0;padding:.25rem;display:flex;flex-direction:column;width:min(20rem,calc(100vw - 1rem));overflow-y:auto;overscroll-behavior:contain;font-weight:400}' +
+            '.cluster-apply-quick{display:flex;gap:.375rem;padding:.375rem}.cluster-apply-quick button{flex:1}' +
+            '.cluster-apply-quick [aria-pressed=true]{background:#171717!important;color:#fff!important;border-color:#171717!important}.dark .cluster-apply-quick [aria-pressed=true]{background:#ededed!important;color:#111!important;border-color:#ededed!important}' +
+            '.cluster-apply-menu input{flex:none;width:1rem;height:1rem;margin:0;accent-color:#171717}.dark .cluster-apply-menu{color-scheme:dark}.dark .cluster-apply-menu input{accent-color:#ededed}' +
+            '.cluster-apply-menu label:has(:disabled){cursor:default!important}.cluster-apply-menu label:has(:disabled:not(:checked)){opacity:.65}';
+        document.head.appendChild(style);
+
+        pickers.forEach(function (picker, i) {
+            var button = picker.querySelector('.cluster-apply-open');
+            var menu = picker.querySelector('.cluster-apply-menu');
+            menu.id = 'cluster-apply-' + i;
+            button.setAttribute('popovertarget', menu.id);
+            menu.addEventListener('toggle', function (e) {
+                if (e.newState !== 'open') { return; }
+                var box = button.getBoundingClientRect();
+                var below = window.innerHeight - box.bottom - 12, above = box.top - 12;
+                var up = below < Math.min(menu.scrollHeight, 320) && above > below;
+                menu.style.maxHeight = Math.min(up ? above : below, 480) + 'px';
+                menu.style.left = Math.max(8, Math.min(box.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+                menu.style.top = (up ? box.top - 4 - menu.offsetHeight : box.bottom + 4) + 'px';
+            });
+            // it's placed once, so it can't stay behind when the page moves
+            window.addEventListener('scroll', function (e) { if (e.target !== menu && menu.matches(':popover-open')) { menu.hidePopover(); } }, true);
+            // a page that watches its form for unsaved changes shouldn't count these
+            ['change', 'input'].forEach(function (type) { menu.addEventListener(type, function (e) { e.stopPropagation(); paint(picker); save(picker); }); });
+            picker.querySelectorAll('[data-apply]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    choice(picker).open.forEach(function (box) { box.checked = b.dataset.apply === 'all'; });
+                    paint(picker);
+                    save(picker);
+                });
+            });
+            paint(picker);
         });
-        // a box inside a form only speaks for that form, the page's other forms stay on this server
-        if (document.querySelector('form .cluster-apply-all')) {
-            document.addEventListener('submit', function (e) {
-                var own = e.target.querySelector('.cluster-apply-all');
-                save(!!own && own.checked);
-            }, true);
-        }
+
+        // written again right before anything is sent, another tab may have picked other servers meanwhile
+        save(pickers[0]);
+        ['click', 'keydown', 'change', 'submit'].forEach(function (type) {
+            document.addEventListener(type, function (e) { save(pickerFor(e.target)); }, true);
+        });
     }
 
     // notices are the messages at the bottom right, the same one at most once a day
@@ -585,7 +652,7 @@
         bindRowMenus();
         bindTransferPicker();
         bindMoveForm();
-        bindApplyAll();
+        bindApplyPickers();
         showApplied(state);
         bindEmailForm();
         closeDropdownsOnClickAway();

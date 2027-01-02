@@ -886,7 +886,7 @@ func TestDecorateAddsControlsInsideForms(t *testing.T) {
 	}
 	rate := []byte(`<form method="POST" action="/domains/ratelimit"><input type="hidden" name="csrf_token" value="t"><input type="hidden" name="action" value="default"><button type="submit" class="x">Save</button></form><form method="POST" action="/domains/ratelimit"><input type="hidden" name="csrf_token" value="t"><input type="hidden" name="action" value="set"><button type="submit">One</button></form>`)
 	out = string(m.decoratePage(rate, "/domains/ratelimit", "local", &admindb.User{ID: 1}))
-	if strings.Count(out, "cluster-apply-all") != 1 || !strings.Contains(out, `checked> Apply on all servers</label></div><button type="submit" class="x">`) {
+	if strings.Count(out, `class="cluster-apply `) != 1 || !strings.Contains(out, `</span></span></div><button type="submit" class="x">`) || !strings.Contains(out, ">Apply on all servers<") {
 		t.Fatalf("got %s", out)
 	}
 }
@@ -896,7 +896,7 @@ func TestEmailSettingsFormsGetTheirOwnControls(t *testing.T) {
 	m := &Manager{loaded: true, Hostname: "stefan", state: State{Role: RoleMaster, SeedHex: "aa", Nodes: []Node{{ID: "n", Name: "petar"}}}}
 	page := []byte(`<form><button type="submit" :disabled="locked" id="save_path_btn">Save</button></form><h2>Enable Services</h2><form><button type="submit" class="a">Save stack</button></form><form id="relay-form"><button type="submit" class="b">Save relay</button></form><form action="/x"><button type="submit" class="c">Other</button></form>`)
 	out := string(m.decoratePage(page, "/emails/settings", "local", &admindb.User{ID: 1}))
-	if strings.Count(out, "cluster-apply-all") != 3 || strings.Count(out, "cluster-dd") != 3 {
+	if strings.Count(out, `class="cluster-apply `) != 3 || strings.Count(out, "cluster-dd") != 3 {
 		t.Fatalf("each shared form needs a box and a menu: %s", out)
 	}
 	if strings.Contains(out, `</div><button type="submit" class="c">`) {
@@ -980,7 +980,7 @@ func TestRightAnchorPrefersTheHeaderTabs(t *testing.T) {
 func TestCronsApplyOnAllServersByDefault(t *testing.T) {
 	// a save finds each job by its command on every server, so applying everywhere is the default
 	if tablesMerge("/server/crons") || !pickerPage("/server/crons") || !applyPage("/server/crons") || perServerDefault["/server/crons"] {
-		t.Fatal("crons: no merged table, a picker and an apply box that starts on")
+		t.Fatal("crons: no merged table, a picker and all servers picked at the start")
 	}
 }
 

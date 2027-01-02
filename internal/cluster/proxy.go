@@ -208,12 +208,17 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if r.Method == http.MethodPost {
-			if c, err := r.Cookie(applyCookie); goesEverywhere(w, r) || (applyPath(r.URL.Path) && err == nil && c.Value == "1") {
-				activeID := LocalNode
-				if proxied {
-					activeID = node.ID
-				}
-				m.runWithApplyAll(w, r, activeID, u, next, func(rw http.ResponseWriter, req *http.Request) {
+			activeID := LocalNode
+			if proxied {
+				activeID = node.ID
+			}
+			targets, picked := applyTargets(r, activeID)
+			everywhere := goesEverywhere(w, r)
+			if everywhere {
+				targets = nil
+			}
+			if everywhere || (picked && applyPath(r.URL.Path)) {
+				m.runWithApplyAll(w, r, activeID, targets, u, next, func(rw http.ResponseWriter, req *http.Request) {
 					if proxied {
 						m.proxy(rw, req, node, u, next)
 					} else {

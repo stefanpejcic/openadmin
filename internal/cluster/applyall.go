@@ -21,9 +21,11 @@ import (
 )
 
 const (
-	applyCookie   = "cluster_apply_all"
-	applyMaxBody  = 16 << 20
-	replayTimeout = 2 * time.Minute
+	applyCookie = "cluster_apply_all"
+	// value of the cookie when nothing is left out
+	applyEverywhere = "1"
+	applyMaxBody    = 16 << 20
+	replayTimeout   = 2 * time.Minute
 	// deleting a page of accounts takes a while
 	bulkReplayTimeout = time.Hour
 )
@@ -74,7 +76,7 @@ var alwaysApplyPaths = map[string]bool{
 // wafFleetActions are the waf page's actions on the rule sets every server shares, turning the waf on or off stays per server
 var wafFleetActions = map[string]bool{"update": true, "check_updates": true, "redownload_profile": true, "install_profiles": true}
 
-// goesEverywhere is whether a post skips the apply box, it looks at the form for pages where only some actions are shared
+// goesEverywhere is whether a post skips the choice of servers, it looks at the form for pages where only some actions are shared
 func goesEverywhere(w http.ResponseWriter, r *http.Request) bool {
 	if alwaysApplyPaths[r.URL.Path] || strings.HasPrefix(r.URL.Path, "/security/waf/rules") {
 		return true
@@ -91,18 +93,64 @@ func goesEverywhere(w http.ResponseWriter, r *http.Request) bool {
 	return err == nil && wafFleetActions[q.Get("action")]
 }
 
-// applyPage is where the "apply on all servers" box shows, the plan pages are included since ids get mapped by name
+// applyPage is where the choice of servers shows, the plan pages are included since ids get mapped by name
 func applyPage(path string) bool {
 	return (applyPath(path) || path == "/backups/user") && path != "/plans" && path != "/api/docker-tags" && path != "/settings/updates/update_now" && !strings.HasPrefix(path, "/plan/delete/")
 }
 
-// applyToggle is on by default from the master, a member picked on purpose is the one being edited
-func applyToggle(on bool) string {
-	checked := ""
-	if on {
-		checked = " checked"
+// applyPicker chooses which servers get what's saved, on starts with all of them, the server being edited always gets it
+func (m *Manager) applyPicker(activeID string, on bool) string {
+	nodes := m.LiveNodes()
+	if len(nodes) == 0 {
+		return ""
 	}
-	return `<label class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400 cursor-pointer whitespace-nowrap"><input type="checkbox" class="cluster-apply-all"` + checked + `> Apply on all servers</label>`
+	const option = `<label style="display:flex;align-items:center;gap:.625rem;padding:.5rem .625rem;cursor:pointer" class="text-sm text-gray-900 dark:text-gray-50">`
+	var b strings.Builder
+	row := func(id, name, note string, offline bool) {
+		attrs := ""
+		switch {
+		case id == activeID:
+			note, attrs = "This server, always saved", " checked disabled data-this"
+		case offline:
+			note, attrs = "Offline, won't get the change", " disabled"
+		case on:
+			attrs = " checked"
+		}
+		b.WriteString(option + `<input type="checkbox" class="cluster-apply-server" data-server="` + html.EscapeString(id) + `" data-name="` + html.EscapeString(name) + `"` + attrs + `>`)
+		b.WriteString(`<span style="min-width:0"><span class="block truncate">` + html.EscapeString(name) + `</span><span class="block text-xs text-gray-500 dark:text-gray-500">` + html.EscapeString(note) + `</span></span></label>`)
+	}
+	row(LocalNode, m.displayName(), "Master", false)
+	for _, n := range nodes {
+		h, ok := m.nodeHealth(n.ID)
+		row(n.ID, n.Name, hostOnly(n.URL), ok && !h.Online)
+	}
+	label := "Apply only on this server"
+	if on {
+		label = "Apply on all servers"
+	}
+	return `<span class="cluster-apply inline-flex"><button type="button" class="cluster-apply-open ` + filterButtonClass + `" aria-haspopup="true"><span class="cluster-apply-label">` + label + `</span>` + filterChevron + `</button>` +
+		`<span popover role="group" aria-label="Servers that get the change" class="cluster-apply-menu rounded-md border border-gray-200 bg-white text-left shadow-lg dark:border-gray-800 dark:bg-gray-950">` +
+		`<span class="cluster-apply-quick"><button type="button" data-apply="all" class="` + applyQuickClass + `">All servers</button><button type="button" data-apply="this" class="` + applyQuickClass + `">Only this one</button></span>` + b.String() + `</span></span>`
+}
+
+const applyQuickClass = "rounded-md border border-gray-300 px-2 py-1.5 text-xs font-medium text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-50 hover:dark:bg-gray-900 cursor-pointer"
+
+// applyTargets reads the servers picked on the page, nil is all of them, ok is false when only the one being edited gets the change
+func applyTargets(r *http.Request, activeID string) (targets map[string]bool, ok bool) {
+	c, err := r.Cookie(applyCookie)
+	if err != nil || c.Value == "" {
+		return nil, false
+	}
+	if c.Value == applyEverywhere {
+		return nil, true
+	}
+	targets = map[string]bool{}
+	for _, id := range strings.Split(c.Value, ".") {
+		if id != "" && id != activeID {
+			targets[id] = true
+		}
+	}
+	return targets, len(targets) > 0
 }
 
 type statusWriter struct {
@@ -395,7 +443,7 @@ func (m *Manager) replayLocal(r *http.Request, rr replayRequest, next http.Handl
 }
 
 // runWithApplyAll lets the server the admin is on go first, csrf and validation included, the others only get the change if that worked
-func (m *Manager) runWithApplyAll(w http.ResponseWriter, r *http.Request, activeID string, u *admindb.User, next http.Handler, run func(http.ResponseWriter, *http.Request)) {
+func (m *Manager) runWithApplyAll(w http.ResponseWriter, r *http.Request, activeID string, targets map[string]bool, u *admindb.User, next http.Handler, run func(http.ResponseWriter, *http.Request)) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, applyMaxBody))
 	if err != nil {
 		http.Error(w, "request too large", http.StatusRequestEntityTooLarge)
@@ -429,7 +477,7 @@ func (m *Manager) runWithApplyAll(w http.ResponseWriter, r *http.Request, active
 			rec.status = http.StatusOK
 		}
 		if responseOK(rec.status, rec.header.Get("Location")) {
-			m.replayAll(r, rr, activeID, u, next)
+			m.replayAll(r, rr, activeID, targets, u, next)
 		}
 		for k, v := range rec.header {
 			w.Header()[k] = v
@@ -443,13 +491,29 @@ func (m *Manager) runWithApplyAll(w http.ResponseWriter, r *http.Request, active
 	if !responseOK(sw.status, sw.location) {
 		return
 	}
-	go m.replayAll(r, rr, activeID, u, next)
+	go m.replayAll(r, rr, activeID, targets, u, next)
 }
 
-// replayAll repeats a post on every server in the cluster except the one that already has the change
-func (m *Manager) replayAll(r *http.Request, rr replayRequest, activeID string, u *admindb.User, next http.Handler) {
-	nodes := m.LiveNodes()
-	applyBegin(u.ID, len(nodes))
+// replayAll repeats a post on the picked servers, nil targets is every server, the one that already has the change is left out
+func (m *Manager) replayAll(r *http.Request, rr replayRequest, activeID string, targets map[string]bool, u *admindb.User, next http.Handler) {
+	wanted := func(id string) bool { return id != activeID && (targets == nil || targets[id]) }
+	var nodes []Node
+	var paused []string
+	for _, n := range m.State().Nodes {
+		switch {
+		case !wanted(n.ID):
+		case !n.Paused:
+			nodes = append(nodes, n)
+		case targets != nil:
+			paused = append(paused, n.Name)
+		}
+	}
+	local := wanted(LocalNode)
+	count := len(nodes) + len(paused)
+	if local {
+		count++
+	}
+	applyBegin(u.ID, count)
 	var wg sync.WaitGroup
 	report := func(name string, err error) {
 		res := ApplyResult{Server: name, OK: err == nil}
@@ -458,7 +522,11 @@ func (m *Manager) replayAll(r *http.Request, rr replayRequest, activeID string, 
 		}
 		applyDone(u.ID, res)
 	}
-	if activeID != LocalNode {
+	// paused by somebody after the page was opened
+	for _, name := range paused {
+		report(name, errors.New("the server is paused"))
+	}
+	if local {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -466,9 +534,6 @@ func (m *Manager) replayAll(r *http.Request, rr replayRequest, activeID string, 
 		}()
 	}
 	for _, n := range nodes {
-		if n.ID == activeID {
-			continue
-		}
 		wg.Add(1)
 		go func(n Node) {
 			defer wg.Done()
