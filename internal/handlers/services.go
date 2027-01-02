@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -243,6 +244,33 @@ var serviceContainersRun = func() map[string]serviceContainer {
 	return parseServiceContainers(string(out))
 }
 
+// shortAge is podman's text with one number and one unit, so the lines of a list are about as long
+func shortAge(s string) string {
+	switch {
+	case s == "about an hour":
+		return "1 hour"
+	case s == "about a minute":
+		return "1 minute"
+	case s == "less than a second" || strings.HasSuffix(s, " second") || strings.HasSuffix(s, " seconds"):
+		return "under a minute"
+	}
+	return s
+}
+
+// roundedUptime says the same for a duration, hours go to 47 because "1 day" says too little
+func roundedUptime(d time.Duration) string {
+	if d < time.Minute {
+		return "under a minute"
+	}
+	if mins := int(d.Round(time.Minute).Minutes()); mins < 60 {
+		return timesOf(mins, "minute")
+	}
+	if hours := int(d.Round(time.Hour).Hours()); hours < 48 {
+		return timesOf(hours, "hour")
+	}
+	return timesOf(int(math.Round(d.Hours()/24)), "day")
+}
+
 var exitedStatusRe = regexp.MustCompile(`^exited \((\d+)\) (.+ ago)$`)
 
 func parseServiceContainers(out string) map[string]serviceContainer {
@@ -257,10 +285,10 @@ func parseServiceContainers(out string) map[string]serviceContainer {
 		if c.Up {
 			since, _, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(status, "up")), " (")
 			if since != "" {
-				c.Since = "for " + since
+				c.Since = "for " + shortAge(since)
 			}
 		} else if m := exitedStatusRe.FindStringSubmatch(status); m != nil {
-			c.Since = "stopped " + m[2]
+			c.Since = "stopped " + shortAge(strings.TrimSuffix(m[2], " ago")) + " ago"
 			// 137 and 143 are what a normal stop leaves
 			if m[1] != "0" && m[1] != "137" && m[1] != "143" {
 				c.Since += ", exit code " + m[1]
@@ -307,7 +335,7 @@ var systemdSinceRun = func(names []string) map[string]string {
 		_, v, _ := strings.Cut(block, "ActiveEnterTimestampMonotonic=")
 		v, _, _ = strings.Cut(v, "\n")
 		if us, err := strconv.ParseFloat(v, 64); err == nil && us > 0 && seconds > us/1e6 {
-			since[names[i]] = "for " + uptimeText(time.Duration((seconds-us/1e6)*float64(time.Second)))
+			since[names[i]] = "for " + roundedUptime(time.Duration((seconds-us/1e6)*float64(time.Second)))
 		}
 	}
 	return since

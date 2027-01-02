@@ -247,7 +247,7 @@ function submitServiceAction(form, loadingMessage, onSettled) {
 
 {{else}}
 
-  {{if $svc.LogName}}<a class="svc-log" href="/services/logs?log_name={{$svc.LogName}}" aria-label="Logs of {{$svc.RealName}}">Logs</a>{{end}}
+  {{if $svc.LogName}}<a class="svc-log" href="/services/logs?log_name={{$svc.LogName}}" aria-label="Logs of {{$svc.RealName}}">Logs</a>{{else}}<span class="svc-log invisible" aria-hidden="true">Logs</span>{{end}}
   <!-- Restart Form -->
   <form x-data @submit="$el.submit()" method="POST" action="/services">
     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">

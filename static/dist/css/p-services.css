@@ -30,6 +30,8 @@
 @media(min-width:1024px){.svc-group th{padding-inline-start:1rem}}
 .svc-group small{margin-inline-start:.625rem;font-size:.8125rem;font-weight:400;letter-spacing:0;color:#666}
 .dark .svc-group small{color:#a3a3a3}
+/* one width for every state, or the columns after it move with the longest text */
+.svc-row .svc-state{width:12rem;white-space:normal}@media(max-width:639px){.svc-row .svc-state{width:6.5rem}.svc-one thead th:not(:first-child){padding-inline:.25rem}}
 .svc-state{display:inline-flex;gap:.625rem;color:#171717}.dark .svc-state{color:#fafafa}
 .svc-state i{flex:none;width:.5rem;height:.5rem;margin-top:.4rem;border-radius:9px;background:#10b981}
 .svc-state[data-svc^=down] i,.svc-state[data-svc^=unknown] i{background:none;box-shadow:inset 0 0 0 1.5px #808080}
@@ -150,7 +152,7 @@
 .log-bar .log-sel{padding-block:0!important;line-height:2.125rem}
 .lim-note{display:block;margin:.5rem 0 0;font-size:.8125rem;line-height:1.25rem}
 /* on a phone the state stays in view, not the names of the containers */
-@media(max-width:639px){.svc-one :is(th,td):is(:nth-child(5),:nth-child(6),:nth-child(7)),.svc-one .svc-log{display:none}.svc-one .svc-row td{padding-inline:.5rem;white-space:normal}.svc-one .svc-row td:last-child .flex{gap:0}.svc-one .svc-stop{margin-inline-start:.25rem;padding-inline-start:.25rem}
+@media(max-width:639px){.svc-one :is(th,td):is(:nth-child(5),:nth-child(6),:nth-child(7)),.svc-one .svc-log{display:none}.svc-one .svc-row td{padding-inline:.25rem;white-space:normal}.svc-one .svc-row td:last-child .flex{gap:0}.svc-one .svc-stop{margin-inline-start:.25rem;padding-inline-start:.25rem}
 .lim-panel{position:sticky;inset-inline-start:1rem;width:calc(100vw - 4rem)}}
 .lim-totals{grid-template-columns:minmax(0,1fr)}.lim-total>div:first-child b{color:#fff}
 .lim-num.is-small{flex:none;width:7rem;height:2rem;border-radius:.5rem}.lim-num.is-small input{padding:0;text-align:center;font-size:.8125rem}.lim-num.is-small button{width:1.75rem;font-size:1rem;border-radius:.5rem}

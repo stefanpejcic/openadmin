@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 
@@ -433,6 +434,23 @@ func TestParseServiceContainers(t *testing.T) {
 	for name, w := range want {
 		if got[name] != w {
 			t.Errorf("%s = %+v, want %+v", name, got[name], w)
+		}
+	}
+}
+
+func TestServiceAgesAreShort(t *testing.T) {
+	for in, want := range map[string]string{"about an hour": "1 hour", "about a minute": "1 minute", "less than a second": "under a minute", "1 second": "under a minute", "42 seconds": "under a minute", "7 hours": "7 hours", "3 weeks": "3 weeks"} {
+		if got := shortAge(in); got != want {
+			t.Errorf("shortAge(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for d, want := range map[time.Duration]string{
+		30 * time.Second: "under a minute", time.Minute: "1 minute", 59*time.Minute + 50*time.Second: "1 hour",
+		16*time.Hour + 26*time.Minute: "16 hours", 16*time.Hour + 40*time.Minute: "17 hours", 36 * time.Hour: "36 hours",
+		47*time.Hour + 45*time.Minute: "2 days", 10*24*time.Hour + 13*time.Hour: "11 days",
+	} {
+		if got := roundedUptime(d); got != want {
+			t.Errorf("roundedUptime(%s) = %q, want %q", d, got, want)
 		}
 	}
 }
