@@ -21,9 +21,9 @@
     }
 
     // another server opens on its own address, the master only gives a link that logs in there once
-    function switchTo(id, next) {
+    function switchTo(id, next, tab) {
         next = next || '/dashboard';
-        if (id === 'local') { location.href = next; return; }
+        if (id === 'local') { (tab || window).location.href = next; return; }
         fetch('/_cluster/link', {
             method: 'POST',
             credentials: 'same-origin',
@@ -32,7 +32,7 @@
         }).then(function (r) {
             if (!r.ok) { throw new Error('no link'); }
             return r.json();
-        }).then(function (res) { location.href = res.url; }).catch(function () { alert('Could not open that server.'); });
+        }).then(function (res) { (tab || window).location.href = res.url; }).catch(function () { if (tab) { tab.close(); } alert('Could not open that server.'); });
     }
 
     window.clusterSwitchTo = switchTo;

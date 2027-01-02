@@ -112,7 +112,10 @@ func (m *Manager) applyPicker(activeID string, on bool) string {
 		case id == activeID:
 			note, attrs = "This server, always saved", " checked disabled data-this"
 		case offline:
-			note, attrs = "Offline, won't get the change", " disabled"
+			note = "Offline, gets the change when it's back"
+			if on {
+				attrs = " checked"
+			}
 		case on:
 			attrs = " checked"
 		}
@@ -285,7 +288,10 @@ func (rr replayRequest) pathOn(m *Manager, id string) (string, []byte, error) {
 	}
 	var planID string
 	if err := m.call(id, "plan_id", rr.planName, &planID); err != nil {
-		return "", nil, fmt.Errorf("plan %s doesn't exist there", rr.planName)
+		if _, online := m.nodeHealth(id); online && strings.Contains(err.Error(), "no rows") {
+			return "", nil, answeredError{"plan " + rr.planName + " doesn't exist there"}
+		}
+		return "", nil, fmt.Errorf("plan %s was not found there", rr.planName)
 	}
 	return "/plans/" + planID, withoutUpsell(rr.body, rr.contentType), nil
 }
@@ -344,7 +350,7 @@ func (m *Manager) replayOn(n Node, u *admindb.User, rr replayRequest) error {
 	defer resp.Body.Close()
 	if !responseOK(resp.StatusCode, resp.Header.Get("Location")) {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 200))
-		return fmt.Errorf("answered %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+		return answeredError{fmt.Sprintf("answered %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))}
 	}
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, maxRPCBody))
 	if rr.onProgress != nil {
@@ -537,7 +543,20 @@ func (m *Manager) replayAll(r *http.Request, rr replayRequest, activeID string, 
 		wg.Add(1)
 		go func(n Node) {
 			defer wg.Done()
-			report(n.Name, m.replayOn(n, u, rr))
+			err := errors.New("the server is offline")
+			if h, ok := m.nodeHealth(n.ID); !ok || h.Online {
+				err = m.replayOn(n, u, rr)
+			}
+			var said answeredError
+			if err == nil || errors.As(err, &said) || !canWait(rr.path) || rr.onBody != nil || rr.onProgress != nil {
+				report(n.Name, err)
+				return
+			}
+			if werr := m.wait(n.ID, rr, u.Username); werr != nil {
+				report(n.Name, werr)
+				return
+			}
+			applyDone(u.ID, ApplyResult{Server: n.Name, OK: true, Note: "offline, gets the change when it's back"})
 		}(n)
 	}
 	wg.Wait()

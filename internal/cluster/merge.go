@@ -2037,7 +2037,7 @@ func (m *Manager) handleOpen(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "unknown server", http.StatusNotFound)
 			return
 		}
-		m.openNode(w, r, n, u, next)
+		m.openNode(w, r, n, u, next, m.takePass(q.Get("pass"), u.ID, id))
 		return
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)

@@ -626,6 +626,19 @@ func (m *Manager) SetSlaveSettings(mode string, pinned, groups []string) error {
 	})
 }
 
+// Watched is called while somebody looks at the servers, they are checked more often then
+func (m *Manager) Watched() { m.watchedAt.Store(time.Now().Unix()) }
+
+// pause is the time between two checks
+func (m *Manager) pause() {
+	for range 6 {
+		time.Sleep(5 * time.Second)
+		if time.Now().Unix()-m.watchedAt.Load() < 30 {
+			return
+		}
+	}
+}
+
 // RunBackground keeps node health fresh on a master and pulls settings on a slave in follow mode
 func (m *Manager) RunBackground() {
 	go func() {
@@ -636,6 +649,7 @@ func (m *Manager) RunBackground() {
 			case RoleMaster:
 				if m.IsMaster() {
 					m.refreshHealth()
+					m.rolloutTick(time.Now())
 					m.syncWaitingMoves()
 				}
 			case RoleSlave:
@@ -646,7 +660,7 @@ func (m *Manager) RunBackground() {
 					}
 				}
 			}
-			time.Sleep(30 * time.Second)
+			m.pause()
 		}
 	}()
 }

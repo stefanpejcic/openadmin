@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -60,6 +61,8 @@ type Node struct {
 	Paused bool `json:"paused,omitempty"`
 	// palette name of the dot next to this server in merged lists
 	Color string `json:"color,omitempty"`
+	// only the master's admins can take this server out or change how it syncs
+	Locked bool `json:"locked,omitempty"`
 }
 
 type State struct {
@@ -72,6 +75,7 @@ type State struct {
 	Nodes      []Node            `json:"nodes,omitempty"`
 	LastSynced map[string]string `json:"last_synced,omitempty"`
 	Jobs       []*Job            `json:"jobs,omitempty"`
+	Rollout    *Rollout          `json:"rollout,omitempty"`
 
 	// slave side
 	NodeID        string    `json:"node_id,omitempty"`
@@ -88,6 +92,7 @@ type State struct {
 	LastSyncAt    time.Time `json:"last_sync_at,omitempty"`
 	LastSyncMsg   string    `json:"last_sync_msg,omitempty"`
 	ClusterSize   int       `json:"cluster_size,omitempty"`
+	Locked        bool      `json:"locked,omitempty"`
 	// entries of the merged lists that came from the master, only these are removed again
 	FromMaster map[string][]string `json:"from_master,omitempty"`
 }
@@ -110,6 +115,13 @@ type Manager struct {
 	SummaryHealth     func(day string) any
 	DashCounts        func() any
 	RspamdOn          func() bool
+	// TerminalCheck compares the password typed for a terminal and TerminalGrant lets an admin in without one
+	TerminalCheck func(u *admindb.User, password string) error
+	TerminalGrant func(userID int64) (string, error)
+	// Backups is the last run of account backups, nil when they aren't set up
+	Backups func() *BackupBrief
+	// Usage is the last day of saved readings
+	Usage func() []json.RawMessage
 
 	mu     sync.Mutex
 	state  State
@@ -123,11 +135,12 @@ type Manager struct {
 	sessMu   sync.Mutex
 	sessions map[string]*nodeSession
 
-	healthMu sync.RWMutex
-	health   map[string]NodeHealth
-	fails    map[string]int
-	updating map[string]time.Time
-	osSeen   map[string]string
+	healthMu  sync.RWMutex
+	health    map[string]NodeHealth
+	fails     map[string]int
+	updating  map[string]time.Time
+	rebooting map[string]rebootMark
+	osSeen    map[string]string
 
 	clientMu sync.Mutex
 	clients  map[string]*http.Client
@@ -144,8 +157,26 @@ type Manager struct {
 
 	masterPeers sync.Map
 
+	uptimeMu    sync.Mutex
+	uptime      map[string]map[string]*dayUp
+	uptimeSaved time.Time
+	uptimeAt    time.Time
+
+	pendingMu  sync.Mutex
+	pending    map[string][]pendingPost
+	delivering sync.Map
+
+	rolloutMu sync.Mutex
+	watchedAt atomic.Int64
+
 	lateMu sync.Mutex
 	late   map[string]*latePages
+
+	alertMu sync.Mutex
+	alertAt map[string]time.Time
+
+	passMu sync.Mutex
+	passes map[string]terminalPass
 }
 
 func statePath() string { return filepath.Join(Dir, "cluster.json") }
@@ -244,6 +275,23 @@ func (m *Manager) LiveNodes() []Node {
 		}
 	}
 	return out
+}
+
+// SetLocked says if the server's own admins can take it out of the cluster, the server learns it with the next check
+func (m *Manager) SetLocked(id string, locked bool) error {
+	if _, ok := m.nodeByID(id); !ok {
+		return errors.New("unknown server")
+	}
+	return m.update(func(s *State) error {
+		nodes := slices.Clone(s.Nodes)
+		for i := range nodes {
+			if nodes[i].ID == id {
+				nodes[i].Locked = locked
+			}
+		}
+		s.Nodes = nodes
+		return nil
+	})
 }
 
 // SetPaused pauses or resumes a server
@@ -418,15 +466,17 @@ func parseJoinCode(code string) (secret, spki string, err error) {
 
 // Claims is what the master signs for every call it makes to a slave
 type Claims struct {
-	Aud    string          `json:"aud"`
-	Action string          `json:"act"`
-	Sub    string          `json:"sub,omitempty"`
-	Role   string          `json:"role,omitempty"`
-	IP     string          `json:"ip,omitempty"`
-	Iat    int64           `json:"iat"`
-	Exp    int64           `json:"exp"`
-	Jti    string          `json:"jti"`
-	Data   json.RawMessage `json:"data,omitempty"`
+	Aud    string `json:"aud"`
+	Action string `json:"act"`
+	Sub    string `json:"sub,omitempty"`
+	Role   string `json:"role,omitempty"`
+	IP     string `json:"ip,omitempty"`
+	// Term is set when the admin typed the password for a terminal on the master
+	Term bool            `json:"term,omitempty"`
+	Iat  int64           `json:"iat"`
+	Exp  int64           `json:"exp"`
+	Jti  string          `json:"jti"`
+	Data json.RawMessage `json:"data,omitempty"`
 }
 
 type envelope struct {
@@ -627,7 +677,7 @@ func (m *Manager) addNode(rawURL, name, code, mode string) (Node, error) {
 	pub := ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)
 	body, err := json.Marshal(joinRequest{
 		Secret: secret, MasterURL: m.selfURL(st), MasterName: m.displayName(),
-		MasterPub: hex.EncodeToString(pub), MasterSPKI: selfSPKI, MasterTLSName: selfName, MasterVersion: m.Version, Mode: mode,
+		MasterPub: hex.EncodeToString(pub), MasterSPKI: selfSPKI, MasterTLSName: selfName, MasterVersion: m.Version, Mode: mode, Locked: true,
 	})
 	if err != nil {
 		return Node{}, err
@@ -652,7 +702,7 @@ func (m *Manager) addNode(rawURL, name, code, mode string) (Node, error) {
 	if name = strings.TrimSpace(name); name == "" {
 		name = jr.Name
 	}
-	node := Node{ID: jr.NodeID, Name: name, URL: u, SPKI: spki, TLSName: tlsName, Secret: jr.Secret, AddedAt: time.Now()}
+	node := Node{ID: jr.NodeID, Name: name, URL: u, SPKI: spki, TLSName: tlsName, Secret: jr.Secret, AddedAt: time.Now(), Locked: true}
 	baseline, _ := BuildSnapshot()
 	err = m.update(func(s *State) error {
 		s.Role = RoleMaster
@@ -711,6 +761,7 @@ func (m *Manager) RemoveNode(id string) error {
 	}
 	rpcErr := m.rpc(n, "leave", nil, nil)
 	m.dropNodeSessions(id)
+	m.dropPending(id)
 	err := m.update(func(s *State) error {
 		kept := s.Nodes[:0]
 		for _, x := range s.Nodes {
@@ -742,6 +793,7 @@ func (m *Manager) Leave() error {
 		return nil
 	})
 	if err == nil {
+		masterSeen(false)
 		Notify("Left the cluster", "This server is no longer managed by "+master+".", "info")
 	}
 	return err

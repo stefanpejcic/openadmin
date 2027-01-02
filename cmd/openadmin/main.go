@@ -1330,6 +1330,10 @@ func newHandler(d appDeps) (http.Handler, error) {
 		SummaryHealth: handlers.ClusterSummaryHealth(d.MySQL),
 		DashCounts:    handlers.ClusterDashCounts(d.MySQL),
 		RspamdOn:      handlers.RspamdOn,
+		Backups:       handlers.ClusterBackupsCached,
+		Usage:         handlers.ClusterUsage,
+		TerminalCheck: handlers.CheckTerminalPassword,
+		TerminalGrant: handlers.TerminalGrant,
 	}
 	if err := cluster.UseTemplates(webtemplates.Files()); err != nil {
 		return nil, err
@@ -1353,6 +1357,12 @@ func newHandler(d appDeps) (http.Handler, error) {
 	handlers.SecurityClusterManager = clusterManager
 	clusterAdmin := func(h http.HandlerFunc) http.HandlerFunc { return auth.RequireAdmin(sessions, authOpts, h) }
 	mux.HandleFunc("GET /server/cluster", clusterAdmin(clusterPage.ServePage))
+	mux.HandleFunc("GET /server/cluster/servers", clusterAdmin(clusterPage.ServeFleet))
+	mux.HandleFunc("GET /server/cluster/{id}", clusterAdmin(clusterPage.ServeServer))
+	mux.HandleFunc("POST /server/cluster/run", clusterAdmin(clusterPage.SuperAdmin(clusterPage.RequireLicense(clusterPage.HandleRun))))
+	mux.HandleFunc("POST /server/cluster/lock", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandleLock)))
+	mux.HandleFunc("GET /settings/updates/fleet", clusterAdmin(clusterPage.ServeFleetUpdate))
+	mux.HandleFunc("POST /settings/updates/fleet", clusterAdmin(clusterPage.SuperAdmin(clusterPage.RequireLicense(clusterPage.HandleFleetUpdate))))
 	mux.HandleFunc("GET /server/cluster/health", clusterAdmin(clusterPage.ServeHealth))
 	mux.HandleFunc("GET /server/cluster/diff", clusterAdmin(clusterPage.ServeDiff))
 	mux.HandleFunc("POST /server/cluster/join-code", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandleJoinCode)))
@@ -1360,10 +1370,10 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /server/cluster/add", clusterAdmin(clusterPage.SuperAdmin(clusterPage.RequireLicense(clusterPage.HandleAdd))))
 	mux.HandleFunc("POST /server/cluster/remove", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandleRemove)))
 	mux.HandleFunc("POST /server/cluster/sync", clusterAdmin(clusterPage.SuperAdmin(clusterPage.RequireLicense(clusterPage.HandleSync))))
-	mux.HandleFunc("POST /server/cluster/pull", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandlePull)))
-	mux.HandleFunc("POST /server/cluster/settings", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandleSlaveSettings)))
-	mux.HandleFunc("POST /server/cluster/rollback", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandleRollback)))
-	mux.HandleFunc("POST /server/cluster/leave", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandleLeave)))
+	mux.HandleFunc("POST /server/cluster/pull", clusterAdmin(clusterPage.SuperAdmin(clusterPage.Unlocked(clusterPage.HandlePull))))
+	mux.HandleFunc("POST /server/cluster/settings", clusterAdmin(clusterPage.SuperAdmin(clusterPage.Unlocked(clusterPage.HandleSlaveSettings))))
+	mux.HandleFunc("POST /server/cluster/rollback", clusterAdmin(clusterPage.SuperAdmin(clusterPage.Unlocked(clusterPage.HandleRollback))))
+	mux.HandleFunc("POST /server/cluster/leave", clusterAdmin(clusterPage.SuperAdmin(clusterPage.Unlocked(clusterPage.HandleLeave))))
 	mux.HandleFunc("POST /server/cluster/pause", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandlePause)))
 	mux.HandleFunc("POST /server/cluster/color", clusterAdmin(clusterPage.SuperAdmin(clusterPage.HandleColor)))
 	mux.HandleFunc("POST /server/cluster/promote", clusterAdmin(clusterPage.SuperAdmin(clusterPage.RequireLicense(clusterPage.HandlePromote))))
@@ -1380,10 +1390,10 @@ func newHandler(d appDeps) (http.Handler, error) {
 	mux.HandleFunc("POST /api/server/cluster/add", apiCluster(clusterPage.RequireLicense(clusterPage.HandleAdd)))
 	mux.HandleFunc("POST /api/server/cluster/remove", apiCluster(clusterPage.HandleRemove))
 	mux.HandleFunc("POST /api/server/cluster/sync", apiCluster(clusterPage.RequireLicense(clusterPage.HandleSync)))
-	mux.HandleFunc("POST /api/server/cluster/pull", apiCluster(clusterPage.HandlePull))
-	mux.HandleFunc("POST /api/server/cluster/settings", apiCluster(clusterPage.HandleSlaveSettings))
-	mux.HandleFunc("POST /api/server/cluster/rollback", apiCluster(clusterPage.HandleRollback))
-	mux.HandleFunc("POST /api/server/cluster/leave", apiCluster(clusterPage.HandleLeave))
+	mux.HandleFunc("POST /api/server/cluster/pull", apiCluster(clusterPage.Unlocked(clusterPage.HandlePull)))
+	mux.HandleFunc("POST /api/server/cluster/settings", apiCluster(clusterPage.Unlocked(clusterPage.HandleSlaveSettings)))
+	mux.HandleFunc("POST /api/server/cluster/rollback", apiCluster(clusterPage.Unlocked(clusterPage.HandleRollback)))
+	mux.HandleFunc("POST /api/server/cluster/leave", apiCluster(clusterPage.Unlocked(clusterPage.HandleLeave)))
 	mux.HandleFunc("POST /api/server/cluster/pause", apiCluster(clusterPage.HandlePause))
 	mux.HandleFunc("POST /api/server/cluster/color", apiCluster(clusterPage.HandleColor))
 	mux.HandleFunc("POST /api/server/cluster/promote", apiCluster(clusterPage.RequireLicense(clusterPage.HandlePromote)))

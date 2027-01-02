@@ -66,13 +66,13 @@ func TestReplayOnlyReachesThePickedServers(t *testing.T) {
 	}
 }
 
-func TestApplyPickerLocksThisServerAndOfflineOnes(t *testing.T) {
+func TestApplyPickerLocksThisServer(t *testing.T) {
 	Dir = t.TempDir()
 	m := &Manager{loaded: true, Hostname: "stefan", health: map[string]NodeHealth{"a": {Online: true}, "b": {}}, state: State{Role: RoleMaster, Nodes: []Node{
 		{ID: "a", Name: "ana"}, {ID: "b", Name: "<petar>"}, {ID: "c", Name: "lazar", Paused: true},
 	}}}
 	out := m.applyPicker(LocalNode, true)
-	for _, want := range []string{`data-server="local" data-name="stefan" checked disabled data-this>`, `data-server="a" data-name="ana" checked>`, `data-server="b" data-name="&lt;petar&gt;" disabled>`, ">Apply on all servers<"} {
+	for _, want := range []string{`data-server="local" data-name="stefan" checked disabled data-this>`, `data-server="a" data-name="ana" checked>`, `data-server="b" data-name="&lt;petar&gt;" checked>`, "gets the change when it&#39;s back", ">Apply on all servers<"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %s in %s", want, out)
 		}

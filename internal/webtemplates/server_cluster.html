@@ -20,7 +20,7 @@
             {{else}}This server is standalone.{{end}}
         </p>
       </div>
-      {{if eq .Role "master"}}<a href="#add" class="relative inline-flex flex-none items-center justify-center gap-1.5 self-start whitespace-nowrap rounded-md border border-transparent bg-black px-3 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 sm:self-auto"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"/></svg>Add server</a>{{end}}
+      {{if eq .Role "master"}}<a href="#add" style="align-self:flex-start" class="relative inline-flex flex-none items-center justify-center gap-1.5 self-start whitespace-nowrap rounded-md border border-transparent bg-black px-3 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 sm:self-auto"><svg class="remixicon -ml-0.5 size-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"/></svg>Add server</a>{{end}}
     </div>
 
 
@@ -49,6 +49,8 @@
 {{end}}
 
 {{if eq .Role "slave"}}
+{{if .Locked}}<div role="status" class="mb-6 flex gap-3 rounded-md bg-gray-50 p-4 text-sm text-gray-900 dark:bg-gray-900 dark:text-gray-50"><p>{{.MasterName}} keeps this server in the cluster. Only an administrator who comes from there can change this page or leave.</p></div>{{end}}
+<fieldset class="ms-lock"{{if .Locked}} disabled{{end}}>
 <div class="{{$section}}">
     <div>
         <h2 class="{{$h2}}">Sync from master</h2>
@@ -130,6 +132,7 @@
         </form>
     </div>
 </div>
+</fieldset>
 
 {{else}}
 
@@ -138,95 +141,25 @@
 {{end}}
 
 {{if eq .Role "master"}}
-{{with .Problems}}{{if .Lines}}
-<div role="{{if .Down}}alert{{else}}status{{end}}" class="mb-6 flex gap-3 rounded-md p-4 text-sm {{if .Down}}bg-red-50 text-red-900 dark:bg-red-950/70 dark:text-red-500{{else}}bg-yellow-50 text-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-500{{end}}"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="remixicon size-5 shrink-0"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 15V17H13V15H11ZM11 7V13H13V7H11Z"></path></svg>
-    <div class="min-w-0">
-        <p class="font-medium">{{if eq (len .Lines) 1}}A server has a problem{{else}}{{len .Lines}} servers have problems{{end}}</p>
-        <p class="mt-1">{{range $i, $l := .Lines}}{{if $i}} {{end}}{{$l}}{{end}} Details are in the Servers table below.</p>
+<div class="ms">
+<div class="ms-top">
+    <input type="search" id="ms-find" placeholder="Find a server or account" aria-label="Find a server or account">
+    <div class="ms-pick" role="group" aria-label="Show">{{range $k, $v := .Filters}}<button type="button" class="ms-b" data-ms-filter="{{$v.Key}}" aria-pressed="{{eq $k 0}}">{{$v.Name}} <span></span></button>{{end}}</div>
+    <div class="ms-view" role="group" aria-label="View">
+        <button type="button" data-ms-view="" title="Grid" aria-label="Grid" aria-pressed="{{ne .View "table"}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg></button>
+        <button type="button" data-ms-view="table" title="Table" aria-label="Table" aria-pressed="{{eq .View "table"}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
 </div>
-{{end}}{{end}}
-<dl class="-mx-4 mb-6 grid grid-cols-2 gap-px border-y border-gray-200 bg-gray-200 sm:-mx-6 sm:grid-cols-4 lg:-mx-8 dark:border-gray-800 dark:bg-gray-800">
-    <div class="bg-white px-4 py-4 sm:px-6 lg:px-8 dark:bg-gray-950"><dt class="text-xs text-gray-500 dark:text-gray-500">Servers</dt><dd class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-50">{{.Totals.Servers}}{{if or .Totals.Offline .Totals.Paused}} <span class="text-sm font-normal text-gray-500 dark:text-gray-500">·{{if .Totals.Offline}} {{.Totals.Offline}} offline{{end}}{{if and .Totals.Offline .Totals.Paused}},{{end}}{{if .Totals.Paused}} {{.Totals.Paused}} paused{{end}}</span>{{end}}</dd></div>
-    <div class="bg-white px-4 py-4 sm:px-6 lg:px-8 dark:bg-gray-950"><dt class="text-xs text-gray-500 dark:text-gray-500">Users</dt><dd class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-50">{{.Totals.Users}}</dd></div>
-    <div class="bg-white px-4 py-4 sm:px-6 lg:px-8 dark:bg-gray-950"><dt class="text-xs text-gray-500 dark:text-gray-500">Settings</dt><dd class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-50">{{.Unsynced}} <span class="text-sm font-normal text-gray-500 dark:text-gray-500">changed since last sync</span></dd></div>
-    <div class="bg-white px-4 py-4 sm:px-6 lg:px-8 dark:bg-gray-950"><dt class="text-xs text-gray-500 dark:text-gray-500">Updates</dt><dd class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-50">{{if .Totals.Behind}}{{.Totals.Behind}} <span class="text-sm font-normal text-gray-500 dark:text-gray-500">behind</span>{{else}}<span class="text-sm font-normal text-gray-500 dark:text-gray-500">All up to date</span>{{end}}</dd></div>
-</dl>
-<div class="{{$section}}">
-<div>
-    <h2 class="{{$h2}}">Servers</h2>
-    <p class="{{$p}}">{{len .Health}} servers in this cluster.</p>
-</div>
-<div class="overflow-x-auto lg:col-span-2">
-        <table class="w-full">
-            <thead><tr><th scope="col" class="{{$th}}">Server</th><th scope="col" class="{{$th}}">Users</th><th scope="col" class="{{$th}}">Load</th><th scope="col" class="{{$th}}">RAM</th><th scope="col" class="{{$th}}">Disk</th><th scope="col" class="{{$th}}">Version</th><th scope="col" class="{{$th}}"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody>
-            {{range .Health}}
-            <tr class="hover:bg-gray-50 dark:hover:bg-gray-900/60">
-                <td class="{{$td}}">
-                    <span class="flex items-center gap-2 font-medium whitespace-nowrap text-gray-900 dark:text-gray-50"><span class="size-2 flex-none rounded-full {{if .Paused}}bg-gray-400 dark:bg-gray-600{{else if or (not .Online) .Down}}bg-red-500{{else}}bg-emerald-500{{end}}" role="img" aria-label="{{if .Paused}}Paused{{else if not .Online}}Offline{{else if .Down}}Service down{{else}}Healthy{{end}}" title="{{if .Paused}}Paused{{else if not .Online}}Offline{{else if .Down}}Service down{{else}}Healthy{{end}}"></span>{{if .Logo}}<img src="{{.Logo}}" width="18" height="18" alt="{{.OS}}" title="{{.OS}}" class="flex-none">{{else}}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" class="flex-none text-gray-500"><path d="M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.01M7.5 16.5h.01"/></svg>{{end}}{{.Name}}</span>
-                    <span class="block text-xs text-gray-500 dark:text-gray-500">{{.Address}}{{if .Master}} · master{{end}}{{if .Paused}} · paused{{end}}</span>
-                    {{if .Paused}}{{else if not .Online}}<span class="block text-xs text-red-600 dark:text-red-500 break-all">{{.Error}}</span>{{else if .Down}}<span class="block text-xs text-red-600 dark:text-red-500">Down: {{range .Down}}{{.}} {{end}}</span>{{end}}
-                </td>
-                {{if .Online}}
-                <td class="{{$td}}">{{.Users}}</td>
-                <td class="{{$td}} whitespace-nowrap">{{printf "%.2f" .Load}}{{if .CPUs}} <span class="text-xs text-gray-500 dark:text-gray-500">/ {{.CPUs}}</span>{{end}}</td>
-                <td class="{{$td}}"><span class="block text-xs tabular-nums">{{.MemPct}}%</span><span role="meter" aria-label="RAM usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.MemPct}}" class="block h-1.5 w-18 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{useBar .MemPct}}" style="width:{{.MemPct}}%"></span></span></td>
-                <td class="{{$td}}"><span class="block text-xs tabular-nums">{{.DiskPct}}%</span><span role="meter" aria-label="Disk usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.DiskPct}}" class="block h-1.5 w-18 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"><span class="block h-full rounded-full {{useBar .DiskPct}}" style="width:{{.DiskPct}}%"></span></span></td>
-                <td class="{{$td}} whitespace-nowrap">{{.Version}}
-                    {{if .Updating}}<span class="block text-xs text-gray-500 dark:text-gray-500">Updating…</span>
-                    {{else if .Latest}}<form method="post" action="/server/cluster/update">
-                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                        <input type="hidden" name="id" value="{{.ID}}">
-                        <button class="cursor-pointer block rounded-sm text-xs text-blue-500 hover:underline hover:underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" type="submit" data-confirm="Update {{.Name}} to {{.Latest}}? Its services restart when it finishes.">Update to {{.Latest}}</button>
-                    </form>{{end}}
-                </td>
-                {{else}}
-                <td class="{{$td}}" colspan="5">{{if .Paused}}Paused, left out of lists and settings applied to all servers{{else}}Offline{{end}}</td>
-                {{end}}
-                <td class="{{$td}} whitespace-nowrap"><div class="flex items-center justify-end gap-1">{{$color := index $.Colors .ID}}<span class="relative inline-flex" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
-                        <button type="button" @click="open = !open" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2" :aria-expanded="open" aria-label="Color of {{.Name}}: {{$color}}" title="Color of {{.Name}} in the Server column"><span class="size-2.5 rounded-xs {{index $.ColorClasses .ID}}" aria-hidden="true"></span></button>
-                        <form x-show="open" x-cloak method="post" action="/server/cluster/color" class="op-srv-pick absolute z-20 grid w-max rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-800 dark:bg-gray-950">
-                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                            <input type="hidden" name="id" value="{{.ID}}">
-                            {{range $.Palette}}<button type="submit" name="color" value="{{.Name}}" title="{{.Name}}" aria-label="{{.Name}}" class="inline-flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800{{if eq .Name $color}} ring-2 ring-gray-400 dark:ring-gray-600{{end}}"><span class="size-3.5 {{.Class}}" aria-hidden="true"></span></button>{{end}}
-                        </form>
-                    </span>{{if .Paused}}
-                    <form method="post" action="/server/cluster/pause" class="inline">
-                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                        <input type="hidden" name="id" value="{{.ID}}">
-                        <input type="hidden" name="action" value="resume">
-                        <button class="{{$iconBtn}}" type="submit" title="Resume" aria-label="Resume"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true" class="remixicon size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M19.376 12.4161L8.77735 19.4818C8.54759 19.635 8.23715 19.5729 8.08397 19.3432C8.02922 19.261 8 19.1645 8 19.0658V4.93433C8 4.65818 8.22386 4.43433 8.5 4.43433C8.59871 4.43433 8.69522 4.46355 8.77735 4.5183L19.376 11.584C19.6057 11.7372 19.6678 12.0477 19.5146 12.2774C19.478 12.3323 19.4309 12.3795 19.376 12.4161Z"/></svg></button>
-                    </form>
-                    <form method="post" action="/server/cluster/remove" class="inline">
-                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                        <input type="hidden" name="id" value="{{.ID}}">
-                        <button class="{{$iconBtn}}" type="submit" title="Remove from the cluster" aria-label="Remove" data-confirm="Remove {{.Name}} from the cluster? Nothing on that server is deleted."><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true" class="remixicon size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM9 11V17H11V11H9ZM13 11V17H15V11H13ZM9 4V6H15V4H9Z"/></svg></button>
-                    </form>
-                {{else if not .Master}}{{if .Online}}
-                    <button type="button" class="{{$btnSm}}" onclick="clusterSwitchTo('{{.ID}}')">Open</button>
-                    <form method="post" action="/server/cluster/promote" class="inline">
-                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                        <input type="hidden" name="id" value="{{.ID}}">
-                        <button class="{{$btnSm}}" type="submit" data-confirm="Make {{.Name}} the master? This server becomes a slave, and you manage the cluster from {{.Name}} using its own admin login. Make sure you have that login first.">Make master</button>
-                    </form>{{end}}
-                    <form method="post" action="/server/cluster/pause" class="inline">
-                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                        <input type="hidden" name="id" value="{{.ID}}">
-                        <input type="hidden" name="action" value="pause">
-                        <button class="{{$iconBtn}}" type="submit" title="Pause: leave this server out of lists and of settings applied to all servers until you resume it" aria-label="Pause"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true" class="remixicon size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5H8V19H6V5ZM16 5H18V19H16V5Z"/></svg></button>
-                    </form>
-                    <form method="post" action="/server/cluster/remove" class="inline">
-                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                        <input type="hidden" name="id" value="{{.ID}}">
-                        <button class="{{$iconBtn}}" type="submit" title="Remove from the cluster" aria-label="Remove" data-confirm="Remove {{.Name}} from the cluster? Nothing on that server is deleted."><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true" class="remixicon size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM9 11V17H11V11H9ZM13 11V17H15V11H13ZM9 4V6H15V4H9Z"/></svg></button>
-                    </form>{{end}}</div>
-                </td>
-            </tr>
-            {{end}}
-            </tbody>
-        </table>
-</div>
+<form id="ms-run" method="post" action="/server/cluster/run" class="ms-bulk" hidden>
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <b></b>
+    <button type="button" class="ms-b ms-p" data-ms-update>Update</button>
+    <button class="ms-b" name="action" value="backup">Back up now</button>
+    <button class="ms-b" formaction="/server/cluster/sync" data-confirm="Sync the master's settings to the selected servers?">Sync settings</button>
+    <button class="ms-b" name="action" value="reboot" data-confirm="Reboot the selected servers? Their websites are down until they're back.">Reboot</button>
+</form>
+<form id="ms-act" method="post" action="/server/cluster/pause" hidden><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"></form>
+<div id="ms-list">{{template "cluster_servers" .}}</div>
 </div>
 
 <div class="{{$sep}}"><div class="h-[1px] w-full bg-gray-200 dark:bg-gray-800"></div></div>
@@ -467,6 +400,8 @@
         {{range .Servers}}{{if .OwnersKnown}}{{.ID}}: {{.Owners}},{{end}}
         {{end}}
     };
+    // the search above the servers finds accounts too
+    window.msAccounts = accounts;
     var from = document.getElementById('move_from');
     var account = document.getElementById('move_account');
     var resellerField = document.getElementById('move_reseller_field');
@@ -608,6 +543,7 @@
 </script>
 {{end}}
 
+{{if eq .Role "master"}}{{template "ms_terminal_dialog"}}<script src="{{asset "/static/dist/js/cluster-page.js"}}"></script>{{end}}
     </main>
 
     {{template "chrome_after_main" .}}

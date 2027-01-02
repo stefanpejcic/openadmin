@@ -98,6 +98,12 @@
 
     // the web terminal is a root shell, so opening it needs a fresh password (see ServeTerminalAuthorize)
     let terminalToken = null;
+    // the cluster master checked the password already and sent a token for this one page
+    if (/^#t=[0-9a-f]{64}$/.test(location.hash)) {
+      terminalToken = location.hash.slice(3);
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    const MASTER_TERMINAL = {{.MasterTerminal}};
     function csrfToken() { const m = document.querySelector('meta[name="csrf-token"]'); return m ? m.content : ''; }
     function showAuthPrompt(message) {
       let ov = document.getElementById('term-auth');
@@ -114,9 +120,21 @@
             <p id="term-auth-err" class="mt-2 hidden text-sm text-red-600 dark:text-red-500"></p>
             <p class="mt-2 text-sm text-gray-500">Commands run as root, so enter your password again.</p>
           </form>`;
+        if (MASTER_TERMINAL) {
+          ov.innerHTML = `<div class="w-full max-w-sm rounded-md border border-gray-200 bg-white p-4 text-sm text-gray-900 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50"><p>Commands run as root, so the master asks for your password first.</p><p class="mt-3"><a class="font-medium underline underline-offset-4">Open the terminal from the master</a></p></div>`;
+          const link = ov.querySelector('a');
+          link.href = MASTER_TERMINAL + '=' + encodeURIComponent(location.pathname + location.search);
+          terminalEl.parentElement.appendChild(ov);
+          ov.style.display = 'flex';
+          terminalEl.inert = true;
+          if (!statusSeen) showLocked();
+          link.focus();
+          return;
+        }
         terminalEl.parentElement.appendChild(ov);
         ov.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(); });
       }
+      if (MASTER_TERMINAL) { ov.style.display = 'flex'; terminalEl.inert = true; return; }
       const err = ov.querySelector('#term-auth-err');
       if (message) { err.textContent = message; err.classList.remove('hidden'); } else { err.classList.add('hidden'); }
       ov.style.display = 'flex';

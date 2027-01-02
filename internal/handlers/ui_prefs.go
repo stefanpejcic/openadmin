@@ -17,9 +17,11 @@ var UIPrefDB *admindb.DB
 var uiPrefValues = map[string]string{
 	"disk_style": "hdd",
 	"io_style":   "rings",
+	// the grid is the default
+	"cluster_view": "table",
 }
 
-// UIPref is an admin's saved choice, a cluster master also puts its own into the pages of its other servers
+// UIPref is an admin's saved choice
 func UIPref(userID int64, key string) string {
 	if UIPrefDB == nil || uiPrefValues[key] == "" {
 		return ""

@@ -26,6 +26,8 @@ type joinRequest struct {
 	MasterVersion string `json:"master_version,omitempty"`
 	// Mode is the sync mode for a server joining for the first time, empty keeps manual
 	Mode string `json:"mode,omitempty"`
+	// Locked is how new servers start, their own admins can't leave
+	Locked bool `json:"locked,omitempty"`
 }
 
 // MinVersion is the first OpenPanel release with multi-server, older servers can't join or be a master
@@ -72,6 +74,7 @@ func (m *Manager) routes() http.Handler {
 	mux.HandleFunc("GET /_cluster/search", m.handleSearch)
 	mux.HandleFunc("GET /_cluster/late", m.handleLate)
 	mux.HandleFunc("GET /_cluster/open", m.handleOpen)
+	mux.HandleFunc("POST /_cluster/terminal", m.handleTerminal)
 	mux.HandleFunc("POST /_cluster/move", m.handleMove)
 	mux.HandleFunc("POST /_cluster/move/check", m.handleMove)
 	return mux
@@ -187,7 +190,7 @@ func (m *Manager) handleJoin(w http.ResponseWriter, r *http.Request) {
 		*s = State{
 			Role: RoleSlave, NodeID: resp.NodeID, NodeSecret: resp.Secret, MasterName: req.MasterName, MasterURL: req.MasterURL,
 			MasterSPKI: req.MasterSPKI, MasterTLSName: req.MasterTLSName, MasterPubHex: req.MasterPub,
-			Mode: mode, Groups: groups, Pinned: s.Pinned, FromMaster: s.FromMaster, LastRev: s.LastRev, LastSyncAt: s.LastSyncAt, LastSyncMsg: s.LastSyncMsg,
+			Locked: req.Locked, Mode: mode, Groups: groups, Pinned: s.Pinned, FromMaster: s.FromMaster, LastRev: s.LastRev, LastSyncAt: s.LastSyncAt, LastSyncMsg: s.LastSyncMsg,
 		}
 		return nil
 	})

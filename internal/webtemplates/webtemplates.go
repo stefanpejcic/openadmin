@@ -52,6 +52,7 @@ var funcMap = template.FuncMap{
 	},
 	"asset":       assetURL,
 	"useBar":      useBar,
+	"comma":       comma,
 	"useLimits":   func() []int { return []int{UseWarn, UseBad} },
 	"attrs":       func(s string) template.HTMLAttr { return template.HTMLAttr(s) }, // only for text written in a template
 	"contains":    strings.Contains,
@@ -525,4 +526,13 @@ func SizeLabel(v interface{}) string {
 		return n
 	}
 	return n + " " + unit + "B"
+}
+
+// comma writes 18940 as 18,940
+func comma(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }

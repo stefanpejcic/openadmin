@@ -323,7 +323,7 @@ func (d *Dashboard) layout(r *http.Request) template.JS {
 	return template.JS(DashboardLayoutJSON(d.AdminDB, u.ID))
 }
 
-// DashboardLayoutJSON is an admin's saved layout, a cluster master also puts it into the dashboards of its other servers
+// DashboardLayoutJSON is an admin's saved layout
 func DashboardLayoutJSON(db *admindb.DB, userID int64) string {
 	if db == nil {
 		return "null"

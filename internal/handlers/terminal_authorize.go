@@ -3,10 +3,12 @@ package handlers
 import (
 	cryptorand "crypto/rand"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"sync"
 	"time"
 
+	"openadmin/internal/admindb"
 	"openadmin/internal/auth"
 )
 
@@ -80,6 +82,30 @@ func terminalAuthAllowed(userID int64) bool {
 	return true
 }
 
+var errTerminalTries = errors.New("Too many attempts, wait a minute and try again.")
+
+// CheckTerminalPassword is the password before a terminal, a cluster master asks it for its other servers too
+func CheckTerminalPassword(u *admindb.User, password string) error {
+	if !terminalAuthAllowed(u.ID) {
+		return errTerminalTries
+	}
+	if password == "" || u.PasswordHash == "" || !auth.CheckPasswordHash(u.PasswordHash, password) {
+		return errors.New("Wrong password.")
+	}
+	return nil
+}
+
+// TerminalGrant opens the terminal for an admin whose password the cluster master checked
+func TerminalGrant(userID int64) (string, error) { return mintTerminalGrant(userID) }
+
+// masterTerminal is the link for admins who have no password here because they came from the cluster master
+func masterTerminal(r *http.Request) string {
+	if ClusterManager == nil {
+		return ""
+	}
+	return ClusterManager.MasterTerminal(auth.CurrentUser(r))
+}
+
 // the admin re-enters their password and gets a short-lived token for the terminal
 func (t *Terminal) ServeTerminalAuthorize(w http.ResponseWriter, r *http.Request) {
 	if t.terminalDisabled(w, r) {
@@ -90,13 +116,12 @@ func (t *Terminal) ServeTerminalAuthorize(w http.ResponseWriter, r *http.Request
 		writeJSONStatus(w, http.StatusUnauthorized, map[string]interface{}{"error": "Not signed in."})
 		return
 	}
-	if !terminalAuthAllowed(u.ID) {
-		writeJSONStatus(w, http.StatusTooManyRequests, map[string]interface{}{"error": "Too many attempts, wait a minute and try again."})
-		return
-	}
-	password := r.FormValue("password")
-	if password == "" || u.PasswordHash == "" || !auth.CheckPasswordHash(u.PasswordHash, password) {
-		writeJSONStatus(w, http.StatusUnauthorized, map[string]interface{}{"error": "Wrong password."})
+	if err := CheckTerminalPassword(u, r.FormValue("password")); err != nil {
+		status := http.StatusUnauthorized
+		if errors.Is(err, errTerminalTries) {
+			status = http.StatusTooManyRequests
+		}
+		writeJSONStatus(w, status, map[string]interface{}{"error": err.Error()})
 		return
 	}
 	tok, err := mintTerminalGrant(u.ID)

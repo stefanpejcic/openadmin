@@ -45,6 +45,20 @@ type NodeHealth struct {
 	Latest     string    `json:"latest,omitempty"`
 	LastSyncAt string    `json:"last_sync_at,omitempty"`
 	CheckedAt  time.Time `json:"checked_at"`
+	// what it does right now and what it runs on
+	Kernel string       `json:"kernel,omitempty"`
+	BootID string       `json:"boot_id,omitempty"`
+	Uptime int64        `json:"uptime,omitempty"`
+	Conns  int          `json:"conns,omitempty"`
+	Busy   []Activity   `json:"busy,omitempty"`
+	Backup *BackupBrief `json:"backup,omitempty"`
+	// Alerts says that messages wait for the master
+	Alerts bool `json:"alerts,omitempty"`
+	// known by the master only
+	OfflineSince time.Time `json:"offline_since,omitzero"`
+	Rebooting    bool      `json:"rebooting,omitempty"`
+	Pending      int       `json:"pending,omitempty"`
+	Locked       bool      `json:"locked,omitempty"`
 }
 
 var coreServices = []string{"openpanel", "openpanel_mysql", "openpanel_redis", "caddy", "openpanel_dns"}
@@ -118,6 +132,8 @@ func (m *Manager) localHealth() NodeHealth {
 	if mysqlDown && !hasString(h.Down, "openpanel_mysql") {
 		h.Down = append(h.Down, "openpanel_mysql")
 	}
+	m.addLive(&h)
+	h.Alerts = m.State().Role == RoleSlave && outboxWaits()
 	return h
 }
 
@@ -134,7 +150,7 @@ func dnsModuleOn() bool {
 
 func (m *Manager) refreshHealth() {
 	st := m.State()
-	args := statusArgs{ClusterSize: len(st.Nodes) + 1, MasterURL: m.selfURL(st), MasterName: m.displayName()}
+	args := statusArgs{ClusterSize: len(st.Nodes) + 1, MasterURL: m.selfURL(st), MasterName: m.displayName(), Relay: canSendAlerts()}
 	args.MasterSPKI, args.MasterTLSName, _ = probeCert("127.0.0.1:" + m.AdminPort)
 	fresh := map[string]NodeHealth{}
 	var mu sync.Mutex
@@ -148,12 +164,17 @@ func (m *Manager) refreshHealth() {
 			defer wg.Done()
 			h := NodeHealth{}
 			ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
-			err := m.rpcContext(ctx, n, "status", args, &h)
+			own := args
+			own.Locked = &n.Locked
+			err := m.rpcContext(ctx, n, "status", own, &h)
 			cancel()
-			h.ID, h.Name, h.Address, h.Online, h.CheckedAt = n.ID, n.Name, hostOnly(n.URL), err == nil, time.Now()
 			if err != nil {
+				// what it had at its last answer, without what was going on then
+				h = m.lastGood(n.ID)
 				h.Error = err.Error()
+				h.Busy, h.Down, h.Load, h.MemPct, h.DiskPct, h.Conns, h.Uptime, h.Updating, h.Rebooting = nil, nil, 0, 0, 0, 0, 0, false, false
 			}
+			h.ID, h.Name, h.Address, h.Online, h.CheckedAt = n.ID, n.Name, hostOnly(n.URL), err == nil, time.Now()
 			mu.Lock()
 			fresh[n.ID] = h
 			mu.Unlock()
@@ -161,11 +182,33 @@ func (m *Manager) refreshHealth() {
 	}
 	wg.Wait()
 	old := m.storeHealth(fresh)
+	m.countUptime(fresh, time.Now())
 	m.markSyncedIfCaughtUp()
+	for _, n := range st.Nodes {
+		if h := fresh[n.ID]; h.Online && !h.Updating && m.Pending(n.ID) > 0 {
+			go m.deliverPending(n)
+		}
+		if fresh[n.ID].Alerts && args.Relay {
+			go m.sendAlertsOf(n, time.Now())
+		}
+	}
 	for id, h := range fresh {
 		prev, seen := old[id]
+		if h.Online && seen && prev.BootID != "" && h.BootID != "" && prev.BootID != h.BootID {
+			Notify("Server rebooted", h.Name+" ("+h.Address+") was started again.", "info")
+			if !prev.Online {
+				continue
+			}
+		}
+		if h.Rebooting || (h.Online && prev.Rebooting) {
+			continue
+		}
 		switch {
-		case !h.Online && (!seen || prev.Online):
+		case !h.Online && (!seen || prev.Online || prev.Rebooting):
+			if h.Left() {
+				Notify("Server left the cluster", h.Name+" ("+h.Address+") works but doesn't accept this master any more. Somebody with root there took it out, add it again or remove it.", "warning")
+				continue
+			}
 			Notify("Server offline", h.Name+" ("+h.Address+") doesn't answer the master: "+h.Error, "warning")
 		case h.Online && seen && !prev.Online:
 			Notify("Server back online", h.Name+" ("+h.Address+") answers the master again.", "info")
@@ -195,6 +238,9 @@ func (m *Manager) storeHealth(fresh map[string]NodeHealth) map[string]NodeHealth
 		since, updating := m.updating[id]
 		updating = updating && time.Since(since) < updateGrace
 		if h.Online {
+			if h.BootID == "" || m.rebooting[id].boot != h.BootID {
+				delete(m.rebooting, id)
+			}
 			switch {
 			case !h.Updating:
 				delete(m.updating, id)
@@ -210,14 +256,72 @@ func (m *Manager) storeHealth(fresh map[string]NodeHealth) map[string]NodeHealth
 			continue
 		}
 		fails[id] = m.fails[id] + 1
-		// one slow answer isn't an outage, keep the last good row meanwhile
-		if prev, seen := old[id]; seen && prev.Online && fails[id] < offlineAfter {
+		prev, seen := old[id]
+		// asked to reboot from here, that's no outage for a while
+		if r, ok := m.rebooting[id]; ok && time.Since(r.at) < rebootGrace {
+			h.Rebooting = true
+		} else if seen && prev.Online && fails[id] < offlineAfter {
+			// one slow answer isn't an outage, keep the last good row meanwhile
 			fresh[id] = prev
+			continue
 		}
+		h.OfflineSince = prev.OfflineSince
+		if h.OfflineSince.IsZero() {
+			h.OfflineSince = time.Now()
+		}
+		fresh[id] = h
 	}
 	m.fails = fails
 	m.health = fresh
 	return old
+}
+
+const rebootGrace = 10 * time.Minute
+
+type rebootMark struct {
+	at   time.Time
+	boot string
+}
+
+// Reboot restarts a server, it isn't reported as an outage while it comes back
+func (m *Manager) Reboot(id string) error {
+	n, ok := m.liveNodeByID(id)
+	if !ok {
+		return errors.New("unknown server")
+	}
+	h, _ := m.nodeHealth(id)
+	if h.Updating {
+		return errors.New("it is updating")
+	}
+	if err := m.call(id, "reboot", nil, nil); err != nil {
+		return err
+	}
+	m.healthMu.Lock()
+	if m.rebooting == nil {
+		m.rebooting = map[string]rebootMark{}
+	}
+	m.rebooting[id] = rebootMark{time.Now(), h.BootID}
+	m.healthMu.Unlock()
+	Notify("Server reboot started", n.Name+" is restarting.", "info")
+	return nil
+}
+
+// a var for tests
+var backupNow = func() error {
+	return exec.Command("systemd-run", "--unit=openadmin-cluster-backup", "--collect", "--quiet", "opencli", "docker-backup").Run()
+}
+
+// BackupNow starts the backup of all accounts of a server
+func (m *Manager) BackupNow(id string) error { return m.call(id, "backup_now", nil, nil) }
+
+// a var for tests
+var rebootNow = func() error {
+	return exec.Command("systemd-run", "--on-active=2", "--quiet", "systemctl", "reboot").Run()
+}
+
+func (m *Manager) lastGood(id string) NodeHealth {
+	h, _ := m.nodeHealth(id)
+	return h
 }
 
 func (m *Manager) nodeHealth(id string) (NodeHealth, bool) {
@@ -253,6 +357,7 @@ func (m *Manager) Health() []NodeHealth {
 			continue
 		}
 		if h, ok := m.nodeHealth(n.ID); ok {
+			h.Pending, h.Locked = m.Pending(n.ID), n.Locked
 			out = append(out, h)
 		} else {
 			out = append(out, NodeHealth{ID: n.ID, Name: n.Name, Address: hostOnly(n.URL), Error: "waiting for the first check"})
@@ -416,6 +521,31 @@ func (m *Manager) handleAction(action string, raw json.RawMessage) (any, error) 
 			return nil, err
 		}
 		return m.searchLocal(q)
+	case "usage":
+		var points int
+		_ = json.Unmarshal(raw, &points)
+		if m.Usage == nil {
+			return []UsagePoint{}, nil
+		}
+		return thinUsage(m.Usage(), points), nil
+	case "alerts":
+		var sent []string
+		if len(raw) > 0 {
+			if err := json.Unmarshal(raw, &sent); err != nil {
+				return nil, errors.New("invalid list")
+			}
+		}
+		return takeAlerts(sent)
+	case "backup_now":
+		if m.Backups == nil || m.Backups() == nil {
+			return nil, errors.New("backups of accounts by the server are not turned on")
+		}
+		return map[string]bool{"ok": true}, backupNow()
+	case "reboot":
+		if updateRunning() {
+			return nil, errors.New("an update is running")
+		}
+		return map[string]bool{"ok": true}, rebootNow()
 	case "leave":
 		return map[string]bool{"ok": true}, m.Leave()
 	case "sso_forget":

@@ -116,7 +116,27 @@ function updateNow() {
         {{end}}
     </div>
 </div>
-<div class="my-6 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+{{if .Fleet}}<div class="my-6 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
+<div class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3" id="fleet">
+    <div>
+        <h2 class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">All servers of the cluster</h2>
+        <p class="mt-1 text-sm/6 text-gray-500 dark:text-gray-500">One server goes first. When it works after the update the others follow, three at a time. A failure stops the rest.</p>
+    </div>
+    <div class="ms lg:col-span-2">
+        <div id="ms-rollout">{{template "fleet_progress" .}}</div>
+        {{$run := and .Fleet.Rollout .Fleet.Rollout.Active}}
+        {{if $run}}<form method="post" action="/settings/updates/fleet"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button class="ms-b" name="action" value="stop" data-confirm="Start no more updates? The ones that run will finish.">Stop after the running ones</button></form>
+        {{else if .Fleet.Rows}}{{$picked := .Fleet.Picked}}<form method="post" action="/settings/updates/fleet" id="ms-fleet">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <ul class="ms-first">
+            {{range .Fleet.Rows}}<li data-users="{{.Users}}"><label><input type="checkbox" name="nodes" value="{{.ID}}"{{if index $picked .ID}} checked{{end}}><span>{{.Name}}<small>Runs {{.Version}}, {{.Users}} account{{if ne .Users 1}}s{{end}}{{if .Master}}, master, goes last{{end}}</small></span></label><label><input type="radio" name="first" value="{{.ID}}">Goes first</label></li>{{end}}
+            </ul>
+            <button class="ms-b ms-p">Update to {{.Fleet.Latest}}</button>
+        </form>{{else if not .Fleet.Rollout}}<p class="ms-none">Every server that is online runs the latest version.</p>{{end}}
+    </div>
+</div>
+<script src="{{asset "/static/dist/js/cluster-page.js"}}"></script>
+{{end}}<div class="my-6 h-px w-full bg-gray-200 dark:bg-gray-800"></div>
 <div class="grid grid-cols-1 gap-x-14 gap-y-6 lg:grid-cols-3">
     <div>
         <h2 id="settings" class="scroll-mt-10 text-sm font-semibold text-gray-900 dark:text-gray-50">Automatic updates</h2>

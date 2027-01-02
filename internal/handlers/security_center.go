@@ -493,13 +493,58 @@ func secPTRLayer(ctx context.Context, ips []string, hostname string) secLayer {
 // SecurityClusterManager is set by main so the security center can show the multi-server state
 var SecurityClusterManager *cluster.Manager
 
+// clusterProblemsNote is the box above the servers, Down means a server is offline or a service on it isn't running
+type clusterProblemsNote struct {
+	Lines []string
+	Down  bool
+}
+
+// clusterProblems uses the same rules as the dashboard widget, paused servers are left out on purpose
+func clusterProblems(health []cluster.NodeHealth) clusterProblemsNote {
+	var n clusterProblemsNote
+	for _, h := range health {
+		var what string
+		switch {
+		case h.Paused:
+			continue
+		case !h.Online:
+			what = "offline"
+			if h.Error != "" {
+				what += " (" + h.Error + ")"
+			}
+			n.Down = true
+		case len(h.Down) > 0:
+			what = strings.Join(h.Down, ", ") + " down"
+			n.Down = true
+		case h.DiskPct >= webtemplates.UseWarn:
+			what = fmt.Sprintf("disk %d%% full", h.DiskPct)
+		case h.MemPct >= webtemplates.UseWarn:
+			what = fmt.Sprintf("memory %d%% used", h.MemPct)
+		default:
+			continue
+		}
+		n.Lines = append(n.Lines, h.Name+": "+what+".")
+	}
+	return n
+}
+
+// clusterBehind counts the servers with an older version
+func clusterBehind(health []cluster.NodeHealth) (n int) {
+	for _, h := range health {
+		if h.Online && !h.Paused && h.Latest != "" {
+			n++
+		}
+	}
+	return n
+}
+
 // secClusterLayer is what /server/cluster shows: problems with servers on a master, follow mode and pending changes on a slave
 func secClusterLayer(st cluster.State, health func() []cluster.NodeHealth, preview func([]string) ([]cluster.Change, error)) (secLayer, bool) {
 	switch st.Role {
 	case cluster.RoleMaster:
 		h := health()
 		p := clusterProblems(h)
-		l := secLayer{ID: "cluster", State: "on", Facts: map[string]any{"role": "master", "servers": len(h) - 1, "problems": p.Lines, "behind": clusterTotals(h).Behind}}
+		l := secLayer{ID: "cluster", State: "on", Facts: map[string]any{"role": "master", "servers": len(h) - 1, "problems": p.Lines, "behind": clusterBehind(h)}}
 		switch {
 		case p.Down:
 			l.State = "warn"

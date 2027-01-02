@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -24,7 +25,7 @@ const (
 )
 
 // openNode sends the browser to another server's own address with a login that works once, its pages never run on the master
-func (m *Manager) openNode(w http.ResponseWriter, r *http.Request, n Node, u *admindb.User, next string) {
+func (m *Manager) openNode(w http.ResponseWriter, r *http.Request, n Node, u *admindb.User, next string, term bool) {
 	if h, ok := m.nodeHealth(n.ID); ok && h.Version != "" && versionNewer(openVersion, h.Version) {
 		m.renderCannotOpen(w, n, "It runs OpenPanel "+h.Version+". Update it to "+openVersion+" or newer to open it from here, or log in on its own address.")
 		return
@@ -34,7 +35,7 @@ func (m *Manager) openNode(w http.ResponseWriter, r *http.Request, n Node, u *ad
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	body, err := m.signFor(Claims{Aud: n.ID, Action: "open", Sub: u.Username, Role: u.Role, Data: data}, handoffTTL)
+	body, err := m.signFor(Claims{Aud: n.ID, Action: "open", Sub: u.Username, Role: u.Role, Data: data, Term: term}, handoffTTL)
 	if err != nil {
 		http.Error(w, "could not sign the login", http.StatusInternalServerError)
 		return
@@ -88,13 +89,107 @@ func (m *Manager) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, msg, status)
 		return
 	}
+	// a local admin can give a cluster_ account a password, so the name alone says nothing
+	if sess, _ := m.Sessions.Get(r); sess != nil {
+		sess.Values[fromMasterKey] = u.Username
+	}
 	if err := auth.LoginUserFor(w, r, m.Sessions, u, server.GetClientIP(r), false); err != nil {
 		http.Error(w, "could not open a session", http.StatusInternalServerError)
 		return
 	}
 	var next string
 	_ = json.Unmarshal(c.Data, &next)
-	http.Redirect(w, r, localNext(next), http.StatusSeeOther)
+	next = localNext(next)
+	if c.Term && m.TerminalGrant != nil && strings.HasPrefix(next, "/terminal") {
+		if tok, err := m.TerminalGrant(u.ID); err == nil {
+			// after the # so it's in no log, the page takes it out of the address
+			next += "#t=" + tok
+		}
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
+}
+
+// terminalPass says that an admin just typed the password, it opens one terminal
+type terminalPass struct {
+	user    int64
+	node    string
+	expires time.Time
+}
+
+func (m *Manager) takePass(id string, user int64, node string) bool {
+	m.passMu.Lock()
+	defer m.passMu.Unlock()
+	p, ok := m.passes[id]
+	delete(m.passes, id)
+	return ok && p.user == user && p.node == node && time.Now().Before(p.expires)
+}
+
+// handleTerminal checks the admin's password here, so it's never typed on another server
+func (m *Manager) handleTerminal(w http.ResponseWriter, r *http.Request) {
+	u := m.sessionUser(r)
+	ou, err := url.Parse(r.Header.Get("Origin"))
+	if u == nil || u.Role == "reseller" || !m.IsMaster() || r.Header.Get("X-Cluster-Switch") == "" || err != nil || ou.Host != r.Host || m.TerminalCheck == nil {
+		http.Error(w, "You can't open a terminal from here.", http.StatusForbidden)
+		return
+	}
+	var body struct{ To, Password, Next string }
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if _, ok := m.liveNodeByID(body.To); !ok {
+		http.Error(w, "unknown server", http.StatusNotFound)
+		return
+	}
+	if err := m.TerminalCheck(u, body.Password); err != nil {
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+	next := localNext(body.Next)
+	if !strings.HasPrefix(next, "/terminal") {
+		next = "/terminal"
+	}
+	id := randomHex(32)
+	m.passMu.Lock()
+	for k, p := range m.passes {
+		if time.Now().After(p.expires) {
+			delete(m.passes, k)
+		}
+	}
+	if m.passes == nil {
+		m.passes = map[string]terminalPass{}
+	}
+	m.passes[id] = terminalPass{user: u.ID, node: body.To, expires: time.Now().Add(time.Minute)}
+	m.passMu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]string{"url": m.openLink(u.ID, body.To, next) + "&pass=" + id})
+}
+
+// MasterTerminal is where an admin who came from the master opens a terminal here, empty for everybody else
+func (m *Manager) MasterTerminal(u *admindb.User) string {
+	st := m.State()
+	if u == nil || st.Role != RoleSlave || st.MasterURL == "" || !strings.HasPrefix(u.Username, clusterUserPrefix) {
+		return ""
+	}
+	return st.MasterURL + "/server/cluster/" + st.NodeID + "#terminal"
+}
+
+const fromMasterKey = "from_master"
+
+// MayLeave is false for a local admin of a server that its master locked
+func (m *Manager) MayLeave(r *http.Request) bool {
+	st := m.State()
+	if st.Role != RoleSlave || !st.Locked {
+		return true
+	}
+	u := m.sessionUser(r)
+	sess, err := m.Sessions.Get(r)
+	if u == nil || err != nil {
+		return false
+	}
+	from, _ := sess.Values[fromMasterKey].(string)
+	return strings.HasPrefix(u.Username, clusterUserPrefix) && from == u.Username
 }
 
 // slaveState is what the menu at the top shows on a slave to an admin who came from the master

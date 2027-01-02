@@ -39,6 +39,17 @@ func (c *Cluster) SuperAdmin(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// Unlocked stops a local admin from taking a server out of the cluster when the master doesn't allow it
+func (c *Cluster) Unlocked(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !c.Manager.MayLeave(r) {
+			c.flashBack(w, r, "The master "+c.Manager.State().MasterName+" locked this server in the cluster. Ask its administrator, or open this server from the master.", "error")
+			return
+		}
+		next(w, r)
+	}
+}
+
 func (c *Cluster) RequireLicense(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if c.Licensed == nil || !c.Licensed() {
@@ -62,7 +73,11 @@ func (c *Cluster) ServePage(w http.ResponseWriter, r *http.Request) {
 	}
 	switch st.Role {
 	case cluster.RoleMaster:
+		c.Manager.Watched()
 		health := c.Manager.Health()
+		data["Fleet"] = c.fleet(health)
+		data["View"] = uiPref(r, "cluster_view")
+		data["Filters"] = []struct{ Key, Name string }{{"all", "All"}, {"trouble", "Needs a look"}, {"busy", "Busy now"}}
 		data["Health"] = health
 		colors := c.Manager.Colors()
 		classes := map[string]string{}
@@ -72,8 +87,6 @@ func (c *Cluster) ServePage(w http.ResponseWriter, r *http.Request) {
 		data["Colors"] = colors
 		data["ColorClasses"] = classes
 		data["Palette"] = clusterPalette()
-		data["Totals"] = clusterTotals(health)
-		data["Problems"] = clusterProblems(health)
 		data["Nodes"] = st.Nodes
 		data["Jobs"] = reverseJobs(st.Jobs)
 		data["Unsynced"] = c.Manager.UnsyncedCount()
@@ -89,6 +102,7 @@ func (c *Cluster) ServePage(w http.ResponseWriter, r *http.Request) {
 		data["GroupNS"] = groupOn(st.Groups, cluster.GroupNameservers)
 		data["LastSyncAt"] = st.LastSyncAt
 		data["LastSyncMsg"] = st.LastSyncMsg
+		data["Locked"] = !c.Manager.MayLeave(r)
 		changes, err := c.Manager.PreviewPull(nil)
 		data["Changes"] = changes
 		if err != nil {
@@ -98,62 +112,6 @@ func (c *Cluster) ServePage(w http.ResponseWriter, r *http.Request) {
 	if err := webtemplates.Render(w, "server_cluster.html", mergeChrome(data, r, "Multi-server")); err != nil {
 		log.Printf("render server_cluster.html: %v", err)
 	}
-}
-
-// clusterTotals sums the health rows for the strip above the servers table
-type clusterTotalsRow struct{ Servers, Offline, Paused, Users, Behind int }
-
-// clusterProblemsNote is the box above the servers, Down means a server is offline or a service on it isn't running
-type clusterProblemsNote struct {
-	Lines []string
-	Down  bool
-}
-
-// clusterProblems uses the same rules as the dashboard widget, paused servers are left out on purpose
-func clusterProblems(health []cluster.NodeHealth) clusterProblemsNote {
-	var n clusterProblemsNote
-	for _, h := range health {
-		var what string
-		switch {
-		case h.Paused:
-			continue
-		case !h.Online:
-			what = "offline"
-			if h.Error != "" {
-				what += " (" + h.Error + ")"
-			}
-			n.Down = true
-		case len(h.Down) > 0:
-			what = strings.Join(h.Down, ", ") + " down"
-			n.Down = true
-		case h.DiskPct >= webtemplates.UseWarn:
-			what = fmt.Sprintf("disk %d%% full", h.DiskPct)
-		case h.MemPct >= webtemplates.UseWarn:
-			what = fmt.Sprintf("memory %d%% used", h.MemPct)
-		default:
-			continue
-		}
-		n.Lines = append(n.Lines, h.Name+": "+what+".")
-	}
-	return n
-}
-
-func clusterTotals(health []cluster.NodeHealth) clusterTotalsRow {
-	t := clusterTotalsRow{Servers: len(health)}
-	for _, h := range health {
-		switch {
-		case h.Paused:
-			t.Paused++
-		case !h.Online:
-			t.Offline++
-		default:
-			t.Users += h.Users
-			if h.Latest != "" {
-				t.Behind++
-			}
-		}
-	}
-	return t
 }
 
 type clusterServerOption struct {
@@ -365,7 +323,7 @@ func (c *Cluster) HandleLeave(w http.ResponseWriter, r *http.Request) {
 
 // HandlePause handles POST /server/cluster/pause, a paused server is left out of everything until it's resumed
 func (c *Cluster) HandlePause(w http.ResponseWriter, r *http.Request) {
-	paused := r.PostFormValue("action") == "pause"
+	paused := r.FormValue("action") == "pause"
 	if err := c.Manager.SetPaused(r.PostFormValue("id"), paused); err != nil {
 		c.flashBack(w, r, err.Error(), "error")
 		return

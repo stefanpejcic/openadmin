@@ -1,0 +1,84 @@
+{{/* the servers of a cluster, the open page swaps this every few seconds */}}
+{{define "ms_icon_terminal"}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m7.5 9.5 3 2.5-3 2.5M13 15h3.5"/></svg>{{end}}
+
+{{define "ms_terminal"}}{{if .Master}}<a class="ms-b ms-i" href="/terminal" target="_blank" rel="noopener" title="Terminal of {{.Name}}" aria-label="Terminal of {{.Name}}">{{template "ms_icon_terminal"}}</a>{{else if and .Online (not .Paused)}}<button type="button" class="ms-b ms-i" data-ms-term="{{.ID}}" data-name="{{.Name}}" title="Terminal of {{.Name}}" aria-label="Terminal of {{.Name}}">{{template "ms_icon_terminal"}}</button>{{end}}{{end}}
+
+{{define "ms_menu"}}<details class="ms-menu" data-menu="{{.ID}}"><summary class="ms-b ms-i" title="More" aria-label="More for {{.Name}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary><div>
+<a href="/server/cluster/{{.ID}}">Details and history</a>
+{{if not .Master}}{{if and .Online (not .Paused)}}<button type="button" data-ms-open="{{.ID}}">Open its OpenAdmin</button>
+<button type="submit" form="ms-act" name="id" value="{{.ID}}" formaction="/server/cluster/promote" data-confirm="Make {{.Name}} the master? This server becomes a slave, and you manage the cluster from {{.Name}} using its own admin login. Make sure you have that login first.">Make master</button>{{end}}
+{{if .Paused}}<button type="submit" form="ms-act" name="id" value="{{.ID}}" formaction="/server/cluster/pause?action=resume">Resume</button>
+{{else}}<button type="submit" form="ms-act" name="id" value="{{.ID}}" formaction="/server/cluster/pause?action=pause" title="Leaves the server out of lists and of settings for all servers">Pause</button>{{end}}
+<button type="submit" form="ms-act" name="id" value="{{.ID}}" formaction="/server/cluster/remove" data-confirm="Remove {{.Name}} from the cluster? Nothing on that server is deleted." class="ms-red">Remove from the cluster</button>{{end}}
+</div></details>{{end}}
+
+{{define "ms_now"}}<div class="ms-now" data-tone="{{.Tone}}"><p><i class="ms-dot" aria-hidden="true"></i><span>{{.Now}}{{if .More}}, {{.More}} more{{end}}</span></p>{{if .Pct}}<span class="ms-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Pct}}"><i style="width:{{.Pct}}%"></i></span>{{end}}</div>{{end}}
+
+{{define "ms_meter"}}<span class="ms-bar" role="meter" aria-label="{{.Name}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Pct}}"><i data-use="{{.Tone}}" style="width:{{.Pct}}%"></i></span>{{end}}
+
+{{define "ms_backup"}}{{with .Backup}}{{if .Accounts}}{{.Done}} of {{.Accounts}}{{else}}None{{end}}{{else}}<span title="The server doesn't make backups of accounts">Off</span>{{end}}{{end}}
+
+{{define "ms_version"}}{{if .Updating}}Updating{{else if .Latest}}<a class="ms-up" href="/settings/updates?servers={{.ID}}#fleet" title="Update {{.Name}} to {{.Latest}}">Update to {{.Latest}}</a>{{end}}{{end}}
+
+{{define "cluster_servers"}}{{with .Fleet}}
+<dl class="ms-sum">
+    <div><dt>Servers</dt><dd>{{.Online}} of {{.Servers}} <small>online{{if .Paused}}, {{.Paused}} paused{{end}}</small></dd></div>
+    <div><dt>Accounts</dt><dd>{{.Accounts}} <small>on all servers</small></dd></div>
+    <div><dt>Connections</dt><dd>{{comma .Conns}} <small>right now</small></dd></div>
+    <div><dt>Backups</dt><dd>{{if .BackupAll}}{{.BackupDone}} of {{.BackupAll}} <small>in the last run</small>{{else}}– <small>none yet</small>{{end}}</dd></div>
+    <div><dt>Updates</dt><dd>{{if .Behind}}{{.Behind}} <small>behind {{.Latest}}</small>{{else}}<small>All up to date</small>{{end}}</dd></div>
+</dl>
+<span hidden data-ms-counts data-all="{{len .Rows}}" data-trouble="{{.Trouble}}" data-busy="{{.Busy}}"></span>
+{{end}}
+{{if eq .View "table"}}
+<div class="ms-tab"><table>
+    <thead><tr><th scope="col">Server</th><th scope="col">Right now</th><th scope="col">Load</th><th scope="col">RAM</th><th scope="col">Disk</th><th scope="col">Conn.</th><th scope="col">Uptime</th><th scope="col">Accounts</th><th scope="col">System</th><th scope="col">Version</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>{{range .Fleet.Rows}}
+    <tr data-ms-row="{{.ID}}" data-tone="{{.Tone}}" data-find="{{.Name}} {{.Address}} {{.OS}}">
+        <th scope="row"><div class="ms-nm"><input type="checkbox" form="ms-run" name="nodes" value="{{.ID}}" aria-label="Select {{.Name}}"{{if not .Online}} disabled{{end}}><div><a href="/server/cluster/{{.ID}}">{{.Name}}</a><small>{{.Address}}{{if .Master}}{{if .Address}}, {{end}}master{{end}}{{if .Pending}}, {{.Pending}} changes waiting{{end}}</small></div></div></th>
+        <td class="ms-wide">{{template "ms_now" .}}</td>
+        {{if .Online}}<td>{{printf "%.2f" .Load}}<small>of {{.CPUs}}</small></td>
+        <td>{{.MemPct}}%{{template "ms_meter" .RAM}}</td>
+        <td>{{.DiskPct}}%{{template "ms_meter" .Disk}}</td>
+        <td>{{comma .Conns}}</td><td>{{.UpFor}}</td>{{else}}<td>–</td><td>–</td><td>–</td><td>–</td><td>–</td>{{end}}
+        <td>{{.Users}}<small{{with .Backup}} title="{{.When}}"{{end}}>{{if .Backup}}{{template "ms_backup" .}} backed up{{else}}No backups{{end}}</small></td>
+        <td>{{with .OS}}{{.}}{{else}}–{{end}}{{with .Kernel}}<small>{{.}}</small>{{end}}</td>
+        <td>{{with .Version}}{{.}}{{else}}–{{end}}<small>{{if .Updating}}Updating{{else if .Latest}}<a class="ms-up" href="/settings/updates?servers={{.ID}}#fleet" title="Update {{.Name}} to {{.Latest}}">Update</a>{{end}}</small></td>
+        <td><div class="ms-act">{{template "ms_terminal" .}}{{template "ms_menu" .}}</div></td>
+    </tr>{{end}}</tbody>
+</table></div>
+{{else}}
+<div class="ms-grid">{{range .Fleet.Rows}}
+<article data-ms-row="{{.ID}}" data-tone="{{.Tone}}" data-find="{{.Name}} {{.Address}} {{.OS}}">
+    <div class="ms-nm"><input type="checkbox" form="ms-run" name="nodes" value="{{.ID}}" aria-label="Select {{.Name}}"{{if not .Online}} disabled{{end}}><div><h2><a href="/server/cluster/{{.ID}}">{{.Name}}</a></h2><small>{{.Address}}{{if .Master}}{{if .Address}}, {{end}}master{{end}}</small></div>{{template "ms_menu" .}}</div>
+    {{template "ms_now" .}}
+    {{if .Online}}<div class="ms-use">
+        <div><span>Load<b>{{printf "%.2f" .Load}} / {{.CPUs}}</b></span>{{template "ms_meter" .LoadBar}}</div>
+        <div><span>RAM<b>{{.MemPct}}%</b></span>{{template "ms_meter" .RAM}}</div>
+        <div><span>Disk<b>{{.DiskPct}}%</b></span>{{template "ms_meter" .Disk}}</div>
+    </div>{{else}}<p class="ms-none">{{if .Paused}}Not checked while it is paused{{else}}No data until the server answers{{end}}{{if .Pending}}. {{.Pending}} changes are waiting for it{{end}}</p>{{end}}
+    <dl class="ms-facts">
+        <div><dt>Connections</dt><dd>{{if .Online}}{{comma .Conns}}{{else}}–{{end}}</dd></div>
+        <div><dt>Uptime</dt><dd>{{if .Online}}{{.UpFor}}{{else}}–{{end}}</dd></div>
+        <div><dt>Accounts</dt><dd>{{.Users}}</dd></div>
+        <div><dt>Backups</dt><dd{{with .Backup}} title="{{.When}}"{{end}}>{{template "ms_backup" .}}</dd></div>
+    </dl>
+    <div class="ms-foot"><div>{{with .OS}}{{.}}{{else}}Unknown system{{end}}<small>{{with .Kernel}}Kernel {{.}}<br>{{end}}{{with .Version}}OpenPanel {{.}}{{end}} {{template "ms_version" .}}</small></div>{{template "ms_terminal" .}}<a class="ms-b" href="/server/cluster/{{.ID}}">Details</a></div>
+</article>{{end}}</div>
+{{end}}
+<p class="ms-empty" hidden>No server matches.</p>
+{{end}}
+
+{{define "fleet_progress"}}{{with .Fleet.Rollout}}
+<div class="ms-roll" data-rollout="{{if .Active}}run{{else}}end{{end}}">
+    <p class="ms-roll-h"><b>{{if eq .Phase "first"}}Updating the first server to {{.Target}}{{else if eq .Phase "rest"}}The first server works, updating the others to {{.Target}}{{else if eq .Phase "done"}}All of them run {{.Target}}{{else}}Stopped, no more servers are updated{{end}}</b><span>Started {{.Started.Format "2 Jan 15:04"}} by {{.By}}</span></p>
+    <ol>{{range $i, $s := .Servers}}<li data-state="{{.State}}"><i class="ms-dot" aria-hidden="true"></i><span>{{.Name}}{{if eq $i 0}} <small>goes first</small>{{end}}{{with .Note}}<small>{{.}}</small>{{end}}</span><b>{{.StateLabel}}</b></li>{{end}}</ol>
+</div>{{end}}{{end}}
+
+{{define "ms_terminal_dialog"}}<dialog id="ms-term" class="ms"><form>
+    <label for="ms-term-pw">Your password</label>
+    <input id="ms-term-pw" type="password" autocomplete="current-password" required>
+    <p class="ms-none">It opens a root terminal on <b></b> and is checked on this server only.</p>
+    <p class="ms-err" role="alert" hidden></p>
+    <div class="ms-act"><button type="button" class="ms-b" data-close>Cancel</button><button class="ms-b ms-p">Open terminal</button></div>
+</form></dialog>{{end}}

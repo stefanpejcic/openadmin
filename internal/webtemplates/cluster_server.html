@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" class="h-full" style="color-scheme: ">
+{{template "chrome_head" .}}
+<body class="bg-white h-full antialiased dark:bg-gray-950">
+
+<div class="flex min-h-svh w-full">
+    {{template "chrome_sidebar" .}}
+    <div class="w-full overflow-hidden">
+        {{template "chrome_topbar" .}}
+
+    <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
+        {{template "chrome_flashes" .}}
+{{$csrf := .CSRFToken}}{{$palette := .Palette}}{{$row := .Row}}{{$color := index .Colors .Row.ID}}
+    <div class="op-page-header flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6 lg:p-8 dark:border-gray-800">
+      <div>
+        <p class="mb-1 text-sm text-gray-500 dark:text-gray-500"><a href="/server/cluster" class="hover:underline">← Multi-server</a></p>
+        <h1 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-50">{{.Row.Name}}</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-500">{{.Row.Address}}{{if .Row.Master}}, master{{end}}, {{.Row.Users}} account{{if ne .Row.Users 1}}s{{end}}</p>
+      </div>
+      <div class="ms-act">
+        {{if .Row.Master}}<a class="ms-b" href="/terminal" target="_blank" rel="noopener">{{template "ms_icon_terminal"}}Terminal</a>
+        {{else if and .Row.Online (not .Row.Paused)}}<button type="button" class="ms-b" data-ms-term="{{.Row.ID}}" data-name="{{.Row.Name}}">{{template "ms_icon_terminal"}}Terminal</button>
+        <button type="button" class="ms-b ms-p" data-ms-open="{{.Row.ID}}">Open its OpenAdmin</button>{{end}}
+      </div>
+    </div>
+
+  <div class="ms px-4 py-6 sm:px-6 lg:px-8">
+    {{template "ms_now" .Row}}
+    <section class="ms-box">
+        <h2>Last 24 hours</h2>
+        {{if .Lines}}<div class="ms-lines">{{range .Lines}}<div><p>{{.Name}}<b>{{.Now}}</b></p><svg viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="{{.Name}}, last 24 hours, now {{.Now}}"><path d="M0 63.5H300" class="ms-base"/><polyline points="{{.Points}}"/></svg><small>Top of the chart is {{.Top}}</small></div>{{end}}</div>
+        {{else}}<p class="ms-none">{{with .HistoryError}}{{.}}{{else}}{{if .Row.Online}}No readings yet.{{else}}The server keeps its own history, it shows when it's back.{{end}}{{end}}</p>{{end}}
+        <p class="ms-up30">Online in the last 30 days<b>{{with .UpPct}}{{.}}{{else}}no data yet{{end}}</b></p>
+        <div class="ms-days">{{range .Days}}<i data-tone="{{.Tone}}" title="{{.Title}}"></i>{{end}}</div>
+    </section>
+    <div class="ms-two">
+    <section class="ms-box">
+        <h2>Server</h2>
+        <dl class="ms-list">
+            <div><dt>System</dt><dd>{{with .Row.OS}}{{.}}{{else}}–{{end}}</dd></div>
+            <div><dt>Kernel</dt><dd>{{with .Row.Kernel}}{{.}}{{else}}–{{end}}</dd></div>
+            <div><dt>OpenPanel</dt><dd>{{with .Row.Version}}{{.}}{{else}}–{{end}} {{template "ms_version" .Row}}</dd></div>
+            <div><dt>Uptime</dt><dd>{{.Row.UpFor}}</dd></div>
+            <div><dt>Last backup run</dt><dd>{{template "ms_backup" .Row}}{{with .Row.Backup}}{{if .Failed}}, {{.Failed}} failed{{end}} <small>{{.When}}</small>{{end}}</dd></div>
+            {{if not .Row.Master}}<div><dt>Settings</dt><dd>{{if eq .Row.Mode "follow"}}Follows the master{{else}}Synced by hand{{end}}{{with .Row.LastSyncAt}} <small>{{.}}</small>{{end}}</dd></div>
+            <div><dt>Changes waiting for it</dt><dd>{{.Row.Pending}}</dd></div>{{end}}
+        </dl>
+        {{if and .Row.Online (not .Row.Paused)}}<form method="post" action="/server/cluster/run" class="ms-act">
+            <input type="hidden" name="csrf_token" value="{{$csrf}}"><input type="hidden" name="nodes" value="{{.Row.ID}}">
+            <button class="ms-b" name="action" value="backup">Back up now</button>
+            {{if not .Row.Master}}<button class="ms-b" name="action" value="reboot" data-confirm="Reboot {{.Row.Name}}? Its websites are down until it's back.">Reboot</button>{{end}}
+        </form>{{end}}
+    </section>
+    <section class="ms-box" id="setup">
+        <h2>In the cluster</h2>
+        <form method="post" action="/server/cluster/color" class="ms-colors"><input type="hidden" name="csrf_token" value="{{$csrf}}"><input type="hidden" name="id" value="{{.Row.ID}}">
+            <span>Color in the lists</span><div>{{range .Palette}}<button type="submit" name="color" value="{{.Name}}" title="{{.Name}}" aria-label="{{.Name}}" aria-pressed="{{eq .Name $color}}"><span class="size-3.5 {{.Class}}" aria-hidden="true"></span></button>{{end}}</div>
+        </form>
+        {{if not .Row.Master}}<form method="post" action="/server/cluster/lock" class="ms-lockrow"><input type="hidden" name="csrf_token" value="{{$csrf}}"><input type="hidden" name="id" value="{{.Row.ID}}"><input type="hidden" name="locked" value="{{if .Row.Locked}}0{{else}}1{{end}}">
+            <div><b>{{if .Row.Locked}}Locked in the cluster{{else}}Can leave on its own{{end}}</b><small>{{if .Row.Locked}}Its own administrators can't leave the cluster or change how settings sync. Somebody with root on it still can.{{else}}Its own administrators can take it out of the cluster.{{end}}</small></div>
+            <button class="ms-b">{{if .Row.Locked}}Unlock{{else}}Lock{{end}}</button>
+        </form>{{end}}
+    </section>
+    </div>
+  </div>
+{{template "ms_terminal_dialog"}}
+<script src="{{asset "/static/dist/js/cluster-page.js"}}"></script>
+    </main>
+
+    {{template "chrome_after_main" .}}
+    </div>
+</div>
+{{template "chrome_scripts_bottom" .}}
+</body>
+</html>

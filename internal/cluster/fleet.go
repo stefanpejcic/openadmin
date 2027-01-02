@@ -31,15 +31,29 @@ type statusArgs struct {
 	MasterName    string `json:"master_name"`
 	MasterSPKI    string `json:"master_spki"`
 	MasterTLSName string `json:"master_tls_name"`
+	// nil from a master that doesn't know it yet
+	Locked *bool `json:"locked,omitempty"`
+	// Relay is a master that sends the alerts of its slaves
+	Relay bool `json:"relay,omitempty"`
 }
 
 func (m *Manager) applyStatusArgs(raw json.RawMessage) {
 	var a statusArgs
-	if len(raw) == 0 || json.Unmarshal(raw, &a) != nil || a.MasterURL == "" || a.MasterSPKI == "" {
+	if len(raw) == 0 || json.Unmarshal(raw, &a) != nil {
 		return
 	}
 	st := m.State()
 	if st.Role != RoleSlave {
+		return
+	}
+	if a.Locked != nil && *a.Locked != st.Locked {
+		_ = m.update(func(s *State) error {
+			s.Locked = *a.Locked
+			return nil
+		})
+	}
+	masterSeen(a.Relay)
+	if a.MasterURL == "" || a.MasterSPKI == "" {
 		return
 	}
 	if st.ClusterSize == a.ClusterSize && st.MasterURL == a.MasterURL && st.MasterSPKI == a.MasterSPKI && st.MasterName == a.MasterName && st.MasterTLSName == a.MasterTLSName {

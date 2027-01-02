@@ -124,6 +124,7 @@ func (t *Terminal) ServeHostTerminalPage(w http.ResponseWriter, r *http.Request)
 		"TerminalTimeout": int(terminalCommandTimeout.Seconds()),
 		"InitialCommand":  terminalInitialCommand(r),
 		"AutoRun":         sameOriginNavigation(r),
+		"MasterTerminal":  masterTerminal(r),
 		"WebSessions":     openWebTerminals("host"),
 		"SSHNotice":       newSSHNotice(openSSHPeers(sshSessionsRun())),
 	}, r, "Web Terminal"))
@@ -140,6 +141,7 @@ func (t *Terminal) ServeUserTerminalPage(w http.ResponseWriter, r *http.Request)
 		"TerminalTimeout": int(terminalCommandTimeout.Seconds()),
 		"InitialCommand":  terminalInitialCommand(r),
 		"AutoRun":         sameOriginNavigation(r),
+		"MasterTerminal":  masterTerminal(r),
 		"Username":        r.PathValue("username"),
 		"ContainerName":   r.PathValue("container_name"),
 		"WebSessions":     openWebTerminals(r.PathValue("username") + "/" + r.PathValue("container_name")),
