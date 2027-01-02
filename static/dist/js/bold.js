@@ -119,7 +119,9 @@
 
         // a list that is wider than its place keeps the column with the actions in view
         const acts = t => { const h = t.tHead?.rows[0]?.lastElementChild; return h && (h.matches('.op-act') || /^\s*Actions?\s*$/.test(h.textContent) && !!t.tBodies[0]?.querySelector('tr>:last-child :is(a,button,form)')); };
-        const wide = t => { let el = t.parentElement; while (el && el.tagName !== 'MAIN' && !/auto|scroll/.test(getComputedStyle(el).overflowX)) el = el.parentElement; t.classList.toggle('op-pinned', !!el && el.tagName !== 'MAIN' && t.offsetWidth > el.clientWidth + 1); };
+        // a wide column would hide the rest of the list, on a phone most of all
+        const fits = (t, el) => t.tHead.rows[0].lastElementChild.offsetWidth <= el.clientWidth * (el.clientWidth < 640 ? .2 : .3);
+        const wide = t => { let el = t.parentElement; while (el && el.tagName !== 'MAIN' && !/auto|scroll/.test(getComputedStyle(el).overflowX)) el = el.parentElement; t.classList.toggle('op-pinned', !!el && el.tagName !== 'MAIN' && t.offsetWidth > el.clientWidth + 1 && fits(t, el)); };
         const sized = new ResizeObserver(list => list.forEach(e => (e.target._lists || [e.target]).forEach(wide)));
         const known = new WeakSet();
         const scan = () => document.querySelectorAll('main table').forEach(t => {
