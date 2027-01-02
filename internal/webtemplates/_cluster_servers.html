@@ -5,8 +5,7 @@
 
 {{define "ms_menu"}}<details class="ms-menu" data-menu="{{.ID}}"><summary class="ms-b ms-i" title="More" aria-label="More for {{.Name}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary><div>
 <a href="/server/cluster/{{.ID}}">Details and history</a>
-{{if not .Master}}{{if and .Online (not .Paused)}}<button type="button" data-ms-open="{{.ID}}">Open its OpenAdmin</button>
-<button type="submit" form="ms-act" name="id" value="{{.ID}}" formaction="/server/cluster/promote" data-confirm="Make {{.Name}} the master? This server becomes a slave, and you manage the cluster from {{.Name}} using its own admin login. Make sure you have that login first.">Make master</button>{{end}}
+{{if not .Master}}{{if and .Online (not .Paused)}}<button type="button" data-ms-open="{{.ID}}">Open its OpenAdmin</button>{{end}}
 {{if .Paused}}<button type="submit" form="ms-act" name="id" value="{{.ID}}" formaction="/server/cluster/pause?action=resume">Resume</button>
 {{else}}<button type="submit" form="ms-act" name="id" value="{{.ID}}" formaction="/server/cluster/pause?action=pause" title="Leaves the server out of lists and of settings for all servers">Pause</button>{{end}}
 <button type="submit" form="ms-act" name="id" value="{{.ID}}" formaction="/server/cluster/remove" data-confirm="Remove {{.Name}} from the cluster? Nothing on that server is deleted." class="ms-red">Remove from the cluster</button>{{end}}
@@ -82,3 +81,35 @@
     <p class="ms-err" role="alert" hidden></p>
     <div class="ms-act"><button type="button" class="ms-b" data-close>Cancel</button><button class="ms-b ms-p">Open terminal</button></div>
 </form></dialog>{{end}}
+
+{{define "ms_add_dialog"}}<dialog id="ms-add" class="ms" aria-labelledby="ms-add-t">
+    <div class="ms-add-h"><h2 id="ms-add-t">Add a server</h2><button type="button" class="ms-b ms-i" data-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="ms-how" role="radiogroup" aria-labelledby="ms-add-t">
+        <label><input type="radio" name="ms-how" value="new" checked><span><b>New server</b><small>Empty, OpenPanel gets installed with one command</small></span></label>
+        <label><input type="radio" name="ms-how" value="have"><span><b>Existing server</b><small>Runs OpenPanel already, its accounts stay</small></span></label>
+    </div>
+    <form method="post" action="/server/cluster/invite" data-how="new">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <p class="ms-none" data-before>You get a command to run as root on a clean server. It installs OpenPanel, joins this cluster and copies the settings. Each command is for one server and works for 24 hours.</p>
+        <div data-after hidden>
+            <label for="install_cmd">Run this as root on the new server</label>
+            <div class="ms-cmd"><textarea id="install_cmd" rows="4" readonly spellcheck="false"></textarea><button type="button" class="ms-b" data-copy>Copy</button></div>
+            <p class="ms-none">Put your license key in place of YOUR_ENTERPRISE_KEY. The command is for one server and works for 24 hours.</p>
+            <p class="ms-wait" role="status"><i class="ms-dot" aria-hidden="true"></i><span></span></p>
+        </div>
+        <p class="ms-err" role="alert" hidden></p>
+        <div class="ms-act"><button class="ms-b ms-p">Generate install command</button></div>
+    </form>
+    <form method="post" action="/server/cluster/add" data-how="have" hidden>
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <label for="add_url">Address of its OpenAdmin</label>
+        <input name="url" id="add_url" required placeholder="https://203.0.113.10:2087" autocomplete="off" inputmode="url">
+        <label for="add_code">Join code</label>
+        <input name="code" id="add_code" required autocomplete="off" aria-describedby="add_help">
+        <p class="ms-none" id="add_help">On that server open <span data-there>Dashboard &gt; Multi-server</span> and click Generate join code. It works for 30 minutes.</p>
+        <label for="add_name">Name <small>optional, its hostname is used without one</small></label>
+        <input name="name" id="add_name" autocomplete="off">
+        <p class="ms-err" role="alert" hidden></p>
+        <div class="ms-act"><button class="ms-b ms-p">Add server</button></div>
+    </form>
+</dialog>{{end}}

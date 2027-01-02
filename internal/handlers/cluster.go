@@ -67,7 +67,6 @@ func (c *Cluster) ServePage(w http.ResponseWriter, r *http.Request) {
 		"Role":     st.Role,
 		"Licensed": c.Licensed != nil && c.Licensed(),
 		"JoinCode": r.URL.Query().Get("code"),
-		"Invite":   r.URL.Query().Get("invite"),
 		"NoTwoFA":  auth.CurrentUser(r) != nil && !auth.CurrentUser(r).TOTPEnabled,
 		"Flashes":  auth.PopFlashes(w, r, c.Sessions),
 	}
@@ -176,9 +175,25 @@ func (c *Cluster) ServeHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
+// fromAddDialog tells the dialog from the API, which reads the redirect of the same handlers
+func fromAddDialog(r *http.Request) bool { return r.Header.Get("X-Cluster-Dialog") != "" }
+
+// clusterJSON answers the Add server dialog, which shows the error next to the form
+func clusterJSON(w http.ResponseWriter, v map[string]string, err error) {
+	if err != nil {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSONStatus(w, http.StatusOK, v)
+}
+
 // HandleInvite handles POST /server/cluster/invite, the code goes into the install command of a new server
 func (c *Cluster) HandleInvite(w http.ResponseWriter, r *http.Request) {
 	code, err := c.Manager.GenerateInvite()
+	if fromAddDialog(r) {
+		clusterJSON(w, map[string]string{"code": code}, err)
+		return
+	}
 	if err != nil {
 		c.flashBack(w, r, err.Error(), "error")
 		return
@@ -203,6 +218,13 @@ func (c *Cluster) HandleJoinCode(w http.ResponseWriter, r *http.Request) {
 // HandleAdd handles POST /server/cluster/add
 func (c *Cluster) HandleAdd(w http.ResponseWriter, r *http.Request) {
 	n, err := c.Manager.AddNode(r.PostFormValue("url"), r.PostFormValue("name"), r.PostFormValue("code"))
+	if fromAddDialog(r) {
+		if err == nil {
+			_ = auth.AddFlash(w, r, c.Sessions, n.Name+" joined the cluster.", "success")
+		}
+		clusterJSON(w, map[string]string{}, err)
+		return
+	}
 	if err != nil {
 		c.flashBack(w, r, "Could not add server: "+err.Error(), "error")
 		return

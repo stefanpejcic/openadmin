@@ -59,7 +59,11 @@
         {{if not .Row.Master}}<form method="post" action="/server/cluster/lock" class="ms-lockrow"><input type="hidden" name="csrf_token" value="{{$csrf}}"><input type="hidden" name="id" value="{{.Row.ID}}"><input type="hidden" name="locked" value="{{if .Row.Locked}}0{{else}}1{{end}}">
             <div><b>{{if .Row.Locked}}Locked in the cluster{{else}}Can leave on its own{{end}}</b><small>{{if .Row.Locked}}Its own administrators can't leave the cluster or change how settings sync. Somebody with root on it still can.{{else}}Its own administrators can take it out of the cluster.{{end}}</small></div>
             <button class="ms-b">{{if .Row.Locked}}Unlock{{else}}Lock{{end}}</button>
-        </form>{{end}}
+        </form>
+        {{if and .Row.Online (not .Row.Paused)}}<form method="post" action="/server/cluster/promote" class="ms-lockrow"><input type="hidden" name="csrf_token" value="{{$csrf}}"><input type="hidden" name="id" value="{{.Row.ID}}">
+            <div><b>Make it the master</b><small>This server hands the cluster over and becomes a slave. You manage it from {{.Row.Name}} then, with its own admin login.</small></div>
+            <button class="ms-b" data-confirm="Make {{.Row.Name}} the master? This server becomes a slave, and you manage the cluster from {{.Row.Name}} using its own admin login. Make sure you have that login first.">Make master</button>
+        </form>{{end}}{{end}}
     </section>
     </div>
   </div>

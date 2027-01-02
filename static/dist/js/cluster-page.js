@@ -56,6 +56,60 @@
         }
     }
 
+    var add = document.getElementById('ms-add');
+    if (add) {
+        var forms = add.querySelectorAll('form'), cmd = add.querySelector('#install_cmd'), wait = add.querySelector('.ms-wait'), had = null, servers = document.getElementById('ms-list');
+        var ids = function () { return Array.prototype.map.call(document.querySelectorAll('#ms-list [data-ms-row]'), function (r) { return r.getAttribute('data-ms-row'); }); };
+        var openAdd = function () { add.showModal(); add.querySelector('[name=ms-how]:checked').focus(); };
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('[data-ms-add]')) { openAdd(); }
+            if (e.target === add || e.target.closest('#ms-add [data-close]')) { add.close(); }
+        });
+        add.addEventListener('change', function (e) {
+            if (e.target.name === 'ms-how') { forms.forEach(function (f) { f.hidden = f.getAttribute('data-how') !== e.target.value; }); }
+        });
+        add.querySelector('#add_url').addEventListener('input', function () {
+            var there = add.querySelector('[data-there]'), to = '';
+            try { var u = new URL(this.value.trim()); to = u.protocol === 'https:' && u.hostname.indexOf('.') > 0 ? u.origin + '/server/cluster' : ''; } catch (err) { /* still typing */ }
+            there.textContent = '';
+            var a = document.createElement(to ? 'a' : 'span');
+            a.textContent = 'Dashboard > Multi-server';
+            if (to) { a.href = to; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'ms-up'; }
+            there.appendChild(a);
+        });
+        add.querySelector('[data-copy]').addEventListener('click', function () {
+            var b = this;
+            copyToastText(cmd.value).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); });
+        });
+        forms.forEach(function (f) {
+            f.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var btn = f.querySelector('.ms-p'), err = f.querySelector('.ms-err'), fresh = f.getAttribute('data-how') === 'new';
+                var say = function (text) { err.textContent = text.charAt(0).toUpperCase() + text.slice(1); err.hidden = false; btn.disabled = false; };
+                btn.disabled = true; err.hidden = true;
+                fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { 'X-Cluster-Dialog': '1' }, body: new URLSearchParams(new FormData(f)) }).then(function (r) {
+                    return r.json().catch(function () { return { error: 'Something went wrong (HTTP ' + r.status + '), reload the page and try again.' }; });
+                }).then(function (d) {
+                    if (d.error) { say(d.error); return; }
+                    if (!fresh) { location.reload(); return; }
+                    cmd.value = 'bash <(curl -sSL https://openpanel.org) --key=YOUR_ENTERPRISE_KEY --join-cluster=' + d.code;
+                    f.querySelector('[data-before]').hidden = true; f.querySelector('[data-after]').hidden = false;
+                    btn.disabled = false; btn.classList.remove('ms-p'); btn.textContent = 'Generate another';
+                    had = ids(); wait.removeAttribute('data-tone');
+                    wait.querySelector('span').textContent = servers ? 'Waiting for the server. You can close this, it shows up in the list when it joins.' : 'Reload this page when the installation ends, the server is in the list then.';
+                }).catch(function () { say('Could not reach the server, try again.'); });
+            });
+        });
+        if (servers) { new MutationObserver(function () {
+            var id = had && ids().filter(function (i) { return had.indexOf(i) < 0; })[0];
+            if (!id) { return; }
+            had = null; wait.setAttribute('data-tone', 'ok');
+            wait.querySelector('span').textContent = document.querySelector('#ms-list [data-ms-row="' + id + '"] .ms-nm a').textContent + ' joined the cluster.';
+        }).observe(servers, { childList: true }); }
+        // other pages link here with #add
+        if (location.hash === '#add') { history.replaceState(null, '', location.pathname); openAdd(); }
+    }
+
     // the table scrolls sideways and would cut its menu off
     document.addEventListener('toggle', function (e) {
         var d = e.target;
