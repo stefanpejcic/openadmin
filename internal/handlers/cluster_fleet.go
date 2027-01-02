@@ -124,7 +124,7 @@ func (c *Cluster) ServeFleet(w http.ResponseWriter, r *http.Request) {
 
 // HandleRun handles POST /server/cluster/run, one action for the servers that were picked
 func (c *Cluster) HandleRun(w http.ResponseWriter, r *http.Request) {
-	r.ParseForm()
+	_ = r.ParseForm()
 	action, ids := r.PostFormValue("action"), r.PostForm["nodes"]
 	do, started := c.Manager.BackupNow, "Backup started"
 	switch action {
@@ -180,7 +180,7 @@ func (c *Cluster) HandleLock(w http.ResponseWriter, r *http.Request) {
 	if lock {
 		msg = "Only administrators of the master can take the server out of the cluster now."
 	}
-	auth.AddFlash(w, r, c.Sessions, msg, "success")
+	_ = auth.AddFlash(w, r, c.Sessions, msg, "success")
 	http.Redirect(w, r, clusterPath+"/"+id, http.StatusSeeOther)
 }
 
@@ -305,9 +305,9 @@ func fleetUpdateFor(r *http.Request) *fleetUpdate {
 
 // HandleFleetUpdate handles POST /settings/updates/fleet
 func (c *Cluster) HandleFleetUpdate(w http.ResponseWriter, r *http.Request) {
-	r.ParseForm()
+	_ = r.ParseForm()
 	say := func(msg, category string) {
-		auth.AddFlash(w, r, c.Sessions, msg, category)
+		_ = auth.AddFlash(w, r, c.Sessions, msg, category)
 		http.Redirect(w, r, "/settings/updates#fleet", http.StatusSeeOther)
 	}
 	if r.PostFormValue("action") == "stop" {

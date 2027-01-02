@@ -40,7 +40,7 @@ func canSendAlerts() bool {
 func masterSeen(relay bool) {
 	path := filepath.Join(Dir, "master_seen")
 	if !relay {
-		os.Remove(path)
+		_ = os.Remove(path)
 		return
 	}
 	now := time.Now()
@@ -60,7 +60,7 @@ func takeAlerts(sent []string) ([]Alert, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer lock.Close()
+	defer func() { _ = lock.Close() }()
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 		return nil, err
 	}

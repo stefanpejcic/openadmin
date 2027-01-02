@@ -177,7 +177,7 @@ func (m *Manager) handleLate(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]any{"missing": missing})
+	_ = json.NewEncoder(w).Encode(map[string]any{"missing": missing})
 }
 
 // markLate leaves the note for the switcher script, which shows it

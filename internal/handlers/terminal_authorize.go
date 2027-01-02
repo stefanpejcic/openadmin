@@ -3,7 +3,6 @@ package handlers
 import (
 	cryptorand "crypto/rand"
 	"encoding/hex"
-	"errors"
 	"net/http"
 	"sync"
 	"time"
@@ -82,17 +81,17 @@ func terminalAuthAllowed(userID int64) bool {
 	return true
 }
 
-var errTerminalTries = errors.New("Too many attempts, wait a minute and try again.")
+const terminalTries = "Too many attempts, wait a minute and try again."
 
 // CheckTerminalPassword is the password before a terminal, a cluster master asks it for its other servers too
-func CheckTerminalPassword(u *admindb.User, password string) error {
+func CheckTerminalPassword(u *admindb.User, password string) (problem string) {
 	if !terminalAuthAllowed(u.ID) {
-		return errTerminalTries
+		return terminalTries
 	}
 	if password == "" || u.PasswordHash == "" || !auth.CheckPasswordHash(u.PasswordHash, password) {
-		return errors.New("Wrong password.")
+		return "Wrong password."
 	}
-	return nil
+	return ""
 }
 
 // TerminalGrant opens the terminal for an admin whose password the cluster master checked
@@ -116,12 +115,12 @@ func (t *Terminal) ServeTerminalAuthorize(w http.ResponseWriter, r *http.Request
 		writeJSONStatus(w, http.StatusUnauthorized, map[string]interface{}{"error": "Not signed in."})
 		return
 	}
-	if err := CheckTerminalPassword(u, r.FormValue("password")); err != nil {
+	if problem := CheckTerminalPassword(u, r.FormValue("password")); problem != "" {
 		status := http.StatusUnauthorized
-		if errors.Is(err, errTerminalTries) {
+		if problem == terminalTries {
 			status = http.StatusTooManyRequests
 		}
-		writeJSONStatus(w, status, map[string]interface{}{"error": err.Error()})
+		writeJSONStatus(w, status, map[string]interface{}{"error": problem})
 		return
 	}
 	tok, err := mintTerminalGrant(u.ID)

@@ -430,7 +430,7 @@ func (m *Manager) handleLink(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]string{"url": m.openLink(u.ID, body.To, localNext(body.Next))})
+	_ = json.NewEncoder(w).Encode(map[string]string{"url": m.openLink(u.ID, body.To, localNext(body.Next))})
 }
 
 func hostOnly(raw string) string {

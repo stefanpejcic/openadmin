@@ -186,7 +186,7 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			out := m.mergePage(cw.body.Bytes(), r, LocalNode, m.displayName(), u, next)
 			w.Header().Del("Content-Length")
 			w.WriteHeader(cw.status)
-			w.Write(out)
+			_, _ = w.Write(out)
 		}
 	})
 }

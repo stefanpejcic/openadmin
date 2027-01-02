@@ -117,7 +117,7 @@ type Manager struct {
 	DashCounts        func() any
 	RspamdOn          func() bool
 	// TerminalCheck compares the password typed for a terminal and TerminalGrant lets an admin in without one
-	TerminalCheck func(u *admindb.User, password string) error
+	TerminalCheck func(u *admindb.User, password string) (problem string)
 	TerminalGrant func(userID int64) (string, error)
 	// Backups is the last run of account backups, nil when they aren't set up
 	Backups func() *BackupBrief

@@ -58,7 +58,7 @@ func (m *Manager) renderCannotOpen(w http.ResponseWriter, n Node, reason string)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusConflict)
-	io.WriteString(w, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>`+html.EscapeString(n.Name)+`</title>
+	_, _ = io.WriteString(w, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>`+html.EscapeString(n.Name)+`</title>
 <style>html{color-scheme:light dark}body{margin:0;font-family:system-ui,sans-serif;padding:4rem 2rem;text-align:center;line-height:1.5}</style></head>
 <body><h1 style="font-size:1.4rem">`+html.EscapeString(n.Name)+` can't be opened from the master</h1><p>`+html.EscapeString(reason)+`</p>
 <p><a href="`+html.EscapeString(n.URL)+`">`+html.EscapeString(n.URL)+`</a> · <a href="/server/cluster">Multi-server</a></p></body></html>`)
@@ -141,8 +141,8 @@ func (m *Manager) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown server", http.StatusNotFound)
 		return
 	}
-	if err := m.TerminalCheck(u, body.Password); err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+	if problem := m.TerminalCheck(u, body.Password); problem != "" {
+		http.Error(w, problem, http.StatusUnauthorized)
 		return
 	}
 	next := localNext(body.Next)
@@ -163,7 +163,7 @@ func (m *Manager) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	m.passMu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]string{"url": m.openLink(u.ID, body.To, next) + "&pass=" + id})
+	_ = json.NewEncoder(w).Encode(map[string]string{"url": m.openLink(u.ID, body.To, next) + "&pass=" + id})
 }
 
 // MasterTerminal is where an admin who came from the master opens a terminal here, empty for everybody else
@@ -197,5 +197,5 @@ func (m *Manager) slaveState(w http.ResponseWriter, u *admindb.User) {
 	st := m.State()
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]any{"master": map[string]string{"name": st.MasterName, "url": st.MasterURL}, "name": m.displayName()})
+	_ = json.NewEncoder(w).Encode(map[string]any{"master": map[string]string{"name": st.MasterName, "url": st.MasterURL}, "name": m.displayName()})
 }
