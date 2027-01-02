@@ -11,7 +11,7 @@
     <main id="no_margin_for_iframe" class="bg-white antialiased dark:bg-gray-950 text-gray-900 dark:text-gray-50 min-h-[90vh]">
         {{template "chrome_flashes" .}}
 
-<div x-url="{ q: 'searchQuery' }" x-data="{ searchQuery: '' }">
+<div x-url="{ q: 'searchQuery' }" x-data="localesPage()">
     <div x-data="{ showSection: false }" class="op-page-header border-b border-gray-200 p-4 dark:border-gray-800 sm:p-6 lg:p-8">
         <header>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -94,6 +94,34 @@
                         </div>
                     </div>
                 </div>
+            <div class="relative ml-auto" x-data="{ open: false }" @click.outside="open = false">
+                <button type="button" @click="open = !open" :aria-expanded="open.toString()" aria-controls="locales-columns" class="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center font-medium transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 px-2.5 py-1.5 text-xs border-gray-300 bg-white text-gray-900 shadow-xs hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600">Show columns<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="remixicon size-4"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"></path></svg></button>
+                <div x-show="open" x-transition:enter="transition duration-150 ease-snappy" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition duration-100 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" id="locales-columns" @keydown.escape="open = false" class="absolute right-0 mt-1 w-72 z-50 rounded-md border border-gray-200 bg-white p-1 text-sm shadow-xl shadow-black/[2.5%] dark:border-gray-800 dark:bg-gray-950">
+                            <ul>
+                                <li>
+                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
+                                        <span>Provider</span>
+                                        <input type="checkbox" role="switch" x-model="columns.provider" class="peer sr-only">
+                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+                                    </label>
+                                </li>
+                                <li>
+                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
+                                        <span>Source</span>
+                                        <input type="checkbox" role="switch" x-model="columns.source" class="peer sr-only">
+                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+                                    </label>
+                                </li>
+                                <li>
+                                    <label class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 aria-selected:bg-gray-100 aria-checked:font-semibold aria-disabled:pointer-events-none aria-disabled:text-gray-400 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900 dark:aria-selected:bg-gray-900 dark:aria-disabled:text-gray-600 text-gray-900 dark:text-gray-50 w-full justify-between">
+                                        <span>Path</span>
+                                        <input type="checkbox" role="switch" x-model="columns.path" class="peer sr-only">
+                                        <span aria-hidden="true" class="relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 shadow-inner ring-1 ring-black/5 ring-inset transition-colors duration-150 peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:cursor-not-allowed peer-disabled:bg-gray-100 peer-disabled:ring-gray-300 peer-disabled:peer-checked:bg-blue-200 peer-disabled:[&>span]:shadow-none dark:bg-gray-950 dark:ring-gray-800 dark:peer-checked:bg-blue-500 dark:peer-checked:ring-blue-500 dark:peer-disabled:bg-gray-800 dark:peer-disabled:ring-gray-700 dark:peer-disabled:peer-checked:bg-blue-900 dark:peer-disabled:peer-checked:ring-gray-900 dark:peer-disabled:[&>span]:bg-gray-500 h-5 w-9 peer-checked:[&>span]:translate-x-4"><span class="rounded-full bg-white shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-gray-50 size-4"></span></span>
+                                    </label>
+                                </li>
+                            </ul>
+                </div>
+            </div>
             </div>
             <div class="border-t border-gray-200 dark:border-gray-800 relative overflow-y-auto">
                 {{if not .IsReseller}}{{template "bulk_open" (dict "Table" "#tour-locales-table" "Endpoint" "/settings/locales/bulk")}}{{end}}
@@ -104,14 +132,14 @@
                             <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm tabular-nums"><span class="sr-only">Flag</span></th>
                             <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm tabular-nums">Locale</th>
 
-                            <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm tabular-nums">Provider</th>
+                            <th scope="col" x-show="columns.provider" x-cloak class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm tabular-nums">Provider</th>
 
                             <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm">Installed</th>
 
                             <th scope="col" id="tour-default-action" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm">Default</th>
 
-                            <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm tabular-nums">Source</th>
-                            <th scope="col" class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm tabular-nums">Path</th>
+                            <th scope="col" x-show="columns.source" x-cloak class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm tabular-nums">Source</th>
+                            <th scope="col" x-show="columns.path" x-cloak class="border-b px-4 text-left font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm tabular-nums">Path</th>
                             <th scope="col" id="tour-install-action" class="border-b px-4 font-semibold text-gray-900 dark:text-gray-50 border-gray-200 dark:border-gray-800 whitespace-nowrap py-3.5 text-sm text-right"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -141,7 +169,7 @@
 <td class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><img class="size-4 rounded" src="/static/dist/img/flags/{{.FlagCode}}.svg" alt=""></td>
 
 <td class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left">{{.Locale}}</td>
-<td class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left">
+<td x-show="columns.provider" x-cloak class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left">
 
     {{if eq .Provider "OpenPanel"}}
      <button type="button" data-tooltip-target="tooltip-op-locale" aria-describedby="tooltip-op-locale" class="cursor-default rounded underline decoration-dotted underline-offset-4 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">{{.Provider}}</button>
@@ -180,12 +208,12 @@
     {{end}}
 </td>
 
-<td class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><a href="https://github.com/stefanpejcic/openpanel-translations/blob/main/{{.Locale}}/messages.po" target="_blank" rel="noopener" aria-label="View {{.Locale}} source on GitHub" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.001 2C6.47598 2 2.00098 6.475 2.00098 12C2.00098 16.425 4.86348 20.1625 8.83848 21.4875C9.33848 21.575 9.52598 21.275 9.52598 21.0125C9.52598 20.775 9.51348 19.9875 9.51348 19.15C7.00098 19.6125 6.35098 18.5375 6.15098 17.975C6.03848 17.6875 5.55098 16.8 5.12598 16.5625C4.77598 16.375 4.27598 15.9125 5.11348 15.9C5.90098 15.8875 6.46348 16.625 6.65098 16.925C7.55098 18.4375 8.98848 18.0125 9.56348 17.75C9.65098 17.1 9.91348 16.6625 10.201 16.4125C7.97598 16.1625 5.65098 15.3 5.65098 11.475C5.65098 10.3875 6.03848 9.4875 6.67598 8.7875C6.57598 8.5375 6.22598 7.5125 6.77598 6.1375C6.77598 6.1375 7.61348 5.875 9.52598 7.1625C10.326 6.9375 11.176 6.825 12.026 6.825C12.876 6.825 13.726 6.9375 14.526 7.1625C16.4385 5.8625 17.276 6.1375 17.276 6.1375C17.826 7.5125 17.476 8.5375 17.376 8.7875C18.0135 9.4875 18.401 10.375 18.401 11.475C18.401 15.3125 16.0635 16.1625 13.8385 16.4125C14.201 16.725 14.5135 17.325 14.5135 18.2625C14.5135 19.6 14.501 20.675 14.501 21.0125C14.501 21.275 14.6885 21.5875 15.1885 21.4875C19.259 20.1133 21.9999 16.2963 22.001 12C22.001 6.475 17.526 2 12.001 2Z"/></svg></a></td>
+<td x-show="columns.source" x-cloak class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left"><a href="https://github.com/stefanpejcic/openpanel-translations/blob/main/{{.Locale}}/messages.po" target="_blank" rel="noopener" aria-label="View {{.Locale}} source on GitHub" class="inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/80 dark:hover:text-gray-50 outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2 size-8"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="remixicon size-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.001 2C6.47598 2 2.00098 6.475 2.00098 12C2.00098 16.425 4.86348 20.1625 8.83848 21.4875C9.33848 21.575 9.52598 21.275 9.52598 21.0125C9.52598 20.775 9.51348 19.9875 9.51348 19.15C7.00098 19.6125 6.35098 18.5375 6.15098 17.975C6.03848 17.6875 5.55098 16.8 5.12598 16.5625C4.77598 16.375 4.27598 15.9125 5.11348 15.9C5.90098 15.8875 6.46348 16.625 6.65098 16.925C7.55098 18.4375 8.98848 18.0125 9.56348 17.75C9.65098 17.1 9.91348 16.6625 10.201 16.4125C7.97598 16.1625 5.65098 15.3 5.65098 11.475C5.65098 10.3875 6.03848 9.4875 6.67598 8.7875C6.57598 8.5375 6.22598 7.5125 6.77598 6.1375C6.77598 6.1375 7.61348 5.875 9.52598 7.1625C10.326 6.9375 11.176 6.825 12.026 6.825C12.876 6.825 13.726 6.9375 14.526 7.1625C16.4385 5.8625 17.276 6.1375 17.276 6.1375C17.826 7.5125 17.476 8.5375 17.376 8.7875C18.0135 9.4875 18.401 10.375 18.401 11.475C18.401 15.3125 16.0635 16.1625 13.8385 16.4125C14.201 16.725 14.5135 17.325 14.5135 18.2625C14.5135 19.6 14.501 20.675 14.501 21.0125C14.501 21.275 14.6885 21.5875 15.1885 21.4875C19.259 20.1133 21.9999 16.2963 22.001 12C22.001 6.475 17.526 2 12.001 2Z"/></svg></a></td>
 
 
 
 
-<td class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left">{{.Path}}</td>
+<td x-show="columns.path" x-cloak class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-left">{{.Path}}</td>
 
 <td class="relative p-4 text-sm whitespace-nowrap text-gray-600 first:w-10 dark:text-gray-400 text-right">
     {{if not .Installed}}
@@ -259,6 +287,21 @@
 </div>
 </div></div>
 
+<script>
+document.addEventListener('alpine:init', () => {
+    Alpine.data('localesPage', () => ({
+        searchQuery: '',
+        // few people look at these three, each can be turned on and the browser remembers it
+        columns: { provider: false, source: false, path: false },
+        init() {
+            try { Object.assign(this.columns, JSON.parse(localStorage.getItem('localescolumnsVisibility') || '{}')); } catch (e) {}
+            this.$watch('columns', () => {
+                try { localStorage.setItem('localescolumnsVisibility', JSON.stringify(this.columns)); } catch (e) {}
+            }, { deep: true });
+        }
+    }));
+});
+</script>
     </main>
 
     {{template "chrome_after_main" .}}

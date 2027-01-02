@@ -154,6 +154,27 @@ func readTotalMemKB() uint64 {
 	return 0
 }
 
+var (
+	ownerNames   = map[string]string{}
+	ownerNamesAt time.Time
+)
+
+// ownerName reads /etc/passwd once a minute for each uid, not for every process, listProcesses holds the lock
+func ownerName(uid string) string {
+	if time.Since(ownerNamesAt) > time.Minute {
+		ownerNames, ownerNamesAt = map[string]string{}, time.Now()
+	}
+	name, ok := ownerNames[uid]
+	if !ok {
+		name = uid
+		if u, err := user.LookupId(uid); err == nil {
+			name = u.Username
+		}
+		ownerNames[uid] = name
+	}
+	return name
+}
+
 func readProcessInfo(pid int, totalMemKB uint64) (procInfoWithRawCPU, bool) {
 	statRaw, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
@@ -199,10 +220,7 @@ func readProcessInfo(pid int, totalMemKB uint64) (procInfoWithRawCPU, bool) {
 		}
 	}
 
-	owner := uid
-	if u, err := user.LookupId(uid); err == nil {
-		owner = u.Username
-	}
+	owner := ownerName(uid)
 
 	var memPercent float64
 	if totalMemKB > 0 {
